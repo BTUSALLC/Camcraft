@@ -252,15 +252,18 @@ Feed X 10000 Y 0 Z 0 F 300000 A 10000 B 95800 C 0
 Feed X 20000 Y 0 Z 0 F 300000 A 10000 B 95900 C 0
 ENDSECTION
 ";
+    let options = serde_json::json!({ "rotaryBrake": true });
     for cps in POSTS {
         let script = read(cps);
-        let err = engine::run(&script, &mirror(&mch), stream).expect_err("cut must not change branch");
+        let err = engine::run_with(&script, &mirror(&mch), stream, &options)
+            .expect_err("cut must not change branch");
         assert!(err.to_string().contains("no continuous A/B joint branch"), "{cps}: {err}");
 
         // A small change on the far-side branch is valid when a rapid
         // first positions there. The guard does not ban B past 90.
         let continuous = stream.replace("B 95800", "B 95950");
-        let out = engine::run(&script, &mirror(&mch), &continuous).expect("one joint branch");
+        let out = engine::run_with(&script, &mirror(&mch), &continuous, &options)
+            .expect("one joint branch");
         assert!(out.warnings.is_empty(), "{cps}: {:?}", out.warnings);
         assert!(
             out.program.lines().any(|line| line.starts_with("G01 X20.") && word(line, 'B').is_some()),
@@ -290,12 +293,24 @@ fn machine_check_and_posts_use_serialized_pose_for_branch_selection() {
     assert!(check.is_ok(), "{:?}", check.problems);
     let [ja, jb, _] = tilt_chain::joint_angles(&mch, [10.0, 95.8428, 0.0]).expect("judged");
     assert!(ja < 0.0 && jb > 90.0, "must judge the alternate branch: A{ja} B{jb}");
+    let options = serde_json::json!({ "rotaryBrake": true });
     for cps in POSTS {
-        let out = engine::run(&read(cps), &mirror(&mch), &stream).expect("post");
+        let out = engine::run_with(&read(cps), &mirror(&mch), &stream, &options).expect("post");
         assert!(out.warnings.is_empty(), "{cps}: {:?}", out.warnings);
         let angles = posted_angles(&out.program);
         let &(a, b) = angles.last().expect("writes the solved angles");
         assert!((a - ja).abs() <= 0.0005 && (b - jb).abs() <= 0.0005, "{cps}: {angles:?}");
+    }
+}
+
+#[test]
+fn doosan_refuses_rtcp_a_motion_without_a_declared_unclamp_code() {
+    let mch = parse_mch(&read("assets/machines/tilthead.mch")).expect("tilthead parses");
+    let cps = read(POSTS[1]);
+    for options in [Value::Null, serde_json::json!({ "rotaryClamp": "M10" })] {
+        let err = engine::run_with(&cps, &mirror(&mch), &stream(), &options)
+            .expect_err("unknown startup brake state requires a declared release");
+        assert!(err.to_string().contains("no rotary unclamp code declared"), "{options}: {err}");
     }
 }
 

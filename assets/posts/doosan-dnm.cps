@@ -150,7 +150,9 @@ var wcsRotMode = "";       // #760: "control" | "bake" | ""
 var wcsRotActive = false;  // #760: G68 is currently engaged in this section
 
 // Doosan DNM specific features:
-var rotaryAClamped = true;       // A-axis rotary brake state: true = M10 clamped, false = M11 unclamped
+// Assume the brake is clamped at startup and after a tool change until
+// the post writes a declared release code. No code does not mean no brake.
+var rotaryAClamped = true;
 var rotaryRefused = false;       // counted warning once for undeclared rotary clamp codes
 var smoothingArmed = false;      // G5.1 Q1 requested for this section
 var smoothingActive = false;     // G5.1 Q1 actively engaged in output
@@ -416,7 +418,7 @@ function ensureRotaryUnclamped() {
   if (!rotaryAClamped) return;
   var rc = getRotaryCodes();
   if (!rc.unclamp) {
-    throw new Error("cannot move rotary A while clamped - no rotary unclamp code declared");
+    throw new Error("cannot move rotary A - no rotary unclamp code declared and the brake is clamped or its state is unknown");
   }
   block([rc.unclamp]);
   rotaryAClamped = false;
