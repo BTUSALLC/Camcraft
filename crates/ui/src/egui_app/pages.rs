@@ -383,6 +383,7 @@ fn setups_page(ui: &mut Ui, state: &mut State) {
                 datum_from: None,
             });
         }
+        super::guided_setup::entry(ui, state);
         ui.separator();
         // Workholding and the tool list of the implicit first setup live
         // under its Fixtures and Tool list nodes in the browser (#1197),
@@ -450,6 +451,7 @@ fn setups_page(ui: &mut Ui, state: &mut State) {
             state.setups_ui.datum = false;
         }
     });
+    super::guided_setup::entry(ui, state);
     ui.separator();
     sheet_footer(ui, state);
     ui.label(

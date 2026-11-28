@@ -19,3 +19,15 @@ partially created setup. Creating private stock and WCS for the first setup
 would change where existing operations resolve their stock and origin.
 Adding datum transfer, stock carry, or picked origins later would require
 preparation for those inputs and their dependencies.
+
+**UI and screenshot plan:** Keep the regular creation action and its carry
+option on Setups. Open Guided setup alongside it. Use the shared guide
+navigation for Machine, Stock, Work origin, and Review.
+
+Capture at 1280×720: the Setups entry points, Machine with a setup-only
+choice, Stock with block fields, Work origin with XYZ fields, and Review
+with the legacy-operation warning and disabled Finish. Then capture
+Review with confirmation and the new setup after Finish. At 1024×640,
+check that content can scroll while the focused step heading and
+navigation remain visible. Use the structural tests for this change and
+leave the committed PNGs for the release snapshot lane.

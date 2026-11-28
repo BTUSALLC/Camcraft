@@ -93,6 +93,8 @@ pub use tool_list::{ListBuilds, ToolHits, ToolListCache, ToolRow};
 pub(crate) mod guided_tool;
 #[path = "state_setup_mount.rs"]
 mod setup_mount;
+#[path = "state_guided_setup.rs"]
+pub(crate) mod guided_setup;
 #[path = "state_pockets.rs"]
 mod pockets;
 pub use pockets::PocketScan;
@@ -557,6 +559,7 @@ pub enum CommandKind {
         name: Option<String>,
         datum_from: Option<String>,
     },
+    FinishGuidedSetup,
     DeleteSetup(String),
     /// Move the active-setup cursor. Inert for every stamp - it decides
     /// where NEW things join, never what already cuts.
@@ -981,6 +984,7 @@ pub struct WcsUi {
 pub struct SetupsUi {
     pub pick: usize,
     pub datum: bool,
+    pub(crate) guide: Option<guided_setup::GuidedSetup>,
 }
 
 /// The fixtures section's placement draft (M3.2 stage B): one fixture's
@@ -3537,6 +3541,7 @@ impl State {
                 self.guided_tool = None;
                 self.reset_ai_document();
                 self.abandon_imports();
+                self.setups_ui.guide = None;
                 self.project_path = None;
                 self.project_read_only = false;
                 self.hidden_stocks.clear();
@@ -4134,6 +4139,7 @@ impl State {
                     }
                 }
             }
+            CommandKind::FinishGuidedSetup => self.finish_guided_setup(),
             CommandKind::DeleteSetup(name) => match DeleteSetup::new(&self.world, &name) {
                 Ok(command) => {
                     self.history.execute(&self.world, command);
@@ -4877,6 +4883,7 @@ impl State {
         color_vision_set(&loaded, color_vision_of(&self.world));
         self.reset_ai_document();
         self.abandon_imports();
+        self.setups_ui.guide = None;
         self.project_path = None;
         self.project_read_only = false;
         self.hidden_stocks.clear();
