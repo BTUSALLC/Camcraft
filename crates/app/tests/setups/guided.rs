@@ -6,10 +6,14 @@ use super::{
     at, box_stock, create_face, model, new_world, op_setup, setup, status,
 };
 use camcraft_app::commands::setup::guide::{SetupGuideBlock, SetupGuideDraft};
-use camcraft_app::commands::{CommandError, SetSetupMachine, SetStock};
+use camcraft_app::commands::{
+    BoxPoint, CommandError, CreateOperation, GenerateOperation, OriginAt, SetSetupMachine,
+    SetStock, place_setup_origin,
+};
 use camcraft_app::geometry::quat_from_yaw;
 use camcraft_app::machine::library::MachineSource;
-use camcraft_app::operation::OpStatus;
+use camcraft_app::operation::{OpStatus, SrcRef};
+use camcraft_app::post::cnc::Record;
 use camcraft_app::posting;
 use camcraft_app::project::save_text;
 use camcraft_app::setup_mount::document_machine;
@@ -140,7 +144,6 @@ fn guided_first_setup_edits_legacy_entities_in_place_only_after_confirmation() {
     create_face(&world, &mut history, "Face1", 19.5);
     let stock = model::find_by_name(&world, STOCK_NAME).expect("legacy stock");
     let wcs = model::find_by_name(&world, "G54").expect("legacy WCS");
-    let orientation = model::transform_of(&world, &wcs).expect("placement").rot;
     let stock_signature = model::geometry_signature(&world, &stock);
     let before = save_text(&world).expect("before");
     let mut draft = guided_changes();
@@ -160,7 +163,6 @@ fn guided_first_setup_edits_legacy_entities_in_place_only_after_confirmation() {
     assert_eq!(op_setup(&world, "Face1"), None);
     let pose = model::transform_of(&world, &wcs).expect("new origin");
     assert_eq!(Some(pose.pos), draft.origin);
-    assert_eq!(pose.rot, orientation);
     let replacement_signature = model::geometry_signature(&world, &stock);
     assert_ne!(replacement_signature, stock_signature);
     let after = save_text(&world).expect("after");
@@ -172,6 +174,114 @@ fn guided_first_setup_edits_legacy_entities_in_place_only_after_confirmation() {
     assert_eq!(
         model::geometry_signature(&world, &stock),
         replacement_signature
+    );
+}
+
+#[test]
+fn guided_legacy_rotated_origin_matches_the_setup_editor_and_undo_restores_the_raw_pose() {
+    let editor = new_world();
+    let world = new_world();
+    let mut editor_history = History::default();
+    let mut history = History::default();
+    for (w, h) in [(&world, &mut history), (&editor, &mut editor_history)] {
+        box_stock(w, h, 60.0, 60.0, 20.0);
+        let pose = Location {
+            // A yaw of about 33.73 degrees. Its stored result after
+            // SetWcsOrigin changes by a few ulps when normalized again.
+            rot: [0.0, 0.0, 0.21898459869813813, 0.7223313039400717],
+            ..at(10.0, 5.0, 20.0)
+        };
+        h.execute(w, SetWcsOrigin::new(w, pose).expect("legacy rotated G54"));
+        add_tool(w, h, "EM-0400-2FL");
+        h.execute(
+            w,
+            CreateOperation::new(
+                w,
+                "Face",
+                "EM-0400-2FL",
+                SrcRef::Stock,
+                super::face_params(),
+            )
+            .expect("unassigned operation"),
+        );
+    }
+    let wcs = setup::wcs_entity(&world, None).expect("legacy G54");
+    let previous = model::transform_of(&world, &wcs).expect("legacy pose");
+    let before = save_text(&world).expect("before");
+    let depth = history.done_len();
+
+    // Run the Setup page's PlaceSetupOrigin path: it resolves the point,
+    // keeps the existing rotation as input, then lands the named WCS edit.
+    editor_history.execute(
+        &editor,
+        CreateSetup::new(&editor, None, None).expect("materialize Setup1"),
+    );
+    let origin = place_setup_origin(&editor, "Setup1", &OriginAt::StockBox(BoxPoint::Centre))
+        .expect("editor origin");
+    assert_eq!(origin.rot, previous.rot);
+    assert_ne!(origin.pos, previous.pos);
+    editor_history.execute(
+        &editor,
+        SetWcsOrigin::for_setup(&editor, Some("Setup1"), origin).expect("editor placement"),
+    );
+    let editor_wcs = setup::wcs_entity(&editor, Some("Setup1")).expect("editor G54");
+    let expected = model::transform_of(&editor, &editor_wcs).expect("editor pose");
+    assert_ne!(
+        expected.rot, previous.rot,
+        "fixture must exercise renormalization"
+    );
+
+    let mut draft = SetupGuideDraft {
+        origin: Some(origin.pos),
+        confirm_unassigned_operations: true,
+        ..Default::default()
+    };
+    draft.finish(&world, &mut history).expect("Finish");
+    assert_eq!(history.done_len(), depth + 1);
+    assert_eq!(setup::wcs_entity(&world, Some("Setup1")), Some(wcs));
+    assert_eq!(model::transform_of(&world, &wcs), Some(expected));
+    assert_eq!(op_setup(&world, "Face"), None);
+
+    assert!(history.undo(&world));
+    let restored = model::transform_of(&world, &wcs).expect("restored G54");
+    assert_eq!(restored.pos, previous.pos);
+    assert_eq!(
+        restored.rot.map(f64::to_bits),
+        previous.rot.map(f64::to_bits)
+    );
+    assert_eq!(save_text(&world).expect("undo"), before);
+    assert_eq!(history.done_len(), depth);
+
+    draft.confirm_unassigned_operations = false;
+    let error = draft
+        .finish(&world, &mut history)
+        .expect_err("requires confirmation");
+    assert!(error.to_string().contains("unassigned operations"));
+    assert_eq!(save_text(&world).expect("refusal"), before);
+    assert_eq!(history.done_len(), depth);
+    assert!(history.redo(&world));
+    assert_eq!(model::transform_of(&world, &wcs), Some(expected));
+
+    // Generation reads yaw and origin from the WCS, as does the post
+    // stream. Compare generated paths and the complete post input.
+    for (w, h) in [(&world, &mut history), (&editor, &mut editor_history)] {
+        h.execute(w, GenerateOperation::new(w, "Face").expect("generate"));
+        assert_eq!(status(w, "Face"), OpStatus::Ok);
+    }
+    let face_path = |w: &World| {
+        let face = model::find_by_name(w, "Face").expect("face operation");
+        model::toolpath_of(w, &face).expect("generated path").path
+    };
+    assert_eq!(face_path(&world), face_path(&editor));
+    let records = posting::stream_records(&world).expect("guide post input");
+    assert!(records.iter().any(|record| matches!(
+        record,
+        Record::Param { name, value } if name == "WcsYaw"
+            && value.as_f64().is_some_and(|yaw| (yaw - 33.73).abs() < 0.01)
+    )));
+    assert_eq!(
+        records,
+        posting::stream_records(&editor).expect("editor post input"),
     );
 }
 

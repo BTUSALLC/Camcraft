@@ -52,19 +52,14 @@ impl SetWcsOrigin {
     ) -> Result<Self, CommandError> {
         let label = crate::setup::wcs_label(world, setup);
         let entity_name = crate::setup::wcs_entity_name(world, setup);
-        let mut location = location;
-        location.rot = Self::validate_pose(&label, location)?;
-        // Match the second normalization by model::set_transform in the
-        // standard pose edit, while storing the final bytes for replay.
-        location.rot = normalize_quat(location.rot).ok_or_else(|| {
-            CommandError::Invalid(format!("{label}: rotation is degenerate (zero norm)"))
-        })?;
+        let location = Self::normalized_pose(&label, location)?;
         let prev = Self::previous(world, &entity_name)?;
         Ok(Self { entity_name, location, prev })
     }
 
     /// Prepare a translation of a WCS named by the setup being created.
-    /// Keep its orientation exactly, or use identity on a new WCS.
+    /// Use the current orientation (or identity), with the same pose
+    /// normalization as the existing editor's origin placement.
     pub(super) fn for_planned_origin(
         world: &World,
         entity_name: &str,
@@ -73,11 +68,11 @@ impl SetWcsOrigin {
     ) -> Result<Self, CommandError> {
         let prev = Self::previous(world, entity_name)?;
         let location = Location { pos, ..prev.flatten().unwrap_or_default() };
-        Self::validate_pose(label, location)?;
+        let location = Self::normalized_pose(label, location)?;
         Ok(Self { entity_name: entity_name.to_owned(), location, prev })
     }
 
-    fn validate_pose(label: &str, location: Location) -> Result<[f64; 4], CommandError> {
+    fn normalized_pose(label: &str, mut location: Location) -> Result<Location, CommandError> {
         if !location.rot.iter().all(|v| v.is_finite()) {
             return Err(CommandError::Invalid(format!(
                 "{label}: rotation must be finite (check the angle inputs)"
@@ -89,7 +84,13 @@ impl SetWcsOrigin {
         if !location.pos.is_finite() {
             return Err(CommandError::Invalid(format!("{label}: origin must be finite")));
         }
-        Ok(rot)
+        // The editor validated and normalized at construction, then
+        // model::set_transform normalized again. Store that same pose
+        // for both entry points. Undo restores the snapshot directly.
+        location.rot = normalize_quat(rot).ok_or_else(|| {
+            CommandError::Invalid(format!("{label}: rotation is degenerate (zero norm)"))
+        })?;
+        Ok(location)
     }
 
     fn previous(world: &World, entity_name: &str) -> Result<Option<Option<Location>>, CommandError> {
