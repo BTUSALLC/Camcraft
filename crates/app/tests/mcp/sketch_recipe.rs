@@ -134,6 +134,8 @@ fn a_refused_quick_op_places_nothing_and_leaves_no_history() {
     let mut c = Client::plate();
     let why = c.refused("add_quick_op", json!({ "recipe": { "shape": "rectangle", "width": 10.0, "height": 4.0, "corner_radius": 3.0 }, "tool": "EM-0400-2FL" }));
     assert!(why.contains("larger than half the smaller side"), "{why}");
+    let why = c.refused("add_quick_op", json!({ "recipe": { "shape": "rectangle", "width": 80.0, "height": 50.0, "corner_radius": 0.001 }, "tool": "EM-0400-2FL" }));
+    assert!(why.contains("corner radius") && why.contains("closed outline"), "{why}");
     let why = c.refused("add_quick_op", json!({ "recipe": { "shape": "circle", "diameter": 30.0 }, "tool": "no such tool" }));
     assert!(why.contains("no such tool"), "the operation's own gate refuses: {why}");
     let why = c.refused("add_quick_op", json!({ "recipe": { "shape": "circle", "diameter": 30.0, "radius": 4.0 }, "tool": "EM-0400-2FL" }));
@@ -200,4 +202,27 @@ fn a_recipe_profile_round_trips_the_project_file_and_edits_after_load() {
     std::fs::write(&bad, serde_json::to_string(&doc).expect("json")).expect("write");
     let why = Client::new().refused("open_project", json!({ "path": bad.display().to_string() }));
     assert!(why.contains("'Star'") && why.contains("is not the outline of its polygon recipe"), "{why}");
+}
+
+#[test]
+fn an_out_of_bounds_recipe_placement_is_refused_before_history() {
+    let mut c = Client::plate();
+    for position in [[1_000_001.0, 0.0], [-1_000_001.0, 0.0], [0.0, 1_000_001.0], [0.0, -1_000_001.0]] {
+        let why = c.refused("add_sketch_recipe", json!({ "recipe": { "shape": "circle", "diameter": 30.0 }, "position": position }));
+        assert!(why.contains("placement is more than 1000000 mm"), "{position:?}: {why}");
+    }
+    assert!(c.profiles().is_empty(), "no profile is placed");
+    c.ok("undo", json!({}));
+    assert!(c.ok("get_job", json!({}))["tools"].as_array().is_none_or(Vec::is_empty), "the next undo still removes the tool");
+}
+
+#[test]
+fn a_recipe_without_stock_is_refused_before_history() {
+    let mut c = Client::new();
+    c.ok("add_tool", json!({ "catalog": "EM-0400-2FL" }));
+    let why = c.refused("add_sketch_recipe", json!({ "recipe": { "shape": "circle", "diameter": 30.0 } }));
+    assert!(why.contains("has no stock"), "{why}");
+    assert!(c.profiles().is_empty(), "no profile is placed");
+    c.ok("undo", json!({}));
+    assert!(c.ok("get_job", json!({}))["tools"].as_array().is_none_or(Vec::is_empty), "the next undo still removes the tool");
 }

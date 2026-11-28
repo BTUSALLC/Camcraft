@@ -69,6 +69,8 @@ pub enum RecipeError {
          make the shape larger, or make its round ends meet exactly"
     )]
     ShortEdge { shape: &'static str, length: f64 },
+    #[error("the {shape} {field} cannot form one closed outline at the sketch join tolerance")]
+    UnusableOutline { shape: &'static str, field: &'static str },
     #[error(transparent)]
     Sketch(#[from] SketchError),
 }
@@ -190,7 +192,22 @@ impl SketchRecipe {
     pub fn sketch(&self) -> Result<SketchData, RecipeError> {
         let units = SourceUnits { stated: Units::Known(Unit::Millimeters), applied: Unit::Millimeters };
         let primitives = self.primitives()?;
-        Ok(SketchData::from_parts(primitives, vec![LAYER.to_owned()], units, None, ImportSummary::default())?)
+        let data = SketchData::from_parts(primitives, vec![LAYER.to_owned()], units, None, ImportSummary::default())?;
+        let chains = data.chains();
+        if chains.closed.len() != 1
+            || !chains.open.is_empty()
+            || !chains.rejected.is_empty()
+            || chains.closed.iter().any(|chain| chain.nesting.is_err())
+        {
+            let field = match self {
+                SketchRecipe::Rectangle { .. } => "corner radius",
+                SketchRecipe::Circle { .. } => "diameter",
+                SketchRecipe::Obround { .. } => "length and width",
+                SketchRecipe::Polygon { .. } => "sides and diameter",
+            };
+            return Err(RecipeError::UnusableOutline { shape: self.shape(), field });
+        }
+        Ok(data)
     }
 }
 

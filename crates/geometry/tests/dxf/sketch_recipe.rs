@@ -109,3 +109,11 @@ fn the_same_recipe_gives_the_same_outline_bit_for_bit() {
     let b = recipe.sketch().expect("polygon");
     assert_eq!(a.primitive_signature(), b.primitive_signature());
 }
+
+#[test]
+fn a_corner_radius_below_the_join_tolerance_is_refused_by_name() {
+    let recipe = SketchRecipe::Rectangle { width: 80.0, height: 50.0, corner_radius: 0.001 };
+    let err = recipe.sketch().expect_err("the small arcs do not form a usable closed chain");
+    assert!(matches!(err, RecipeError::UnusableOutline { shape: "rectangle", field: "corner radius" }));
+    assert!(err.to_string().contains("corner radius"));
+}
