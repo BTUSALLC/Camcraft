@@ -9,6 +9,9 @@
 //!
 //! Gate map: in the `mcp` suite (crates/app/tests/mcp.rs).
 
+#[path = "face_to_size/refusals.rs"]
+mod refusals;
+
 use camcraft_app::mcp::Server;
 
 use serde_json::{json, Value};
