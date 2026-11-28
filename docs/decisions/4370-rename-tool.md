@@ -22,12 +22,15 @@
   machine reserves (`tool_reservations::for_tool_as`).
 - The tool editor's Name row is a text field. The typed name is a draft
   of the window (`ToolLibraryView::rename`), keyed by the tool. Apply
-  queues `RenameTool` after the other draft commands. A rename alone
-  queues only `RenameTool`, one undo step. A rename with field edits is
-  the `ChangeTool` step and the rename step, as a number edit is today.
+  runs `RenameTool` only when the preceding draft commands succeed.
+  The first refusal stops Apply and keeps the draft and error visible.
+  Steps that already succeeded stay separately undoable. A rename alone
+  runs only `RenameTool`, one undo step.
 - A typed name makes the draft dirty (`library_draft_changed`), so
   Duplicate waits for Apply (#4340). Back and Cancel drop the typed name
-  with the other draft fields. A refused name keeps the typed text.
+  with the other draft fields. A fresh editor draft (a different tool or
+  a rename of the open tool) also drops the old text. A refused name
+  keeps the typed text.
 - The views that show a tool by name follow the tool entity when its name
   changes: the library editor, the Properties subject and draft, and the
   tool shape window. This runs once in `drain_actions`, so it covers

@@ -79,18 +79,28 @@ impl State {
                 self.history.execute(&self.world, command);
                 self.doc_version += 1;
                 self.status = format!("tool {from} renamed to {to} ({ops} operation(s) follow)");
-                if let Some(view) = self.tool_library.as_mut() {
-                    view.rename = None;
-                }
             }
             Err(err) => self.refuse(ErrorScope::Tool, format!("tool not renamed: {err}")),
         }
     }
 
-    /// Queue the editor's rename after its other Apply commands.
-    pub(crate) fn push_library_rename(&mut self, rename: Option<(String, String)>) {
-        if let Some((from, to)) = rename {
-            self.pending.push_back(CommandKind::RenameTool { from, to });
+    /// Each successful step remains independently undoable. Stop at the
+    /// first refusal so later steps cannot replace its feedback.
+    pub(crate) fn run_library_tool_apply(&mut self, name: &str, steps: Vec<CommandKind>) {
+        let before = self.doc_version;
+        for step in steps {
+            self.run(step);
+            if self.feedback.is_some() {
+                // If an earlier step landed, keep this draft current so
+                // the next draw does not discard the refused values.
+                if let Some(editor) = self.tool_library.as_mut().and_then(|view| view.editor.as_mut())
+                    && editor.synced.0 == name
+                    && editor.synced.1 == before
+                {
+                    editor.synced.1 = self.doc_version;
+                }
+                break;
+            }
         }
     }
 
@@ -126,11 +136,7 @@ impl State {
             if shown != Some(old.as_str()) {
                 return None;
             }
-            let world = &self.world;
-            if !world.is_alive(e) || !model::is_tool(world, &e) {
-                return None;
-            }
-            model::name_of(world, &e).filter(|now| *now != old)
+            model::live_tool_name(&self.world, &e).filter(|now| *now != old)
         };
         let target = match &self.ui_target {
             UiTarget::Tool(old) => Some(old.as_str()),

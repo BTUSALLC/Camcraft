@@ -258,6 +258,7 @@ impl State {
         let face = view.editor.as_ref().map(|e| e.face).unwrap_or_default();
         view.source = ToolSource::Document;
         view.page = LibraryPage::Tools;
+        view.rename = None;
         view.editor = Some(ToolEditorView {
             draft: ToolUi { name: name.to_owned(), ..ToolUi::default() },
             // An empty name never matches, so the first draw reads the tool.

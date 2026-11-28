@@ -45,6 +45,7 @@ fn op(w: &World, name: &str) -> (String, OpStatus) {
 fn rename_moves_the_tool_and_its_operation_in_one_undo_step() {
     let (w, mut h) = shop();
     let src = records(&w, A);
+    let entity = model::find_by_name(&w, A).expect("tool");
     let face_a = format!("Face{A}");
     let face_b = format!("Face{B}");
     assert_eq!(op(&w, &face_a), (A.to_string(), OpStatus::Ok), "the operation is generated and up to date");
@@ -57,6 +58,7 @@ fn rename_moves_the_tool_and_its_operation_in_one_undo_step() {
     h.execute(&w, cmd);
     assert_eq!(h.done_len(), done + 1, "one undo step");
     assert!(model::find_by_name(&w, A).is_none(), "the old name is free");
+    assert_eq!(model::live_tool_name(&w, &entity).as_deref(), Some(NEW));
     assert_eq!(records(&w, NEW), src, "the tool keeps every record and its number");
     assert_eq!(op(&w, &face_a), (NEW.to_string(), OpStatus::Ok), "the operation follows and stays up to date");
     assert_eq!(op(&w, &face_b), other, "another tool's operation does not change");
@@ -64,6 +66,7 @@ fn rename_moves_the_tool_and_its_operation_in_one_undo_step() {
     assert!(h.undo(&w));
     assert!(model::find_by_name(&w, NEW).is_none(), "undo frees the new name");
     assert_eq!(records(&w, A), src);
+    assert_eq!(model::live_tool_name(&w, &entity).as_deref(), Some(A));
     assert_eq!(op(&w, &face_a), (A.to_string(), OpStatus::Ok), "undo restores the reference");
     assert!(h.redo(&w));
     assert_eq!(records(&w, NEW), src, "redo lands the same rename");
@@ -99,7 +102,9 @@ fn rename_refuses_by_name_and_changes_nothing() {
     assert_eq!(h.done_len(), done, "a refusal changes nothing");
     // A deleted tool's operation still names it: the rename must not hand
     // it this tool.
+    let entity = model::find_by_name(&w, B).expect("tool");
     h.execute(&w, DeleteTool::new(&w, B).expect("delete"));
+    assert_eq!(model::live_tool_name(&w, &entity), None);
     let dangling = refused(&w, A, B);
     assert!(dangling.contains(&format!("operation 'Face{B}' still names a tool '{B}'")), "{dangling}");
     assert!(model::find_by_name(&w, A).is_some());

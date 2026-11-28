@@ -398,6 +398,11 @@ pub enum CommandKind {
         from: String,
         to: String,
     },
+    /// Run the editor's Apply steps in order and stop at the first refusal.
+    ApplyLibraryTool {
+        name: String,
+        steps: Vec<CommandKind>,
+    },
     /// #371: set (`Some`) or clear (`None`) a tool's modelled body - the
     /// tool editor's Apply body / Clear body, one `SetToolBody`.
     SetToolBody {
@@ -3889,6 +3894,7 @@ impl State {
             },
             CommandKind::DuplicateTool(name) => self.run_duplicate_tool(&name),
             CommandKind::RenameTool { from, to } => self.run_rename_tool(&from, &to),
+            CommandKind::ApplyLibraryTool { name, steps } => self.run_library_tool_apply(&name, steps),
             CommandKind::CreateOperation {
                 name,
                 tool,
