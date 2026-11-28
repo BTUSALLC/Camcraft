@@ -70,7 +70,10 @@ fn judge(a: &Args) -> Result<Report, String> {
     r.note(&format!("program: {} ({} sections, dialect {dialect_name})", a.program, program.sections.len()));
     header(&mut r, post.as_ref(), machine.as_ref());
     if let Some(line) = program.first_line {
-        r.note(&format!("line {line}: the first move starts where the machine stands; only its end point is judged"));
+        r.not_judged(
+            "first move sweep",
+            &format!("line {line}: the starting position is unknown; only the end point can be judged"),
+        );
     }
     post_checks(&program, post.as_ref(), machine.as_ref(), &mut r);
     let skipped = program.skipped_lines();

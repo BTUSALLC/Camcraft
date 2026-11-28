@@ -1,5 +1,5 @@
-//! #2586: each exit code of `camcraft-sim check` - 0 when each check ran
-//! and passed, 1 for bad input (never a panic), 3 when a check did not
+//! #2586: `camcraft-sim check` exits 1 for bad input (never a panic)
+//! and 3 when a check did not
 //! run, with each such check named. Exit 2 is pinned in `findings`.
 //!
 //! Gate map: covers camcraft-simview src/check.
@@ -9,18 +9,23 @@
 use super::{at, check, program, text, tmp, tree_mch, STOCK, TOOLS};
 
 #[test]
-fn check_exits_0_when_each_check_ran_and_passed() {
-    let nc = tmp("ok.nc", &program(""));
+fn check_exits_3_for_the_first_rapid_sweep_with_an_unknown_start() {
+    // A start at X-50, Y0, Z-5 would cross the stock to reach this clear endpoint.
+    let nc = tmp(
+        "first-rapid.nc",
+        &program("").replace("G0 X-30. Y0. Z10.", "G0 X50. Y0. Z-5.\nG0 Z10.\nG0 X-30."),
+    );
     let (post, mch) = (at("assets/posts/fanuc.cps"), tree_mch());
     let o = check(&[&nc, "--post", &post, "--machine", &mch, "--stock", STOCK, "--tools", TOOLS, "--wcs", "G54=0,0,50"]);
     let out = text(&o);
-    assert_eq!(o.status.code(), Some(0), "{out}");
+    assert_eq!(o.status.code(), Some(3), "{out}");
     for check in ["post", "stock", "holder law", "fixture law", "machine limits", "machine model"] {
         assert!(out.contains(&format!("PASS        {check}: ")), "{check} must pass:\n{out}");
     }
-    assert!(!out.contains("NOT JUDGED") && !out.contains("FAIL"), "{out}");
+    assert_eq!(out.lines().filter(|l| l.starts_with("NOT JUDGED")).count(), 1, "{out}");
+    assert!(out.contains("NOT JUDGED  first move sweep: line 8: the starting position is unknown"), "{out}");
+    assert!(!out.contains("FAIL"), "{out}");
     assert!(out.contains("judged on a generated model"), "{out}");
-    assert!(out.ends_with("result: ok (each check ran and passed)\n"), "{out}");
 }
 
 #[test]

@@ -139,3 +139,60 @@ fn check_band_on_rib(band: &str, tool: &str) {
         "{out}"
     );
 }
+
+#[test]
+fn check_rejects_a_tab_separated_inch_word_with_an_mm_only_post() {
+    let nc = tmp("inch-tab.nc", &program("").replace("G21\n", "G\t20\nG21\n"));
+    let (post, mch) = (at("assets/posts/carvera.cps"), tree_mch());
+    let o = check(&[
+        &nc, "--post", &post, "--dialect", "fanuc", "--machine", &mch,
+        "--stock", STOCK, "--tools", TOOLS, "--wcs", "G54=0,0,50",
+    ]);
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(2), "{out}");
+    assert!(out.contains("FAIL        post: the program states G20 (inch), and carvera.cps writes mm programs only"), "{out}");
+}
+
+#[test]
+fn check_respects_the_stock_bottom_for_a_horizontal_rapid() {
+    let nc = tmp("stock-bottom.nc", "%\nO0100\nG21 G90 G54\nT1 M6\nG0 X-10. Y0. Z-5.\nG0 X10.\nM30\n%\n");
+    for (stock, code) in [("-2,-2,-1,2,2,0", 3), ("-2,-2,-8,2,2,0", 2)] {
+        let o = check(&[&nc, "--dialect", "fanuc", "--stock", stock, "--tools", "T1=1:flute=20:holder=2x5"]);
+        let out = text(&o);
+        assert_eq!(o.status.code(), Some(code), "{out}");
+        if code == 2 {
+            assert!(out.contains("FAIL        stock: line 6: the rapid runs T1 through material"), "{out}");
+        } else {
+            assert!(out.contains("PASS        stock: "), "{out}");
+            assert!(!out.contains("FAIL"), "{out}");
+        }
+    }
+    let o = check(&[
+        &nc, "--dialect", "fanuc", "--stock", "-2,-2,-1,2,2,0", "--tools", "T1=1:flute=20:holder=2x5", "--cell", "1",
+    ]);
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(3), "{out}");
+    assert!(out.contains("NOT JUDGED  stock: the stock thickness is too small"), "{out}");
+}
+
+#[test]
+fn check_reports_unjudged_when_the_disc_probe_exceeds_its_work_limit() {
+    let nc = tmp("disc-limit.nc", "%\nO0100\nG21 G90 G54\nT1 M6\nG0 X-22. Y0.5 Z-0.5\nM30\n%\n");
+    let run = |nc: &str, tools: &str| {
+        check(&[nc, "--dialect", "fanuc", "--stock", "0,0,-1,1,1,0", "--tools", tools, "--cell", "0.024"])
+    };
+    let o = run(&nc, "T1=0.1:flute=0.1:holder=40x50");
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(3), "{out}");
+    assert!(out.contains("NOT JUDGED  holder law: line 5: the disc probe exceeds its work limit"), "{out}");
+    assert!(!out.contains("PASS        holder law:"), "{out}");
+
+    // The rapid endpoint is in stock. The holder plane is too close to
+    // the top to establish contact at the center before the budget runs out.
+    let nc = tmp("disc-limit-hit.nc", "%\nO0100\nG21 G90 G54\nT1 M6\nG0 X0.5 Y0.5 Z-0.5\nM30\n%\n");
+    let o = run(&nc, "T1=0.1:flute=0.495:holder=40x50");
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(2), "{out}");
+    assert!(out.contains("FAIL        stock: line 5: the rapid runs T1 through material"), "{out}");
+    assert!(out.contains("NOT JUDGED  holder law: line 5: the disc probe exceeds its work limit"), "{out}");
+}

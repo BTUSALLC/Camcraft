@@ -69,7 +69,7 @@ fn g_words(line: &str) -> Vec<f64> {
     let mut rest = text.as_str();
     while let Some(at) = rest.find('G') {
         let tail = &rest[at + 1..];
-        let end = tail.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == ' ')).unwrap_or(tail.len());
+        let end = tail.find(|c: char| !(c.is_ascii_digit() || c == '.' || matches!(c, ' ' | '\t'))).unwrap_or(tail.len());
         let word: String = tail[..end].chars().filter(|c| !c.is_whitespace()).collect();
         if let Ok(v) = word.parse::<f64>() {
             out.push(v);
