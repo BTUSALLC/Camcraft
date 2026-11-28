@@ -213,10 +213,17 @@ pub fn collect(world: &World) -> ProjectFile {
         })
         .collect();
     ProjectFile {
-        // #3368: a flat or ball taper tip steps the version (file.rs).
-        version: super::written_project_version(
-            entities.iter().filter_map(|e| e.tool.as_ref()).any(|t| !t.tip_form.is_sharp()),
-        ),
+        // Conditional version barriers protect features old readers drop.
+        version: {
+            let ordinary = super::written_project_version(
+                entities.iter().filter_map(|e| e.tool.as_ref()).any(|t| !t.tip_form.is_sharp()),
+            );
+            if entities.iter().filter_map(|e| e.setup.as_ref()).any(|s| s.part_in_spindle.is_some()) {
+                ordinary.max(super::file::PART_IN_SPINDLE_PROJECT_VERSION)
+            } else {
+                ordinary
+            }
+        },
         // mm omits the field (the default); only an inch document pays
         // for saying so.
         units: match units::of(world) {

@@ -7,6 +7,13 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
     // file passes through v2's effects before v3's are applied.
     // #3368: a tip-form file reads as the v78 file it is (file.rs).
     file.version = super::tip_form_read_version(file.version);
+    // #3406: v85 adds spindle mode to the v84 shape; read the mode
+    // natively while retaining the existing migrations for older files.
+    if file.version == super::file::PART_IN_SPINDLE_PROJECT_VERSION
+        && super::file::PART_IN_SPINDLE_PROJECT_VERSION > PROJECT_VERSION
+    {
+        file.version = PROJECT_VERSION;
+    }
     let from = file.version;
     if file.version == 1 {
         // v1 -> v2: entities gained `rotation`; v1 had translation-only
@@ -569,8 +576,6 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
         // v83 -> v84 (#3645): the tool component table and the tool
         // stacks arrive; no v83 file holds them, so nothing moves - pure
         // step-up.
-        // v84 -> v85 (#3406): absent part-in-spindle mode stays absent.
-        // The version barrier also protects axial Drill-only setups.
         notes = super::wcs_one::settle(&mut file, from)?;
         notes.extend(super::fidelity_migrate::settle(&mut file.entities, from));
         if from < 68 {

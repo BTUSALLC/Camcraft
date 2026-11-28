@@ -210,11 +210,13 @@ use super::*;
 /// the `BREAKING CHANGE` footer of the commit that stepped the ladder).
 /// A v83 reader would drop the table and the stacks, and the next
 /// component edit could not update the tools built from them.
-/// v85 (#3406): a mill setup may hold the part in its spindle. An
-/// older reader would discard this mode and post an axial Drill as
-/// ordinary milling, with the wrong offsets and spindle direction.
-/// Every file this build writes says v85, so older readers refuse it.
-pub const PROJECT_VERSION: u32 = 85;
+pub const PROJECT_VERSION: u32 = 84;
+
+/// v85 (#3406), conditional: a setup holds the part in its spindle.
+/// Older readers must refuse these files rather than discard the mode
+/// and post an axial Drill with milling offsets and spindle direction.
+/// Files without the mode keep the unconditional project version.
+pub const PART_IN_SPINDLE_PROJECT_VERSION: u32 = 85;
 
 /// v79 (#3368), a conditional step of the release it shipped in: only
 /// a file that held a flat or ball taper tip said 79, and an older
@@ -230,10 +232,11 @@ pub const PROJECT_VERSION: u32 = 85;
 /// this const and [`NEWEST_PROJECT_VERSION`], and call sites read
 /// `PROJECT_VERSION` again.
 pub const TIP_FORM_PROJECT_VERSION: u32 = 79;
-/// The newest version this build reads: a tip-form file's, else
-/// [`PROJECT_VERSION`].
-pub const NEWEST_PROJECT_VERSION: u32 =
-    if TIP_FORM_PROJECT_VERSION > PROJECT_VERSION { TIP_FORM_PROJECT_VERSION } else { PROJECT_VERSION };
+/// The newest version this build reads, including conditional steps.
+pub const NEWEST_PROJECT_VERSION: u32 = {
+    let ordinary = if TIP_FORM_PROJECT_VERSION > PROJECT_VERSION { TIP_FORM_PROJECT_VERSION } else { PROJECT_VERSION };
+    if PART_IN_SPINDLE_PROJECT_VERSION > ordinary { PART_IN_SPINDLE_PROJECT_VERSION } else { ordinary }
+};
 const _: () = assert!(
     PROJECT_VERSION != TIP_FORM_PROJECT_VERSION,
     "v79 is the tip-form step of #3368: step PROJECT_VERSION past it, or fold the tip form into the unconditional ladder"

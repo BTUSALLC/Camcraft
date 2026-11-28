@@ -40,6 +40,25 @@ fn an_axial_drill_only_file_has_a_version_barrier_for_older_readers() {
 }
 
 #[test]
+fn a_plain_mill_file_keeps_the_existing_version() {
+    let (world, _h) = mill_bar();
+    let path = std::env::temp_dir().join(format!(
+        "camcraft-4489-plain-{}.camproj",
+        std::process::id()
+    ));
+    project::save(&world, &path).expect("save plain mill");
+    let text = std::fs::read_to_string(&path).expect("read plain mill");
+    std::fs::remove_file(&path).expect("remove fixture");
+    let file: serde_json::Value = serde_json::from_str(&text).expect("saved JSON");
+    assert_eq!(
+        file["version"].as_u64(),
+        Some(84),
+        "ordinary files retain their version"
+    );
+    project::open(&new_world(), &text).expect("ordinary file still loads");
+}
+
+#[test]
 fn enabling_the_mode_makes_a_cached_mill_drill_stale() {
     let (world, mut h) = mill_bar();
     h.execute(
