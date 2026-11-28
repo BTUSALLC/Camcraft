@@ -95,6 +95,7 @@ pub(super) fn pose_problems(machine: &Machine, i: usize, axis: [f64; 3]) -> Vec<
     }
     // #4417: the angles the rotaries hold for the machine's own nest -
     // the words a G43.4 post writes (`post::tilt_chain`), not the letters.
+    let tilt_pair = super::tilt_chain::tilt_pair(machine).is_some();
     let [da, db, dc] = match super::tilt_chain::joint_angles(machine, [da, db, dc]) {
         Ok(j) => j,
         Err(why) => {
@@ -103,7 +104,8 @@ pub(super) fn pose_problems(machine: &Machine, i: usize, axis: [f64; 3]) -> Vec<
         }
     };
     for (letter, ang) in [('A', da), ('B', db), ('C', dc)] {
-        if ang.abs() <= 1e-9 {
+        let pair_word = tilt_pair && matches!(letter, 'A' | 'B');
+        if ang.abs() <= 1e-9 && !pair_word {
             continue; // that letter holds nothing to check
         }
         match machine
@@ -116,17 +118,22 @@ pub(super) fn pose_problems(machine: &Machine, i: usize, axis: [f64; 3]) -> Vec<
                 machine.model
             )),
             Some(ax) => {
-                let ang = if machine.effective_sign_convention(Some(ax))
+                let word = if machine.effective_sign_convention(Some(ax))
                     == RotarySignConvention::TableRh
                 {
                     -ang
                 } else {
                     ang
                 };
+                let (word, slack) = if pair_word {
+                    (crate::post::cnc::lattice_angle(word), 0.0)
+                } else {
+                    (word, 1e-9)
+                };
                 if let Some((lo, hi)) = ax.travel
-                    && (ang < lo - 1e-9 || ang > hi + 1e-9)
+                    && (word < lo - slack || word > hi + slack)
                 {
-                    out.push(format!("move {i} commands {letter} {ang:.3} deg, the travel is {lo:.3}..{hi:.3}"));
+                    out.push(format!("move {i} commands {letter} {word:.3} deg, the travel is {lo:.3}..{hi:.3}"));
                 }
             }
         }

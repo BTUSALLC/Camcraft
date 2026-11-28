@@ -139,6 +139,7 @@ var tcpmLeft = false;      // #4348: the last section ended with G43.4 still act
 var lastA = null, lastB = null, lastC = null; // angle words the last block commanded (deg); null: none written yet, so the next A is written (#950)
 var tiltRefused = false;   // a refusal the gate counts once, not per line
 var rotAt = { A: null, B: null, C: null }; // #885: the angles the control holds (null: not known) - never reset, a tool change turns nothing
+var heldAWord = ""; // actual A word, with the sign convention and output precision
 var compG = "";            // G41/G42/G40 pending for the next straight block (M13.11)
 var compD = "";            // the D word riding the engage block
 var compOn = false;        // compensation is engaged (G41/G42 written, no G40 yet)
@@ -415,11 +416,7 @@ function ensureRotaryUnclamped() {
   if (!rotaryAClamped) return;
   var rc = getRotaryCodes();
   if (!rc.unclamp) {
-    if (!rotaryRefused) {
-      rotaryRefused = true;
-      msg("rotary clamp/unclamp codes not declared for this machine or post options");
-    }
-    return;
+    throw new Error("cannot move rotary A while clamped - no rotary unclamp code declared");
   }
   block([rc.unclamp]);
   rotaryAClamped = false;
@@ -541,7 +538,7 @@ function reversedLoneXRotary() {  // the rotary's name, else ""
   if (!(n2 > 0) || d[0] * d[0] < 0.998 * n2 || d[0] > 0) return "";
   return String(rs[0].name || "A").toUpperCase();
 }
-function tilt(p) {  // words to append, [] if none, null if refused
+function tilt(p, cutting) {  // words to append, [] if none, null if refused
   if (!has(p.A)) return [];
   if (typeof machine === "undefined" || machine.rtcp !== true) {
     var rs = (typeof machine !== "undefined" && machine.rotaries) || [];
@@ -615,6 +612,8 @@ function tilt(p) {  // words to append, [] if none, null if refused
     }
     p.A = j.A; p.B = j.B; p.C = j.C; p.jointAngles = true;
   }
+  checkTiltTravel(p);
+  if (cutting) checkTiltCut(p, rotAt);
   if (!tcpmOn) {
     block(["G43.4", "H" + pad2(tNo)]);
     tcpmOn = true;
@@ -890,12 +889,18 @@ function heldRotaries() {
 // turning A is unclamped before it and clamped after it.
 function rotariesToZero() {
   var held = heldRotaries(), words = [];
+  var target = {};
+  for (var i = 0; i < held.length; i++) target[held[i]] = 0;
+  checkTiltTravel(target);
   for (var i = 0; i < held.length; i++) { words.push(angleWord(held[i], 0)); rotAt[held[i]] = 0; }
   if (!words.length) return;
   var turnsA = held.indexOf("A") >= 0;
   if (turnsA) ensureRotaryUnclamped();
   block(["G00"].concat(words));
-  if (turnsA) ensureRotaryClamped();
+  if (turnsA) {
+    heldAWord = angleWord("A", 0);
+    ensureRotaryClamped();
+  }
 }
 
 // #3540: the program ends upright too, so the operator unloads at zero
@@ -1135,19 +1140,16 @@ function xyFirst(x, y, z, descend) {
 function onRapid() {
   startPreamble();
   compRefuse("a rapid");
-  var aChanged = has(properties.A) && (!has(lastA) || properties.A !== lastA);
   var tw = tilt(properties);
   if (tw === null || chainRapid()) return;
   if (!xyFirst(properties.X, properties.Y, properties.Z, false)) return;  // #1633: refused - the move is not written
+  var aChanged = movesA(tw);
   if (aChanged) {
     ensureRotaryUnclamped();
   }
   block(["G00"].concat(xyz(properties), tw));
   heldAngles(properties, tw);
-  if (aChanged) {
-    lastA = properties.A;
-    ensureRotaryClamped();
-  }
+  if (aChanged) ensureRotaryClamped();
 }
 // #885: a feed that turns a rotary is capped at the rates the machine
 // states, read the way the control reads F (the prelude's rotaryFeed):
@@ -1179,24 +1181,27 @@ function heldAngles(p, tw) {
   for (var i = 0; i < tw.length; i++) {
     var L = String(tw[i]).charAt(0);
     if ((L === "A" || L === "B" || L === "C") && has(p[L])) rotAt[L] = Number(p[L]);
+    if (L === "A") {
+      heldAWord = tw[i];
+      lastA = p.A; // the indexed path also uses this modal angle
+    }
   }
+}
+function movesA(tw) {
+  return tw.some(function (word) { return word.charAt(0) === "A" && word !== heldAWord; });
 }
 function onLinear() {
   startPreamble();
   // #4347: an open cycle group's chain is the cycle's (chainCut below),
   // and no G5.1 word is legal while G81-G89 is modal.
   if (!inCycle) enableSmoothing();
-  var aChanged = has(properties.A) && (!has(lastA) || properties.A !== lastA);
-  var tw = tilt(properties);
+  var tw = tilt(properties, true);
   if (tw === null || chainCut()) return;
   if (spindleStopped("feed move G01")) return;
   var fwd = feedWord(properties, false);
   if (fwd === null) return;
   if (!xyFirst(properties.StartX, properties.StartY, properties.StartZ, true)) return;  // #1633: refused - the move is not written
-  if (aChanged) {
-    ensureRotaryUnclamped();
-    lastA = properties.A;
-  }
+  if (movesA(tw)) ensureRotaryUnclamped();
   var cg = compG, cd = compD;
   compG = ""; compD = "";
   block([compPlaneWord(cg), "G01", cg].concat(xyz(properties), [cd], tw, [fwd]));
@@ -1209,19 +1214,15 @@ function onCircular() {
   var fate = arcFate(arcWord, arcIncOf(fu));  // #3474: I J K are increments from the start
   if (fate !== "arc") { if (fate === "linear") onLinear(); return; }
   if (!inCycle) enableSmoothing();  // #4347: as onLinear
-  var aChanged = has(properties.A) && (!has(lastA) || properties.A !== lastA);
-  var tw = tilt(properties);
+  var tw = tilt(properties, true);
   if (tw === null || chainCut()) return;
   if (spindleStopped("arc move " + (properties.CircularDirection === "CW" ? "G02" : "G03"))) return;
   var p = properties;
   var fwd = feedWord(p, true);
   if (fwd === null) return;
   if (!xyFirst(properties.StartX, properties.StartY, properties.StartZ, true)) return;  // #1633: refused - the move is not written
-  if (aChanged) {
-    ensureRotaryUnclamped();
-    lastA = properties.A;
-  }
   if (compPlaneRefuse(planeOf(p))) return;
+  if (movesA(tw)) ensureRotaryUnclamped();
   var g = p.CircularDirection === "CW" ? "G02" : "G03";
   if (optBool("useRadiusArcs", false) && emitArcWithRadius(p, g, tw, fwd)) {
     heldAngles(properties, tw);

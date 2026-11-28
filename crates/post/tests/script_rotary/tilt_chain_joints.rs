@@ -12,9 +12,11 @@
 use camcraft_post::cl::{Move, MoveKind, Toolpath};
 use camcraft_post::geometry::Point3;
 use camcraft_post::machine::{parse_mch, tilt_chain, Machine, MachineCheck, RotarySignConvention};
-use camcraft_post::post::{engine, machine::mirror};
+use camcraft_post::post::{Dump, cnc, dump, engine, machine::mirror};
 use serde_json::Value;
 use std::path::Path;
+
+const POSTS: [&str; 2] = ["assets/posts/fanuc.cps", "assets/posts/doosan-dnm.cps"];
 
 fn read(rel: &str) -> String {
     let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../").join(rel);
@@ -133,7 +135,7 @@ fn doosan_dnm_posts_the_joint_angles_of_a_chain_where_a_carries_b() {
 #[test]
 fn a_chain_where_b_carries_a_posts_the_pose_letters() {
     let mch = parse_mch(&swap_nest(&read("assets/machines/tilthead.mch"))).expect("swapped tilthead parses");
-    for cps in ["assets/posts/fanuc.cps", "assets/posts/doosan-dnm.cps"] {
+    for cps in POSTS {
         let out = post(&read(cps), &mch);
         assert_axes(&out, &mch, false);
         assert!(out.program.contains("A-40.588 B68.859"), "{cps}: the letters as they come: {}", out.program);
@@ -148,7 +150,7 @@ fn a_chain_with_no_stated_nest_is_refused_by_name() {
             { "letter": "B", "type": "rotary", "direction": [0.0, 1.0, 0.0] } ] } }
     });
     let options = serde_json::json!({ "rotaryBrake": true });
-    for cps in ["assets/posts/fanuc.cps", "assets/posts/doosan-dnm.cps"] {
+    for cps in POSTS {
         let out = engine::run_with(&read(cps), &mch, &stream(), &options).expect("post");
         assert_eq!(
             out.warnings,
@@ -219,13 +221,13 @@ PARAM ClearancePlane 20
 TOOL 1 T1
 PARAM SpindleSpeed 6000
 SECTION
-Rapid X 0 Y 0 Z 20000 A 30000 B 0 C 0
+Rapid X 0 Y 0 Z 20000 A 11000 B 110000 C 0
 Feed X 10000 Y 0 Z 0 F 300000 A 10000 B 110000 C 0
 ENDSECTION
 ";
     let want = pose_axis(10.0, 110.0);
     let options = serde_json::json!({ "rotaryBrake": true });
-    for cps in ["assets/posts/fanuc.cps", "assets/posts/doosan-dnm.cps"] {
+    for cps in POSTS {
         let out = engine::run_with(&read(cps), &mirror(&mch), stream, &options).expect("post");
         assert!(out.warnings.is_empty(), "{cps}: {:?}\n{}", out.warnings, out.program);
         assert!(out.program.contains("G43.4"), "{cps}: {}", out.program);
@@ -234,5 +236,95 @@ ENDSECTION
         assert!((0.0..=160.0).contains(&a) && (90.0..=120.0).contains(&b), "{cps}: {angles:?}");
         let have = chain_axis(-a, b, true);
         assert!((0..3).all(|k| (want[k] - have[k]).abs() < 1e-4), "{cps}: {have:?} vs {want:?}");
+    }
+}
+
+#[test]
+fn a_cut_cannot_jump_between_reachable_joint_branches() {
+    let mch = parse_mch(&read("assets/machines/tilthead.mch")).expect("tilthead parses");
+    let stream = "\
+PARAM ClearancePlane 20
+TOOL 1 T1
+PARAM SpindleSpeed 6000
+SECTION
+Rapid X 0 Y 0 Z 20000 A 10000 B 95800 C 0
+Feed X 10000 Y 0 Z 0 F 300000 A 10000 B 95800 C 0
+Feed X 20000 Y 0 Z 0 F 300000 A 10000 B 95900 C 0
+ENDSECTION
+";
+    for cps in POSTS {
+        let script = read(cps);
+        let err = engine::run(&script, &mirror(&mch), stream).expect_err("cut must not change branch");
+        assert!(err.to_string().contains("no continuous A/B joint branch"), "{cps}: {err}");
+
+        // A small change on the far-side branch is valid when a rapid
+        // first positions there. The guard does not ban B past 90.
+        let continuous = stream.replace("B 95800", "B 95950");
+        let out = engine::run(&script, &mirror(&mch), &continuous).expect("one joint branch");
+        assert!(out.warnings.is_empty(), "{cps}: {:?}", out.warnings);
+        assert!(
+            out.program.lines().any(|line| line.starts_with("G01 X20.") && word(line, 'B').is_some()),
+            "{cps}: {}", out.program
+        );
+    }
+}
+
+#[test]
+fn machine_check_and_posts_use_serialized_pose_for_branch_selection() {
+    let head = read("assets/machines/tilthead.mch");
+    let mch = parse_mch(&with_travel(&head, 119.9995, 120.0)).expect("tilthead parses");
+    // Without stream rounding, principal A ≈ 119.99927 fits. After
+    // serialization the principal word is A120., which does not fit.
+    let path = leaning(10.0, 95.8428);
+    let stream = cnc::serialize(&dump(&path, &Dump {
+        tool_number: 1,
+        tool_name: "T1",
+        rpm: 6000.0,
+        clearance_z: 20.0,
+        ..Dump::default()
+    }));
+    assert!(stream.contains("A 10000 B 95843 C 0"), "{stream}");
+
+    let mut check = MachineCheck::default();
+    check.check_path(&mch, None, &path, [0.0; 3], [false; 3], false);
+    assert!(check.is_ok(), "{:?}", check.problems);
+    let [ja, jb, _] = tilt_chain::joint_angles(&mch, [10.0, 95.8428, 0.0]).expect("judged");
+    assert!(ja < 0.0 && jb > 90.0, "must judge the alternate branch: A{ja} B{jb}");
+    for cps in POSTS {
+        let out = engine::run(&read(cps), &mirror(&mch), &stream).expect("post");
+        assert!(out.warnings.is_empty(), "{cps}: {:?}", out.warnings);
+        let angles = posted_angles(&out.program);
+        let &(a, b) = angles.last().expect("writes the solved angles");
+        assert!((a - ja).abs() <= 0.0005 && (b - jb).abs() <= 0.0005, "{cps}: {angles:?}");
+    }
+}
+
+#[test]
+fn doosan_unclamps_before_each_motion_that_changes_solved_a() {
+    let mch = parse_mch(&read("assets/machines/tilthead.mch")).expect("tilthead parses");
+    let cps = read(POSTS[1]);
+    for record in [
+        "Rapid X 10000 Y 10000 Z 20000 A 30000 B 30000 C 0",
+        "Feed X 10000 Y 10000 Z 20000 F 300000 A 30000 B 30000 C 0",
+        "Arc CCW X 10000 Y 10000 Z 20000 A 30000 B 30000 C 0 F 300000 I 0 J 10000",
+    ] {
+        let stream = format!("\
+PARAM ClearancePlane 20
+TOOL 1 T1
+PARAM SpindleSpeed 6000
+SECTION
+Rapid X 0 Y 0 Z 20000 A 30000 B 0 C 0
+{record}
+ENDSECTION
+");
+        let options = serde_json::json!({ "rotaryBrake": true });
+        let out = engine::run_with(&cps, &mirror(&mch), &stream, &options).expect("post");
+        assert!(out.warnings.is_empty(), "{record}: {:?}", out.warnings);
+        let lines: Vec<_> = out.program.lines().collect();
+        let initial = lines.iter().position(|line| word(line, 'A') == Some(30.0)).expect("first A");
+        let changed = lines.iter().position(|line| word(line, 'A') == Some(33.69)).expect("changed A");
+        let between = &lines[initial + 1..changed];
+        let clamp = between.iter().position(|line| *line == "M10").expect("clamp after rapid");
+        assert!(between[clamp + 1..].contains(&"M11"), "{record}: {}", out.program);
     }
 }

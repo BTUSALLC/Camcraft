@@ -6,9 +6,9 @@ Fanuc and Doosan DNM posts no longer write the stream's pose letters as
 they come. A prelude function, `chainAngles(p)` (`post::tilt_chain`), gives
 the angles that the machine's A and B rotaries hold for the stream's tool
 axis, for the nest order of the machine file. The machine check
-(`machine::judge::pose_problems`) judges the same angles through
-`machine::tilt_chain::joint_angles`. The two copies of the rule have the
-same refusal texts, and a test compares their angles.
+(`machine::judge::pose_problems`) judges the same endpoint angles through
+`machine::tilt_chain::joint_angles`. The post also checks cutting transitions
+against the angles that its preceding blocks actually wrote.
 
 The rule:
 
@@ -18,12 +18,21 @@ The rule:
 - The outer factor of the tool-axis product is the parent rotary in a head
   chain, the rotary nearest the work in a table chain, and the table in a
   table-and-head machine. B outer: the letters. A outer: solved again.
-- A outer: two solutions exist away from B = ±90 deg. Use the first whose
-  signed words fit both travels, or the principal one (B in -90..90),
-  which the travel check then refuses by name. After #4436, this choice
-  uses each axis's resolved sign convention. The solver still returns
-  tool-relative angles; the post applies the sign when it writes the
-  words, and the machine check applies it before checking travel.
+- A outer: two solutions exist away from B = ±90 deg. Choose from the
+  serialized pose (whole millidegrees) in both the check and the post.
+  Prefer the principal solution (B in -90..90) if its signed, rounded
+  output words fit both travels. Otherwise try the second solution.
+  If neither fits, the principal solution gives the rotary and angle
+  named in the refusal. Each word uses the axis's resolved sign
+  convention from #4436.
+- During a feed or arc on an A-outer chain, refuse an absolute joint
+  change of half a turn or more, or a change of A when B reaches or
+  crosses ±90 deg. A rapid can position on either reachable branch.
+  This check guards against branch changes in a cut; it does not
+  certify within-block pose interpolation or collision clearance.
+- Doosan compares the signed, formatted A word to the last one
+  written. If the word moves A, the post releases a clamped brake
+  before that block, including when only the incoming B letter changed.
 
 **Refused by name** (post and check):
 
@@ -32,6 +41,9 @@ The rule:
 - A rotary of the pair stated along -X or -Y turns: these posts write the
   angle unnegated.
 - C turns as well on an A-outer chain: that pose is not solved.
+- The post stops on an addressed G43.4 word outside rotary travel or on
+  a discontinuous A-outer cutting transition. These errors prevent the
+  standalone CLI from writing a partial NC file.
 
 **Why.** The review of PR #4408 measured up to 27.3 deg between the
 programmed tool axis and the axis that the machine reads, and a tool up to
@@ -43,9 +55,11 @@ programmed tool axis and the axis that the machine reads, and a tool up to
   it refuses the shipped five-axis example on the shipped tilt head.
 - Change the stream letters: the stream is machine-free and the sim and the
   dump read it. The joint angles belong to the machine.
+- Change branches during a cut to keep both endpoints in travel. A feed
+  rate cap slows the turn but does not correct the tool-axis sweep.
 - Re-read the nest as "B carries A": the machine file and its AGENTS.md
   say the opposite.
 
-**Cost to change.** The rule is in two files (`machine/tilt_chain.rs` and
-`post/tilt_chain.rs`). The solution choice (travel first, then principal)
-is one line in each.
+**Cost to change.** The endpoint rule is in `machine/tilt_chain.rs` and
+`post/tilt_chain.rs`. Both use the stream and output precision. The
+post prelude also checks the transition from the held joint words.

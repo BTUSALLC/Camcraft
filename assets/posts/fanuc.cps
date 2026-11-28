@@ -374,7 +374,7 @@ function reversedLoneXRotary() {  // the rotary's name, else ""
   if (!(n2 > 0) || d[0] * d[0] < 0.998 * n2 || d[0] > 0) return "";
   return String(rs[0].name || "A").toUpperCase();
 }
-function tilt(p) {  // words to append, [] if none, null if refused
+function tilt(p, cutting) {  // words to append, [] if none, null if refused
   if (!has(p.A)) return [];
   if (typeof machine === "undefined" || machine.rtcp !== true) {
     if (!tiltRefused) { tiltRefused = true; msg("tilted move on a machine without a tilting rotary"); }
@@ -407,6 +407,8 @@ function tilt(p) {  // words to append, [] if none, null if refused
     }
     p.A = j.A; p.B = j.B; p.C = j.C; p.jointAngles = true;
   }
+  checkTiltTravel(p);
+  if (cutting) checkTiltCut(p, rotAt);
   if (!tcpmOn) {
     block(["G43.4", "H" + pad2(tNo)]);
     tcpmOn = true;
@@ -821,6 +823,9 @@ function heldRotaries() {
 // One block that turns each held rotary to zero; no X/Y/Z word.
 function rotariesToZero() {
   var held = heldRotaries(), words = [];
+  var target = {};
+  for (var i = 0; i < held.length; i++) target[held[i]] = 0;
+  checkTiltTravel(target);
   for (var i = 0; i < held.length; i++) { words.push(angleWord(held[i], 0)); rotAt[held[i]] = 0; }
   if (words.length) block(["G00"].concat(words));
 }
@@ -1086,7 +1091,7 @@ function heldAngles(p, tw) {
 }
 function onLinear() {
   startPreamble();
-  var tw = tilt(properties);
+  var tw = tilt(properties, true);
   if (tw === null || chainCut()) return;
   if (spindleStopped("feed move G01")) return;
   var fwd = feedWord(properties, false);
@@ -1179,7 +1184,7 @@ function onCircular() {
   // #3442: an arc whose written ends coincide is no arc block (arcFate, PRELUDE).
   var fate = arcFate(arcWord, arcIncOf(fu));  // #3474: I J K are increments from the start
   if (fate !== "arc") { if (fate === "linear") onLinear(); return; }
-  var tw = tilt(properties);
+  var tw = tilt(properties, true);
   if (tw === null || chainCut()) return;
   if (spindleStopped("arc move " + (properties.CircularDirection === "CW" ? "G02" : "G03"))) return;
   var p = properties;

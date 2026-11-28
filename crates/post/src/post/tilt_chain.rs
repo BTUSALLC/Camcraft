@@ -33,8 +33,30 @@ function _tiltIn(r, v) {
   var t = r.travel;
   if (!t || t.length !== 2 || !isFinite(Number(t[0])) || !isFinite(Number(t[1]))) return true;
   // Test the signed word; angleWord applies the convention when it writes.
-  var word = r.signConvention === "table_rh" ? -v : v;
-  return word >= Number(t[0]) - 1e-6 && word <= Number(t[1]) + 1e-6;
+  var word = _tiltWord(r, v);
+  return word >= Number(t[0]) && word <= Number(t[1]);
+}
+function _tiltWord(r, v) {
+  var signed = r.signConvention === "table_rh" ? -v : Number(v);
+  return Number(signed.toFixed(3));
+}
+// Same rounding as lattice_angle in the Rust branch choice. Return
+// these values to the post so angleWord writes exactly what we chose.
+function _tiltRound(v) {
+  return Math.sign(v) * Math.round(Math.abs(v) * 1000) / 1000;
+}
+// A counted warning still lets the standalone CLI write an NC file.
+// Abort these new guards before the engine can return any program.
+function checkTiltTravel(p) {
+  var rs = machine.rotaries || [];
+  for (var i = 0; i < rs.length; i++) {
+    var r = rs[i], letter = String(r.name || "").toUpperCase();
+    if ((letter === "A" || letter === "B" || letter === "C") &&
+        _tiltHas(p[letter]) && !_tiltIn(r, p[letter])) {
+      throw new Error("tilted move commands " + letter + " " + _tiltWord(r, p[letter]) +
+        " deg, outside rotary travel " + r.travel[0] + ".." + r.travel[1] + " deg");
+    }
+  }
 }
 // "letters" (B is the outer factor, the pose law), "aOuter", or
 // "unstated" (the file does not say which rotary carries the other).
@@ -46,6 +68,23 @@ function _tiltNest(ra, rb) {
   if (ta === true && tb === false) return "aOuter";
   if (ta === false && tb === true) return "letters";
   return "unstated";
+}
+// For Rx(A)·Ry(B)·Z the projection into YZ vanishes at B = ±90.
+// A branch change through this singularity is only unambiguous when
+// A holds still. Also reject A/B wraps of half a turn or more:
+// the absolute words would command the long rotation.
+function checkTiltCut(p, held) {
+  var ra = _tiltRotary("A", 0), rb = _tiltRotary("B", 1);
+  if (!ra || !rb || _tiltNest(ra, rb) !== "aOuter") return;
+  if (!_tiltHas(held.A) || !_tiltHas(held.B) || !_tiltHas(p.A) || !_tiltHas(p.B)) return;
+  var a0 = Number(Number(held.A).toFixed(3)), b0 = Number(Number(held.B).toFixed(3));
+  var a1 = Number(Number(p.A).toFixed(3)), b1 = Number(Number(p.B).toFixed(3));
+  var lo = Math.min(b0, b1), hi = Math.max(b0, b1);
+  var singular = (lo <= -90 && hi >= -90) || (lo <= 90 && hi >= 90);
+  if (Math.abs(a1 - a0) >= 180 || Math.abs(b1 - b0) >= 180 || (singular && a1 !== a0)) {
+    throw new Error("tilted cut has no continuous A/B joint branch from A" + a0 + " B" + b0 +
+      " to A" + a1 + " B" + b1);
+  }
 }
 var tiltChainWhy = "";  // the refusal of the last chainAngles that returned null
 // The joint angles {A, B, C} that the machine's rotaries hold for the
@@ -80,7 +119,8 @@ function chainAngles(p) {
   var b1 = Math.asin(Math.max(-1, Math.min(1, vx)));
   var a1 = Math.cos(b1) < 1e-12 ? 0 : Math.atan2(-vy, vz);
   a1 = _tiltSnap(a1 / r); b1 = _tiltSnap(b1 / r);
-  var a2 = _tiltSnap(_tiltWrap(a1 + 180)), b2 = _tiltSnap(_tiltWrap(180 - b1));
+  var a2 = _tiltRound(_tiltWrap(a1 + 180)), b2 = _tiltRound(_tiltWrap(180 - b1));
+  a1 = _tiltRound(a1); b1 = _tiltRound(b1);
   if (!(_tiltIn(ra, a1) && _tiltIn(rb, b1)) && _tiltIn(ra, a2) && _tiltIn(rb, b2)) return { A: a2, B: b2, C: p.C };
   return { A: a1, B: b1, C: p.C };
 }

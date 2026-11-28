@@ -13,6 +13,7 @@
 //! judges the same joint angles that a G43.4 post writes.
 
 use super::{AxisLimits, Machine, RotarySignConvention};
+use crate::post::cnc::lattice_angle;
 
 /// Below this, an angle (degrees) or a component is zero.
 const DUST: f64 = 1e-9;
@@ -84,14 +85,15 @@ fn in_travel(machine: &Machine, ax: &AxisLimits, angle: f64) -> bool {
         RotarySignConvention::ToolRh => angle,
         RotarySignConvention::TableRh => -angle,
     };
-    ax.travel
-        .is_none_or(|(lo, hi)| word >= lo - 1e-6 && word <= hi + 1e-6)
+    let word = lattice_angle(word);
+    ax.travel.is_none_or(|(lo, hi)| (lo..=hi).contains(&word))
 }
 
 /// The angles [A, B] of the chain `Rx(A)·Ry(B)·Z` that give the axis of
 /// the pose-law letters `a`, `b` (degrees). Two solutions exist away
-/// from B = ±90. Use the first whose signed words fit both travels, or
-/// the principal one (B in -90..90), which the travel check then refuses.
+/// from B = ±90. Use the first whose signed, rounded words fit both
+/// travels, or keep the principal one (B in -90..90) for the travel
+/// refusal.
 fn solve_a_outer(machine: &Machine, a: f64, b: f64, ta: &AxisLimits, tb: &AxisLimits) -> [f64; 2] {
     let (sa, ca) = a.to_radians().sin_cos();
     let (sb, cb) = b.to_radians().sin_cos();
@@ -119,6 +121,11 @@ fn solve_a_outer(machine: &Machine, a: f64, b: f64, ta: &AxisLimits, tb: &AxisLi
 /// The refusal text, shared word for word with the post prelude.
 pub fn joint_angles(m: &Machine, letters: [f64; 3]) -> Result<[f64; 3], String> {
     let Some((ta, tb)) = tilt_pair(m) else { return Ok(letters) };
+    if !letters.iter().all(|angle| angle.is_finite()) {
+        return Err("tilted move has a non-finite pose angle".into());
+    }
+    // Use the same input that the post reads after serialization.
+    let letters = letters.map(lattice_angle);
     let [a, b, c] = letters;
     for (ax, v, k, name) in [(ta, a, 0, "X"), (tb, b, 1, "Y")] {
         if v.abs() > DUST && ax.axis.is_some_and(|d| d[k] < 0.0) {
