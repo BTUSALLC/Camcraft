@@ -1367,6 +1367,9 @@ pub enum ParamsDto {
         /// centre-out order every earlier file cut - no version step.
         #[serde(default, skip_serializing_if = "PassStartDto::is_auto")]
         pass_start: PassStartDto,
+        /// Absent means `plunge`, the only entry every earlier file cut.
+        #[serde(default, skip_serializing_if = "EntryDto::is_plunge")]
+        entry: EntryDto,
         #[serde(default, skip_serializing_if = "PathPicksDto::is_empty")]
         picks: PathPicksDto,
     },
@@ -1714,6 +1717,14 @@ pub enum EntryDto {
     Arc,
 }
 
+impl EntryDto {
+    /// The default word, left out of a file (additive: no version step).
+    #[must_use]
+    pub fn is_plunge(&self) -> bool {
+        *self == Self::Plunge
+    }
+}
+
 /// One hole of a drill op's list, on the wire: world XY, the model's
 /// hole radius, the entry surface and floor it was recognized between,
 /// and `through` - stored, because it selects the exit allowance at
@@ -1818,6 +1829,8 @@ pub enum CycleChoiceDto {
     Spot,
     Drill,
     Peck,
+    /// #2443: full-retract pecking (G83). Older files never carry it.
+    Deep,
     Tap,
 
     Bore,
