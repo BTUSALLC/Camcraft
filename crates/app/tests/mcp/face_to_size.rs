@@ -136,6 +136,28 @@ fn face_to_size_on_an_empty_project_makes_stock_and_a_face_and_posts_the_stated_
 }
 
 #[test]
+fn face_to_size_adds_the_placed_wcs_z_to_both_world_heights() {
+    let mut c = Client::new();
+    c.ok("add_tool", json!({ "catalog": CUTTER }));
+    c.ok("set_wcs", json!({ "origin": [0.0, 0.0, 25.0] }));
+    c.ok("face_to_size", job());
+
+    let ops = c.ops();
+    assert_eq!(ops.len(), 1, "{ops:?}");
+    let face = &ops[0]["params"]["face"];
+    assert_eq!(
+        face["top_z"],
+        json!({ "reference": "fixed", "offset": 25.0 }),
+        "program Z0 is world Z25"
+    );
+    assert_eq!(
+        face["cut_z"],
+        json!({ "reference": "fixed", "offset": 23.5 }),
+        "program Z-1.5 is world Z23.5"
+    );
+}
+
+#[test]
 fn face_to_size_keeps_the_existing_stock_when_no_size_is_given() {
     let mut c = Client::new();
     c.ok("add_tool", json!({ "catalog": CUTTER }));
