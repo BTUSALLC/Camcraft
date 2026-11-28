@@ -62,7 +62,10 @@ pub(super) fn grid(ui: &mut Ui, state: &mut State) {
     }
     group_open(ui, "Geometry", None, true, |ui| geometry(ui, state));
     group_open(ui, "Holder", None, true, |ui| holder(ui, state));
-    group_open(ui, "Cutting data", None, true, |ui| cutting(ui, state));
+    group_open(ui, "Cutting data", None, true, |ui| {
+        cutting(ui, state);
+        centre_cutting_row(ui, state);
+    });
     group_open(ui, "Catalog", None, true, |ui| catalog(ui, state));
 }
 
@@ -309,23 +312,21 @@ pub(super) fn holder(ui: &mut Ui, state: &mut State) {
             ui.label(from);
         });
     } else {
-        prop_row_hint(
-            ui,
-            "Holder diameter",
-            "holder cylinder diameter used when no library holder or custom profile is set",
-            |ui| num_row(ui, u, &mut state.tool_ui.holder_d),
-        );
-        prop_row_hint(
-            ui,
-            "Holder length",
-            "holder cylinder length used when no library holder or custom profile is set",
-            |ui| num_row(ui, u, &mut state.tool_ui.holder_len),
-        );
+        holder_cylinder(ui, u, &mut state.tool_ui);
     }
 }
 
+pub(super) fn holder_cylinder(ui: &mut Ui, u: camcraft_app::units::Unit, draft: &mut crate::state::ToolUi) {
+    prop_row_hint(ui, "Holder diameter", "holder cylinder diameter used when no library holder or custom profile is set", |ui| {
+        num_row(ui, u, &mut draft.holder_d)
+    });
+    prop_row_hint(ui, "Holder length", "holder cylinder length used when no library holder or custom profile is set", |ui| {
+        num_row(ui, u, &mut draft.holder_len)
+    });
+}
+
 /// Speeds, feeds and the per-material table.
-fn cutting(ui: &mut Ui, state: &mut State) {
+pub(super) fn cutting(ui: &mut Ui, state: &mut State) {
     let u = state.units();
     let kind = state.tool_ui.tool_kind();
     let torch = matches!(kind, tools::ToolKind::Torch | tools::ToolKind::Waterjet);
@@ -334,7 +335,7 @@ fn cutting(ui: &mut Ui, state: &mut State) {
     if !wire {
         super::tool_cutting_rows::cutting_rows(ui, &mut state.tool_ui, u, torch);
     }
-    lathe_and_entry(ui, state);
+    super::tool_turning_row::turning_rows(ui, state);
 }
 
 /// The tool's own spindle rpm and feed (the rows' fallback).
@@ -357,15 +358,6 @@ pub(super) fn cutting_base(ui: &mut Ui, state: &mut State) {
     speeds(ui, state);
     // #4336: centre cutting moved to the Tool tab (its CUTTER group).
     super::tool_turning_row::turning_rows(ui, state);
-}
-
-/// The lathe steel's rows and the centre-cutting flag.
-fn lathe_and_entry(ui: &mut Ui, state: &mut State) {
-    // #891: a lathe steel's surface speed, feed per rev, clamp.
-    super::tool_turning_row::turning_rows(ui, state);
-    // M11.3: an entry may plunge into solid only with a centre-cutting
-    // tool; otherwise it helixes, ramps, or the operation is refused.
-    centre_cutting_row(ui, state);
 }
 
 /// M11.3: the centre-cutting flag (#4336: also in the Tool tab's CUTTER group).

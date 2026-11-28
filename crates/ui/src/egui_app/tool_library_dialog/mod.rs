@@ -145,6 +145,7 @@ pub(crate) fn width(screen: egui::Rect) -> (f32, f32) {
 /// nothing is queued.
 pub(crate) fn tool_library_window(ctx: &egui::Context, state: &mut State) {
     if state.tool_library.is_none() {
+        state.guided_tool = None;
         return;
     }
     let screen = ctx.viewport_rect();
@@ -164,6 +165,7 @@ pub(crate) fn tool_library_window(ctx: &egui::Context, state: &mut State) {
         .default_size([w, (screen.height() * 0.7).max(320.0)])
         .min_width(w)
         .show(ctx, |ui| body(ui, state));
+    super::guided_tool::window(ctx, state);
 }
 
 /// #4334: the header, the footer, then the page between them.
