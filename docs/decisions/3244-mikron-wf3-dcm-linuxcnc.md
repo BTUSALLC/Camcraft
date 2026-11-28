@@ -3,7 +3,10 @@
 **Decided.** The shipped `mikron-wf3-dcm-linuxcnc.mch` states
 `spindle.rigid_tapping: false`. The LinuxCNC post refuses `G33.1` by name
 on this machine, and the program gate (`tap_gate`, #786) refuses a rigid
-tap cycle by name. A floating-holder tap still posts as `G84`.
+tap cycle by name. A floating-holder tap passes the program gate. The
+LinuxCNC post does not post it yet: the post refuses each program for this
+machine at the manual tool change check (#4085, next entry). When #4548
+lands, a floating-holder tap posts as `G84`.
 
 **Why.** The review of PR #3982 read the published HAL of the retrofit
 (`paulsvc/linuxcnc-mill2-config`, `mill2.hal` lines 255-281 and
@@ -50,3 +53,26 @@ machine-file PR.
 
 **Cost to change.** When the follow-up lands, the Mikron test changes from
 the refusal to a posted program with the stop.
+
+## #3244 - Mikron WF3 DCM (LinuxCNC): the 400-line rule in the touched files
+
+**Decided.** The Mikron test is in its own file,
+`crates/app/tests/machine_library/mikron_wf3.rs`, a submodule of the
+`machine_library` suite (#3187). `machine_library.rs` does not grow. The
+shipped machine inventory test moves verbatim from `machine.rs` to
+`crates/app/tests/machine/shipped_inventory.rs`, so `machine.rs` gets
+smaller, not larger. `crates/app/src/posting_files.rs` keeps its two
+registry rows (the `MACHINES` table and the `embedded` match).
+
+**Why.** A new machine must be in the registry to ship, and the registry is
+in `posting_files.rs`. Issue #2949 removes those tables, and #3461 makes the
+registry rows conflict-free. A split of the registry in this PR would
+duplicate that work.
+
+**Dropped.**
+- Split `posting_files.rs` here. Dropped: it changes the asset lookup of
+  every post and machine, outside the scope of one machine file.
+- Keep the test in `machine_library.rs`. Dropped: the file goes past the
+  400-line limit.
+
+**Cost to change.** None. The test names and the test count do not change.
