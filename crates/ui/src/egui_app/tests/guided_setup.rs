@@ -8,7 +8,7 @@ use crate::state::guided_setup::GuidedSetup;
 use camcraft_app::project::save_text;
 use camcraft_app::stock::StockShape;
 use camcraft_app::{setup, setup_mount};
-use egui::accesskit::{Role, Toggled};
+use egui::accesskit::{Action, ActionData, ActionRequest, Role, Toggled};
 use egui_kittest::kittest::NodeT;
 
 type H = Harness<'static, ShellUi>;
@@ -178,10 +178,32 @@ fn guided_first_setup_warns_before_edits_to_legacy_operations() {
     open(&mut h, "Create first setup");
     click(&mut h, "Next");
     check(&mut h, "Replace stock with a block");
-    h.get_by_role_and_label(Role::SpinButton, "Z size").click();
-    h.run();
-    h.input_mut().events.push(egui::Event::Text("40".into()));
-    h.run_steps(2);
+    assert_eq!(
+        h.get_by_role_and_label(Role::CheckBox, "Replace stock with a block")
+            .accesskit_node()
+            .toggled(),
+        Some(Toggled::True),
+        "the pointer click enables the stock fields"
+    );
+    // Send the spinner's numeric action. A pointer click followed by text
+    // depends on the centered modal's layout and on entering text edit mode.
+    let size = h.get_by_role_and_label(Role::SpinButton, "Z size");
+    assert_eq!(size.accesskit_node().numeric_value(), Some(34.0));
+    let (target_node, target_tree) = size.accesskit_node().locate();
+    h.event(egui::Event::AccessKitActionRequest(ActionRequest {
+        target_node,
+        target_tree,
+        action: Action::SetValue,
+        data: Some(ActionData::NumericValue(40.0)),
+    }));
+    h.run_steps(3);
+    assert_eq!(
+        h.get_by_role_and_label(Role::SpinButton, "Z size")
+            .accesskit_node()
+            .numeric_value(),
+        Some(40.0),
+        "the stock field reports the edited value before Review"
+    );
     assert_eq!(draft(&mut h).block_size[2], 40.0);
     click(&mut h, "Next");
     click(&mut h, "Next");
