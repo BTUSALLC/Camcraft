@@ -63,14 +63,13 @@ fn enabling_the_mode_makes_a_cached_mill_drill_stale() {
         camcraft_app::operation::status_of(&world, &op),
         OpStatus::Stale
     );
-    h.execute(
-        &world,
-        GenerateOperation::new(&world, "D1").expect("regenerate"),
-    );
-    assert_ne!(
-        camcraft_app::operation::status_of(&world, &op),
-        OpStatus::Ok,
-        "off-axis drill is refused"
+    let why = GenerateOperation::new(&world, "D1")
+        .err()
+        .map(|e| e.to_string())
+        .unwrap_or_default();
+    assert!(
+        why.contains("D1") && why.contains("spindle"),
+        "off-axis drill is refused by name: {why}"
     );
 }
 
