@@ -318,3 +318,6 @@ fn the_mode_and_stations_round_trip_in_the_project_file() {
     let _ = std::fs::remove_file(&path);
     assert!(!plain_text.contains("part_in_spindle"));
 }
+
+#[path = "part_in_spindle/review_pins.rs"]
+mod review_pins;
