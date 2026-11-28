@@ -121,10 +121,13 @@ fn select_post(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
     Ok(json!({ "post": posting::post_ref_label(&posting::document_post_of(&env.world)), "previous": previous }))
 }
 
-fn script_text(a: &Map<String, Value>) -> Result<String, String> {
+fn preview_script(a: &Map<String, Value>) -> Result<(String, Option<PostRef>), String> {
     match (opt_str(a, "source")?, opt_str(a, "path")?) {
-        (Some(s), None) => Ok(s.to_owned()),
-        (None, Some(p)) => crate::session_files::read_post(p).map_err(|e| format!("post script {p}: {e}")),
+        (Some(s), None) => Ok((s.to_owned(), None)),
+        (None, Some(p)) => {
+            let cps = crate::session_files::read_post(p).map_err(|e| format!("post script {p}: {e}"))?;
+            Ok((cps, Some(PostRef::File(p.to_owned()))))
+        }
         _ => Err("give exactly one of \"source\" or \"path\"".into()),
     }
 }
@@ -162,7 +165,7 @@ fn error_line(msg: &str) -> Option<u64> {
 }
 
 fn preview_post(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
-    let cps = script_text(a)?;
+    let (cps, post) = preview_script(a)?;
     let sample = match opt_str(a, "sample")? {
         None => None,
         Some(n) => Some(SAMPLES.iter().find(|s| s.name.eq_ignore_ascii_case(n)).ok_or_else(|| {
@@ -170,23 +173,31 @@ fn preview_post(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> 
             format!("no sample named '{n}' - samples: {}", names.join(", "))
         })?),
     };
-    let stream = match sample {
-        Some(s) => s.stream().map_err(|e| format!("sample {}: {e}", s.name))?,
-        None => cnc::serialize(&posting::stream_records(&env.world)?),
+    let (stream, id, post) = match sample {
+        Some(s) => (
+            s.stream().map_err(|e| format!("sample {}: {e}", s.name))?,
+            Default::default(),
+            None,
+        ),
+        None => (
+            cnc::serialize(&posting::stream_records(&env.world)?),
+            posting::document_program_id(&env.world, 1)?,
+            post.as_ref(),
+        ),
     };
     let mch = machine_of(env, a, sample.is_some())?;
     let extra = option_overrides(a)?;
     let active = setup::active(&env.world);
     let fail = |msg: String| json!({ "ok": false, "errors": [{ "message": msg, "line": error_line(&msg) }] });
-    let opts = match posting::program_options_for_script(&env.world, &cps, None, active.as_deref(), extra.as_ref()) {
+    let opts = match posting::program_options_for_script(&env.world, &cps, post, active.as_deref(), extra.as_ref()) {
         Ok(o) => o,
         Err(why) => return Ok(fail(why)),
     };
-    Ok(match engine::run_with(&cps, &mch, &stream, &opts) {
+    Ok(match engine::run_program_with(&cps, &mch, &stream, &opts, &id) {
         Ok(out) => json!({
             "ok": true,
             "program": out.program,
-            "lines": out.line_map.len(),
+            "lines": out.program.lines().count(),
             "warnings": out.warnings,
             "swallowed": out.swallowed,
         }),

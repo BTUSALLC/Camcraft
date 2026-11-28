@@ -5,15 +5,15 @@
 //! Provenance: our own resolver, the same order as the user machines
 //! folder (`machine::store`, the #287 decision): `CAMCRAFT_POSTS`, else
 //! `<platform data dir>/camcraft/posts` from the platforms' published
-//! per-user data locations. The save is `machine::store::write_atomic`
-//! (write a temp file, then rename it over the target).
+//! per-user data locations. The save publishes a complete staged file
+//! with the atomic writers in `machine::store`.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
-use crate::machine::store::write_atomic;
+use crate::machine::store::{write_atomic, write_atomic_new};
 use crate::post::{dialect, engine, js::Script, options};
 
 /// The override: an absolute folder of user `.cps` files.
@@ -152,12 +152,18 @@ pub(crate) fn file_in(dir: &Path, name: &str) -> Result<PathBuf, String> {
 pub(crate) fn save(dir: &Path, file: &str, source: &str, overwrite: bool) -> Result<(PathBuf, bool), String> {
     let path = file_in(dir, file)?;
     engine::run(source, &Value::Null, "").map_err(|e| format!("post script does not run, not saved: {e}"))?;
-    let existed = path.exists();
-    if existed && !overwrite {
-        return Err(format!("{} already exists - pass \"overwrite\": true to replace it", path.display()));
+    if overwrite {
+        let existed = path.exists();
+        write_atomic(&path, source).map_err(|e| e.to_string())?;
+        return Ok((path, existed));
     }
-    write_atomic(&path, source).map_err(|e| e.to_string())?;
-    Ok((path, existed))
+    write_atomic_new(&path, source).map_err(|e| match e.kind() {
+        std::io::ErrorKind::AlreadyExists => {
+            format!("{} already exists - pass \"overwrite\": true to replace it", path.display())
+        }
+        _ => format!("{}: {e}", path.display()),
+    })?;
+    Ok((path, false))
 }
 
 #[cfg(test)]

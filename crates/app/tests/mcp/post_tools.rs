@@ -12,6 +12,28 @@ use serde_json::{Value, json};
 /// logs one message.
 const SMALL: &str = "description = \"Small test post\";\nprogramUnits = \"mm\";\nextension = \"tap\";\nfunction onOpen() { writeln(\"%\"); message(\"hello\"); }\nfunction onLinear(x, y, z) { writeln(\"G1\"); }\n";
 
+const PREVIEW_HEADER: &str = r#"
+var declaredOptions = { safeZ: { type: "number", default: 1 } };
+function onOpen() {
+    writeln("ID=" + program.number + " NUMBERED=" + program.numbered + " COMMENT=" + program.comment);
+    writeln("SAFEZ=" + postOptions.safeZ);
+}
+"#;
+
+fn client_with_face() -> Client {
+    let mut c = Client::new();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let block = dir.path().join("block.stl");
+    super::write_box_stl(&block);
+    c.ok("import_model", json!({ "path": block }));
+    c.ok("set_stock", json!({ "box": { "dx": 50.0, "dy": 50.0, "dz": 20.0 } }));
+    c.ok("add_tool", json!({ "catalog": "EM-0400-2FL" }));
+    c.ok("add_operation", json!({ "kind": "Face", "tool": "EM-0400-2FL" }));
+    let generated = c.ok("generate", json!({}));
+    assert_eq!(generated["generated"][0]["status"], json!("ok"), "{generated}");
+    c
+}
+
 fn names(v: &Value) -> Vec<String> {
     v.as_array().map(|a| a.iter().filter_map(|r| r["name"].as_str().map(str::to_owned)).collect()).unwrap_or_default()
 }
@@ -97,6 +119,64 @@ fn preview_post_returns_the_1_based_line_of_a_syntax_error_and_stops_a_loop() {
     let got = c.ok("preview_post", json!({ "source": looping, "sample": "Facing" }));
     assert_eq!(got["ok"], json!(false), "{got}");
     assert!(got["errors"][0]["message"].as_str().is_some_and(|m| !m.is_empty()), "{got}");
+}
+
+#[test]
+fn document_preview_uses_stored_options_for_the_script_path() {
+    let mut c = client_with_face();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("header.cps");
+    std::fs::write(&path, PREVIEW_HEADER).expect("post script");
+    c.ok("select_post", json!({ "post": path }));
+    c.ok("set_post_options", json!({ "script_options": { "safeZ": 25 } }));
+
+    let got = c.ok("preview_post", json!({ "path": path }));
+    assert_eq!(got["ok"], json!(true), "{got}");
+    assert!(got["program"].as_str().expect("program").lines().any(|line| line == "SAFEZ=25"), "{got}");
+
+    let overridden = c.ok("preview_post", json!({ "path": path, "post_options": { "safeZ": 37 } }));
+    assert!(overridden["program"].as_str().expect("program").lines().any(|line| line == "SAFEZ=37"), "{overridden}");
+    let sample = c.ok("preview_post", json!({ "path": path, "sample": "Facing" }));
+    assert!(sample["program"].as_str().expect("program").lines().any(|line| line == "SAFEZ=1"), "{sample}");
+}
+
+#[test]
+fn document_preview_uses_the_program_number_and_comment() {
+    let mut c = client_with_face();
+    c.ok("set_program", json!({ "number": 4321, "comment": "PREVIEW CHECK" }));
+
+    let got = c.ok("preview_post", json!({ "source": PREVIEW_HEADER }));
+    let program = got["program"].as_str().expect("program");
+    assert_eq!(program.lines().next(), Some("ID=4321 NUMBERED=true COMMENT=PREVIEW CHECK"), "{got}");
+
+    let sample = c.ok("preview_post", json!({ "source": PREVIEW_HEADER, "sample": "Facing" }));
+    assert_eq!(
+        sample["program"].as_str().expect("program").lines().next(),
+        Some("ID=1 NUMBERED=false COMMENT="),
+        "{sample}"
+    );
+}
+
+#[test]
+fn preview_line_count_includes_output_from_on_open() {
+    let mut c = client_with_face();
+    let got = c.ok("preview_post", json!({ "source": PREVIEW_HEADER }));
+    assert_eq!(got["program"].as_str().expect("program").lines().count(), 2, "{got}");
+    assert_eq!(got["lines"], 2, "{got}");
+}
+
+#[test]
+fn save_post_script_without_overwrite_keeps_the_existing_file() {
+    let mut c = Client::new();
+    let dir = tempfile::tempdir().expect("temp dir");
+    c.server.set_user_posts_dir(dir.path().to_path_buf());
+    let path = dir.path().join("mine.cps");
+    std::fs::write(&path, PREVIEW_HEADER).expect("existing post");
+
+    let why = c.refused("save_post_script", json!({ "file": "mine", "source": SMALL, "overwrite": false }));
+    assert!(why.contains("already exists"), "{why}");
+    assert_eq!(std::fs::read_to_string(&path).expect("existing post"), PREVIEW_HEADER);
+    assert_eq!(std::fs::read_dir(dir.path()).expect("posts folder").count(), 1, "the staged file is removed");
 }
 
 #[test]
