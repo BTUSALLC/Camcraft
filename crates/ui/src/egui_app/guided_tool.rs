@@ -1,11 +1,11 @@
 //! Guided creation over CamCraft's own tool editor and library controls (#4567).
 
 use camcraft_app::commands::HolderPick;
-use camcraft_app::{holder_library, model, tool_cutter, tools};
+use camcraft_app::{holder_library, model, tools};
 use egui::{Id, Modal, ScrollArea, Ui};
 
 use crate::state::guided_tool::{GuidedTool, Review, Start, Step};
-use crate::state::{CommandKind, State, ToolUi, is_spun_kind};
+use crate::state::{CommandKind, State, is_spun_kind};
 
 use super::fields::combo_owned;
 use super::layout::{self, CTRL_W, group_open, guide, note, prop_row, text_row};
@@ -102,7 +102,7 @@ fn start(ui: &mut Ui, state: &State, draft: &mut GuidedTool) -> Option<String> {
         "Copy a document tool",
     );
     if draft.start != before {
-        draft.set_source(None, state.new_tool_draft());
+        draft.set_source(state, None);
     }
     let (label, tools): (_, Vec<(String, tools::Tool)>) = match draft.start {
         Start::Empty => {
@@ -128,7 +128,7 @@ fn start(ui: &mut Ui, state: &State, draft: &mut GuidedTool) -> Option<String> {
         Start::Document => {
             note(
                 ui,
-                "Copy the cutter definition and cutting data. Choose a new holder; bodies and component links are not copied.",
+                "Start from a tool with no separate body, drawn cutter or linked components. Use Duplicate in the tool library for a full copy.",
             );
             let tools = state
                 .tool_names()
@@ -150,34 +150,18 @@ fn start(ui: &mut Ui, state: &State, draft: &mut GuidedTool) -> Option<String> {
     let before = draft
         .source
         .as_ref()
-        .and_then(|name| names.iter().skip(1).position(|n| n == name))
+        .and_then(|source| names.iter().skip(1).position(|n| n == &source.name))
         .map_or(0, |i| i + 1);
     let mut selected = before;
     prop_row(ui, label, |ui| {
         combo_owned(ui, "source_tool", &mut selected, &names)
     });
     if selected != before {
-        if let Some((name, tool)) = selected.checked_sub(1).and_then(|i| tools.get(i)) {
-            let new_name = state.new_tool_draft().name;
-            draft.set_source(
-                Some(name.clone()),
-                ToolUi::from_tool(&new_name, tool, false),
-            );
-        } else {
-            draft.set_source(None, state.new_tool_draft());
-        }
+        let source = selected.checked_sub(1).and_then(|i| tools.get(i));
+        draft.set_source(state, source.map(|(name, tool)| (name.as_str(), tool)));
     }
-    if let Some(source) = &draft.source {
-        if draft.start == Start::Document
-            && model::find_by_name(&state.world, source)
-                .and_then(|entity| tool_cutter::cutter_of(&state.world, &entity))
-                .is_some()
-        {
-            return Some(
-                "This tool has a drawn cutter. Use Duplicate in the tool library to keep its outline.".into(),
-            );
-        }
-        None
+    if draft.source.is_some() {
+        draft.copy_refusal(state).map(str::to_owned)
     } else if tools.is_empty() {
         Some(format!(
             "No compatible {} is available.",
@@ -285,15 +269,17 @@ fn review(ui: &mut Ui, state: &mut State, guide: &mut GuidedTool) -> Option<Stri
         format!("{} {}", short(guide.draft.diameter, units), units.suffix()),
     );
 
-    std::mem::swap(&mut state.tool_ui, &mut guide.draft);
-    group_open(ui, "Cutting data (optional)", None, false, |ui| {
-        note(
-            ui,
-            "Open to edit speeds, feeds or material rows. Leave closed to keep the draft values.",
-        );
+    layout::checkbox(
+        ui,
+        &mut guide.edit_cutting_data,
+        "Edit cutting data (optional)",
+    );
+    if guide.edit_cutting_data {
+        note(ui, "Changes stay in the draft until you finish.");
+        std::mem::swap(&mut state.tool_ui, &mut guide.draft);
         rows::cutting(ui, state);
-    });
-    std::mem::swap(&mut state.tool_ui, &mut guide.draft);
+        std::mem::swap(&mut state.tool_ui, &mut guide.draft);
+    }
     let shank = guide.draft.shank_d;
     match guide.review(state) {
         Ok(review) => {

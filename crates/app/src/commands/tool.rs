@@ -94,6 +94,12 @@ pub struct AddTool {
 }
 
 impl AddTool {
+    /// The definition this command will land, including material seeding.
+    #[must_use]
+    pub fn definition(&self) -> &Tool {
+        &self.tool
+    }
+
     /// Tool number assigned to this tool at creation.
     #[must_use]
     pub fn number(&self) -> u32 {

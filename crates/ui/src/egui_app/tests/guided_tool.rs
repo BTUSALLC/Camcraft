@@ -4,10 +4,17 @@
 use super::*;
 use crate::egui_app::tool_library_dialog::list_header::{GUIDED, NEW};
 use crate::state::guided_tool::GuidedTool;
+use camcraft_app::commands::{AddTool, ChangeTool, HolderPick};
+use camcraft_app::holder_library::{self, HolderRef};
+use camcraft_app::schema::{AssemblyLink, ToolAssembly};
+use camcraft_app::tool_cutting_rows::CuttingRow;
+use camcraft_app::tools::WorkMaterial;
+use camcraft_app::{cutting, machine, spun::SpunProfile, tool_assembly, tool_body, tool_cutter};
 use egui::accesskit::Role;
 use egui_kittest::kittest::NodeT;
 
 type H = Harness<'static, ShellUi>;
+const DOCUMENT_SOURCE: &str = "EM-0600-4FL";
 
 fn open() -> H {
     let mut h = shell_harness();
@@ -122,7 +129,7 @@ fn guided_catalog_start_adds_a_new_tool_and_keeps_the_catalog() {
 #[test]
 fn guided_document_copy_finishes_holder_and_cutting_data_in_one_undo_step() {
     let mut h = open();
-    let source_name = "EM-0600-4FL";
+    let source_name = DOCUMENT_SOURCE;
     let state = &h.state().state;
     let source_entity = model::find_by_name(&state.world, source_name).expect("source tool");
     let original = model::tool_of(&state.world, &source_entity).expect("source definition");
@@ -158,11 +165,15 @@ fn guided_document_copy_finishes_holder_and_cutting_data_in_one_undo_step() {
         h.query_by_label("Document tool library (Untitled)")
             .is_some()
     );
-    h.get_by_label("Cutting data (optional)").click();
+    h.get_by_role_and_label(Role::CheckBox, "Edit cutting data (optional)")
+        .click_accesskit();
     h.run_steps(3);
+    h.get_by_role_and_label(Role::Button, "Add material row")
+        .scroll_to_me();
+    h.run_steps(2);
     click(&mut h, "Add material row");
-    let cutting_len = draft(&mut h).draft.cutting.len();
-    assert!(cutting_len > original.cutting.len());
+    let expected_rows = draft(&mut h).draft.cutting.clone();
+    assert!(expected_rows.len() > original.cutting.len());
     click(&mut h, "Finish");
     let state = &h.state().state;
     let entity = model::find_by_name(&state.world, "Document guide test").expect("new tool");
@@ -171,9 +182,8 @@ fn guided_document_copy_finishes_holder_and_cutting_data_in_one_undo_step() {
     assert_eq!(
         model::tool_of(&state.world, &entity)
             .expect("definition")
-            .cutting
-            .len(),
-        cutting_len
+            .cutting,
+        expected_rows
     );
     assert_eq!(state.history.done_len(), done + 1);
     h.state_mut().state.pending.push_back(CommandKind::Undo);
@@ -182,6 +192,173 @@ fn guided_document_copy_finishes_holder_and_cutting_data_in_one_undo_step() {
     assert!(model::find_by_name(&state.world, "Document guide test").is_none());
     assert_eq!(model::tool_of(&state.world, &source_entity), Some(original));
     assert_eq!(state.history.done_len(), done);
+}
+
+#[test]
+fn guided_simple_document_copy_preserves_the_stand_in_even_with_a_machine_default() {
+    let mut h = open();
+    let state = &h.state().state;
+    let entity = model::find_by_name(&state.world, DOCUMENT_SOURCE).expect("source");
+    let original = model::tool_of(&state.world, &entity).expect("definition");
+    assert!(tool_body::body_of(&state.world, &entity).is_none());
+    let mut machine = machine::of(&state.world).1.unwrap_or_default();
+    machine.default_holder = Some("BT30 ER20".into());
+    machine::set(&state.world, "guide test", Some(&machine));
+    let automatic = AddTool::with_holder(
+        &state.world,
+        "Unused",
+        original.clone(),
+        HolderPick::MachineDefault,
+    )
+    .expect("ordinary add can select a machine holder");
+    assert!(
+        automatic.holder_reference().is_some(),
+        "the fixture has a fitting machine default"
+    );
+    let done = state.history.done_len();
+
+    source(
+        &mut h,
+        "Copy a document tool",
+        "Document tool",
+        DOCUMENT_SOURCE,
+    );
+    draft(&mut h).draft.name = "Faithful copy".into();
+    click(&mut h, "Next");
+    click(&mut h, "Next");
+    click(&mut h, "Finish");
+    let state = &h.state().state;
+    let copy = model::find_by_name(&state.world, "Faithful copy").expect("added copy");
+    assert!(tool_body::body_of(&state.world, &copy).is_none());
+    assert_eq!(model::tool_of(&state.world, &copy), Some(original.clone()));
+    assert_eq!(model::tool_of(&state.world, &entity), Some(original));
+    assert_eq!(state.history.done_len(), done + 1);
+}
+
+fn assert_document_copy_refused(h: &mut H, diagnosis: &str) {
+    let done = h.state().state.history.done_len();
+    h.get_by_role_and_label(Role::RadioButton, "Copy a document tool")
+        .click();
+    h.run_steps(2);
+    pick(h, "Document tool", DOCUMENT_SOURCE);
+    assert!(
+        h.get_by_role_and_label(Role::Button, "Next")
+            .accesskit_node()
+            .is_disabled()
+    );
+    assert!(
+        h.query_all_by_label_contains(diagnosis).next().is_some(),
+        "{diagnosis}"
+    );
+    assert_eq!(h.state().state.history.done_len(), done);
+}
+
+#[test]
+fn guided_document_copy_refuses_geometry_it_cannot_carry() {
+    for diagnosis in [
+        "linked component stack",
+        "drawn cutter",
+        "library holder with stored placement",
+        "drawn holder body",
+        "imported or assembled body",
+    ] {
+        let mut h = open();
+        let world = &h.state().state.world;
+        let entity = model::find_by_name(world, DOCUMENT_SOURCE).expect("source");
+        let tool = model::tool_of(world, &entity).expect("definition");
+        match diagnosis {
+            "linked component stack" => tool_assembly::set_assembly(
+                world,
+                &entity,
+                Some(&ToolAssembly(vec![AssemblyLink {
+                    component: "linked-holder".into(),
+                    mount: None,
+                }])),
+            ),
+            "drawn cutter" => {
+                let cutter = SpunProfile::cutter_of(&tool).expect("cutter outline");
+                tool_cutter::set_cutter(world, &entity, Some(&cutter));
+            }
+            _ => {
+                let entry = holder_library::find("BT30 ER20").expect("library holder");
+                let reference = HolderRef::to(
+                    &entry,
+                    entry.gauge_len + 5.0,
+                    tool.flute_len + tool.shank_len,
+                );
+                let mut body = tool_body::build_library(&reference)
+                    .expect("body with customized gauge length");
+                if diagnosis != "library holder with stored placement" {
+                    body.library = None;
+                }
+                if diagnosis == "imported or assembled body" {
+                    body.spun = None;
+                }
+                tool_body::set_body(world, &entity, Some(&body));
+            }
+        }
+        assert_document_copy_refused(&mut h, diagnosis);
+    }
+}
+
+#[test]
+fn guided_document_copy_refuses_material_reseeding_of_stored_running_data() {
+    let mut h = open();
+    let state = &mut h.state_mut().state;
+    let entity = model::find_by_name(&state.world, DOCUMENT_SOURCE).expect("source");
+    let mut tool = model::tool_of(&state.world, &entity).expect("definition");
+    let material = WorkMaterial::Aluminium6061;
+    tool.cutting.push(CuttingRow::plain(
+        Some(material),
+        tool.rpm * 0.8,
+        tool.feed * 0.8,
+    ));
+    let command = ChangeTool::new(&state.world, DOCUMENT_SOURCE, tool.clone())
+        .expect("tool with a material row");
+    state.history.execute(&state.world, command);
+    // Match a loaded document: load does not reseed posted values.
+    cutting::material_set(&state.world, Some(material));
+    assert_eq!(
+        model::tool_of(&state.world, &entity)
+            .expect("stored tool")
+            .rpm,
+        tool.rpm
+    );
+    assert_document_copy_refused(&mut h, "document material would change the copy");
+}
+
+#[test]
+fn guided_document_copy_refuses_material_reseeding_at_review_after_an_edit() {
+    let mut h = open();
+    let material = WorkMaterial::Aluminium6061;
+    cutting::material_set(&h.state().state.world, Some(material));
+    let done = h.state().state.history.done_len();
+    source(
+        &mut h,
+        "Copy a document tool",
+        "Document tool",
+        DOCUMENT_SOURCE,
+    );
+    click(&mut h, "Next");
+    click(&mut h, "Next");
+    let draft = &mut draft(&mut h).draft;
+    draft.cutting.push(CuttingRow::plain(
+        Some(material),
+        draft.rpm * 0.8,
+        draft.feed * 0.8,
+    ));
+    h.run_steps(3);
+    assert!(
+        h.get_by_role_and_label(Role::Button, "Finish")
+            .accesskit_node()
+            .is_disabled()
+    );
+    assert!(
+        h.query_all_by_label_contains("document material would change the draft")
+            .next()
+            .is_some()
+    );
+    assert_eq!(h.state().state.history.done_len(), done);
 }
 
 #[test]

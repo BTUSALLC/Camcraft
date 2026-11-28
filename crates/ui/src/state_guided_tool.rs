@@ -2,6 +2,8 @@
 
 use camcraft_app::commands::{AddTool, CommandError, HolderPick};
 use camcraft_app::holder_library::HolderRef;
+use camcraft_app::tools::Tool;
+use camcraft_app::{cutting, cutting_rows, model, tool_assembly, tool_body, tool_cutter};
 
 use super::{ErrorScope, State, ToolUi, UiTarget};
 
@@ -28,13 +30,61 @@ pub(crate) struct GuidedTool {
     pub(crate) step: Step,
     pub(crate) focus_step: bool,
     pub(crate) start: Start,
-    pub(crate) source: Option<String>,
+    pub(crate) source: Option<SourceSnapshot>,
     pub(crate) draft: ToolUi,
     pub(crate) holder: HolderPick,
     pub(crate) finish_error: Option<String>,
+    pub(crate) edit_cutting_data: bool,
     checked: Option<(ReviewInput, Result<Review, String>)>,
     #[cfg(test)]
     pub(crate) review_checks: usize,
+}
+
+#[derive(Clone, PartialEq)]
+pub(crate) struct SourceSnapshot {
+    pub(crate) name: String,
+    tool: Tool,
+    exact_draft: bool,
+}
+
+impl SourceSnapshot {
+    fn copy_refusal(&self, state: &State) -> Option<&'static str> {
+        let world = &state.world;
+        let Some(entity) = model::find_by_name(world, &self.name) else {
+            return Some("The source tool is no longer in the document.");
+        };
+        if tool_assembly::assembly_of(world, &entity).is_some() {
+            return Some("The source tool has a linked component stack. Use Duplicate to keep it.");
+        }
+        if tool_cutter::cutter_of(world, &entity).is_some() {
+            return Some("The source tool has a drawn cutter. Use Duplicate to keep its outline.");
+        }
+        if let Some(body) = tool_body::body_of(world, &entity) {
+            return Some(if body.library.is_some() {
+                "The source tool has a library holder with stored placement. Use Duplicate to keep it."
+            } else if body.spun.is_some() {
+                "The source tool has a drawn holder body. Use Duplicate to keep it."
+            } else {
+                "The source tool has an imported or assembled body. Use Duplicate to keep it."
+            });
+        }
+        if model::tool_of(world, &entity).as_ref() != Some(&self.tool)
+            || !crate::machine_modes::tool_kind_offered(world, self.tool.kind)
+        {
+            return Some("The source tool or machine changed. Select the source again.");
+        }
+        if !self.exact_draft {
+            return Some(
+                "The guide would change the stored tool definition. Use Duplicate to keep it.",
+            );
+        }
+        if cutting_rows::seeded_for(&self.tool, cutting::material_of(world)).is_some() {
+            return Some(
+                "The document material would change the copy’s running speeds or feeds. Use Duplicate to keep them.",
+            );
+        }
+        None
+    }
 }
 
 #[derive(PartialEq)]
@@ -42,16 +92,31 @@ struct ReviewInput {
     revision: u64,
     draft: ToolUi,
     holder: HolderPick,
+    copy_source: Option<SourceSnapshot>,
 }
 
 impl ReviewInput {
     fn command(&self, state: &State) -> Result<AddTool, CommandError> {
-        AddTool::with_holder(
+        if let Some(reason) = self
+            .copy_source
+            .as_ref()
+            .and_then(|source| source.copy_refusal(state))
+        {
+            return Err(CommandError::Needs(reason.into()));
+        }
+        let tool = self.draft.to_tool();
+        let command = AddTool::with_holder(
             &state.world,
             self.draft.name.trim(),
-            self.draft.to_tool(),
+            tool.clone(),
             self.holder.clone(),
-        )
+        )?;
+        if self.copy_source.is_some() && command.definition() != &tool {
+            return Err(CommandError::Needs(
+                "The document material would change the draft’s running speeds or feeds. Set them to match the active cutting data, or use Duplicate to keep the source.".into(),
+            ));
+        }
+        Ok(command)
     }
 }
 
@@ -72,6 +137,7 @@ impl GuidedTool {
             draft: state.new_tool_draft(),
             holder: HolderPick::MachineDefault,
             finish_error: None,
+            edit_cutting_data: false,
             checked: None,
             #[cfg(test)]
             review_checks: 0,
@@ -84,10 +150,32 @@ impl GuidedTool {
         self.finish_error = None;
     }
 
-    pub(crate) fn set_source(&mut self, source: Option<String>, draft: ToolUi) {
-        self.source = source;
-        self.draft = draft;
-        self.holder = HolderPick::MachineDefault;
+    pub(crate) fn set_source(&mut self, state: &State, source: Option<(&str, &Tool)>) {
+        self.draft = state.new_tool_draft();
+        self.source = source.map(|(name, tool)| {
+            self.draft = ToolUi::from_tool(&self.draft.name, tool, false);
+            SourceSnapshot {
+                name: name.to_owned(),
+                tool: tool.clone(),
+                exact_draft: self.start != Start::Document || self.draft.to_tool() == *tool,
+            }
+        });
+        self.holder = if self.start == Start::Document {
+            HolderPick::Bare
+        } else {
+            HolderPick::MachineDefault
+        };
+        self.edit_cutting_data = false;
+    }
+
+    pub(crate) fn copy_refusal(&self, state: &State) -> Option<&'static str> {
+        if self.start == Start::Document {
+            self.source
+                .as_ref()
+                .and_then(|source| source.copy_refusal(state))
+        } else {
+            None
+        }
     }
 
     fn input(&self, state: &State) -> ReviewInput {
@@ -95,6 +183,11 @@ impl GuidedTool {
             revision: state.doc_version,
             draft: self.draft.clone(),
             holder: self.holder.clone(),
+            copy_source: if self.start == Start::Document {
+                self.source.clone()
+            } else {
+                None
+            },
         }
     }
 
