@@ -8,7 +8,7 @@ use crate::state::guided_setup::GuidedSetup;
 use camcraft_app::project::save_text;
 use camcraft_app::stock::StockShape;
 use camcraft_app::{setup, setup_mount};
-use egui::accesskit::Role;
+use egui::accesskit::{Role, Toggled};
 use egui_kittest::kittest::NodeT;
 
 type H = Harness<'static, ShellUi>;
@@ -178,26 +178,52 @@ fn guided_first_setup_warns_before_edits_to_legacy_operations() {
     open(&mut h, "Create first setup");
     click(&mut h, "Next");
     check(&mut h, "Replace stock with a block");
+    h.get_by_role_and_label(Role::SpinButton, "Z size").click();
+    h.run();
+    h.input_mut().events.push(egui::Event::Text("40".into()));
+    h.run_steps(2);
+    assert_eq!(draft(&mut h).block_size[2], 40.0);
     click(&mut h, "Next");
     click(&mut h, "Next");
     h.get_by_label_contains("Existing unassigned operations use the first setup");
+    h.get_by_label_contains("Confirm these changes before finishing.");
     assert!(disabled(&h, "Finish"));
     assert_eq!(document(&h), before);
     assert_eq!(h.state().state.history.done_len(), depth);
-    check(&mut h, CONFIRM);
+
+    // Activate the checkbox itself, independent of the position of its
+    // row in the scroll area of the centered modal.
+    let confirm = h.get_by_role_and_label(Role::CheckBox, CONFIRM);
+    assert_eq!(confirm.accesskit_node().toggled(), Some(Toggled::False));
+    confirm.click_accesskit();
+    h.run_steps(3);
+    assert_eq!(
+        h.get_by_role_and_label(Role::CheckBox, CONFIRM)
+            .accesskit_node()
+            .toggled(),
+        Some(Toggled::True),
+        "the UI action must activate the confirmation checkbox"
+    );
+    assert!(
+        draft(&mut h).confirm,
+        "confirmation reaches the guide draft"
+    );
     assert!(!disabled(&h, "Finish"));
-    click(&mut h, "Back");
-    click(&mut h, "Back");
-    check(&mut h, "Replace stock with a block");
-    click(&mut h, "Next");
-    click(&mut h, "Next");
-    assert!(h.query_by_label(CONFIRM).is_none());
+    assert_eq!(document(&h), before);
+    assert_eq!(h.state().state.history.done_len(), depth);
+
     click(&mut h, "Finish");
     let state = &h.state().state;
+    assert!(state.setups_ui.guide.is_none());
+    assert_eq!(state.history.done_len(), depth + 1);
     assert_eq!(
         setup::stock_entity(&state.world, Some("Setup1")),
         Some(stock)
     );
+    assert!(matches!(
+        model::stock_def_of(&state.world, &stock),
+        Some(StockShape::Box { dz, .. }) if dz == 40.0
+    ));
     assert_eq!(setup::wcs_entity(&state.world, Some("Setup1")), Some(wcs));
     assert_eq!(model::transform_of(&state.world, &wcs), Some(pose));
     let op = model::find_by_name(&state.world, "Contour1").expect("legacy operation");
@@ -210,6 +236,7 @@ fn guided_first_setup_warns_before_edits_to_legacy_operations() {
     crate::actions::undo(&mut h.state_mut().state);
     h.run_steps(3);
     assert_eq!(document(&h), before);
+    assert_eq!(h.state().state.history.done_len(), depth);
 }
 
 #[test]
