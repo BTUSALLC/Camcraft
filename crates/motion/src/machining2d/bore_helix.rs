@@ -153,7 +153,9 @@ pub(super) fn check(p: &BoreParams, h: &BoreHole, mouth: Point3) -> Result<(), G
     let circumference = 2.0 * PI * rc;
     let angle = p.stepdown.atan2(circumference).to_degrees();
     if angle > MAX_HELIX_ANGLE_DEG + 1e-9 {
-        let fit = circumference * MAX_HELIX_ANGLE_DEG.to_radians().tan();
+        // The pitch the refusal recommends, rounded DOWN to the printed
+        // precision: a rounded-up value would itself be refused.
+        let fit = (circumference * MAX_HELIX_ANGLE_DEG.to_radians().tan() * 1000.0).floor() / 1000.0;
         return Err(GenError::invalid_at(
             format!(
                 "the helix in the {:.3} mm hole at ({:.3}, {:.3}) descends at {angle:.1} deg, steeper than \
@@ -188,7 +190,11 @@ pub(super) fn ride(p: &BoreParams, spring_pass: bool) -> Result<Toolpath, GenErr
     let r = p.tool_diameter * 0.5;
     let hop = p.retract_z.unwrap_or(p.clearance_z);
     let a = &p.links.approach;
-    let helix_feed = if a.ramp_feed > 0.0 { a.ramp_feed } else { p.feed };
+    // The helix is each hole's descent, and its floor circle is the cut
+    // out of it: the entry engagement limit scales both (the ladders' own
+    // law, `Approach::descent_feed`), and the path names it once.
+    let helix_feed = a.descent_feed(p.feed);
+    let exit_feed = p.feed * a.engagement_scale();
     let sense = if p.climb { 1.0 } else { -1.0 };
     let mut b = PathBuilder::approached(Point3::new(0.0, 0.0, p.clearance_z));
 
@@ -222,18 +228,25 @@ pub(super) fn ride(p: &BoreParams, spring_pass: bool) -> Result<Toolpath, GenErr
             b.push_arc(MoveKind::Feed, at(sweep * f, z), Some(helix_feed), h.xy, ccw);
         }
         // The floor circle removes the ramp step; the spring pass rides
-        // it again with no extra depth. Two half turns each.
+        // it again with no extra depth (no material, the cutting feed).
+        // Two half turns each.
         let end = sweep;
         let circles = if spring_pass { 2 } else { 1 };
         for c in 0..circles {
+            let feed = if c == 0 { exit_feed } else { p.feed };
             for half in 1..=2 {
                 let theta = end + 2.0 * PI * c as f64 + PI * half as f64;
-                b.push_arc(MoveKind::Feed, at(theta, bottom), Some(p.feed), h.xy, ccw);
+                b.push_arc(MoveKind::Feed, at(theta, bottom), Some(feed), h.xy, ccw);
             }
         }
         // Off the wall to the centre (cleared: rc <= floor reach), then up.
         b.push(MoveKind::Feed, pt(h.xy.x, h.xy.y, bottom), Some(p.feed));
         b.push(MoveKind::Rapid, Point3::new(lattice(h.xy.x), lattice(h.xy.y), p.clearance_z), None);
+    }
+    if let Some(n) = a.engagement_note()
+        && !p.holes.is_empty()
+    {
+        b.note_once(&n);
     }
     Ok(b.finish())
 }

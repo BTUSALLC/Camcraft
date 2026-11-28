@@ -102,3 +102,26 @@ message. This is the same choice as Pass starts at on the helix.
   strategy cannot be set back without a change back to Rings.
 - Take the helix slope from the Lead-in `helix_angle`: the stepdown is
   the pitch (see above), and the slope limit is already a refusal.
+
+## The entry engagement limit on a Helical strategy
+
+**What was decided.** The Lead-in `Engagement` limit (`max_engagement`)
+scales the feeds of the helix. The helix arcs use `descent_feed`, the same
+law as the ladders: the ramp feed (or the cutting feed) times the limit.
+The first floor circle is the cut out of the descent, so its feed is the
+cutting feed times the limit. The spring pass cuts no material and keeps
+the cutting feed. The path carries the engagement note one time, as the
+ladders do. The pre-review on `babf8c698` found the limit ignored.
+
+**Why.** The UI says that the limit scales the descent feeds. A value
+that does nothing, with no message, is a silent wrong answer.
+
+**Dropped.**
+- Refuse the limit on the helix: the scaling law exists and fits the
+  helix, so a refusal would stop a legal program.
+- Apply `lead_feed` to the floor circle: it also applies the lead-in feed
+  percentage, and the floor circle is not a lead-in.
+- Scale the spring pass: it removes no material.
+
+The pitch that the steep-helix refusal recommends is rounded down to the
+printed 0.001 mm. A rounded-up value would itself be refused.

@@ -188,10 +188,51 @@ fn a_helix_steeper_than_the_limit_is_refused_with_the_pitch_that_fits() {
     // descends at 32.5 deg.
     let why = refusal(&params(hole(6.5, false), false));
     let fit = 2.0 * PI * 0.25 * MAX_HELIX_ANGLE_DEG.to_radians().tan();
-    assert!(why.contains("32.5 deg") && why.contains(&format!("{fit:.3} mm or less")), "{why}");
+    assert!(why.contains("32.5 deg"), "{why}");
+    // The pre-review's case: the exact limit is 0.420894 mm, so the
+    // printed pitch is rounded down to 0.420 - 0.421 would be refused.
+    assert!((fit - 0.420894).abs() < 1e-6, "{fit}");
+    assert!(why.contains("0.420 mm or less"), "{why}");
+    // The printed value, typed back in, is accepted.
+    let Some(shown) = why.split("stepdown (the helix pitch) to ").nth(1).and_then(|s| s.split(" mm").next()) else {
+        panic!("no recommended pitch in: {why}")
+    };
+    let Ok(shown) = shown.parse::<f64>() else { panic!("not a number: {shown}") };
     let mut p = params(hole(6.5, false), false);
-    p.stepdown = fit;
+    p.stepdown = shown;
     path(&p);
+    p.stepdown = 0.421;
+    assert!(refusal(&p).contains("steeper than"), "0.421 mm is over the limit");
+}
+
+#[test]
+fn the_entry_engagement_limit_scales_the_helix_and_its_floor_circle() {
+    // The pre-review's case: a 10 % limit and a 600 mm/min ramp feed.
+    let mut p = params(hole(11.0, false), true);
+    p.links.approach.ramp_feed = 600.0;
+    p.links.approach.max_engagement = 0.1;
+    let t = path(&p);
+    let helix: Vec<&Move> = t.moves.iter().filter(|m| m.arc.is_some() && m.to.z < m.from.z - 1e-9).collect();
+    assert!(!helix.is_empty());
+    for m in &helix {
+        assert!(m.feed.is_some_and(|f| (f - 60.0).abs() < 1e-9), "the descent feed is 10 % of 600: {m:?}");
+    }
+    let floor: Vec<&Move> = t.moves.iter().filter(|m| m.arc.is_some() && m.from.z == FLOOR && m.to.z == FLOOR).collect();
+    assert_eq!(floor.len(), 4, "the floor circle and the spring pass, two half turns each");
+    for m in &floor[..2] {
+        assert!(m.feed.is_some_and(|f| (f - 0.1 * FEED).abs() < 1e-9), "the cut out of the descent is scaled: {m:?}");
+    }
+    for m in &floor[2..] {
+        assert!(m.feed.is_some_and(|f| (f - FEED).abs() < 1e-9), "the spring pass cuts no material: {m:?}");
+    }
+    assert!(t.notes.iter().any(|n| n.contains("scaled to 10%")), "the path names the limit: {:?}", t.notes);
+
+    // Off (the default): the ramp feed, the cutting feed, no note.
+    let mut off = params(hole(11.0, false), false);
+    off.links.approach.ramp_feed = 600.0;
+    let t = path(&off);
+    assert!(t.moves.iter().filter(|m| m.arc.is_some()).all(|m| m.feed == Some(600.0)));
+    assert!(!t.notes.iter().any(|n| n.contains("scaled to")), "{:?}", t.notes);
 }
 
 #[test]

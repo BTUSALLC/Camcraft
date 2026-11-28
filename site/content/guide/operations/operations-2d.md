@@ -950,8 +950,11 @@ continues past the floor by the break-through.
 The Heights tab calls the stepdown **Helix pitch**: the drop for each
 turn of the helix. **Climb milling** on the Feeds tab sets the
 direction (climb is counter-clockwise, G3). The helix uses the ramp feed
-of the Lead-in tab when you set one, or else the cutting feed. The level
-links of the Lead-in tab do not apply, because the helix has no levels.
+of the Lead-in tab when you set one, or else the cutting feed. When the
+**Engagement** limit of the Lead-in tab is on, the helix feed and the
+feed of the first floor circle are scaled to the limit, and the path
+notes say so. The spring pass keeps the cutting feed. The level links of
+the Lead-in tab do not apply, because the helix has no levels.
 
 One helix clears the floor only when the inner edge of the cutter
 reaches the centre. With a flat end mill, the largest hole is twice the
@@ -977,7 +980,8 @@ cuts one floor circle.
 **Helical refusals:** "the ... mm hole at (...) is too wide for one
 helix with a ... mm cutter: the helix leaves a ... mm core at the floor";
 "the helix in the ... mm hole at (...) descends at ... deg, steeper than
-15 deg: set the stepdown (the helix pitch) to ... mm or less". A helix
+15 deg: set the stepdown (the helix pitch) to ... mm or less" (the value
+is rounded down, so you can type it as shown). A helix
 steeper than 15 degrees is close to a plunge. It occurs in a hole only a
 little wider than the tool. "the ... mm hole at (...) is too small for a helix
 with a ... mm cutter that is not centre-cutting"; "Pass starts at ... is
