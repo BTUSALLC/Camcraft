@@ -12,6 +12,14 @@
     of the ring, seen from above (`geo2d::overlap::triangle_overlaps_ring`,
     with a 1e-5 mm slack on the ring's boundary).
 
+  The overlap test has point and crossing tests, and an area proof: the
+  triangle overlaps the ring when the area that they share is more than
+  the slack times the triangle's perimeter. The shared area is the ring
+  clipped by the triangle (Sutherland-Hodgman). The area proof finds an
+  overlap whose corners all sit on shared vertices, which the point tests
+  miss (pre-review of PR #4546). A facet that only touches the ring shares
+  no area.
+
   The second test finds a boss that stands in a recess below the floor.
   All facets on such a ring go down, so the first test alone does not see
   the boss (review of PR #4320). A hole through the floor has nothing above
@@ -54,6 +62,9 @@ cycle machines the channel the same way with or without it.
 - Test only the highest point inside the ring against the floor with a
   height probe. The facet overlap test needs no new data structure and
   also finds an overhang above the ring.
+- Use only the shared-area proof in the overlap test. A vertical facet
+  has no area seen from above, so a vertical boss wall inside the ring
+  needs the point tests.
 
 **Effect on programs.** None directly: `detect_pockets` lists more slots,
 and only a `create` makes an operation. A floor with a boss reads as

@@ -246,4 +246,79 @@ mod tests {
         assert!(face_rings(&f, floor_index(&f)).is_none());
         assert!(face_rings(&f, usize::MAX).is_none());
     }
+
+    /// The tangent floor's features, its index, and its proved outer ring
+    /// and hole, each rotated to start at the vertex that they share.
+    fn tangent_split() -> (Features, usize, Vec<u32>, Vec<u32>) {
+        let f = features_of_facets(&floor(true, false));
+        let fi = floor_index(&f);
+        let (outer, inner) = face_rings(&f, fi).expect("the split is proved");
+        let (mut o, mut h) = (outer.verts, inner[0].verts.clone());
+        let knot = *h.iter().find(|v| o.contains(v)).expect("one shared vertex");
+        let at = |r: &[u32]| r.iter().position(|&v| v == knot).expect("the knot");
+        let (io, ih) = (at(&o), at(&h));
+        o.rotate_left(io);
+        h.rotate_left(ih);
+        (f, fi, o, h)
+    }
+
+    /// The proof of face `fi` with its rings replaced by `rings`. With
+    /// `fit_area`, the face area is set to the rings' net area so that the
+    /// area identity holds and a different check must refuse.
+    fn proof_with(f: &Features, fi: usize, rings: &[Vec<u32>], fit_area: bool) -> Option<(Loop, Vec<Loop>)> {
+        let mut face = f.faces[fi].clone();
+        face.loops = rings.iter().map(|r| Loop { kind: LoopKind::Open, verts: r.clone() }).collect();
+        if fit_area {
+            let mut a: Vec<f64> = rings.iter().map(|r| norm(vector_area(f, r).expect("area"))).collect();
+            a.sort_by(f64::total_cmp);
+            let big = a.pop().expect("a ring");
+            face.area = big - a.iter().sum::<f64>();
+        }
+        proved(f, fi, &face)
+    }
+
+    #[test]
+    fn the_hand_built_split_passes_the_proof() {
+        // The control for the four refusals below: the same rings pass.
+        let (f, fi, o, h) = tangent_split();
+        let (outer, inner) = proof_with(&f, fi, &[o.clone(), h.clone()], false).expect("proved");
+        assert_eq!((outer.verts, inner.len()), (o, 1));
+    }
+
+    #[test]
+    fn a_ring_that_passes_a_vertex_twice_is_refused() {
+        // The outline and the hole walked as one figure-eight through the
+        // shared vertex: each span is a boundary edge and its net area is
+        // the face's, but the ring is not simple.
+        let (f, fi, o, h) = tangent_split();
+        let eight: Vec<u32> = o.iter().chain(&h).copied().collect();
+        assert!(proof_with(&f, fi, &[eight], true).is_none());
+    }
+
+    #[test]
+    fn an_outline_without_its_hole_fails_the_area_identity() {
+        // The walk lost the hole: the outline alone is 400 mm², the face
+        // is 382 mm².
+        let (f, fi, o, _) = tangent_split();
+        assert!(proof_with(&f, fi, &[o], false).is_none());
+    }
+
+    #[test]
+    fn an_inner_ring_with_no_vertex_off_the_outline_is_refused() {
+        // The outline twice, once reversed: the net area is 0, and the
+        // face area is set to match.
+        let (f, fi, o, _) = tangent_split();
+        let back: Vec<u32> = o.iter().rev().copied().collect();
+        assert!(proof_with(&f, fi, &[o, back], true).is_none());
+    }
+
+    #[test]
+    fn a_hole_with_a_vertex_outside_the_outline_is_refused() {
+        // The hole's left corner (4, 0) moves to (-5, 0), outside the
+        // outline x 0..10. The spans and the vertices do not change.
+        let (mut f, fi, o, h) = tangent_split();
+        let left = *h.iter().find(|&&v| f.verts[v as usize][0] < 5.0).expect("the left corner");
+        f.verts[left as usize][0] = -5.0;
+        assert!(proof_with(&f, fi, &[o, h], true).is_none());
+    }
 }

@@ -27,9 +27,12 @@ pub fn bounds(pts: &[Point2]) -> (Point2, Point2) {
 /// `ring` by more than the slack `eps` (mm): a triangle corner is inside
 /// the ring and more than `eps` from its boundary, a ring vertex is inside
 /// the triangle by more than `eps`, the triangle's centroid is inside the
-/// ring by more than `eps`, or an edge of each crosses the other properly.
-/// A ring of fewer than three points or a non-finite input overlaps
-/// nothing; the caller decides what that means.
+/// ring by more than `eps`, an edge of each crosses the other properly, or
+/// the area they share is more than `eps` times the triangle's perimeter.
+/// The area proof finds an overlap whose corners all sit on the other
+/// shape's boundary (shared vertices), which the point tests miss. A ring
+/// of fewer than three points or a non-finite input overlaps nothing; the
+/// caller decides what that means.
 #[must_use]
 pub fn triangle_overlaps_ring(tri: &[Point2; 3], ring: &[Point2], eps: f64) -> bool {
     let n = ring.len();
@@ -52,7 +55,44 @@ pub fn triangle_overlaps_ring(tri: &[Point2; 3], ring: &[Point2], eps: f64) -> b
             }
         }
     }
-    false
+    let perimeter: f64 = (0..3).map(|i| (tri[(i + 1) % 3].x - tri[i].x).hypot(tri[(i + 1) % 3].y - tri[i].y)).sum();
+    shared_area(tri, ring) > eps * perimeter
+}
+
+/// The area that triangle `tri` and the simple ring `ring` share: the ring
+/// clipped by each edge of the triangle in turn (Sutherland-Hodgman). The
+/// clip window is convex, so the clipped polygon's area is exact also for
+/// a ring that is not convex. 0 for a triangle with no area.
+fn shared_area(tri: &[Point2; 3], ring: &[Point2]) -> f64 {
+    let turn = orient(tri[0], tri[1], tri[2]);
+    if turn == 0.0 || !turn.is_finite() {
+        return 0.0;
+    }
+    let win = if turn > 0.0 { [tri[0], tri[1], tri[2]] } else { [tri[0], tri[2], tri[1]] };
+    let mut poly: Vec<Point2> = ring.to_vec();
+    for i in 0..3 {
+        let (a, b) = (win[i], win[(i + 1) % 3]);
+        let n = poly.len();
+        let mut out = Vec::with_capacity(n + 2);
+        for j in 0..n {
+            let (Some(&s), Some(&e)) = (poly.get((j + n - 1) % n), poly.get(j)) else { continue };
+            let (ds, de) = (orient(a, b, s), orient(a, b, e));
+            if (ds >= 0.0) != (de >= 0.0) {
+                let t = ds / (ds - de);
+                out.push(Point2::new(s.x + t * (e.x - s.x), s.y + t * (e.y - s.y)));
+            }
+            if de >= 0.0 {
+                out.push(e);
+            }
+        }
+        poly = out;
+        if poly.len() < 3 {
+            return 0.0;
+        }
+    }
+    let n = poly.len();
+    let twice: f64 = (0..n).filter_map(|i| Some((poly.get(i)?, poly.get((i + 1) % n)?))).map(|(p, q)| p.x * q.y - q.x * p.y).sum();
+    0.5 * twice.abs()
 }
 
 /// Twice the signed area of `a b c`, positive counter-clockwise.
@@ -153,6 +193,38 @@ mod tests {
         assert!(!triangle_overlaps_ring(&[p(20.0, 5.0), p(25.0, 5.0), p(22.0, 9.0)], &diamond(), 1e-5));
         assert!(!triangle_overlaps_ring(&[p(f64::NAN, 0.0), p(13.0, 0.0), p(12.0, 1.0)], &diamond(), 1e-5));
         assert!(!triangle_overlaps_ring(&[p(11.0, 0.0), p(13.0, 0.0), p(12.0, 1.0)], &diamond()[..2], 1e-5));
+    }
+
+    #[test]
+    fn an_overlap_whose_corners_sit_on_shared_vertices_overlaps_the_ring() {
+        // The #4546 pre-review case: the triangle and the 2 x 2 square
+        // share two vertices and the triangle's third corner is outside.
+        // No corner is strictly inside the other and no edges cross
+        // properly, but they share 2 mm².
+        let square = [p(0.0, 0.0), p(2.0, 0.0), p(2.0, 2.0), p(0.0, 2.0)];
+        assert!(triangle_overlaps_ring(&[p(0.0, 0.0), p(2.0, 2.0), p(10.0, 0.0)], &square, 1e-5));
+        // The other half of the prism top that the review split along
+        // (0, 0)-(2, 2), and the two halves in the other winding.
+        assert!(triangle_overlaps_ring(&[p(0.0, 0.0), p(2.0, 2.0), p(-8.0, 2.0)], &square, 1e-5));
+        assert!(triangle_overlaps_ring(&[p(0.0, 0.0), p(10.0, 0.0), p(2.0, 2.0)], &square, 1e-5));
+        assert!(triangle_overlaps_ring(&[p(-8.0, 2.0), p(2.0, 2.0), p(0.0, 0.0)], &square, 1e-5));
+        // A triangle below the square, along its bottom edge, shares no
+        // area.
+        assert!(!triangle_overlaps_ring(&[p(0.0, 0.0), p(2.0, -10.0), p(10.0, 0.0)], &square, 1e-5));
+    }
+
+    #[test]
+    fn the_shared_area_is_exact_for_a_ring_that_is_not_convex() {
+        // An L-shaped ring, area 12. A triangle round it shares all of it.
+        // The half-plane x + y >= 5 cuts the tip off each arm: two pieces
+        // of 0.5 mm² each, with the notch between them outside.
+        let ell = [p(0.0, 0.0), p(4.0, 0.0), p(4.0, 2.0), p(2.0, 2.0), p(2.0, 4.0), p(0.0, 4.0)];
+        let a = shared_area(&[p(0.0, 0.0), p(6.0, 0.0), p(0.0, 6.0)], &ell);
+        assert!((a - 12.0).abs() < 1e-9, "{a}");
+        let a = shared_area(&[p(-1.0, 6.0), p(6.0, -1.0), p(6.0, 6.0)], &ell);
+        assert!((a - 1.0).abs() < 1e-9, "{a}");
+        assert!(shared_area(&[p(5.0, 5.0), p(6.0, 5.0), p(5.0, 6.0)], &ell).abs() < 1e-12);
+        assert!(shared_area(&[p(1.0, 1.0), p(2.0, 2.0), p(3.0, 3.0)], &ell).abs() < 1e-12, "no area");
     }
 
     #[test]
