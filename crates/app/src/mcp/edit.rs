@@ -27,7 +27,7 @@ pub(super) fn seed(kind: usize) -> OpParams {
 }
 
 /// A kind by its label ("Pocket", any case) or its file key ("pocket").
-fn kind_index(name: &str) -> Result<usize, String> {
+pub(super) fn kind_index(name: &str) -> Result<usize, String> {
     let want = name.trim().to_ascii_lowercase();
     (0..KindInfo::ALL.len())
         .find(|&i| {
