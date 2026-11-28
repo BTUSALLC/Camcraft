@@ -180,6 +180,12 @@ impl AddTool {
         self.holder.as_ref().map(|(n, _)| n.as_str())
     }
 
+    /// The resolved holder and its placement that this add will store.
+    #[must_use]
+    pub fn holder_reference(&self) -> Option<&crate::holder_library::HolderRef> {
+        self.holder.as_ref()?.1.library.as_ref()
+    }
+
     /// The add's holder line for the status bar and MCP: the holder it
     /// lands with, or why the machine's default was left off.
     #[must_use]

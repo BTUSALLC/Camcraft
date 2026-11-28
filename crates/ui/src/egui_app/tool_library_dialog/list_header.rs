@@ -20,6 +20,7 @@ pub(crate) const SEARCH: &str = "Search tools";
 pub(crate) const PLACEHOLDER: &str = "Filter by name, diameter or part number";
 /// The buttons of the row.
 pub(crate) const NEW: &str = "New tool…";
+pub(crate) const GUIDED: &str = "Guided setup…";
 pub(crate) const IMPORT: &str = "Import…";
 pub(crate) const EXPORT: &str = "Export…";
 /// The file button and the holders choice in the Import… menu.
@@ -30,9 +31,13 @@ pub(crate) const DOCUMENT: &str = "Document";
 pub(crate) const CATALOG: &str = "Catalog";
 /// The width the three buttons need at the row's right.
 const BUTTONS_W: f32 = 230.0;
+const GUIDED_W: f32 = 110.0;
 
 /// The header row, then the Tool refusal (if any).
 pub(super) fn draw(ui: &mut Ui, state: &mut State) {
+    // Keep Guided setup reachable on windows that only fit the original row.
+    let inline_guide = ui.available_width() >= BUTTONS_W + GUIDED_W + 320.0;
+    let mut guided = false;
     let Some(source) = state.tool_library.as_ref().map(|v| v.source) else {
         return;
     };
@@ -45,7 +50,8 @@ pub(super) fn draw(ui: &mut Ui, state: &mut State) {
         ui.selectable_value(&mut picked, ToolSource::Catalog, CATALOG)
             .on_hover_text("the built-in catalog: Add puts a tool into the document");
         ui.add_space(8.0);
-        let w = (ui.available_width() - BUTTONS_W).max(120.0);
+        let guide_width = if inline_guide { GUIDED_W } else { 0.0 };
+        let w = (ui.available_width() - BUTTONS_W - guide_width).max(120.0);
         search_box(ui, &mut state.tool_search, w);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             export = browser_files::button(
@@ -56,8 +62,14 @@ pub(super) fn draw(ui: &mut Ui, state: &mut State) {
             );
             import = import_menu(ui, state);
             new = ui.button(NEW).on_hover_text("make a new tool in this document").clicked();
+            if inline_guide {
+                guided = guided_button(ui);
+            }
         });
     });
+    if !inline_guide {
+        guided = guided_button(ui);
+    }
     if picked != source
         && let Some(view) = state.tool_library.as_mut()
     {
@@ -72,9 +84,18 @@ pub(super) fn draw(ui: &mut Ui, state: &mut State) {
     if import {
         state.import_tool_library_dialog();
     }
+    if guided {
+        state.guided_tool = Some(crate::state::guided_tool::GuidedTool::new(state));
+    }
     if let Some(msg) = state.error_for(ErrorScope::Tool).map(str::to_owned) {
         error_text::error_text(ui, colorvision::text_inks(ui, &state.world).error, &msg);
     }
+}
+
+fn guided_button(ui: &mut Ui) -> bool {
+    crate::egui_app::layout::button(ui, GUIDED)
+        .on_hover_text("Make a new tool in this document, one step at a time")
+        .clicked()
 }
 
 /// The search box: the placeholder while it is empty; Esc clears it.
