@@ -3,7 +3,7 @@
 //! ui::egui_app::tool_turning_row, ui::state_guided_tool.
 
 use super::*;
-use camcraft_app::tools::TurningData;
+use camcraft_app::tools::{ToolKind, TurningData};
 use camcraft_app::units::Unit;
 use egui::accesskit::{Action, ActionData, ActionRequest};
 
@@ -180,6 +180,7 @@ fn guided_cutter_preview_and_holder_picker_reuse_still_frames_and_follow_edits()
     let mut h = open();
     click(&mut h, "Next");
     pick(&mut h, "Type", "Thread mill");
+    assert_eq!(draft(&mut h).draft.tool_kind(), ToolKind::ThreadMill);
     let thread = draft(&mut h).display.builds;
     assert!(thread.cutter > 0 && thread.kinds > 0);
     h.run_steps(4);
@@ -208,6 +209,7 @@ fn guided_cutter_preview_and_holder_picker_reuse_still_frames_and_follow_edits()
     assert_eq!(draft(&mut h).display.builds, spun);
     click(&mut h, "Back");
     pick(&mut h, "Type", "Turning insert");
+    assert_eq!(draft(&mut h).draft.tool_kind(), ToolKind::Turning);
     click(&mut h, "Next");
     assert_eq!(draft(&mut h).display.builds.holders, spun.holders + 1);
 }
