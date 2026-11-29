@@ -1363,6 +1363,15 @@ pub enum ParamsDto {
         /// older file - is the kind's own default; written only when stated.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         break_through: Option<f64>,
+        /// #2830, additive (no version step): one helix per hole in place
+        /// of the ring ladder. Absent (every older file) is the ladder;
+        /// written only when set.
+        #[serde(default, skip_serializing_if = "is_false")]
+        helical: bool,
+        /// #2830, additive: a second floor circle after the helix. Read
+        /// only with `helical`; written only when set.
+        #[serde(default, skip_serializing_if = "is_false")]
+        spring_pass: bool,
         /// #3360 where each level's rings start: absent is `auto`, the
         /// centre-out order every earlier file cut - no version step.
         #[serde(default, skip_serializing_if = "PassStartDto::is_auto")]
@@ -1465,6 +1474,8 @@ pub enum ParamsDto {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stated_axis: Option<[f64; 3]>,
     },
+    /// The laser profile (#4081): additive - no older file names it.
+    LaserProfile(LaserDto),
 }
 
 /// The angle an absent `ramp_angle` means: 45°, the ground the
@@ -1829,6 +1840,8 @@ pub enum CycleChoiceDto {
     Spot,
     Drill,
     Peck,
+    /// #2443: full-retract pecking (G83). Older files never carry it.
+    Deep,
     Tap,
 
     Bore,
