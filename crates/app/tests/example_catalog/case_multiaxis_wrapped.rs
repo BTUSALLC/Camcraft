@@ -49,6 +49,13 @@ mod catalog_multiaxis_wrapped {
             angles.dedup();
             assert!(angles.len() > 1, "each rotary operation must move the A axis: {section}");
         }
+
+        // This rapid differs by one A-axis digit in the other host's rebuild.
+        // The heavy tests compare the complete program.
+        assert!(
+            nc.lines().any(|line| line == "G0 X6.159 Y0 Z14.992 A-51.378"),
+            "the wrapped program must contain the Linux x86_64 reference rapid"
+        );
     }
 
     // #2869: about 30 s each in debug alone, too close to the 60 s budget
