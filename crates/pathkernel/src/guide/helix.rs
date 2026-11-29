@@ -141,10 +141,31 @@ pub(super) fn circle_rings(p: &PlanarRegion, c: &RingsChoice, circle: Circle, to
         push(&mut raws, 0.5 * rho, k.saturating_add(1))?;
     }
     let margin = tol + ARC_SAG;
+    contained(p, &raws, margin)?;
     full_width(p, &raws, &mut marks, rad, (margin, tol))?;
     let (curves, marks, notes) = finish_arcs(&raws, &arcs, marks, |_| Family::Ring)?;
     let ask = c.count().map_or(Ask::Clear, Ask::Count);
     judge(p, GuideSet::with_marks(curves, marks)?, notes, ask, margin)
+}
+
+/// Checks that each ring is in the cutter-centre area grown by `margin`
+/// (the tolerance and the arc sagitta): each carrier vertex and each chord
+/// midpoint. [`fits`] reads only the area's own points, and [`judge`] reads
+/// only the uncut area: an area that is a small piece near the circle passes
+/// the two, while its full ring cuts the wall (#4553).
+fn contained(p: &PlanarRegion, raws: &[Raw], margin: f64) -> Result<(), Refusal> {
+    let inside = geo(p.center().offset(margin))?;
+    for raw in raws {
+        let v = &raw.pts;
+        for (i, a) in v.iter().enumerate() {
+            let b = v[(i + 1) % v.len()];
+            let m = Point2::new(0.5 * (a.x + b.x), 0.5 * (a.y + b.y));
+            if let Some(q) = [*a, m].into_iter().find(|q| !in_area(&inside, *q)) {
+                return Err(Refusal::new(Stage::Guide, RING_OUTSIDE).at(q).fix("give the circle of the cutter-centre area of the hole, or a smaller first offset"));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// One helix from the level of the plan (depth 0) down by the drop, from
