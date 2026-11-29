@@ -44,7 +44,19 @@ section. The full regenerate and rebuild checks are in the heavy lane.
   exact `regenerates` and `rebuilds` tests and `cargo xtask catalog --check`
   stay red on arm64 until #4604 is fixed. Thus this PR merges after #4604.
 
+- The recorded roughing pass does not keep the requested radial allowance
+  (#4620). `Wrap rough` requests 0.3 mm, but its cutting tip radii are 9.992
+  to 10.001 mm over a plain skin at radius 10 mm. It leaves about 0 mm
+  radially. The README states this output and warns against a radial
+  finishing allowance. The generator defect has its own P3 issue, #4620.
+  This review fix changes the case notes and their pin, not the generator
+  or the recorded program. The other README numbers were checked against
+  the program, saved setup, tool, and original model generator.
+
 **Dropped.**
+- Stack this case on a generator fix for #4620 and regenerate the program:
+  that would change the golden and need a separate output review. The
+  requested correction can state the current result without that change.
 - A golden for each host, or a new rebuild on each review host: the next
   host changes the golden back (pre-review of 947f8730d).
 - A numeric tolerance in the exact NC comparison: the G93 inverse-time F

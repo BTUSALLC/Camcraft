@@ -20,7 +20,7 @@ Rotary Contour is different: it reads Top and Bottom as stations along the axis.
 
 | Order | Operation | Kind | What it does |
 | --- | --- | --- | --- |
-| 1 | Wrap rough | Rotary Offset | Removes the stock from radius 11 mm in radial levels of 1 mm and leaves 0.3 mm |
+| 1 | Wrap rough | Rotary Offset | Cuts from stock radius 11 mm to one radial level near 10 mm; leaves about 0 mm radially despite the requested 0.3 mm (#4620) |
 | 2 | Wrap finish | Rotary Parallel | Passes along X and steps around the bar; it also finishes the two end faces |
 | 3 | Groove rings | Rotary Contour | Rings around the axis from X−5 to X5, over the groove |
 
@@ -40,6 +40,13 @@ The model mesh is embedded in `wrapped.camproj`; the project has no external mod
 The rotary kinds plan contact for a shape of revolution.
 They refuse a groove that wanders along X around the bar (a barrel cam).
 Issue #2772 tracks that limit, so this case uses a ring groove.
+
+Rotary Offset does not keep the requested radial stock allowance at the skin (#4620).
+`Wrap rough` requests 0.3 mm, but the recorded cutting tip radii are 9.992 to 10.001 mm.
+The plain skin has radius 10 mm, so the program leaves about 0 mm radially there.
+Do not rely on a radial finishing allowance from this roughing pass.
+The 0.008 mm deviation below the true cylinder is within the 0.05 mm tolerance.
+The model mesh passes verification; the missing allowance is a separate generator defect.
 
 The script requires a clean verification result before it saves the project or posts the program.
 Stock simulation cannot judge a rotary program; the radial checks at generation and the gouge and collision checks still run.

@@ -62,6 +62,80 @@ mod catalog_multiaxis_wrapped {
         assert!(reference, "the wrapped program must contain the reference rapid at A-51.378 or A-51.379");
     }
 
+    /// Case notes describe the recorded rough, including its missing allowance (#4620).
+    #[test]
+    fn documents_rough_radial_allowance_in_recorded_program() {
+        let dir = repo("examples/catalog/multiaxis/wrapped");
+        let nc = fs::read_to_string(dir.join("wrapped.nc")).expect("read wrapped.nc");
+        let rough = nc
+            .split("(OPERATION: ")
+            .skip(1)
+            .find(|section| section.starts_with("Wrap rough"))
+            .expect("the recorded roughing section");
+        let mut y = 0.0_f64;
+        let mut z = 0.0_f64;
+        let mut radii = Vec::new();
+        for line in rough.lines() {
+            let words: Vec<_> = line.split_whitespace().collect();
+            if !words.contains(&"G0") && !words.contains(&"G1") {
+                continue;
+            }
+            for word in &words {
+                if let Some(value) = word.strip_prefix('Y') {
+                    y = value.parse().expect("posted Y coordinate");
+                }
+                if let Some(value) = word.strip_prefix('Z') {
+                    z = value.parse().expect("posted Z coordinate");
+                }
+            }
+            if words.contains(&"G1") {
+                radii.push(y.hypot(z));
+            }
+        }
+        assert!(
+            !radii.is_empty(),
+            "the recorded rough must contain cutting moves"
+        );
+        assert!(
+            radii
+                .iter()
+                .all(|r| r.is_finite() && (r - 10.0).abs() <= 0.05),
+            "the documented roughing level must match the recorded tip radii"
+        );
+
+        let readme = fs::read_to_string(dir.join("README.md")).expect("read case notes");
+        let script = fs::read_to_string(dir.join("build.camscript")).expect("read case script");
+        let decision = fs::read_to_string(repo("docs/decisions/2869-wrapped-case.md"))
+            .expect("read case decision");
+        let min_radius = radii.iter().copied().fold(f64::INFINITY, f64::min);
+        let max_radius = radii.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let measured = format!("cutting tip radii are {min_radius:.3} to {max_radius:.3} mm");
+        assert!(
+            readme.contains(&measured),
+            "case notes must report the measured tip radius range"
+        );
+        assert!(
+            script.contains("stock_to_leave: 0.3"),
+            "the case requests a nonzero allowance"
+        );
+        assert!(
+            readme.contains("leaves about 0 mm radially"),
+            "case notes must state the recorded radial allowance"
+        );
+        assert!(
+            !readme.contains("leaves 0.3 mm"),
+            "case notes must not promise the requested allowance"
+        );
+        assert!(
+            readme.contains("requests 0.3 mm"),
+            "case notes must distinguish the request from the output"
+        );
+        assert!(
+            readme.contains("#4620") && decision.contains("#4620"),
+            "the case notes and decision must name the radial allowance defect"
+        );
+    }
+
     // #2869: about 30 s each in debug alone, too close to the 60 s budget
     // beside the other cases. The heavy lane keeps both full checks; the
     // test above pins the committed program.
