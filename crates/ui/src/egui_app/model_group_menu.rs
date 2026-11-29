@@ -73,7 +73,7 @@ pub(super) fn page_picker(ui: &mut Ui, state: &mut State, pal: &Tokens) {
         return;
     };
     let content = ui.ctx().content_rect();
-    let width = content.width().min(300.0).max(1.0);
+    let width = content.width().clamp(1.0, 300.0);
     let x_max = (content.right() - width).max(content.left());
     let y_max = (content.bottom() - 300.0).max(content.top());
     let anchor = Pos2::new(

@@ -51,7 +51,7 @@ fn reject(tag: &str, value: &Value, wanted: &str) {
     assert!(error.to_string().contains(wanted), "{wanted}: {error}");
 }
 
-fn group_row<'a>(value: &'a mut Value, index: usize) -> &'a mut serde_json::Map<String, Value> {
+fn group_row(value: &mut Value, index: usize) -> &mut serde_json::Map<String, Value> {
     value["entities"]
         .as_array_mut()
         .expect("entities")

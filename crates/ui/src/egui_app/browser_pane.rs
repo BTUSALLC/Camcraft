@@ -80,10 +80,8 @@ pub fn browser(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
     {
         focus(state, name);
     }
-    if let Some(leaf) = hit.disclosure.and_then(|ix| leaves.get(ix)) {
-        if let Leaf::ModelGroup(key) = leaf {
-            state.toggle_model_group_expanded(key);
-        }
+    if let Some(Leaf::ModelGroup(key)) = hit.disclosure.and_then(|ix| leaves.get(ix)) {
+        state.toggle_model_group_expanded(key);
     }
     if let Some(leaf) = hit.eye.and_then(|ix| leaves.get(ix)) {
         eye(state, leaf);

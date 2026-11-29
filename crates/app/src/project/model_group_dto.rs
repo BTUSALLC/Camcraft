@@ -162,7 +162,7 @@ pub(super) fn validate_members(entities: &[EntityDto]) -> Result<(), ProjectErro
                 dto.name, group.label
             )));
         }
-        for (key, _) in &names {
+        for key in names.keys() {
             if *key != dto.name && *key == group.label {
                 return Err(corrupt(format!(
                     "model group '{}' uses stable key '{key}' as its label",
@@ -178,7 +178,7 @@ pub(super) fn validate_members(entities: &[EntityDto]) -> Result<(), ProjectErro
         }
         for member in &group.members {
             let found = names.get(member.as_str());
-            if found.map_or(true, |rows| {
+            if found.is_none_or(|rows| {
                 rows.len() != 1
                     || !matches!(rows[0].kind.unwrap_or(EntityKind::Model), EntityKind::Model)
                     || rows[0].fixture.is_some()

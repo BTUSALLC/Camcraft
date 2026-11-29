@@ -64,7 +64,7 @@ fn create_rename_and_delete_are_exact_undo_steps() {
         Some("Sheet parts")
     );
     history.redo(&world);
-    assert_eq!(model::find_by_name(&world, &key).is_some(), true);
+    assert!(model::find_by_name(&world, &key).is_some());
 
     let before = def(&world, &key);
     history.execute(&world, DeleteModelGroup::new(&world, &key).expect("delete"));

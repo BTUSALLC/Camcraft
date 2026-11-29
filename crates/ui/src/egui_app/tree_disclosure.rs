@@ -7,6 +7,7 @@ use egui::{Pos2, Rect, Shape, Stroke, Ui, Vec2};
 use super::painted::{Kind, Row, TreeHit};
 use super::theme::Tokens;
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn pick(
     ui: &mut Ui,
     rect: Rect,
