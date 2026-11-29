@@ -1169,7 +1169,7 @@ pub(crate) const REGION_RGB: [f32; 3] = [0.95, 0.58, 0.15];
 /// doubles a standing outline nor vanishes because the panel disagrees
 /// with the selection about who is shown - and a translucent fill never
 /// covers where no outline stands.
-pub(crate) fn shown_regions(state: &State) -> Vec<(f64, Option<Region>)> {
+pub(crate) fn shown_regions(state: &State) -> Vec<(f64, Option<Region>, Option<u64>)> {
     let mut out = Vec::new();
     for (name, entity) in model::named_entities(&state.world) {
         if state.hidden_paths.contains(&name)
@@ -1182,16 +1182,16 @@ pub(crate) fn shown_regions(state: &State) -> Vec<(f64, Option<Region>)> {
             continue;
         };
         // A per-frame display read: a sketch Z span may come from the frame memo.
-        let (region, z) = operation::display_heights(|| {
+        let ((region, fill_id), z) = operation::display_heights(|| {
             (
-                crate::frame_memo::region_of(&state.world, &name, &op),
+                crate::frame_memo::region_with_id(&state.world, &name, &op),
                 operation::region_z(&state.world, op.setup.as_deref(), Some(&op.src), &op.params),
             )
         });
         if let Some(z) = z
             && (region.is_some() || !operation::chains_of(&state.world, &op).is_empty())
         {
-            out.push((z, region));
+            out.push((z, region, fill_id));
         }
     }
     out
@@ -1200,7 +1200,7 @@ pub(crate) fn shown_regions(state: &State) -> Vec<(f64, Option<Region>)> {
 /// The levels of [`shown_regions`] - one truth, read at the height-plane
 /// gate.
 pub(crate) fn shown_region_levels(state: &State) -> Vec<f64> {
-    shown_regions(state).into_iter().map(|(z, _)| z).collect()
+    shown_regions(state).into_iter().map(|(z, _, _)| z).collect()
 }
 /// Safety level (our own palette): the clearance plane everything starts
 /// above, and - Contour only - the shorter retract between passes.
@@ -1385,7 +1385,7 @@ pub(crate) fn height_planes(state: &State) -> Vec<HeightPlane> {
         | operation::OpParams::Probe { .. }
         | operation::OpParams::PlasmaProfile(_)
         // The jet travels at its clearance plane only too (#1883).
-        | operation::OpParams::WaterjetProfile(_)
+        | operation::OpParams::WaterjetProfile(_) | operation::OpParams::LaserProfile(_)
         // The wire never lifts out of the work (#532): no hop plane.
         | operation::OpParams::WireContour(_) => None,
         // The electrode retracts to its approach plane only (#541).
@@ -1524,6 +1524,8 @@ pub(crate) fn height_planes(state: &State) -> Vec<HeightPlane> {
         | operation::OpParams::PlasmaProfile(operation::PlasmaOp { top_z, bottom_z, .. })
         // The sheet the jet cuts through (#1883).
         | operation::OpParams::WaterjetProfile(operation::WaterjetOp { top_z, bottom_z, .. })
+        // The sheet the beam cuts through (#4081).
+        | operation::OpParams::LaserProfile(operation::LaserOp { top_z, bottom_z, .. })
         // The workpiece the wire cuts through: its two programmed
         // planes (#532).
         | operation::OpParams::WireContour(operation::WireContourOp { top_z, bottom_z, .. })

@@ -31,6 +31,8 @@ pub use tilt_basis::CURRENT_TILT_BASIS;
 mod undercut;
 pub use undercut::SlotUndercutOp;
 mod waterjet;
+// #4081: the laser profile, on the waterjet's lead, side and tab types.
+mod laser;
 mod wire_edm;
 
 pub use area::{
@@ -54,13 +56,14 @@ pub use height::{Height, HeightReference};
 pub use params::{OpParams, Tilt};
 pub use plasma::{PlasmaComp, PlasmaOp};
 pub use waterjet::{JetLead, JetSide, JetTabsOp, WaterjetOp};
+pub use laser::LaserOp;
 pub use sinker::{
     SinkerBurnOp, SinkerDatum, SinkerOrbit, SinkerOrbitKind, SinkerPass, SinkerSide,
     SinkerSideBurnOp, SinkerSideDirection,
 };
 pub use wire_edm::{
     WireContourOp, WireFourAxis, WirePairingRule, WireSide, WireSkim, WireSyncPair, WireTabs, WireWidening,
-    CONDITION_ID_MAX, DEFAULT_CLEARANCE, FOUR_AXIS_TOLERANCE, SKIMS_MAX, SYNC_PAIRS_MAX, VERIFY_TOLERANCE_MAX,
+    CONDITION_ID_MAX, DEFAULT_CLEARANCE, DEFAULT_LEAD_ARC_RADIUS, FOUR_AXIS_TOLERANCE, SKIMS_MAX, SYNC_PAIRS_MAX, VERIFY_TOLERANCE_MAX,
 };
 pub use sel::{ChainOverride, FeatureSel, GenStamp, GeoSel, OpStatus, OpType, SrcRef};
 pub(crate) use sel::LEGACY_WCS_NAMES;

@@ -3,6 +3,32 @@ mod catalog_3d_rough_finish {
     use super::*;
 
     #[test]
+    fn a_saved_finish_cache_requires_regeneration_before_posting() {
+        use camcraft_app::{model, operation, posting, project, world::new_world};
+
+        let path = repo("examples/catalog/3d/rough-finish/rough-finish.camproj");
+        let world = new_world();
+        project::load(&world, &path).expect("the saved 3D example opens");
+        // Captured from the catalog before #4062. Refreshing the example
+        // must not change the legacy stamps this regression checks.
+        for (name, stamp) in [
+            ("3D Finish Parallel", 18_025_079_038_417_063_645),
+            ("3D Finish Waterline", 16_991_609_629_404_338_725),
+        ] {
+            let entity = model::find_by_name(&world, name).expect("finish operation");
+            assert!(model::toolpath_of(&world, &entity).is_some(), "{name}: saved cache");
+            let mut op = model::operation_of(&world, &entity).expect("operation definition");
+            op.stamp = Some(operation::GenStamp(stamp));
+            entity.entity_view(&world).set(op);
+            assert_eq!(operation::status_of(&world, &entity), operation::OpStatus::Stale, "{name}");
+        }
+        let pocket = model::find_by_name(&world, "3D Pocket1").expect("pocket operation");
+        assert_eq!(operation::status_of(&world, &pocket), operation::OpStatus::Ok);
+        let err = posting::post_setup_unwritten(&world).expect_err("pre-#4062 finish caches must not post");
+        assert!(err.contains("3D Finish") && err.contains("regenerate"), "{err}");
+    }
+
+    #[test]
     fn regenerates() {
         run_case("3d", "rough-finish", "regenerates", regenerate);
     }
@@ -103,7 +129,7 @@ mod catalog_3d_rough_finish {
         use camcraft_motion::cl::MoveKind;
         use camcraft_motion::geometry::Point3;
         let dir = repo("examples/catalog/3d/rough-finish");
-        let witness = Point3::new(-0.138840, -17.8, 10.0);
+        let witness = Point3::new(-0.138840, -9.9, 10.0);
         let mesh = obj::parse(&fs::read(dir.join("model/rough-finish.obj")).expect("catalog OBJ")).expect("OBJ mesh");
         let surface = mesh.facets.iter().filter_map(|t| {
             let (ux, uy) = (t.b.x - t.a.x, t.b.y - t.a.y);
@@ -115,7 +141,7 @@ mod catalog_3d_rough_finish {
             (u >= -1e-9 && v >= -1e-9 && u + v <= 1.0 + 1e-9)
                 .then_some(t.a.z + u * (t.b.z - t.a.z) + v * (t.c.z - t.a.z))
         }).reduce(f64::max).expect("mesh surface under witness");
-        assert!((surface - 8.582312).abs() < 1e-5, "surface Z{surface}");
+        assert!((surface - 8.155466).abs() < 1e-5, "surface Z{surface}");
         assert!(surface < witness.z && witness.z < 22.0, "the witness is stock above the model");
         let w = world::new_world();
         let notes = project::load_noted(&w, &dir.join("rough-finish.camproj")).expect("rough-finish project");

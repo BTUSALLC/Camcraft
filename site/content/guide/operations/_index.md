@@ -17,7 +17,7 @@ milling. A mill-turn (a lathe with live tooling) shows both.
 | Milling 2D | Face, Contour, Pocket, Slot, Trochoidal slot, Slot Undercut, Trace, Adaptive, Offset, Engrave, V-Carve, Chamfer, Circular, Thread |
 | Milling 3D | 3D Pocket, 3D Finish, Deburr |
 | Drilling | Drill, Bore, Probe |
-| Multi-axis | 5-Axis Contour, 5-Axis Parallel, Swarf, Adv. Swarf, Rotary Contour, Rotary Parallel, Rotary Offset, Multi-Axis Rough, 5-Axis Flow, Multi-Axis Contour |
+| Multi-axis | 5-Axis Contour, 5-Axis Parallel, Swarf, Adv. Swarf, Rotary Contour, Rotary Parallel, Rotary Offset, Rotary Flow, Multi-Axis Rough, 5-Axis Flow, Multi-Axis Contour |
 | Turning | Facing, Profile Rough, Profile Finish, Groove Rough, Groove Finish, Part, Threading, Chamfer, Taper, Multi-Pass, Form, Bore |
 | Plasma | Plasma Profile |
 | Wire EDM | Wire Contour |
@@ -139,10 +139,11 @@ can be clicked to frame it.
   material is left or where the program cut into the part. **Frame rest**
   and **Frame gouge** take the view to the worst spot of each.
 
-The multi-axis kinds, Probe, Plasma Profile, Waterjet Profile and the EDM kinds (Wire
+The multi-axis kinds, Probe, Plasma Profile, Waterjet Profile, Laser Profile and the EDM kinds (Wire
 Contour, Sinker Burn, Sinker Side Burn) each have their own reference, with settings, defaults and common refusals:
 [Multi-axis operations](@/guide/multi-axis/operations-multiaxis.md),
 [Probing](@/guide/operations/operations-probing.md),
 [Plasma cutting](@/guide/operations/operations-plasma.md),
-[Waterjet cutting](@/guide/operations/operations-waterjet.md) and
+[Waterjet cutting](@/guide/operations/operations-waterjet.md),
+[Laser cutting](@/guide/operations/operations-laser.md) and
 [Wire and sinker EDM](@/guide/operations/operations-edm.md).

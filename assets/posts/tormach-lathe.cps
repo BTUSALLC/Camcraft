@@ -294,7 +294,13 @@ function joinDash(parts) {
   for (var i = 0; i < parts.length; i++) if (parts[i]) a.push(parts[i]);
   return a.join(" - ");
 }
-function note(s) { block(["(" + s + ")"]); }
+// LinuxCNC reads some comments as commands - (MSG,..) (DEBUG,..)
+// (PRINT,..) (LOG..) (PROBEOPEN ..) (ABORT,..) and AXIS's (AXIS,..), the
+// keyword in any case (LinuxCNC G-code manual, "Comments", "Messages",
+// "Probe Logging", "Logging", "Debug Messages"). A comment whose text
+// would open with one is led by "- ", so user text stays inert.
+var ACTIVE = /^\s*(MSG|DEBUG|PRINT|LOG|LOGOPEN|LOGAPPEND|LOGCLOSE|PROBEOPEN|PROBECLOSE|ABORT|AXIS|PY|PYRUN)\b/i;
+function note(s) { block(["(" + (ACTIVE.test(s) ? "- " + s : s) + ")"]); }
 function commentParam(name, value) {
   if (name === "SetupName") setupName = clean(value);
   else if (name === "OperationName") opName = clean(value);
@@ -339,14 +345,14 @@ function onPartUnloading() { flushPass(); note("PART UNLOAD"); }
 // on: G7 diameter X, G18 ZX plane, the unit (before any motion, as
 // Tormach asks), absolute positions, incremental arc centres (G91.1,
 // stated, never assumed), no cutter comp, feed per revolution. Path
-// blending gets an explicit tolerance: a bare G64 is "no tolerance" in
-// plain LinuxCNC (0.001 in, or its 0.025 mm twin).
+// blending gets an explicit 0.001 in tolerance in both program units.
+// Tormach's Post Processor Guidelines specify inches for G64 (#4516).
 function onOpen() {
   inch = typeof postOptions !== "undefined" && postOptions.Units === "inch";
   var nm = (typeof machine !== "undefined" && machine.name) || "CAMCRAFT";
   note(clean(nm));
   block(["G7", "G18", inch ? "G20" : "G21", "G90", "G91.1", "G40", "G95"]);
-  block(["G64", inch ? "P0.001" : "P0.025"]);
+  block(["G64", "P0.001"]);
 }
 
 // Cutter compensation in the control: on a lathe G41/G42 is tool NOSE

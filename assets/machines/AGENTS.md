@@ -253,7 +253,11 @@ unstated capability into existence.
     file by name; absent is "not limited" - a stated `false` makes the
     program gate refuse every tap cycle by name, whatever the post; the
     Tormach mills, routers and lathes state it - the lathes from their
-    G33.1 rigid-tap pages, #795); and
+    G33.1 rigid-tap pages, #795; `mikron-wf3-dcm-linuxcnc.mch` states
+    `rigid_tapping: false` - its published HAL does not connect the
+    spindle index to the encoder's index-enable pin, which G33.1 needs -
+    with manual tool change and flood-only coolant for the LinuxCNC
+    post, #3244); and
     `tool_station { max_tool_length, max_tool_diameter, coolants }`.
     Separately from first-match, the checker also COUNTS (M5.3 C):
     `Machine.spindles` is how many head parts anywhere in the tree
@@ -307,6 +311,19 @@ unstated capability into existence.
   `manual-retract-top`, or `changer`. The middle value requires the
   physical upper change position before manual tool release. A post
   must verify whether its proposed procedure serves the installation.
+- `tooling.d_number` (#4143, optional string) is `first-edge` or
+  `tool-number`. It tells a post that writes a D word in the tool call
+  (the Siemens 840D post) which offset data block to select. Unstated
+  reads `first-edge`: D1, the first cutting edge of the active tool
+  (840D sl Fundamentals, section 6.6, "D number = cutting edge number").
+  State `tool-number` only for a control set to free D numbers where the
+  shop gives each tool the D number equal to its T number.
+- `controller.work_offset_max` (#4088, optional whole number 1..255) is
+  the highest work offset that the control holds. On a Heidenhain
+  control it is the last row of the preset table (`PRESET.PR`): a table
+  with rows 0..5 states 5. The post engine refuses a higher offset by
+  setup name, for each post. Unstated keeps the post's own limit. A
+  value above the post's limit does not raise that limit.
 - `controller.post` (#2374, optional string): the name of the built-in
   post (`posting::BUILTINS`) that writes this machine's programs. The
   Setup page offers it when the machine is mounted and the setup posts
@@ -362,6 +379,12 @@ ceiling), `spindleMax` rpm, `coolants[]`, `rotaries[]
 - `controllerIdentity`, when stated, has `model`, `nc_software` and an
   optional `installed_options` list. An absent list means unknown. An empty
   list means the installation has no options.
+- `heidenhainDialect`, when the machine states a controller identity, is
+  the result of the HEIDENHAIN dialect resolver (#4095,
+  `camcraft_post::post::heidenhain_dialect`): the profile name and its
+  capability flags, or `{ "error": "<why>" }` for an identity that the
+  table does not know. Each HEIDENHAIN post refuses by name what it cannot
+  serve. Other posts ignore it.
 - `linearAxes` lists the linear axis letters when the machine states a
   controller identity. It includes additional linear axes, such as W.
 - `toolChangeMode`, when stated, is `manual`, `manual-retract-top` or `changer`.
