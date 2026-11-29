@@ -50,12 +50,16 @@ mod catalog_multiaxis_wrapped {
             assert!(angles.len() > 1, "each rotary operation must move the A axis: {section}");
         }
 
-        // This rapid differs by one A-axis digit in the other host's rebuild.
-        // The heavy tests compare the complete program.
-        assert!(
-            nc.lines().any(|line| line == "G0 X6.159 Y0 Z14.992 A-51.378"),
-            "the wrapped program must contain the Linux x86_64 reference rapid"
-        );
+        // Reference rapid. Linux x86_64 posts A-51.378 and macOS arm64 posts
+        // A-51.379 (#4604), so A may move by one output unit (0.001 deg).
+        // X, Y and Z must match exactly. The heavy tests compare the program.
+        let reference = nc.lines().any(|line| {
+            let Some(rest) = line.strip_prefix("G0 X6.159 Y0 Z14.992 A") else {
+                return false;
+            };
+            rest.parse::<f64>().is_ok_and(|a| (a + 51.3785).abs() <= 0.0006)
+        });
+        assert!(reference, "the wrapped program must contain the reference rapid at A-51.378 or A-51.379");
     }
 
     // #2869: about 30 s each in debug alone, too close to the 60 s budget

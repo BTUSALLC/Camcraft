@@ -36,7 +36,22 @@ section. The full regenerate and rebuild checks are in the heavy lane.
   precedent: the two full checks move to the heavy lane, and a quick test
   pins the committed program.
 
+- The rebuild is not the same on all hosts (#4604). Linux x86_64 and macOS
+  arm64 each give the same program on each run, but 42 motion blocks differ
+  in the last digit. The committed `wrapped.nc` is the Linux x86_64 output,
+  the same host family as the cut runner. The quick test accepts the A word
+  of its reference rapid from the two hosts, so it pins no single host. The
+  exact `regenerates` and `rebuilds` tests and `cargo xtask catalog --check`
+  stay red on arm64 until #4604 is fixed. Thus this PR merges after #4604.
+
 **Dropped.**
+- A golden for each host, or a new rebuild on each review host: the next
+  host changes the golden back (pre-review of 947f8730d).
+- A numeric tolerance in the exact NC comparison: the G93 inverse-time F
+  words differ by up to about 20 units, so no small tolerance covers the
+  difference, and a large one weakens the golden of each case.
+- A known-fail marker on the heavy pair: the marker needs a test that fails
+  on each host, and the pair passes on Linux x86_64.
 - A sine (barrel-cam) groove: refused by the rotary kinds (#2772).
 - A 30 mm x 50 mm bar: the project file was 17 MB, and the shank touched the end
   faces.
