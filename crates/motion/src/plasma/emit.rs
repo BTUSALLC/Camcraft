@@ -17,7 +17,7 @@ use crate::path_picks::{PathPicks, PickRole};
 
 use crate::sheet::laws::{cover_law, kerf_law};
 use crate::sheet::lead::{clear, cross, lead, push_piece, ride, LeadAsk, Piece, LEAD_TRIES};
-use crate::sheet::nest::Contour;
+use crate::sheet::nest::{self, Contour};
 use crate::sheet::ring::{along, centroid, kerf_ring, longest_mid, nearest, unit, walk_from};
 use crate::sheet::{Lit, Voice};
 
@@ -184,6 +184,12 @@ pub(super) fn cut(cs: &[Contour], order: &[usize], part: &Region, p: &PlasmaPara
     // and the cover law's reach read the same model-aware figure, so
     // neither can fall back to the plain one alone.
     let tol = p.kerf_tol();
+    // #4767: with no silhouette the part is the picked rings by nesting
+    // parity (the roles' own reading), so each lead and each lit move
+    // is still judged. Only a cut of open runs alone has no part.
+    let nested = if part.is_empty() { nest::part_by_nesting(cs)? } else { Region::empty() };
+    let read_by_nesting = !nested.is_empty();
+    let part = if part.is_empty() { &nested } else { part };
     let forbidden = if part.is_empty() { None } else { Some(part.offset((r - tol).max(0.0))?) };
     let mut id_of = vec![0u32; cs.len()];
     for (pos, &k) in order.iter().enumerate() {
@@ -261,6 +267,9 @@ pub(super) fn cut(cs: &[Contour], order: &[usize], part: &Region, p: &PlasmaPara
     cover_law(&path, &lit, cs, order, (p.kerf, tol), Voice::PLASMA, &|_, _| false).map_err(|e| e.with_ghost(&path))?;
     if let Some(f) = &forbidden {
         kerf_law(&path, &lit, f, Voice::PLASMA).map_err(|e| e.with_ghost(&path))?;
+        if read_by_nesting {
+            notes.push("plasma: no part silhouette given - the part is read from the picked contours by nesting, and the leads and the kerf law are judged against it".into());
+        }
     } else {
         notes.push("plasma: no part silhouette to judge - roles read by nesting, the kerf law not run".into());
     }
