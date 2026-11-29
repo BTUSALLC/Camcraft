@@ -175,12 +175,32 @@ fn guided_pickers_and_source_refusal_reuse_their_inputs_until_the_document_chang
     );
 }
 
+fn pick_type(h: &mut H, name: &str, expected: ToolKind) {
+    h.run_steps(4);
+    assert!(h.query_by_role_and_label(Role::Button, name).is_none());
+    // A named action targets the combo itself while the modal is settling.
+    h.get_by_role_and_label(Role::ComboBox, "Type")
+        .click_accesskit();
+    h.run_steps(3);
+    h.query_by_role_and_label(Role::Button, name)
+        .expect("the Type popup opens and shows the named option")
+        .click_accesskit();
+    h.run_steps(3);
+    assert_eq!(draft(h).draft.tool_kind(), expected);
+    // An accessible option click need not count as a pointer click for
+    // egui's menu-close rule.
+    if h.query_by_role_and_label(Role::Button, name).is_some() {
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+        assert!(h.query_by_role_and_label(Role::Button, name).is_none());
+    }
+}
+
 #[test]
 fn guided_cutter_preview_and_holder_picker_reuse_still_frames_and_follow_edits() {
     let mut h = open();
     click(&mut h, "Next");
-    pick(&mut h, "Type", "Thread mill");
-    assert_eq!(draft(&mut h).draft.tool_kind(), ToolKind::ThreadMill);
+    pick_type(&mut h, "Thread mill", ToolKind::ThreadMill);
     let thread = draft(&mut h).display.builds;
     assert!(thread.cutter > 0 && thread.kinds > 0);
     h.run_steps(4);
@@ -208,8 +228,7 @@ fn guided_cutter_preview_and_holder_picker_reuse_still_frames_and_follow_edits()
     h.run_steps(4);
     assert_eq!(draft(&mut h).display.builds, spun);
     click(&mut h, "Back");
-    pick(&mut h, "Type", "Turning insert");
-    assert_eq!(draft(&mut h).draft.tool_kind(), ToolKind::Turning);
+    pick_type(&mut h, "Turning insert", ToolKind::Turning);
     click(&mut h, "Next");
     assert_eq!(draft(&mut h).display.builds.holders, spun.holders + 1);
 }
