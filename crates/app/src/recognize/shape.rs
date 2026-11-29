@@ -194,7 +194,8 @@ fn min_rect(pts: &[Point2]) -> Option<(Point2, Point2, f64, f64)> {
 
 /// The floor as a straight channel: both long sides walled along their
 /// whole length, each end wholly walled (round or square) or wholly
-/// open, no islands, and an area that matches the shape.
+/// open, no bosses (a hole through the floor is permitted), and an area
+/// that matches the shape.
 fn slot_of(f: &Floor, bosses: usize) -> Option<SlotShape> {
     if bosses > 0 {
         return None;
