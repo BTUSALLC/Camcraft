@@ -193,6 +193,7 @@ mod bore_entry_group;
 mod ma_deburr_page;
 mod radial_step_field;
 mod auto_input_manual;
+mod numeric_commit;
 // #1509: 2D Adaptive's Method choice on the Passes tab.
 mod adaptive_method;
 mod pass_start;
@@ -1049,7 +1050,7 @@ fn drag_and_type_edit_the_same_staged_number() {
 
     // The typed entry: click focuses (the DragValue re-renders itself as
     // a TextEdit with select-all), typing replaces, and
-    // update_while_editing commits the parse live. The click pins the row
+    // Enter commits the parse to the draft. The click pins the row
     // by rect; while editing the widget may widen, so the row's top edge
     // is the stable locator for the keystroke's node (the text event goes
     // to the focused widget - any node on that row carries it).
@@ -1066,6 +1067,8 @@ fn drag_and_type_edit_the_same_staged_number() {
         .unwrap()
         .type_text("25");
     harness.run();
+    harness.key_press(Key::Enter);
+    harness.run_steps(2);
     assert!(
         (leave(&harness) - 25.0).abs() < 1e-9,
         "typed path: 25 did not commit (got {})",
@@ -3126,6 +3129,8 @@ fn inch_mode_drag_keeps_px_parity_and_types_onto_the_lattice() {
         win.query_all_by_role(egui::accesskit::Role::SpinButton).find(|n| n.rect() == r).expect("the Diameter field").type_text("0.5");
     }
     harness.run();
+    harness.key_press(Key::Enter);
+    harness.run_steps(2);
     assert_eq!(
         tool_library_editor::draft(&mut harness).diameter,
         12.7,

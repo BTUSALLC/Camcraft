@@ -10,6 +10,9 @@
 pub(super) use egui::{ComboBox, DragValue, Ui};
 pub(super) use flecs_ecs::prelude::World;
 
+#[path = "fields_numeric.rs"]
+pub(super) mod numeric;
+
 pub(super) use camcraft_app::machining2d::{ARC_FIT_TOL, FaceHoles, Lead, PocketStrategy, Side};
 pub(super) use camcraft_app::model;
 pub(super) use camcraft_app::operation::{
@@ -111,17 +114,17 @@ fn num_lens(ui: &mut Ui, u: Unit, v: &mut f64, prec: usize, suffix: &str, width:
         .with_cross_align(egui::Align::Min);
     if u == Unit::Millimeters {
         ui.allocate_ui_with_layout([width, h].into(), layout, |ui| {
-            ui.add(DragValue::new(v).speed(0.1).suffix(suffix))
+            numeric::add(ui, DragValue::new(v).speed(0.1).suffix(suffix), None)
         })
         .inner
     } else {
         let mut d = units::to_display(*v, u);
         let resp = ui.allocate_ui_with_layout([width, h].into(), layout, |ui| {
-            ui.add(
+            numeric::add(ui,
                 DragValue::new(&mut d)
                     .speed(0.1 / 25.4)
                     .custom_formatter(move |n, _| format!("{n:.prec$}"))
-                    .suffix(suffix),
+                    .suffix(suffix), None,
             )
         })
         .inner;
@@ -145,7 +148,7 @@ pub(crate) fn num_feed(ui: &mut Ui, u: Unit, v: &mut f64) {
 
 fn plain_drag(ui: &mut Ui, v: &mut f64) -> egui::Response {
     let h = ui.spacing().interact_size.y;
-    let r = ui.add_sized([CTRL_W, h], DragValue::new(v).speed(0.1));
+    let r = numeric::add(ui, DragValue::new(v).speed(0.1), Some([CTRL_W, h].into()));
     super::layout::name_by_row(ui, ring(ui, r))
 }
 
@@ -205,7 +208,8 @@ pub(crate) fn int_range_row<N: egui::emath::Numeric>(
     v: &mut N,
     range: std::ops::RangeInclusive<N>,
 ) {
-    super::layout::drag_row(ui, DragValue::new(v).range(range));
+    let r = numeric::add(ui, DragValue::new(v).range(range), None);
+    super::layout::name_by_row(ui, ring(ui, r));
 }
 
 /// A lens-free number with its unit as the suffix ("°", "s", "%").
