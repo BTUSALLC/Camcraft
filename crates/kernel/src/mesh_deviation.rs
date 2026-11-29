@@ -111,18 +111,44 @@ pub fn measure_within(plan: &TessPlan, record: &brep::Brep, tol_mm: f64, stop: &
     measure_inner(plan, record, Some(tol_mm), None, stop)
 }
 
-/// [`measure_within`], stopping as soon as a certified bound passes
-/// `over_mm` (#4200): the caller only needs to know the deviation cannot
-/// stay within `tol_mm`, and a partial sweep decides that. The
-/// [`Deviation`] is then a partial one: `largest()` is a lower bound of the
-/// full figure, over `over_mm`, and every pass/fail test on it gives the
-/// full sweep's side. A sweep that never stops is byte-identical to
-/// [`measure_within`].
-pub fn measure_probe(plan: &TessPlan, record: &brep::Brep, tol_mm: f64, over_mm: f64, stop: &CancelToken) -> Result<Deviation, Unmeasured> {
-    measure_inner(plan, record, Some(tol_mm), Some(over_mm), stop)
+/// The probe's stop rule (#4632): the exact final acceptance expression,
+/// `bound + snap > tol`. The caller adds `snap` to `largest()` before it
+/// judges, so this predicate and that test agree bit for bit: a stopped
+/// probe always makes `judged > tol`, and the replan or refusal branch is
+/// never skipped for a partial sweep. Exposed so the rounding-boundary pin
+/// uses the production expression, not a copy of it.
+#[must_use]
+pub fn probe_is_over(bound: f64, tol: f64, snap: f64) -> bool {
+    bound + snap > tol
 }
 
-fn measure_inner(plan: &TessPlan, record: &brep::Brep, tol_mm: Option<f64>, probe_over: Option<f64>, stop: &CancelToken) -> Result<Deviation, Unmeasured> {
+/// The probe's stop data, carried through the sweep.
+#[derive(Clone, Copy)]
+struct ProbeStop {
+    tol: f64,
+    snap: f64,
+}
+
+impl ProbeStop {
+    fn is_over(self, bound: f64) -> bool {
+        probe_is_over(bound, self.tol, self.snap)
+    }
+}
+
+/// [`measure_within`], stopping as soon as the exact final acceptance
+/// expression holds for a certified bound: `bound + snap_mm > tol_mm`
+/// (#4200, #4632). `snap_mm` is the weld snap the caller adds before it
+/// judges; `probe_is_over` keeps this test and that addition in step. The
+/// caller only needs the boolean "the judged deviation is past the
+/// tolerance", and a partial sweep decides that. The [`Deviation`] is then
+/// a partial one: `largest()` is a lower bound of the full figure, and
+/// every judged test on it gives the full sweep's side. A sweep that never
+/// stops is byte-identical to [`measure_within`].
+pub fn measure_probe(plan: &TessPlan, record: &brep::Brep, tol_mm: f64, snap_mm: f64, stop: &CancelToken) -> Result<Deviation, Unmeasured> {
+    measure_inner(plan, record, Some(tol_mm), Some(ProbeStop { tol: tol_mm, snap: snap_mm }), stop)
+}
+
+fn measure_inner(plan: &TessPlan, record: &brep::Brep, tol_mm: Option<f64>, probe: Option<ProbeStop>, stop: &CancelToken) -> Result<Deviation, Unmeasured> {
     let mut out = Deviation::default();
     let mut worst = (0.0_f64, None);
     let mut budget = MAX_REFINE_SAMPLES;
@@ -144,7 +170,7 @@ fn measure_inner(plan: &TessPlan, record: &brep::Brep, tol_mm: Option<f64>, prob
             .surface
             .and_then(|i| plan.surfaces.get(i as usize))
             .ok_or(Unmeasured::NoSurface { face: f.face })?;
-        let (p, a, r, g, n, stopped) = face(f, s, analytic.filter(|_| has_analytic), tol_mm, probe_over, &mut budget, stop)?;
+        let (p, a, r, g, n, stopped) = face(f, s, analytic.filter(|_| has_analytic), tol_mm, probe, &mut budget, stop)?;
         out.parametric = out.parametric.max(p);
         out.analytic = out.analytic.max(a);
         out.projected = out.projected.max(r);
@@ -153,7 +179,7 @@ fn measure_inner(plan: &TessPlan, record: &brep::Brep, tol_mm: Option<f64>, prob
         if g > worst.0 || worst.1.is_none() {
             worst = (g, Some(f.face));
         }
-        if stopped || probe_over.is_some_and(|lim| out.gated > lim) {
+        if stopped || probe.is_some_and(|p| p.is_over(out.gated)) {
             break;
         }
     }
@@ -290,7 +316,7 @@ fn face(
     s: &EvalSurface,
     analytic: Option<&brep::Surface>,
     tol_mm: Option<f64>,
-    probe_over: Option<f64>,
+    probe: Option<ProbeStop>,
     budget: &mut usize,
     stop: &CancelToken,
 ) -> Result<(f64, f64, f64, f64, usize, bool), Unmeasured> {
@@ -380,7 +406,7 @@ fn face(
                 .ok_or(Unmeasured::NoPoint { face: f.face, uv: [0.0; 2] })?;
             am = am.max(b);
             running_gate = running_gate.max(b);
-            if probe_over.is_some_and(|lim| running_gate > lim) {
+            if probe.is_some_and(|p| p.is_over(running_gate)) {
                 stopped = true;
                 break;
             }
@@ -399,7 +425,7 @@ fn face(
                 }
             }
         }
-        if probe_over.is_some_and(|lim| running_gate > lim) {
+        if probe.is_some_and(|p| p.is_over(running_gate)) {
             stopped = true;
             break;
         }

@@ -332,17 +332,21 @@ pub(crate) fn planned(
         let t_dev = std::time::Instant::now();
         // #4200: on a pass that can still replan finer, the exact figure is
         // not needed: only whether the judged deviation passes the
-        // tolerance. Stop the sweep as soon as a certified bound passes the
-        // tolerance minus the weld snap: the replan and refusal branches
-        // below then take exactly the side the full sweep would, and the
-        // finer pass measures in full again. A pass sweep is byte-identical
-        // to the full one, so a handed-out mesh is judged the same.
+        // tolerance. Stop the sweep on the exact acceptance expression,
+        // `bound + SNAP_MOVE_MM > tol_mm` (#4632): the replan and refusal
+        // branches below then take exactly the side the full sweep would,
+        // and the finer pass measures in full again. A pre-subtracted
+        // `tol_mm - SNAP_MOVE_MM` cutoff is not equivalent in floating
+        // point; at the rounding boundary it can stop the probe while
+        // `judged` is still exactly `tol_mm`, handing out a partial mesh.
+        // A pass sweep is byte-identical to the full one, so a handed-out
+        // mesh is judged the same.
         let probe = {
             let finer = (chord * PLAN_MARGIN).max(size * MIN_TOL_FRACTION);
             chord == tol_mm && finer < chord
         };
         let deviation = if probe {
-            mesh_deviation::measure_probe(&plan, record, tol_mm, tol_mm - SNAP_MOVE_MM, stop)
+            mesh_deviation::measure_probe(&plan, record, tol_mm, SNAP_MOVE_MM, stop)
         } else {
             mesh_deviation::measure_within(&plan, record, tol_mm, stop)
         }

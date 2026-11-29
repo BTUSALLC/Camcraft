@@ -10,17 +10,23 @@
    waited for the refusal, and only then retried at the same looser chord
    the gaps already implied.
 2. `crates/kernel/src/mesh_deviation.rs` gained `measure_probe`: a
-   `measure_within` sweep that stops as soon as a certified bound passes
-   a limit. `machining_mesh::planned()` uses it only on a pass that can
-   still replan finer, with the limit `tol_mm - SNAP_MOVE_MM`. The
-   replan branch needs only the boolean "the judged deviation is past the
+   `measure_within` sweep that stops as soon as a certified bound makes the
+   exact final acceptance expression `bound + SNAP_MOVE_MM > tol_mm` true.
+   `machining_mesh::planned()` uses it only on a pass that can still replan
+   finer. The tolerance and the snap are passed through; the stop test uses
+   the same expression as the caller's `judged` check (#4632). A
+   pre-subtracted `tol_mm - SNAP_MOVE_MM` cutoff was dropped: it is not
+   equivalent in floating point and could stop the probe while `judged` was
+   still exactly the tolerance, handing out a partial report. The replan
+   branch needs only the boolean "the judged deviation is past the
    tolerance", not the exact figure. The finer pass and the refusal
    branch still measure in full, so every handed-out figure and every
    refusal text is what the full sweep gives.
 
 **Why.** The rotor file (#4200) spent 547 s of its budget on a pass that
-could only be refused: a 234 s plan at the fine chord, then a ~272 s
-deviation sweep of that doomed plan. The edge gaps of the file rule out
+could only be refused: a 234 s plan at the fine chord, then a ~126 s
+deviation sweep of that doomed plan (the measured before figure in the
+PR #4632 readings table). The edge gaps of the file rule out
 the fine chord before a single triangle is planned; the law (#2976)
 already retries at the looser chord after the refusal. The deviation
 sweeps are 88-95 M samples, about 15 per triangle; the replan decision
