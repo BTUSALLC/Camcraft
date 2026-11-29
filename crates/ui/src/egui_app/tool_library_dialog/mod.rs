@@ -255,14 +255,26 @@ fn act(state: &mut State, face: &frame::Face, ask: frame::Ask) {
 
 /// One Apply queues the draft (`ChangeTool`, or `ReshapeTool` when a drawn
 /// cutter rides it) and, when the number changed, `SetToolNumber` - the
-/// same commands as Properties' Apply.
+/// same commands as Properties' Apply. A typed name lands last, and only
+/// if all earlier steps succeed.
 fn apply_tool(state: &mut State) {
-    let _ = state.with_library_draft(|state, _| {
+    let rename = state.library_rename();
+    let apply_fields = rename.is_none() || state.library_fields_changed();
+    let apply = state.with_library_draft(|state, _| {
+        use crate::state::CommandKind;
+
         let name = state.tool_ui.name.clone();
-        let apply = state.apply_tool_numbers(&name);
-        state.pending.push_back(apply);
-        super::tool_settings::push_number_if_changed(state, &name);
+        let mut steps = Vec::new();
+        if apply_fields {
+            steps.push(state.apply_tool_numbers(&name));
+            steps.extend(super::tool_settings::number_if_changed(state, &name));
+        }
+        if let Some((from, to)) = rename {
+            steps.push(CommandKind::RenameTool { from, to });
+        }
+        CommandKind::ApplyLibraryTool { name, steps }
     });
+    state.pending.extend(apply);
 }
 
 /// The full list, or the rail beside the editor when a tool is open.
