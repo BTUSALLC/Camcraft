@@ -57,6 +57,8 @@ mod test_import;
 mod program_info;
 #[path = "state_tool_library.rs"]
 mod tool_library_io;
+#[path = "state_holder_files.rs"]
+mod holder_files;
 #[path = "state_tool_library_dialog.rs"]
 mod tool_library_dialog;
 #[path = "state_tool_rename.rs"]
@@ -66,6 +68,9 @@ pub use tool_library_dialog::{
     EditorFace, HoldersView, LibraryPage, PreviewMode, ToolCategory, ToolEditorTab, ToolLibraryView, ToolSource,
 };
 pub use tool_library_dialog::{DerivedKey, RecipesView};
+#[path = "state_tool_convert.rs"]
+mod tool_convert_ui;
+pub use tool_convert_ui::ConvertView;
 #[path = "state_components.rs"]
 mod components_ui;
 pub use components_ui::{
