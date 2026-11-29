@@ -29,7 +29,21 @@ The Z of each point is necessary for a ramp. A ramp that leaves a wall low
 and ends high was clean at its end. A ramp that passes a wall high and ends
 low must not get a false report from the Z of its end.
 
+**One existing test changed.** `gouge_laws::corner_relief::
+contact_inside_relief_remains_allowed_with_flute_above_top` expected no
+warning. It now expects `ShankHit { at: 0, part: true }` and no `Gouge`. The
+holder of that fixture (radius 6, bottom at Z 33) is below the stock top
+(Z 40). A quarter of the way along the 1.24 mm move, the block sample is in
+the holder annulus and outside the kerf. The unchanged law gives the same
+report when the move ends at that point (measured on `upstream/main`
+4dc4ce6c). The relief allows the contact of the flute, not of the holder.
+
 **Considered and dropped.**
+
+- A kerf about the whole move (a sample within the cutter radius of the
+  segment is not judged). It keeps the test above clean. But it makes a long
+  move more lenient than the same motion in short moves, which the law
+  convicts today. A `P1` fix must not do that.
 
 - An exact swept test (the distance from a sample to the move segment). It
   needs the Z interval of the contact for a ramp, a second code path for a
