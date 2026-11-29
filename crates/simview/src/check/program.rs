@@ -102,7 +102,7 @@ pub fn read(text: &str, dialect: Dialect, wcs: &BTreeMap<u8, [f64; 3]>, start: O
         let at = wcs.get(&n).copied().unwrap_or([0.0; 3]);
         *slot = Some(Point3::new(at[0], at[1], at[2]));
     }
-    let parsed = parse_with(text, &ParseOptions { dialect, references }).map_err(|e| e.to_string())?;
+    let parsed = parse_with(text, &ParseOptions { dialect, references, ..Default::default() }).map_err(|e| e.to_string())?;
     let source: Vec<&str> = text.lines().collect();
     let words_at = |line: usize| source.get(line.wrapping_sub(1)).map(|l| g_words(l)).unwrap_or_default();
     let mut sections = Vec::with_capacity(parsed.sections.len());

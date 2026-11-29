@@ -2,6 +2,7 @@
 //! Provenance: G40/G41/G42 from RS-274/NGC (NISTIR 6556 §3.5.16) and ISO 6983; the start-up and cancel
 //! blocks and the corner rule are general machining knowledge. Each expected point is closed-form
 //! geometry worked by hand (offset lines, offset circles, their intersections), never parser output.
+//! Gate map: covers camcraft_gcode::{comp, comp_offset}.
 
 use camcraft_cl::cl::{CompSide, Move};
 use camcraft_gcode::{CutterRadii, ParseOptions, ParsedProgram, ReferencePositions};
