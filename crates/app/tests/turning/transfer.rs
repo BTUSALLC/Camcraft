@@ -32,7 +32,7 @@ use camcraft_post::machine::WorkSpindle;
 const TAU: f64 = std::f64::consts::TAU;
 
 /// A plain r 6 bar from z -16 to 28 (the blade suite's bar without its groove).
-fn bar_mesh() -> Mesh {
+pub(super) fn bar_mesh() -> Mesh {
     let v = |j: usize, r: f64, z: f64| {
         let th = TAU * j as f64 / 16.0;
         Point3::new(r * th.cos(), r * th.sin(), z)
@@ -67,7 +67,7 @@ fn ws(id: &str, max: Option<f64>, z_axis: Option<&str>) -> WorkSpindle {
 
 /// A lathe whose work spindles are listed in `spindles` order: an extra spindle `aux` first
 /// (so the main spindle is number 2 and the sub-spindle number 3), then main, then sub on Z2.
-fn sub_lathe() -> Machine {
+pub(super) fn sub_lathe() -> Machine {
     Machine {
         model: "TestBench sub lathe".to_owned(),
         kind: Some("lathe".to_owned()),
@@ -92,7 +92,7 @@ fn add_tool(world: &World, history: &mut History, name: &str) {
 
 /// The two-stage document: the bar in bar stock on the sub lathe, setup Main on work spindle
 /// `main`, setup Sub on work spindle `sub`, Main active, the parting blade on the rack.
-fn two_stage_world() -> (World, History) {
+pub(super) fn two_stage_world() -> (World, History) {
     let world = camcraft_app::world::new_world();
     let mut h = History::default();
     h.execute(
@@ -120,7 +120,7 @@ fn two_stage_world() -> (World, History) {
     (world, h)
 }
 
-fn transfer() -> TransferOp {
+pub(super) fn transfer() -> TransferOp {
     TransferOp {
         to_setup: "Sub".to_owned(),
         sync_rpm: 800.0,
@@ -131,10 +131,11 @@ fn transfer() -> TransferOp {
         seat_check: true,
         sever_check: false,
         unload: true,
+        part_off: None,
     }
 }
 
-fn part_params() -> OpParams {
+pub(super) fn part_params() -> OpParams {
     OpParams::Part {
         tolerance: 0.05,
         clearance_z: Height::fixed(20.0),
@@ -153,12 +154,12 @@ fn part_params() -> OpParams {
     }
 }
 
-fn create(world: &World, h: &mut History, name: &str, params: OpParams) {
+pub(super) fn create(world: &World, h: &mut History, name: &str, params: OpParams) {
     h.execute(world, CreateOperation::new(world, name, "GT-0300", SrcRef::Entity("bar".into()), params).expect("create"));
     h.execute(world, GenerateOperation::new(world, name).expect("generate"));
 }
 
-fn refusal(world: &World, t: TransferOp) -> String {
+pub(super) fn refusal(world: &World, t: TransferOp) -> String {
     match CreateOperation::new(world, "T1", "GT-0300", SrcRef::Entity("bar".into()), OpParams::Transfer(t)) {
         Ok(_) => String::from("<accepted>"),
         Err(e) => e.to_string(),

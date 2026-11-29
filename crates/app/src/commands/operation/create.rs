@@ -167,6 +167,7 @@ impl CreateOperation {
             return Err(CommandError::Invalid(why));
         }
         sinker_gate(world, setup.as_deref(), &params)?;
+        crate::operation::transfer_cut::door(name, &params).map_err(CommandError::Invalid)?; // #4599 b3
         if !params.is_sane() {
             return Err(CommandError::Invalid(super::field_refusal::unusable(&params)));
         }
@@ -269,6 +270,7 @@ impl PasteOperation {
         if let Some(why) = operation.params.named_refusal() {
             return Err(CommandError::Invalid(why));
         }
+        crate::operation::transfer_cut::door(name, &operation.params).map_err(CommandError::Invalid)?; // #4599 b3
         if !operation.params.is_sane() {
             return Err(CommandError::Invalid("copied operation parameters are not usable".into()));
         }

@@ -1,5 +1,6 @@
 //! The Transfer operation against the world (#4599 part b2): the checks that refuse a hand-off
-//! by name, and the work-spindle numbers the post writes for it.
+//! by name, and the work-spindle numbers the post writes for it. The checks of an owned part-off
+//! cut (b3) are in `transfer_cut`.
 //!
 //! A transfer hands the part from the setup it belongs to (stage 1) to `to_setup` (stage 2). A
 //! setup runs on the work spindle it states (`SetupDef::spindle`), else on its machine's first
@@ -105,6 +106,7 @@ pub fn problems(world: &World, name: &str, op_setup: Option<&str>, params: &OpPa
     let Some(machine) = machine else {
         out.push(format!("{name}: a transfer needs a machine with two work spindles; its setup has no machine mounted"));
         number_problems(name, t, &mut out);
+        out.extend(super::transfer_cut::problems(name, t));
         return out;
     };
     let two = machine.work_spindles.len() >= 2;
@@ -142,6 +144,8 @@ pub fn problems(world: &World, name: &str, op_setup: Option<&str>, params: &OpPa
     let target = to_spindle.as_deref();
     out.extend(z_problem(name, "pick-off Z", t.pickoff_z, machine, target));
     out.extend(z_problem(name, "withdraw Z", t.withdraw_z, machine, target));
+    // #4599 b3: the owned part-off cut meets the Part operation's rules.
+    out.extend(super::transfer_cut::problems(name, t));
     out
 }
 
@@ -181,8 +185,9 @@ pub fn stations(world: &World, name: &str, op_setup: Option<&str>, t: &TransferO
     Ok((place(&from)?, place(&t.to_setup)?))
 }
 
-/// The stamp's arm (`OpParams::stamp_with`): every field, so an edit marks the cached (empty)
-/// path stale exactly as it changes what the post writes.
+/// The stamp's arm (`OpParams::stamp_with`, and `transfer_cut::stamp_over` for a transfer with
+/// a cut): every field, so an edit marks the cached path stale exactly as it changes what the
+/// post writes. The cut's own numbers ride the stamp of its Part.
 pub(super) fn stamp(t: &TransferOp, h: &mut std::hash::DefaultHasher) {
     use std::hash::{Hash, Hasher};
     t.to_setup.hash(h);
@@ -197,13 +202,15 @@ pub(super) fn stamp(t: &TransferOp, h: &mut std::hash::DefaultHasher) {
         None => h.write_u8(0),
     }
     h.write_u8(u8::from(t.seat_check) | u8::from(t.sever_check) << 1 | u8::from(t.unload) << 2);
+    h.write_u8(u8::from(t.part_off.is_some()));
 }
 
-/// Whether the kind cuts nothing, so its generated path is empty by law: a transfer. Every
-/// other kind keeps the rule that a cache with no moves is no cache.
+/// Whether the operation cuts nothing, so its generated path is empty by law: a transfer that
+/// states no part-off cut. Every other operation (a transfer with a cut too) keeps the rule that
+/// a cache with no moves is no cache.
 #[must_use]
 pub fn cuts_nothing(params: &OpParams) -> bool {
-    matches!(params, OpParams::Transfer(_))
+    matches!(params, OpParams::Transfer(TransferOp { part_off: None, .. }))
 }
 
 /// A transfer's generated (empty) cache counts as a cache: true when `entity` holds one.

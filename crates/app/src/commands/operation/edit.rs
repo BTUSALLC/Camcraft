@@ -133,6 +133,7 @@ impl EditOperationParams {
             return Err(CommandError::Invalid(why));
         }
         sinker_gate(world, prev.setup.as_deref(), &params)?;
+        crate::operation::transfer_cut::door(name, &params).map_err(CommandError::Invalid)?; // #4599 b3
         if !params.is_sane() {
             return Err(CommandError::Invalid(super::field_refusal::unusable(&params)));
         }

@@ -171,7 +171,7 @@ mod undercut_dto;
 pub use undercut_dto::*;
 // #4599 b2: the Transfer operation's file mirror.
 mod params_transfer;
-pub use params_transfer::TransferDto;
+pub use params_transfer::{PartOffDto, TransferDto};
 // #1894: the Multi-Axis Deburr's file mirror.
 mod multiaxis_deburr_dto;
 pub use multiaxis_deburr_dto::*;

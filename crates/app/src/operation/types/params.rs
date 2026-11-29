@@ -1742,7 +1742,8 @@ impl OpParams {
             OpParams::WireContour(p) => p.top_z,
             OpParams::SinkerBurn(p) | OpParams::SinkerSideBurn(super::sinker::SinkerSideBurnOp { burn: p, .. }) => p.clearance_z,
             OpParams::SlotUndercut(p) => p.clearance_z,
-            OpParams::Transfer(_) => super::transfer::TransferOp::clearance(),
+            // #4599 b3: a transfer with a cut clears at its cut's plane.
+            OpParams::Transfer(t) => t.part_off.as_ref().map_or_else(super::transfer::TransferOp::clearance, |c| c.clearance_z),
             OpParams::Face { clearance_z, .. }
             | OpParams::Contour { clearance_z, .. }
             | OpParams::Pocket { clearance_z, .. }
@@ -1800,7 +1801,8 @@ impl OpParams {
             // The probe's region plane is its safe plane (#108): it
             // cuts no section.
             OpParams::Probe { clearance_z, .. } => *clearance_z,
-            OpParams::Transfer(_) => super::transfer::TransferOp::clearance(),
+            // #4599 b3: a transfer with a cut reads its cut's top, as the Part does.
+            OpParams::Transfer(t) => t.part_off.as_ref().map_or_else(super::transfer::TransferOp::clearance, |c| c.top_z),
             // The plasma contours are drawn on the plate's top (#670).
             OpParams::PlasmaProfile(p) => p.top_z,
             OpParams::WaterjetProfile(p) => p.top_z,
@@ -1884,8 +1886,14 @@ impl OpParams {
         }
         match self {
             OpParams::Probe { clearance_z, .. } => f(*clearance_z),
-            // #4599 b2: a transfer states no height.
-            OpParams::Transfer(_) => {}
+            // #4599 b2: a transfer states no height; b3: its cut states the Part's three.
+            OpParams::Transfer(t) => {
+                if let Some(c) = &t.part_off {
+                    f(c.clearance_z);
+                    f(c.top_z);
+                    f(c.bottom_z);
+                }
+            }
             OpParams::PlasmaProfile(p) => {
                 f(p.clearance_z);
                 f(p.top_z);

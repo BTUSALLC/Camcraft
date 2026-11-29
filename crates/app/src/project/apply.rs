@@ -570,8 +570,9 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
         // stacks arrive; no v83 file holds them, so nothing moves - pure
         // step-up.
         // v84 -> v85 (#4599): a setup may state its work spindle, and the
-        // Transfer arm arrives (`transfer`, b2); no v84 file names either,
-        // so nothing moves - pure step-up.
+        // Transfer arm arrives (`transfer`, b2); v85 also carries its
+        // optional part-off cut (`part_off`, b3). No v84 file names any
+        // of them, so nothing moves - pure step-up.
         notes = super::wcs_one::settle(&mut file, from)?;
         notes.extend(super::fidelity_migrate::settle(&mut file.entities, from));
         if from < 68 {

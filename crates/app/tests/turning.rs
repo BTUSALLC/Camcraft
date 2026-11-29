@@ -62,6 +62,8 @@ mod turning_thread;
 mod turning_thread_helical;
 #[path = "turning/transfer.rs"]
 mod turning_transfer;
+#[path = "turning/transfer_cut.rs"]
+mod turning_transfer_cut;
 #[path = "turning/thread_infeed.rs"]
 mod turning_thread_infeed;
 

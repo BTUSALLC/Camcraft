@@ -206,3 +206,39 @@ Expected values come from closed form or from the public FANUC manual, never fro
   synchronisation, G07.1 cylindrical interpolation. The chapter is cited at each word when it is used.
 - ISO 6983-1 (RS-274) for the base words.
 - Machinery's Handbook, turning chapters, for the transfer sequence.
+
+## 8. Part b3, as built: the transfer owns its part-off cut
+
+**Decided:**
+- `TransferOp.part_off: Option<PartOffCut>`. The cut holds the Part cut numbers (tolerance, the three heights,
+  stepdown, feed, plunge feed, kerf, picks). It does not hold the bar signals or the probe ask. A new transfer
+  starts with no cut.
+- One seam builds the Part: `PartOffCut::part_params` gives `OpParams::Part` with the same numbers and every signal
+  off. `operation::transfer_cut::cutting` gives the parameters that cut. The generation job (`collect_job`) runs the
+  Part operation in place of the transfer, so the Part law and its verdicts run unchanged. The stamp is the stamp of
+  that Part, mixed with the transfer's own fields. The heights, the clearance, the setup sheet rows, the retype
+  carry, the posted blade corner and the model fidelity law read the Part too.
+- A transfer with a cut is not "cuts nothing": an empty cache is no cache for it, as for every cutting kind.
+- The cut's numbers are refused by name, with the transfer's name, by the same rules as a Part (stepdown, feeds and
+  tolerance above 0, finite heights, the kerf's back stock; `is_sane` of the built Part is the backstop). The door
+  runs before the shared `is_sane` door of create, paste and edit, so the message names the field. `is_sane` of a
+  transfer now includes its cut, so a project file with a bad cut is refused at load like a bad Part.
+- Posting: with a cut, the part-transfer record stands before the first motion record of the section (rapid or
+  feed). The receiving spindle syncs and grips before the blade moves at all. Without a cut, the record keeps its b2
+  place before the section end. The section turns at the sync speed with G97 (no constant surface speed): both
+  spindles must turn at one speed while they hold the part together.
+- File: `transfer.part_off` in the Part operation's own keys (`kept` and `back_stock` written only when not the
+  default, `picks` only when not empty). Absent is no cut. No version step (v85 also carries it).
+- The legacy `Part{bar_transfer: true}` is not migrated (4.2). The Part page shows its check box only when the flag
+  is set, with a hover text that a Transfer operation replaces it.
+- UI: the Transfer page has a "Part-off cut" check box on its Machine tab. On, it seeds the cut from the Part kind's
+  seed, and it shows the Part page's own Heights, Passes and Feeds rows for the cut.
+
+**Dropped:**
+- a copy of the Part arm inside the transfer (two laws to keep the same);
+- the record before the first feed move only (the blade's rapid approach would then come before the grip);
+- picks on the Transfer kind: the kind still takes no picks (`PickCapability::NotTaken`), so the cut's picks stay
+  empty unless a file or MCP states them.
+
+**Not in b3:** the withdraw and sever-check records after the cut (part d), and a retype from Part to Transfer that
+carries the cut (the Transfer seed stays without a cut).

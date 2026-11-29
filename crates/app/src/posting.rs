@@ -1290,7 +1290,8 @@ pub(crate) fn op_streams_by(world: &World, by_post: bool) -> Result<Vec<(String,
         // point for its orientation (or is refused by name when the
         // orientation cannot cut it); the cache stays the nose truth.
         let path = pattern::path_for(unit, &cache.path, hs.clearance).map_err(|e| format!("{display_name}: {e}"))?;
-        let (posted, tool_orientation) = nose::posted_path(&op.params, &op.tool, &tool, &path, origin)
+        // #4599 b3: a transfer's cut posts the touched-off blade corner as its Part does.
+        let (posted, tool_orientation) = nose::posted_path(&operation::transfer_cut::cutting(&op.params), &op.tool, &tool, &path, origin)
             .map_err(|e| format!("{display_name}: {e}"))?;
         let d = Dump {
             op_kind: &op_kind,
@@ -1412,7 +1413,8 @@ impl HeightRefs for OpParams {
     fn heights(&self) -> Vec<&Height> {
         match self {
             OpParams::Probe { clearance_z, .. } => vec![clearance_z],
-            OpParams::Transfer(_) => Vec::new(),
+            // #4599 b3: a transfer with a cut states the heights of its Part.
+            OpParams::Transfer(t) => t.part_off.as_ref().map_or_else(Vec::new, |c| vec![&c.clearance_z, &c.top_z, &c.bottom_z]),
             OpParams::PlasmaProfile(p) => vec![&p.clearance_z, &p.top_z, &p.bottom_z],
             OpParams::WaterjetProfile(p) => vec![&p.clearance_z, &p.top_z, &p.bottom_z],
             OpParams::WireContour(p) => vec![&p.top_z, &p.bottom_z],

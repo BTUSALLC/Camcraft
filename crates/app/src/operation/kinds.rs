@@ -149,8 +149,8 @@ fn feed_of(p: &OpParams) -> f64 {
         OpParams::WaterjetProfile(p) => p.feed,
         // The wire's rate is the control's generator's (#532): no number.
         OpParams::WireContour(_) => 0.0,
-        // #4599 b2: a transfer feeds nothing.
-        OpParams::Transfer(_) => 0.0,
+        // #4599 b2: a transfer feeds nothing; b3: one with a cut reads as its Part.
+        OpParams::Transfer(t) => t.part_params().map_or(0.0, |p| feed_of(&p)),
         // The sinker's servo feed down (#541).
         OpParams::SinkerBurn(p) | OpParams::SinkerSideBurn(super::SinkerSideBurnOp { burn: p, .. }) => p.feed,
         OpParams::SlotUndercut(p) => p.feed,
@@ -232,8 +232,8 @@ fn plunge_of(p: &OpParams) -> f64 {
         OpParams::WaterjetProfile(p) => p.feed,
         // The wire's rate is the control's generator's (#532): no number.
         OpParams::WireContour(_) => 0.0,
-        // #4599 b2: a transfer feeds nothing.
-        OpParams::Transfer(_) => 0.0,
+        // #4599 b2: a transfer feeds nothing; b3: one with a cut reads as its Part.
+        OpParams::Transfer(t) => t.part_params().map_or(0.0, |p| plunge_of(&p)),
         // The sinker's servo feed down (#541).
         OpParams::SinkerBurn(p) | OpParams::SinkerSideBurn(super::SinkerSideBurnOp { burn: p, .. }) => p.feed,
         OpParams::SlotUndercut(p) => p.plunge_feed,
@@ -310,7 +310,9 @@ fn climb_of(p: &OpParams) -> bool {
         // The wall ride and the helix choose their flank: the climb
         // number says which way the circle runs (M2.4 C).
         OpParams::Bore { climb, .. } | OpParams::Thread { climb, .. } => *climb,
-        OpParams::Transfer(_) | OpParams::Probe { .. } | OpParams::PlasmaProfile(_) | OpParams::WaterjetProfile(_) | OpParams::WireContour(_) | OpParams::SinkerBurn(_) | OpParams::SinkerSideBurn(_) => false,
+        // #4599 b3: a transfer with a cut reads as its Part.
+        OpParams::Transfer(t) => t.part_params().is_some_and(|p| climb_of(&p)),
+        OpParams::Probe { .. } | OpParams::PlasmaProfile(_) | OpParams::WaterjetProfile(_) | OpParams::WireContour(_) | OpParams::SinkerBurn(_) | OpParams::SinkerSideBurn(_) => false,
         OpParams::SlotUndercut(p) => p.climb,
         // #1443: the cone cuts the two walls at once; no side leads.
         OpParams::VCarve { .. } => true,
@@ -403,7 +405,9 @@ fn stepover_of(p: &OpParams) -> Option<f64> {
         // One ride per exposed edge is the deburr answer: the model's
         // own edges are the pattern, nothing tiles (M2.5 E B).
         | OpParams::Deburr { .. } | OpParams::MultiAxisDeburr { .. } => None,
-        OpParams::Transfer(_) | OpParams::Probe { .. } | OpParams::PlasmaProfile(_) | OpParams::WaterjetProfile(_) | OpParams::WireContour(_) | OpParams::SinkerBurn(_) | OpParams::SinkerSideBurn(_) => None,
+        // #4599 b3: a transfer with a cut reads as its Part.
+        OpParams::Transfer(t) => t.part_params().and_then(|p| stepover_of(&p)),
+        OpParams::Probe { .. } | OpParams::PlasmaProfile(_) | OpParams::WaterjetProfile(_) | OpParams::WireContour(_) | OpParams::SinkerBurn(_) | OpParams::SinkerSideBurn(_) => None,
         OpParams::SlotUndercut(p) => Some(p.stepover),
     }
 }
@@ -485,7 +489,9 @@ fn stepdown_of(p: &OpParams) -> Option<f64> {
         // between the clearance plane and the edge there is no
         // infeed ladder to step (M2.5 E B).
         OpParams::Deburr { .. } | OpParams::MultiAxisDeburr { .. } => None,
-        OpParams::Transfer(_) | OpParams::Probe { .. } | OpParams::PlasmaProfile(_) | OpParams::WaterjetProfile(_) | OpParams::WireContour(_) | OpParams::SinkerBurn(_) | OpParams::SinkerSideBurn(_) => None,
+        // #4599 b3: a transfer with a cut reads as its Part.
+        OpParams::Transfer(t) => t.part_params().and_then(|p| stepdown_of(&p)),
+        OpParams::Probe { .. } | OpParams::PlasmaProfile(_) | OpParams::WaterjetProfile(_) | OpParams::WireContour(_) | OpParams::SinkerBurn(_) | OpParams::SinkerSideBurn(_) => None,
         // One depth: the undercut is cut at its floor (#1444).
         OpParams::SlotUndercut(_) => None,
     }
@@ -554,7 +560,8 @@ pub fn top_of(p: &OpParams) -> Option<Height> {
         | OpParams::Deburr { top_z, .. } | OpParams::MultiAxisDeburr { top_z, .. } => Some(*top_z),
         OpParams::Face { .. } => None,
         OpParams::Probe { .. } => None,
-        OpParams::Transfer(_) => None,
+        // #4599 b3: a transfer with a cut reads as its Part.
+        OpParams::Transfer(t) => t.part_params().and_then(|p| top_of(&p)),
         // The picks bound the flow band (#2826): no top plane exists.
         OpParams::RotaryFlow { .. } => None,
         // The plasma cut rides the plate's top (#670).
@@ -640,7 +647,8 @@ pub fn bottom_of(p: &OpParams) -> Option<Height> {
         OpParams::Chamfer2D { .. } => None,
         OpParams::Face { .. } => None,
         OpParams::Probe { .. } => None,
-        OpParams::Transfer(_) => None,
+        // #4599 b3: a transfer with a cut reads as its Part.
+        OpParams::Transfer(t) => t.part_params().and_then(|p| bottom_of(&p)),
         // The picks bound the flow band (#2826): no bottom plane
         // exists either.
         OpParams::RotaryFlow { .. } => None,
@@ -732,7 +740,9 @@ fn retract_of(p: &OpParams) -> Option<Height> {
         // The deburr ride hops every run to the clearance plane -
         // the kernel's own word, no between-run plane authored (M2.5 E B).
         | OpParams::Deburr { .. } | OpParams::MultiAxisDeburr { .. } => None,
-        OpParams::Transfer(_) | OpParams::Probe { .. } | OpParams::PlasmaProfile(_) | OpParams::WaterjetProfile(_) | OpParams::WireContour(_) | OpParams::SinkerBurn(_) | OpParams::SinkerSideBurn(_) => None,
+        // #4599 b3: a transfer with a cut reads as its Part.
+        OpParams::Transfer(t) => t.part_params().and_then(|p| retract_of(&p)),
+        OpParams::Probe { .. } | OpParams::PlasmaProfile(_) | OpParams::WaterjetProfile(_) | OpParams::WireContour(_) | OpParams::SinkerBurn(_) | OpParams::SinkerSideBurn(_) => None,
         OpParams::SlotUndercut(p) => p.retract_z,
     }
 }

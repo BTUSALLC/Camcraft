@@ -3,8 +3,9 @@
 //! spindle). Our own domain model of the pick-off sequence in
 //! docs/decisions/4599-sub-spindle.md 4.3; no vendor material consulted.
 //!
-//! The operation cuts nothing: its path is empty, and the post writes the part-transfer record
-//! at its place in the program. The checks against the world (the setups, the machine's work
+//! Without a part-off cut the operation cuts nothing: its path is empty, and the post writes the
+//! part-transfer record at its place in the program. With a cut (`part_off`, b3) it generates
+//! that cut with the Part law, and the record comes before the cut. The checks against the world (the setups, the machine's work
 //! spindles and the sub-spindle's travel) are in `operation::transfer`.
 
 use super::height::{Height, HeightReference};
@@ -31,6 +32,10 @@ pub struct TransferOp {
     pub sever_check: bool,
     /// Step 8: the part goes to the part catcher after the withdraw.
     pub unload: bool,
+    /// Step 5 (#4599 b3): the part-off cut that this transfer owns, generated with the Part law
+    /// between the clamp and the withdraw. `None`: the part is already free, and the transfer
+    /// cuts nothing.
+    pub part_off: Option<super::part_off::PartOffCut>,
 }
 
 impl TransferOp {
@@ -48,7 +53,14 @@ impl TransferOp {
             seat_check: false,
             sever_check: false,
             unload: false,
+            part_off: None,
         }
+    }
+
+    /// The Part parameters of the owned cut, or `None` when the transfer states no cut.
+    #[must_use]
+    pub fn part_params(&self) -> Option<super::params::OpParams> {
+        self.part_off.as_ref().map(super::part_off::PartOffCut::part_params)
     }
 
     /// The clearance every height reader asks of a kind. A transfer states no heights and

@@ -219,6 +219,8 @@ use super::*;
 /// main spindle. v85 also carries the Transfer operation (#4599 b2,
 /// `transfer`): no v84 file names it, and a v84 reader refuses the file
 /// by its version rather than drop the hand-off between the setups.
+/// v85 also carries the transfer's optional part-off cut (#4599 b3,
+/// `part_off`): absent is no cut, so every b2 file reads as before.
 pub const PROJECT_VERSION: u32 = 85;
 
 /// v79 (#3368), a conditional step of the release it shipped in: only
