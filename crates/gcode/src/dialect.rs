@@ -141,6 +141,14 @@ pub struct ReferencePositions {
     /// Default machine-coordinate origin of the active work offset for `G53` moves (mm).
     pub g53_origin: Option<Point3>,
     /// Optional per-WCS origins in machine coordinates (`G54`..`G59`), overriding `g53_origin`.
+    ///
+    /// Precedence with the program (#4722): these are the values at program
+    /// start. A program `G10 L2 P<n>` block replaces the value of its offset
+    /// from that block on, also when the caller gave one (the program wins:
+    /// the control writes the offset when it runs the block, so the machine
+    /// uses the program value). An offset that no `G10` sets keeps the value
+    /// given here. [`crate::ParsedSection::work_origin`] gives the value that
+    /// each section used.
     pub wcs_origins: [Option<Point3>; 6],
 }
 
