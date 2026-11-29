@@ -334,6 +334,8 @@ fn open_holder_with_peer(dir: &std::path::Path) -> H {
 }
 
 fn activate_rail_holder(h: &mut H, label: &str) {
+    use egui_kittest::kittest::NodeT;
+
     let row = library_window(h).get_by_role_and_label(Role::Button, label);
     assert!(!row.accesskit_node().is_disabled(), "{label} offers activation");
     // The tree includes rows outside the scroll clip. Send the button's
