@@ -98,7 +98,7 @@ pub(super) fn all() -> impl Iterator<Item = &'static Tool> {
         .chain(super::tool_duplicate::TOOLS)
         .chain(super::tool_rename::TOOLS)
         .chain(super::agie_inspection::TOOLS)
-        .chain(super::post_options_tools::TOOLS)
+        .chain(super::post_tools::all())
         .chain(super::sketch_tools::TOOLS)
         .chain(super::svg_tools::TOOLS)
         .chain(super::outline_text_tools::TOOLS)
