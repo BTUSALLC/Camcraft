@@ -1,103 +1,200 @@
 ## #4599 - Sub-spindle lathes, and how multi-spindle and multi-turret turning fit CamCraft
 
-**Decided:** turning stays in the existing lathe family and the existing rotary chain. Work spindles and channels
-become data in the `.mch` kinematics tree; each operation names its spindle stage and its channel; the transfer is an
-operation of its own; the post writes one stream for each channel. #4599 is the first stage: the sub-spindle, the
-transfer and the stock carry.
+**Decided:** turning stays in the existing lathe family, setups, stock carry and rotary chain. Work spindles and
+channels are data in the `.mch` tree. Each spindle stage is a setup on a stated work spindle, linked by a transfer
+operation. Channels sync through barriers with ids, checked before any M number is written. #4599 is the first stage:
+the sub-spindle, the transfer and the carry.
 
-**Why:** CamCraft already ships 2-axis turning, C-axis live tooling and a transfer record. A parallel turning system
-would duplicate the generators, the stock and the posts.
+**Why:** CamCraft already ships 2-axis turning, C-axis live tooling, setups that carry stock, an axis mirror and a
+transfer record. A parallel turning system would duplicate them.
 
-**Dropped:** a lathe-only kinematics model (the rotary chain covers a B head); a transfer as a side effect of the
-part-off (it could not carry its own parameters or be refused by name).
+**Dropped:**
+- a list of stages inside one setup (it would duplicate `relative_to`, `stock_source` and the carry, and leave the
+  sub-spindle without a WCS);
+- a transfer as a side effect of the part-off (it could not carry its own sequence or be refused by name);
+- pairing waits by M-code number (a crossed order deadlocks; a reused number lets one path pass early);
+- a lathe-only mirror (`invert.rs` is extended instead);
+- balanced turning before a timed check exists.
 
-**Cost to change later:** the `.mch` work-spindle and channel parts, and the `SetupDef` stage list, become project-file
-data.
+**Cost to change later:** the work-spindle and channel parts of the `.mch`, the setup `spindle` field, the transfer
+operation, and the `CHANNEL`/`SYNC` records of the `.cnc` format become file data.
 
 ## 1. Decision in one line
 
-Turning is in scope. CamCraft already ships it (`README.md:5-6`: "milling machines and lathes"; 111 turning rows in
-`CHANGELOG.md` since v0.8.0). The work extends the existing lathe family and the existing rotary chain. It adds no
-parallel turning system.
+Turning is in scope. CamCraft already ships it (`README.md:5-6`: "milling machines and lathes"; turning rows in
+`CHANGELOG.md` since v0.8.0). The work extends the existing lathe family, the existing setups and stock carry, and the
+existing rotary chain. It adds no parallel turning system.
 
 ## 2. What exists
 
 - **Operations:** Facing, ProfileRough, ProfileFinish, GrooveRough, GrooveFinish, Part, Threading, Chamfering,
-  TaperTurning, MultiPassTurning, FormTurning, BoringTurning (`crates/app/src/operation/kinds.rs:2315-2502`). Also
-  on-centre drill (`lathe_voice.rs`), cross drill (`operation/cross_spindle.rs`), and radial C-axis live tooling,
-  indexed (#33 owes the continuous form).
-- **Generator:** `crates/motion/src/turning/`. A lathe toolpath is an ordinary `cl::Toolpath` on one meridian
-  half-plane. Lathe meaning comes from stream PARAMs (`ToolOrientation`, `LiveTool`).
-- **Machine:** `Kind::Lathe`, `Kind::MillTurn` (`crates/post/src/machine/kind.rs:37-40`). Spindles are `head` parts.
-  `Machine.spindles` counts them (`def.rs:190-195`). No shipped file has more than one head.
-- **Transfer:** `Record::Transfer{from,to}` exists (`post/src/post/cnc.rs:52`, `engine.rs:479-491`). The gate refuses
-  it unless the machine has two spindles (`app/src/machine/mod.rs:228-230`). No post writes it. A turned-stock carry
-  to a second operation is refused by name (`stock_sim_carry.rs:56-62`).
-- **Posts:** `fanuc-lathe.cps`, `tormach-lathe.cps`. These are long-hand (no G71/G72/G70). They have G76 and G32/G33,
-  and C live tooling on Fanuc. A Y move off the meridian is refused. There is no G12.1/G112 and no G07.1.
-- **Simulation:** revolved sweep on the field stock (`crates/sim/src/stock_sim/field_lathe.rs`).
+  TaperTurning, MultiPassTurning, FormTurning, BoringTurning (`crates/app/src/operation/kinds.rs:2315-2502`); on-centre
+  drill (`lathe_voice.rs`); cross drill (`operation/cross_spindle.rs`); radial C-axis live tooling, indexed and
+  continuous (PR #860, PR #2103). #33 still owes axial and face live-tool stations and G12.1 polar interpolation.
+- **Generator:** `crates/motion/src/turning/`. A lathe toolpath is a `cl::Toolpath` on one meridian half-plane. Lathe
+  meaning comes from stream PARAMs (`ToolOrientation`, `LiveTool`).
+- **Machine:** `Kind::Lathe`, `Kind::MillTurn` (`crates/post/src/machine/kind.rs:37-40`). `Machine.spindles` counts every
+  head that carries a spindle, a milling head included (`def.rs:186-195`). No shipped file has two work spindles.
+- **Setups and carry:** `setup_relative::transform_between` (#316), `stock_source` (#320), setup `order` (#3447),
+  `workholding_max_rpm` per setup (#1031), `stock_sim_carry` with `CarriedField` and `LatticeTurn` (an exact signed
+  permutation). A lathe carry is refused by name today (`stock_sim_carry.rs:25-31`; #321 closed with that refusal).
+- **Transfer:** `Record::Transfer{from,to}` (`post/src/post/cnc.rs:52`), by 1-based head order. The engine calls
+  `onPartTransfer` (`engine.rs:479-491`). The default hook writes a comment; no lathe post defines a real one.
+  The program gate refuses `Part{bar_transfer: true}` unless the machine states two spindles
+  (`app/src/machine/mod.rs:228-230`).
+- **Mirror:** `post/invert.rs` (#374) mirrors an axis before the script sees it and swaps G2/G3 and G41/G42. It refuses
+  an inverted Z, threading cycles and C live tooling.
+- **Posts:** `fanuc-lathe.cps`, `tormach-lathe.cps`: long-hand roughing, G76 and G32/G33, C live tooling on Fanuc, nose
+  compensation in the computer (control G41/G42 refused).
+- **Simulation:** a revolved sweep on the field stock about a stated `LatheAxis` (`crates/sim/src/stock_sim/field_lathe.rs`).
+  A second spindle uses the same kernel about its own axis. The two spindles hold different pieces, so the material
+  simulation can run one channel after the other.
 
-## 3. What production lathes need that is missing
+## 3. Missing, by machine class
 
-| Machine class | Missing |
+| Class | Missing |
 |---|---|
-| Sub-spindle lathe | a second work spindle in the `.mch`; operations assigned to a spindle; the pick-off transfer (sync spindles, close the sub chuck, part off, withdraw); the stock carry through the transfer; post words |
-| Y-axis lathe | live milling off the meridian (Y words, G17/G18/G19 planes); polar interpolation (G12.1/G13.1, alias G112/G113); cylindrical interpolation (G07.1); face and axial live stations |
-| Twin-turret lathe | turrets as channels; one program stream for each channel; wait codes between channels; operations assigned to a channel; a gate for two tools on one spindle at the same time |
-| Mill-turn with a B-axis head | a B head plus a C spindle; tilted turning and tilted milling |
+| Sub-spindle lathe | work spindles with ids; a setup on the sub-spindle; the pick-off transfer in order; the carry of the kept piece with its C phase; the Z mirror on the sub-spindle; post words |
+| Y-axis lathe | Y-axis milling off the meridian; G07.1 cylindrical interpolation (new issues). Axial and face stations and G12.1 stay with #33 |
+| Twin-turret lathe | channels; barriers between channels; one owner for each spindle and axis between barriers; tools for each channel; a post interface for more than one stream |
+| B-head mill-turn | a rotary chain for each (channel, stage) on the #4597 solver |
 
 ## 4. Architecture
 
-### 4.1 Machine: spindles and channels are data in the kinematics tree
+### 4.1 Machine: work spindles and channels are data
 
-- A work spindle is a part that turns the work (`turns_part`). The main spindle and the sub-spindle are two such
-  parts. The sub-spindle stands on its own linear axis (often W or a second Z). The tree already allows this; the
-  readers count heads, not work spindles, so the reader learns the work spindle as a stated part type.
-- A channel is a stated group of axes with one tool station: a turret with its X/Z (and Y), or a milling head. A
-  machine with no `channels` key has one channel, so each existing file reads as today.
-- The same rotary-chain solver (kinematics note) serves a B-head mill-turn: the B head with a C spindle is the
-  head/table class. No lathe-only kinematics.
+- **Work spindle.** A part with `turns_part: true`, a stable `id`, its own limits (speed, power), its C sense (#2103)
+  and its Z sense (whether the control mirrors Z, or the post negates it). Its linear axis (for example a second Z) is
+  named in the file. The axis letter is machine data; the post refuses a letter that collides with an incremental
+  address of its dialect (W and U in FANUC G-code system A).
+- `machine.workSpindles[]` lists them for the script. The transfer record names work-spindle ids, not head ordinals.
+- **Old files.** On a lathe the one head is the work spindle. `spindles` keeps its meaning, so old documents give the
+  same gate result.
+- **Transfer gate.** A transfer is refused when the machine states no second work spindle. The "unstated checks
+  nothing" law does not apply to a transfer.
+- **Channel** (twin turret, stage 3). A stated group of axes with a turret. Each channel has its own `tool_count`;
+  tools are numbered inside a channel (T0101 on the upper turret is not T0101 on the lower one). Station orientation
+  and live drive stay on the tool or holder (`ToolOrientation`, `LiveTool`). A file with no `channels` key has one
+  channel.
+- **B head** (stage 4). The #4597 solver takes two rotaries. A B head with C1 on the main spindle and C2 on the
+  sub-spindle has three in the tree, so the chain is chosen for each (channel, stage): B + C1, or B + C2. A follow-up
+  to #4597 states this before B-head work starts.
 
-### 4.2 Document: each operation states its spindle and its channel
+### 4.2 Document: each spindle stage is a setup
 
-- `SetupDef` gets an ordered list of spindle stages (main, then sub). Each operation belongs to one stage and one
-  channel. Each change goes through an undoable command with its MCP tool (AGENTS.md "Everything Is a Command").
-- The transfer between two stages is an operation of its own kind in the Turn family. Its parameters are the
-  pick-off position, the spindle sync, the clamp and the part-off link. It is not a side effect of a part-off.
-- The stock carry through the transfer reuses the field stock. The stock turns over to the sub-spindle frame (a
-  flip about the X axis and a shift in Z). The refusal in `stock_sim_carry.rs` is replaced by this carry. It is not
-  removed without a carry.
+- A setup gets `spindle: <work-spindle id>`. The stage-2 setup is `relative_to` stage 1. Its `part_alignment` is the
+  flip; its `stock_source` is "previous"; G54/G55 come from each setup's `work_offset`. Nothing in `SetupDef` becomes a
+  list.
+- **The transfer operation** (Turn family) links the two setups. It is its own operation, not a side effect of the
+  part-off.
+- **Legacy flag.** The loader migrates `Part{bar_transfer: true}` to a transfer operation after the part-off, with a
+  project-version bump. On a machine with one work spindle the migrated program posts as today. A round-trip test pins
+  it.
+- Each change is an undoable command with its MCP tool. A command refuses an operation that names a spindle or channel
+  the machine lacks, and the gate refuses it again after a machine change.
 
-### 4.3 Post: one stream for each channel
+### 4.3 The pick-off sequence, in order
 
-- The post engine gives each channel its own record stream. A multi-channel post writes one program for each
-  channel (`O1000` for the upper turret, `O2000` for the lower, or the `$1`/`$2` path form). It writes a wait code at
-  each sync point. Each wait is numbered, and the two streams must hold the same set of numbers.
-- The wait-code numbers, the spindle-sync words and the polar/cylindrical interpolation words come from the
-  controller manual of each dialect. They are machine-file data where the control makes them parameters, as Fanuc
-  does with the wait M-code range.
-- A one-channel machine gets one stream, as today. The goldens of the existing lathe posts do not change.
+1. Synchronise the spindle speeds, and the C phase if it is stated.
+2. Move the sub-spindle to the grip Z.
+3. Clamp the sub-spindle chuck.
+4. Optional: a push-off or torque-skip seat check.
+5. The part-off cut, inside the transfer.
+6. Optional: a sever check (sub-spindle withdraws under a torque limit).
+7. Withdraw.
+8. Unload to the part catcher (the `bar_unload` signal), if used.
 
-### 4.4 Gate
+- Each step is a stated parameter, or the machine file says that it is not used. A required step that is not stated
+  is a refusal.
+- The words come from the public FANUC multi-path and spindle-synchronisation chapters. The chapter is cited at each
+  word.
+- **C phase** is a transfer parameter: phase sync on or off, and the angle. If stage 1 left stock that is not round
+  (live milling) and the phase is not stated, the stage-2 milling and the carry are refused by name. When the flip is
+  about X, the sub-spindle C runs the other way; the C sense law of #2103 applies.
 
-- Two channels must never cut the same spindle at the same time unless the operation says so (balanced turning).
-- Each wait must have its pair in the other stream.
-- A transfer needs the sync spindle speed stated.
+### 4.4 Carry of the kept piece
 
-These are named refusals.
+- Only the kept piece moves; the bar remnant stays in the main spindle (`PartKerf` names the kept piece). The carried
+  field is cut at the kerf plane, on the kept side, then flipped and shifted with `LatticeTurn` (exact, never
+  re-sampled).
+- The Z offset is the pick-off Z minus the grip length, from the chuck face (z = 0 in `sim::chuck`).
+- The sub-spindle chuck is an existing accessory (`ThreeJawChuck` or `ColletChuck`), bound to the stage-2 setup with
+  `fixed: false`. Jaw clearance is judged on those shells.
+- Refused by name: a part-off that does not cut through (a diameter > 0 at the end); a grip ≤ 0; a grip longer than the
+  piece; no chuck bound to the stage-2 setup; a non-round piece without a stated C phase (4.3).
+- The carry replaces the #321 refusal only when it works, with its own decision entry.
+
+### 4.5 The Z mirror on the sub-spindle
+
+- `invert.rs` is extended, not copied: an inverted Z in the G18 plane, for each setup.
+  - swap G2/G3;
+  - mirror the imaginary tip orientation number (precedent: #650);
+  - keep the thread hand by choosing the spindle direction (M3/M4);
+  - apply the C sense of #2103.
+- Whether the control or the post mirrors Z is the work spindle's Z sense (4.1).
+
+### 4.6 Channels and barriers (stage 3)
+
+- **Barriers.** A sync is a stream record `SYNC <id> <channel list>`. Waits pair by barrier id, never by M-code number.
+  Before posting, the post engine checks:
+  1. each id occurs exactly once in each listed channel, and in no other channel;
+  2. for each pair of channels, the shared barriers occur in the same order (the program-order graph has no cycle);
+  3. each listed channel has a stream. An empty channel gets a stream with only its waits and the end code, or is
+     removed from every barrier; a wait whose partner has no stream is never written;
+  4. only after these pass, the post assigns M numbers from the machine's stated range, and refuses by name when the
+     range is used up. Three paths use the manual's path-list word.
+
+  Each refusal names the barrier, the channel and the operation. The check is in `camcraft-post` (`post/sync.rs`); app
+  re-exports it.
+- **Ownership.** Between two barriers, each work spindle and each axis has exactly one owner channel. Only the owner
+  writes S, the spindle M-codes, or moves that axis. A change of owner happens only at a barrier. Balanced or pinch
+  turning is refused by name until a timed check exists. Turret-to-turret collision is out of scope; the barrier rule
+  is the only guard, and the documentation says so.
+- **Post interface.**
+  - `CHANNEL <n>` and `SYNC` records, with a `.cnc` format version bump (v1 stays one stream).
+  - `machine.channels[]`.
+  - One script run for each channel, each with its own output file and name.
+  - A manifest flag `multiChannel = true`.
+  - Refused by name: a program with more than one channel or a transfer, when the script has no flag, no `onSync`, or
+    no real `onPartTransfer`. A transfer is never posted as a comment.
+- **Production overlap.** The document is the route of one part. The schedule of each channel in the post may overlap
+  stage k of part n with stage k−1 of part n+1, with stated start-up and last-part programs (a sub-spindle that holds
+  no part). The barrier model allows this.
+
+### 4.7 Code shape
+
+- New code goes in new files: `machine/work_spindle.rs`, `machine/channel.rs`, `post/sync.rs`,
+  `operation/transfer.rs`. `def.rs`, `schema.rs`, `cnc.rs`, `engine.rs`, `posting.rs` and `kinds.rs` are past 400
+  lines and only get their hook lines.
+- Every failure is a `Result` with a named reason. No `unwrap`, `expect` or `panic!` outside tests.
 
 ## 5. Order
 
-1. Sub-spindle stage, transfer operation and stock carry (#4599): every second-side program needs it, and the transfer
-   record exists already.
-2. Live tooling beyond radial-indexed: axial and face stations, Y-axis milling, G12.1 polar and G07.1 cylindrical
-   interpolation (after the continuous C of #33).
-3. Twin turret: channels, one stream for each channel, paired waits.
-4. B-head mill-turn, on the rotary-chain solver (#4597).
+1. **#4599, sub-spindle** (in four PRs, each `Refs #4599` until the last):
+   - a. work spindles (4.1) and the transfer gate;
+   - b. the stage setup, the transfer operation with its sequence (4.2, 4.3), the legacy migration;
+   - c. the carry (4.4);
+   - d. the Z mirror (4.5) and `onPartTransfer` in `fanuc-lathe.cps`.
+2. **New issues:** Y-axis milling, and G07.1 cylindrical interpolation (each citing #4599). Axial and face stations and
+   G12.1 stay with #33.
+3. **Twin turret:** channels, barriers, ownership, the post interface (4.6).
+4. **B-head mill-turn:** on #4597, after its (channel, stage) follow-up.
 
-## 6. Sources (public only)
+## 6. Tests
 
-- FANUC Series 0i-TF / 30i-B operator manuals (public editions): multi-path control and waiting M-codes, G12.1/G13.1
-  polar interpolation, G07.1 cylindrical interpolation, spindle synchronisation.
+Expected values come from closed form or from the public FANUC manual, never from CamCraft output.
+
+| Stage | Test |
+|---|---|
+| a | the transfer is refused with no second work spindle; an old lathe file reads with one work spindle and the same gate result; a W axis letter refused on a system-A post |
+| b | each refusal of 4.3; the legacy flag round trip; a one-spindle lathe gives byte-identical goldens for every shipped lathe and mill-turn post |
+| c | the carry offset in closed form for a cylinder; an unsevered part-off; a grip of zero; a grip longer than the piece; no chuck; the C phase refusal on a milled stage 1 |
+| d | a flipped arc (G2↔G3 in G18, by hand); the tip orientation and the thread hand after the flip; a pick-off outside the sub-spindle travel; inch units (G20, pick-off Z and sync speed scaled) |
+| 3 | an empty channel; an unpaired wait; two barriers in crossed order; a barrier number used twice; a barrier on three paths; an ownership change without a barrier |
+
+## 7. Sources (public only)
+
+- FANUC lathe operator manuals (public editions): the multi-path control and waiting M-code chapters, spindle
+  synchronisation, G07.1 cylindrical interpolation. The chapter is cited at each word when it is used.
 - ISO 6983-1 (RS-274) for the base words.
-- Machining handbooks for the transfer sequence (Machinery's Handbook, turning chapters).
+- Machinery's Handbook, turning chapters, for the transfer sequence.
