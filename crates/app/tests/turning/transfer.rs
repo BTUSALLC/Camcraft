@@ -33,12 +33,17 @@ const TAU: f64 = std::f64::consts::TAU;
 
 /// A plain r 6 bar from z -16 to 28 (the blade suite's bar without its groove).
 pub(super) fn bar_mesh() -> Mesh {
+    rod_mesh(-16.0, 28.0)
+}
+
+/// A plain r 6 rod from z `z0` to `z1`, 16 sides.
+pub(super) fn rod_mesh(z0: f64, z1: f64) -> Mesh {
     let v = |j: usize, r: f64, z: f64| {
         let th = TAU * j as f64 / 16.0;
         Point3::new(r * th.cos(), r * th.sin(), z)
     };
     let mut facets = Vec::new();
-    for seg in [(0.0, -16.0), (6.0, -16.0), (6.0, 28.0), (0.0, 28.0)].windows(2) {
+    for seg in [(0.0, z0), (6.0, z0), (6.0, z1), (0.0, z1)].windows(2) {
         let ((ra, za), (rb, zb)) = (seg[0], seg[1]);
         for j in 0..16 {
             let (a1, a2, b1, b2) = (v(j, ra, za), v(j + 1, ra, za), v(j, rb, zb), v(j + 1, rb, zb));
@@ -85,7 +90,7 @@ fn one_spindle_lathe() -> Machine {
     Machine { work_spindles: vec![ws("main", Some(MAIN_MAX_RPM), None)], ..sub_lathe() }
 }
 
-fn add_tool(world: &World, history: &mut History, name: &str) {
+pub(super) fn add_tool(world: &World, history: &mut History, name: &str) {
     let tool = catalog().into_iter().find(|(n, _)| *n == name).map(|(_, t)| t).expect("catalog entry");
     history.execute(world, AddTool::new(world, name, tool).expect("catalog tool"));
 }

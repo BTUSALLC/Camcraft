@@ -243,3 +243,62 @@ Expected values come from closed form or from the public FANUC manual, never fro
 
 **Not in b3:** the withdraw and sever-check records after the cut (part d), and a retype from Part to Transfer that
 carries the cut (the Transfer seed stays without a cut).
+
+## 9. Part c, as built: the carry of the kept piece
+
+**Before c:** a stage-2 setup with stock source "previous" (or with no pick, when it holds the part turned) entered
+the column carry of #317. On a lathe or a mill-turn machine, `stock_sim::carry::carry_turn` refused it by name (#321:
+"a part flip or sub-spindle hand-off is not supported yet"). Every operation of the setup was refused at generation
+through `rest::carry_refusal`, and the stock source command refused "previous" through `setup_stock::carry_refusal`.
+
+**The frame, by hand:**
+- Frame A is the stage-1 setup frame. Its spindle line is the world Z line through A's work offset. The blade's CL is
+  the centre of its band, and the whole kerf stands on the chuck side. So the kerf flank on the kept side is the
+  station of the deepest cut plus half the blade width. The kept piece is the piece cut off the free end: from that
+  flank up to the far end of A's stock.
+- Frame B is the stage-2 setup frame. The chuck bound to B stands face up on B's spindle line. Its face is z = 0 of
+  the chuck (`sim::chuck`), and the work stands above it.
+- The carry reads the pick-off Z on the chuck's axis, from its face: the grip ends at the pick-off Z and covers the
+  grip length below it. So the gripped end of the piece (A's far end) stands at
+  `z = face + pickoff_z - grip_length` in frame B.
+- The turn from A to B is the one that B's part alignment states (`transform_between`). It must be a lattice turn
+  that turns the part over, it must put A's spindle line on the chuck's axis, and it must put A's far end at the z
+  above. Example (the test): stock z -16..28, kerf flank z -10, chuck face z 0, pick-off Z 25, grip 20. The gripped
+  end is at z 5, the turn is `x' = x, y' = -y, z' = 33 - z`, and the kept piece is z 5..43 (38 mm).
+
+**Decided:**
+- The carry replaces the #321 refusal only for a setup that a transfer of the setup before it names (its
+  `to_setup`), only on a machine that is not a mill, and only when every check passes. The program walk, the rest
+  chain and the stock source command read one decision (`carry::entry`, `Entry::Transfer`).
+- The kept piece is the stage-1 field (the program of A up to and including the transfer, cut by the stock view's own
+  dispatch), clipped at the kerf plane on the kept side and seen through the turn (`CarriedField`, never sampled
+  again). The remnant is the same field clipped on the other side, in frame A: it stays in A's spindle.
+  `transfer_carry::carried_stock` gives both.
+- Generation in B reads the envelope: A's stock shell turned into B and cut at the kerf plane (an exact clamp of Z
+  for a box or a round bar; the box of the kept piece for any other shell). It holds more material than the piece,
+  never less. The column rest reading of the program ahead is not used in B (the raw envelope judges). The stamp of
+  each operation of B digests the hand-over, so a change of the transfer, the cut, the chuck or the alignment marks
+  it stale.
+- A stated stock of B must hold the kept piece (its heights read it); a B with no stock of its own leaves those
+  heights to their own refusal.
+- Refused by name: a grip that is not a length (b2's rule, reused); no part-off ahead of the transfer; a part-off that
+  keeps the piece in the main chuck; a cut whose deepest point is off the axis ("stops at diameter ..."); a grip
+  longer than the kept piece; a stage 1 that may leave the piece not round, without a stated C phase; no chuck bound
+  to B that turns with the part; a grip outside the jaws (jaw chuck: from the step or face up to the jaw height;
+  collet: the nose); a part alignment of B that does not agree with the grip.
+- A stage-1 operation is round when its cached path posts on the work spindle (`lathe_voice`: the Turn family, an
+  on-centre drill), or, with no path yet, when it is of the Turn family. A probe removes nothing.
+- The program walk (the column verdict) refuses by name across a transfer: the kept piece is a field, not a column
+  body. A lathe program was already refused there.
+
+**Dropped:**
+- a turn computed from the transfer numbers alone (the stage-2 part would then stand where the piece is not);
+- the field of the stage-1 program in the generation path (cost on each generation; the envelope is exact at the
+  kerf and holds the rest);
+- a sever check that samples the field (the deepest cut point is exact).
+
+**Not in c:**
+- The pick-off Z is also checked against the sub-spindle's Z travel as a machine coordinate (b2). The carry reads it
+  from the chuck face. These agree only when the sub-spindle's Z reads from its chuck face. To confirm.
+- The radial fit of the jaws to the turned diameter; the C phase angle against B's alignment.
+- The stage-2 stock in the stock view and the program sim verdict; posting of the stage-2 program (part d).

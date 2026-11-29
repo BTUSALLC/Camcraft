@@ -180,6 +180,8 @@ pub mod stock_play_worker;
 // #1666: the radius the stock sweeps about the lathe's spindle axis.
 pub mod stock_turn;
 pub mod stock_view;
+// #4599 part c: the kept piece a transfer hands to the stage-2 setup.
+pub mod transfer_carry;
 pub mod tool_library;
 pub mod tool_table;
 pub mod tool_list;

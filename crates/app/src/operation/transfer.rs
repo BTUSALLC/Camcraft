@@ -66,9 +66,14 @@ fn number_problems(name: &str, t: &TransferOp, out: &mut Vec<String>) {
             "{name}: the transfer's C phase angle {p} deg must be from 0 up to (not including) 360, or phase sync off"
         ));
     }
-    if !(t.grip_length.is_finite() && t.grip_length > 0.0) {
-        out.push(format!("{name}: the transfer's grip length {} mm must be a finite number above 0", t.grip_length));
-    }
+    out.extend(grip_problem(name, t));
+}
+
+/// Why the grip length of transfer `name` is not a length, or `None`: the one rule the door
+/// (b2) and the carry of the kept piece (#4599 part c) both read.
+pub(crate) fn grip_problem(name: &str, t: &TransferOp) -> Option<String> {
+    (!(t.grip_length.is_finite() && t.grip_length > 0.0))
+        .then(|| format!("{name}: the transfer's grip length {} mm must be a finite number above 0", t.grip_length))
 }
 
 /// Every reason the transfer operation `name` (of setup `op_setup`, `None` = the first setup)
