@@ -29,6 +29,9 @@ pub const NOT_HELIX: &str = "the helix planner plans only a helix choice";
 /// Refusal reason: exact circle rings on an area that is not the disc of
 /// the circle.
 pub const CIRCLE_NOT_REGION: &str = "exact circle rings need a cutter-centre area that is the disc of the circle";
+/// Refusal reason: an exact circle ring that leaves the cutter-centre area
+/// (#4553).
+pub const RING_OUTSIDE: &str = "an exact circle ring leaves the cutter-centre area: the tool would cut the wall";
 /// Refusal reason: a helix that leaves the cutter-centre area.
 pub const HELIX_OUTSIDE: &str = "the helix leaves the cutter-centre area: the tool would cut the wall";
 /// Refusal reason: a helix of more points than the planner makes.

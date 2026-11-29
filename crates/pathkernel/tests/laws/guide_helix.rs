@@ -3,9 +3,9 @@
 //! (#3756), the helix of a thread on its circle at its pitch and hand, and
 //! each refusal named through the public API.
 
-use super::guide_kit::{marks, p, pocket, rect, xy_of};
+use super::guide_kit::{all_inside, center, circle, marks, p, pocket, rect, xy_of};
 use super::guide_laws::hole_region;
-use camcraft_pathkernel::guide::helix::{CIRCLE_NOT_REGION, HELIX_OUTSIDE, NOT_HELIX};
+use camcraft_pathkernel::guide::helix::{CIRCLE_NOT_REGION, HELIX_OUTSIDE, NOT_HELIX, RING_OUTSIDE};
 use camcraft_pathkernel::guide::rings::{NO_RING, WALL_STRIP_UNCUT};
 use camcraft_pathkernel::guide::{
     Circle, Curve, Family, GuideChoice, GuidePlanner, GuideSet, Guides, HELIX_NEEDS_LEAD, Hand, HelixChoice, HelixPlanner, Lead,
@@ -91,6 +91,36 @@ fn each_refusal_of_the_circle_rings_is_named() {
     assert_eq!(refused(RingPlanner.guide(&r, &off, TOL)), CIRCLE_NOT_REGION);
     let square = pocket(rect(-10.0, -10.0, 10.0, 10.0), vec![], 3.0);
     assert_eq!(refused(RingPlanner.guide(&square, &hole_rings(0.0, 3.0, None), TOL)), CIRCLE_NOT_REGION);
+}
+
+/// The pocket whose cutter-centre area (tool 3) is the square of side
+/// `side` round `q`: the boundary is that square grown by the tool radius.
+fn centre_square(q: Point2, side: f64) -> camcraft_pathkernel::KernelRegion {
+    let h = 0.5 * side + 3.0;
+    pocket(rect(q.x - h, q.y - h, q.x + h, q.y + h), vec![], 3.0)
+}
+
+#[test]
+fn an_exact_circle_that_leaves_the_area_is_refused() {
+    // #4553: a centre area of a 0.01 mm square at (10, 0) has all its
+    // vertices and edge midpoints within the tolerance of the circle (0, 0)
+    // r 10. The full ring of radius 10 leaves the area: the tool would cut
+    // the wall. The exact circle is refused, apart from the coverage.
+    const T: f64 = 0.01;
+    let tiny = centre_square(p(10.0, 0.0), 0.01);
+    let c = Circle::new(p(0.0, 0.0), 10.0).unwrap();
+    let rings = |count| GuideChoice::Rings(RingsChoice::new(RingRef::Boundary, 0.0, 3.0, Some(c), count).unwrap());
+    for count in [None, Some(1)] {
+        let r = RingPlanner.guide(&tiny, &rings(count), T);
+        assert!(r.is_err(), "the full ring leaves the 0.01 mm area ({count:?}): {r:?}");
+        assert_eq!(r.unwrap_err().reason(), RING_OUTSIDE);
+    }
+    // The matching disc: the area is the disc of the circle, and each ring is in it.
+    let disc = pocket(circle(0.0, 0.0, 13.0, 512), vec![], 3.0);
+    let v = RingPlanner.guide(&disc, &rings(None), T).unwrap();
+    let set = done(&v);
+    assert_eq!(radii(set), vec![10.0, 7.0, 4.0, 1.0]);
+    assert!(all_inside(set, center(&disc), T + 5e-3));
 }
 
 fn thread(r: f64, hand: Hand) -> GuideChoice {
