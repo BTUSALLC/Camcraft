@@ -4,6 +4,11 @@
 - The row guide grows its clip area by a quarter of the tolerance as
   before, then removes the keep-out grown by the tool radius again. A row
   end is never nearer to a fixture than the tool radius.
+- The exact circle rings and the helix guide test containment against
+  the centre grown by `tol + ARC_SAG`. That area now also removes the
+  keep-out grown by the tool radius. One helper of the guide stage
+  (`cover::grown_center`) gives the grown area to the rows, the rings and
+  the helix, so the three cannot drift apart.
 - The legal room of the entry and link stages grows by `ROOM_TOL` first,
   then removes the keep-out grown by the tool radius. Before, the growth
   came last and took the room 5 um into the keep-out band.
