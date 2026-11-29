@@ -242,7 +242,7 @@ pub fn interpret(program: &str, options: &ParseOptions) -> Result<ParsedProgram,
     let lines = tokenize(program)?;
     let mut interp = Interpreter::new(options);
     for parsed in &lines {
-        let block = decode_block(parsed, options.dialect.g80_in_cycle_group)?;
+        let block = decode_block(parsed, options)?;
         interp.step_block(&block)?;
     }
     Ok(interp.finish())

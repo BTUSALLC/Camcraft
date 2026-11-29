@@ -11,7 +11,7 @@ use crate::types::{
     StopKind, WorkOffset,
 };
 
-pub fn apply_g(line: usize, b: &mut DecodedBlock, w: &Word, g80_in_cycle_group: bool) -> Result<(), GcodeError> {
+pub fn apply_g(line: usize, b: &mut DecodedBlock, w: &Word) -> Result<(), GcodeError> {
     let Some(c) = &w.code else {
         return Err(GcodeError::UnknownWord {
             line,
@@ -63,7 +63,7 @@ pub fn apply_g(line: usize, b: &mut DecodedBlock, w: &Word, g80_in_cycle_group: 
         (61, None) => set_group(line, "Group 13 (path control)", &mut b.path_control, PathControlG::ExactStop),
         (64, None) => set_group(line, "Group 13 (path control)", &mut b.path_control, PathControlG::Continuous),
         (73, None) => set_group(line, "Group 1 (motion)", &mut b.group1, Group1G::Cycle(CycleType::ChipBreakPeck)),
-        (80, None) if g80_in_cycle_group => {
+        (80, None) if b.g80_in_cycle_group => {
             if b.cycle_cancel {
                 return Err(GcodeError::InvalidModal {
                     line,

@@ -57,6 +57,8 @@ pub struct DecodedBlock {
     pub group1: Option<Group1G>,
     /// `G80` in the canned-cycle group (`Dialect::g80_in_cycle_group`); else `G80` is `group1`.
     pub cycle_cancel: bool,
+    /// `Dialect::g80_in_cycle_group` of the parse: `G80` decodes to `cycle_cancel`, not to `group1`.
+    pub g80_in_cycle_group: bool,
     pub plane: Option<ArcPlane>,
     pub distance: Option<DistanceMode>,
     pub arc_center: Option<ArcCenterMode>,
@@ -139,19 +141,19 @@ impl DecodedBlock {
     }
 }
 
-/// Decode one line. `g80_in_cycle_group` is `Dialect::g80_in_cycle_group`.
-pub fn decode_block(parsed: &ParsedLine, g80_in_cycle_group: bool) -> Result<DecodedBlock, GcodeError> {
+pub fn decode_block(parsed: &ParsedLine, options: &crate::types::ParseOptions) -> Result<DecodedBlock, GcodeError> {
     let line = parsed.line;
     let mut b = DecodedBlock {
         line,
         is_percent: parsed.is_percent,
         program_number: parsed.program_number,
+        g80_in_cycle_group: options.dialect.g80_in_cycle_group,
         ..DecodedBlock::default()
     };
 
     for w in &parsed.words {
         match w.letter {
-            'G' => apply_g(line, &mut b, w, g80_in_cycle_group)?,
+            'G' => apply_g(line, &mut b, w)?,
             'M' => apply_m(line, &mut b, w)?,
             'X' => set_unique(line, 'X', &mut b.x, w.value)?,
             'Y' => set_unique(line, 'Y', &mut b.y, w.value)?,
