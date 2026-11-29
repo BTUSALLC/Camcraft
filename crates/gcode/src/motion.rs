@@ -1,5 +1,5 @@
 //! Motion execution (`G0`/`G1`/`G2`/`G3`, `G4`, `G28`/`G30`/`G53`, canned cycles).
-//! Provenance: motion, reference return, and canned-cycle invocation semantics from RS-274/NGC (NISTIR 6556 §3.5) and ISO 6983.
+//! Provenance: motion, reference return, and canned-cycle invocation semantics from RS-274/NGC (NISTIR 6556 §3.5) and ISO 6983; G80 in the canned-cycle group from the FANUC milling G-code table (groups 01 and 09).
 
 use camcraft_cl::cl::MoveKind;
 use crate::arc::resolve_arc;
@@ -14,6 +14,10 @@ impl<'a> Interpreter<'a> {
         let line = b.line;
         let g64_consumed = b.path_control == Some(PathControlG::Continuous);
         let allow_h = b.length_op == Some(LengthOp::Apply);
+
+        if b.cycle_cancel {
+            self.cancel_cycle_group();
+        }
 
         if b.non_modal == Some(NonModalG::Dwell) {
             return self.execute_dwell(b, allow_h);
@@ -217,6 +221,15 @@ impl<'a> Interpreter<'a> {
         Ok(())
     }
 
+    /// `G80` in the canned-cycle group (FANUC group 09): stop the cycle and return to
+    /// the motion mode from before it. A canned cycle does not change group 01.
+    fn cancel_cycle_group(&mut self) {
+        self.active_cycle = None;
+        if matches!(self.modal.motion, MotionMode::Cycle(_)) {
+            self.modal.motion = self.motion_before_cycle;
+        }
+    }
+
     pub(crate) fn set_group1(&mut self, g1: Group1G) {
         let next = match g1 {
             Group1G::Rapid => MotionMode::Rapid,
@@ -230,6 +243,8 @@ impl<'a> Interpreter<'a> {
         // (#3657 review 6): only a non-cycle motion code ends it.
         if !matches!(next, MotionMode::Cycle(_)) {
             self.active_cycle = None;
+        } else if !matches!(self.modal.motion, MotionMode::Cycle(_)) {
+            self.motion_before_cycle = self.modal.motion;
         }
         self.modal.motion = next;
     }

@@ -55,6 +55,8 @@ pub struct DecodedBlock {
     pub non_modal: Option<NonModalG>,
     pub g53: bool,
     pub group1: Option<Group1G>,
+    /// `G80` in the canned-cycle group (`Dialect::g80_in_cycle_group`); else `G80` is `group1`.
+    pub cycle_cancel: bool,
     pub plane: Option<ArcPlane>,
     pub distance: Option<DistanceMode>,
     pub arc_center: Option<ArcCenterMode>,
@@ -97,6 +99,7 @@ impl DecodedBlock {
         self.non_modal.is_some()
             || self.g53
             || self.group1.is_some()
+            || self.cycle_cancel
             || self.plane.is_some()
             || self.distance.is_some()
             || self.arc_center.is_some()
@@ -136,7 +139,8 @@ impl DecodedBlock {
     }
 }
 
-pub fn decode_block(parsed: &ParsedLine) -> Result<DecodedBlock, GcodeError> {
+/// Decode one line. `g80_in_cycle_group` is `Dialect::g80_in_cycle_group`.
+pub fn decode_block(parsed: &ParsedLine, g80_in_cycle_group: bool) -> Result<DecodedBlock, GcodeError> {
     let line = parsed.line;
     let mut b = DecodedBlock {
         line,
@@ -147,7 +151,7 @@ pub fn decode_block(parsed: &ParsedLine) -> Result<DecodedBlock, GcodeError> {
 
     for w in &parsed.words {
         match w.letter {
-            'G' => apply_g(line, &mut b, w)?,
+            'G' => apply_g(line, &mut b, w, g80_in_cycle_group)?,
             'M' => apply_m(line, &mut b, w)?,
             'X' => set_unique(line, 'X', &mut b.x, w.value)?,
             'Y' => set_unique(line, 'Y', &mut b.y, w.value)?,
