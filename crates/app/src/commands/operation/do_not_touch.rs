@@ -90,6 +90,9 @@ impl SetOperationDoNotTouch {
             .ok_or_else(|| CommandError::NotFound(name.to_owned()))?;
         let op = model::operation_of(world, &entity)
             .ok_or_else(|| CommandError::Invalid(format!("'{name}' is not an operation")))?;
+        if op.area.do_not_touch == dnt {
+            return Err(CommandError::Invalid(format!("'Do not touch' is already set for '{name}'")));
+        }
         validate_do_not_touch(world, op.params.kind(), &dnt, Some(&op.src), &op.area)?;
         Ok(Self {
             name: name.to_owned(),
