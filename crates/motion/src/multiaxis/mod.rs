@@ -28,6 +28,7 @@
 
 mod avoid;
 mod curv;
+mod curve_links;
 mod curve_walk;
 pub mod deburr_axis;
 #[cfg(test)]
