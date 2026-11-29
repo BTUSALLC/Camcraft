@@ -62,6 +62,8 @@ mod machine_tools;
 mod order_tools;
 // #3012: pattern folders (linear and grid copies at the post).
 mod pattern_tools;
+// #3195: Drill, Bore and Thread holes from numbers (line, grid, bolt circle).
+mod hole_pattern_tools;
 mod pick;
 // #979: the box pick, the viewport's Ctrl+drag box select headless.
 mod box_pick;
@@ -114,6 +116,8 @@ mod component_library_tools;
 mod component_tools;
 // #4391: edit a user holder by its shape fields (the holder form's door).
 mod holder_shape_tools;
+// #4389: holder files.
+mod holder_file_tools;
 
 // #183: the same tool table served live from inside the GUI, over a
 // loopback socket, against the app's own document and History.
