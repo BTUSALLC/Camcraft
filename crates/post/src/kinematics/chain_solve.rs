@@ -42,7 +42,7 @@ pub struct ChainSolver {
     preferred_tilt_sign: Option<f64>,
 }
 
-fn wrap_deg(d: f64) -> f64 {
+pub(crate) fn wrap_deg(d: f64) -> f64 {
     let r = d.rem_euclid(360.0);
     if r > 180.0 { r - 360.0 } else { r }
 }
@@ -91,12 +91,12 @@ impl ChainSolver {
         self.preferred_tilt_sign = sign.map(f64::signum);
     }
 
-    fn phi_of(&self, i: usize, command_deg: f64) -> f64 {
+    pub(crate) fn phi_of(&self, i: usize, command_deg: f64) -> f64 {
         let r = &self.chain.rotaries[i];
         (r.factor * (command_deg - r.zero_offset_deg)).to_radians()
     }
 
-    fn command_of(&self, i: usize, phi_rad: f64) -> f64 {
+    pub(crate) fn command_of(&self, i: usize, phi_rad: f64) -> f64 {
         let r = &self.chain.rotaries[i];
         wrap_deg(r.zero_offset_deg + r.factor * phi_rad.to_degrees())
     }
@@ -190,7 +190,7 @@ impl ChainSolver {
         }
     }
 
-    fn linear_problem(&self, xyz: [f64; 3]) -> Option<KinematicsError> {
+    pub(crate) fn linear_problem(&self, xyz: [f64; 3]) -> Option<KinematicsError> {
         for (k, name) in ["X", "Y", "Z"].iter().enumerate() {
             if let Some((lo, hi)) = self.chain.linear_travel[k]
                 && (xyz[k] < lo - LINEAR_EPS_MM || xyz[k] > hi + LINEAR_EPS_MM)

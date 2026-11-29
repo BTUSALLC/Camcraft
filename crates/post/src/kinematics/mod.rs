@@ -11,6 +11,7 @@ mod chain_solve;
 mod math;
 mod orient;
 mod position;
+mod segment;
 mod path;
 mod solve;
 #[cfg(test)]
@@ -24,6 +25,7 @@ pub use crate::post::g93::{
 pub use chain::{sign_factor, ChainRotary, ChainSpec, LayoutClass, RotaryChain, RotarySpec, Side};
 pub use chain_solve::{ChainPose, ChainSolver};
 pub use orient::{orient_candidates, subproblem1, subproblem2, tool_axis_in_part, OrientCandidate};
+pub use segment::{MoveInput, MoveLimits, MoveSolution};
 pub use position::{head_tip_offset, machine_xyz, part_point, table_point, tip_from_xyz};
 pub use math::{forward_machine, forward_part, validate_trunnion};
 pub use path::{solve_path, solve_toolpath};

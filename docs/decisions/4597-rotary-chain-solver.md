@@ -261,6 +261,24 @@ publishes or permits.
   - `segment.rs`: 3.5 and 3.6.
 - Each file has a provenance line that names its sources.
 
+
+### 3.14 As built (stages 1 and 2 on this branch)
+
+- `ChainSpec` is a Rust value. The `.mch` mapping (the head fields of 3.1 and the merge of the two sign enums) is stage
+  1b, a separate PR, because it changes the schema and every user of the old enum.
+- `ChainSolver::solve_pose` gives one pose: the branch filter with rotary and linear travel, and the tie-break of 3.4.
+- `ChainSolver::solve_move` and `check_move` give one move on the continuous joint curve, with the closed-form proof of
+  3.5 and 3.6. `MoveLimits` states the pole tolerance, the pole cone and the rotary rate ceilings.
+- One more refusal than 3.7 lists: `SegmentShape`, for a move whose tool axis turns by 180 degrees (the great-circle
+  arc is not unique) or passes the anti-pole of the turn axis.
+- Not proven inside a move: the linear X/Y/Z travel while a table turns. The chord subdivision of `path.rs` and the
+  gate of #1969 judge it on the solved sub-moves. The ends of each move are in the branch filter.
+- A spindle parallel to the OUTER head axis at home is legal (the pole of a C/A head). The degenerate case is a
+  spindle parallel to the head axis that carries it directly.
+- Non-orthogonal chains: a later stage can lift the refusal of 3.5 with the closed form for non-orthogonal rotary axes
+  of Sørby (2007), "Inverse kinematics of five-axis machines near singular configurations", Int. J. Machine Tools and
+  Manufacture 47, 299-306, doi:10.1016/j.ijmachtools.2006.03.011.
+
 ## 4. Tests (in `crates/post/tests/script_rotary/`)
 
 - Expected values come from expressions derived from 3.2 and 3.3, written in the test comment, or from a public

@@ -334,6 +334,58 @@ pub enum KinematicsError {
         /// Upper bound (mm).
         max: f64,
     },
+    /// A rotary leaves its travel inside a move, although both ends may be inside (#4597).
+    #[error("move {move_index}: axis {axis} travel [{min}, {max}] deg exceeded inside the move (needs {needs:.3} deg)")]
+    InteriorTravel {
+        /// Index of the move.
+        move_index: usize,
+        /// The rotary.
+        axis: String,
+        /// The angle the move reaches (deg).
+        needs: f64,
+        /// Lower bound (deg).
+        min: f64,
+        /// Upper bound (deg).
+        max: f64,
+    },
+    /// A move passes near the pole and its turn needs more than the rotary rate ceiling (#4597).
+    #[error(
+        "move {move_index} passes {clearance_deg:.3} deg from the {axis} pole; {axis} must turn {turn_deg:.1} deg (needs {needs_deg_min:.0} deg/min, {axis} allows {allows_deg_min:.0}); tilt the tool axis away from the pole or split the pass"
+    )]
+    PoleRate {
+        /// Index of the move.
+        move_index: usize,
+        /// The turn rotary.
+        axis: String,
+        /// Smallest angle from the move's tool axis arc to the pole (deg).
+        clearance_deg: f64,
+        /// Turn of the rotary in the move (deg).
+        turn_deg: f64,
+        /// Rate the programmed feed needs (deg/min).
+        needs_deg_min: f64,
+        /// Stated ceiling (deg/min; 0 = unstated).
+        allows_deg_min: f64,
+    },
+    /// The end of a move is on another branch than the continuous joint curve (#4597).
+    #[error("move {move_index}: axis {axis} changes branch ({from_deg:.3} -> {to_deg:.3} deg) inside a cut; add a retract or change the tool axis")]
+    BranchChange {
+        /// Index of the move.
+        move_index: usize,
+        /// The rotary that jumps.
+        axis: String,
+        /// The continuous end value (deg).
+        from_deg: f64,
+        /// The stated end value (deg).
+        to_deg: f64,
+    },
+    /// A move that the closed-form proof cannot take (#4597).
+    #[error("move {move_index}: {message}")]
+    SegmentShape {
+        /// Index of the move.
+        move_index: usize,
+        /// Why.
+        message: String,
+    },
     /// Rotary travel blocked a move in the input path.
     #[error("move {source_index}: {source}")]
     PathTravelLimitExceeded {
