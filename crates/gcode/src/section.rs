@@ -75,6 +75,20 @@ impl SectionBuilder {
         }
     }
 
+    /// Append one cutter-centre move of a compensated span (#2223): a line, or an XY arc
+    /// about `arc.0` (`arc.1` = counter-clockwise) of any move kind.
+    pub fn push_centre(&mut self, line: usize, kind: MoveKind, to: Point3, feed: Option<f64>, arc: Option<(Point2, bool)>) {
+        let before = self.builder.moves_len();
+        match arc {
+            Some((center, ccw)) => self.builder.push_arc(kind, to, feed, center, ccw),
+            None => self.builder.push(kind, to, feed),
+        }
+        let after = self.builder.moves_len();
+        for _ in before..after {
+            self.move_lines.push(line);
+        }
+    }
+
     pub fn finish(self) -> ParsedSection {
         ParsedSection {
             index: self.index,

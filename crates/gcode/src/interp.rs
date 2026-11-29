@@ -5,6 +5,7 @@ use camcraft_geometry::geometry::Point3;
 use camcraft_geometry::geometry::units::{from_display, Unit, MM_PER_INCH};
 
 use crate::block::{decode_block, DecodedBlock, PathControlG, StopOrEnd};
+use crate::comp::CompState;
 use crate::cycle::ActiveCycle;
 use crate::domain::{check_feed, check_len, check_options};
 use crate::lexer::tokenize;
@@ -26,6 +27,7 @@ pub(crate) struct Interpreter<'a> {
     stops: Vec<StopEvent>,
     ended: Option<ProgramEnd>,
     pub(crate) tools: Vec<u32>,
+    pub(crate) comp: CompState,
 }
 
 impl<'a> Interpreter<'a> {
@@ -45,6 +47,7 @@ impl<'a> Interpreter<'a> {
             stops: Vec::new(),
             ended: None,
             tools: Vec::new(),
+            comp: CompState::default(),
         }
     }
 
@@ -74,7 +77,10 @@ impl<'a> Interpreter<'a> {
 
         self.apply_modal_setup(b)?;
         self.apply_tool_and_aux(b)?;
-        self.sync_section();
+        self.comp_block(b)?;
+        if !self.comp_holds_moves() {
+            self.sync_section();
+        }
         self.execute_motion(b)?;
 
         if let Some(se) = b.stop_or_end {
@@ -242,5 +248,6 @@ pub fn interpret(program: &str, options: &ParseOptions) -> Result<ParsedProgram,
         let block = decode_block(parsed)?;
         interp.step_block(&block)?;
     }
+    interp.comp_end(lines.last().map_or(0, |l| l.line))?;
     Ok(interp.finish())
 }

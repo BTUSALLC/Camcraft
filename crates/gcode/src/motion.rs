@@ -144,7 +144,7 @@ impl<'a> Interpreter<'a> {
             (MoveKind::Rapid, None)
         };
         let to = self.target_point(b, unit)?;
-        self.current.push_move(line, kind, to, feed);
+        self.emit_line(line, kind, to, feed)?;
         self.pos = to;
         Ok(())
     }
@@ -194,25 +194,14 @@ impl<'a> Interpreter<'a> {
         let c = resolved.center_words;
         check_len(line, "arc centre", c.x)?;
         check_len(line, "arc centre", c.y)?;
+        let (centre, plane) = (resolved.center_words, self.modal.plane);
+        let mut from = self.pos;
         if let Some(mid) = resolved.split_mid {
             check_point(line, "arc mid point", mid)?;
-            self.current.push_arc(
-                line,
-                mid,
-                feed,
-                resolved.center_words,
-                ccw,
-                self.modal.plane,
-            );
+            self.emit_arc(line, from, mid, feed, centre, ccw, plane)?;
+            from = mid;
         }
-        self.current.push_arc(
-            line,
-            to,
-            feed,
-            resolved.center_words,
-            ccw,
-            self.modal.plane,
-        );
+        self.emit_arc(line, from, to, feed, centre, ccw, plane)?;
         self.pos = to;
         Ok(())
     }
