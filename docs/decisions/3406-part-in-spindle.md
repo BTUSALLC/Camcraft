@@ -35,8 +35,10 @@ shows the record.
 - **Machine and tool changes.** Machine commands refuse a change that
   would leave a spindle-mode setup on a non-mill. This applies to a
   setup's own mount and to a document machine it follows. Tool deletion
-  requires removal of each table station that names the tool. These
-  checks keep command edits valid for save and reopen. The loader still
+  requires removal of each table station that names the tool. A tool
+  rename (#4370) moves each table station that names the tool to the new
+  name in the same undo step. These checks keep command edits valid for
+  save and reopen. The loader still
   refuses malformed machine and tool references by name.
 - **Conditional version barrier.** A file with spindle mode uses v85.
   Older readers refuse it. Without the barrier, an older reader could

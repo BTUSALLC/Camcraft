@@ -39,6 +39,25 @@ fn write(world: &World, setup: &str, value: Option<&PartInSpindle>) {
     }
 }
 
+/// Move each table station that names the tool `old` to `new`, in every
+/// setup (#4370's `RenameTool`): a station never keeps a name that no
+/// tool has, which the project loader refuses.
+pub(crate) fn rename_station_tool(world: &World, old: &str, new: &str) {
+    for (setup, entity) in crate::setup::setups(world) {
+        let Some(Some(mut record)) = entity.entity_view(world).try_get::<&SetupDef>(|d| d.part_in_spindle.clone()) else {
+            continue;
+        };
+        let mut moved = false;
+        for station in record.stations.iter_mut().filter(|s| s.tool == old) {
+            station.tool = new.to_string();
+            moved = true;
+        }
+        if moved {
+            write(world, &setup, Some(&record));
+        }
+    }
+}
+
 fn checked(next: PartInSpindle) -> Result<PartInSpindle, CommandError> {
     match part_in_spindle::invalid(&next) {
         Some(why) => Err(CommandError::Invalid(why)),

@@ -1,7 +1,7 @@
 //! Review pins for saved spindle mode, cached generation and edits (#3406).
 //! Gate map (M4.4): covers app::project, app::operation::stamp, app::commands.
 use super::*;
-use camcraft_app::commands::{DeleteEntity, DeleteTool, SetOperationSetup, SetSetupMachine};
+use camcraft_app::commands::{DeleteEntity, DeleteTool, RenameTool, SetOperationSetup, SetSetupMachine};
 
 fn saved_mode(tag: &str, axial_drill: bool) -> serde_json::Value {
     let (world, mut h) = mill_bar();
@@ -323,4 +323,27 @@ fn document_refuses_a_lathe_if_an_inactive_spindle_setup_follows_it() {
         .expect_err("all document followers must be checked");
     assert_lathe_mount_refused(why);
     reopen(&world);
+}
+
+#[test]
+fn renaming_a_station_tool_moves_the_station_and_the_file_reopens() {
+    const NEW: &str = "TableDrill";
+    let station_tools = |w: &World| -> Vec<String> {
+        let mode = part_in_spindle::of(w, Some("Setup1")).expect("mode stated");
+        mode.stations.into_iter().map(|s| s.tool).collect()
+    };
+    let (world, mut h) = with_drill_station();
+    h.execute(&world, RenameTool::new(&world, DRILL, NEW).expect("rename the station's tool"));
+    assert_eq!(station_tools(&world), [NEW], "the station follows its tool");
+
+    // Save and load: the loader refuses a station that names no tool.
+    let back = reopen(&world);
+    assert_eq!(station_tools(&back), [NEW]);
+    assert!(model::find_by_name(&back, NEW).is_some() && model::find_by_name(&back, DRILL).is_none());
+
+    assert!(h.undo(&world), "one undo step");
+    assert_eq!(station_tools(&world), [DRILL], "undo restores the station's tool name");
+    assert_eq!(station_tools(&reopen(&world)), [DRILL]);
+    assert!(h.redo(&world), "one redo step");
+    assert_eq!(station_tools(&reopen(&world)), [NEW]);
 }
