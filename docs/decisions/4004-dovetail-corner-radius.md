@@ -20,8 +20,10 @@
 
 - Refusing `ToolKind::Dovetail` with `corner_r > 0` at `why_not_sane` or `SlotUndercut`: dropped because `.camtools` libraries already store `corner_r > 0` for dovetail cutters, and reading the true radius directly fixes the safety gap without breaking imports.
 - Extending `Prof::Dove` into a single combined arc-plus-frustum atom: dropped because `Tool::meridian().atoms()` emits separate `Zone` and `Frustum` atoms, so a single atom would break meridian-to-probe parity and grant `cap` across the arc boundary.
+- Keeping a project open when a saved dovetail breaks the new `corner_r` rules, and holding only the post for that tool: dropped. `project::validate` refuses every tool that fails `why_not_sane`, for all tool kinds (#1186), and a second load path for insane tools would be a new law of its own. See "What it would cost to change later" for the case.
 - Reading `corner_r` on `TSlot` or `Keyseat`: dropped because their sharp disc encloses a rounded rim, so the current model cannot miss a gouge.
 
 **What it would cost to change later**
 
 - Internal to `camcraft-tools`, `camcraft-sim`, and `camcraft-ui`; no project file schema keys changed because `ToolDto::corner_r` already persisted `corner_r` for dovetail cutters.
+- A saved project can stop opening. Before this change `undercut::refusal` did not read `corner_r` on a dovetail, so MCP or a `.camtools` import could store a dovetail whose corner the new rules refuse. Examples: `corner_r` above `diameter / 2`; a non-finite `corner_r` or profile; a corner arc taller than the head (Ø19.05, `corner_r` 2, `flute_len` 2, `tip_angle` 60 gives `s_tan` 3.0 > 2.0). `why_not_sane` now refuses such a tool, and `project::validate` refuses the project at open with `tool '<name>': <rule>`. The message names the tool and the broken rule. Such a cutter cannot exist as its numbers say, so a toolpath from it was never a true picture of the cut. The workaround is to correct `corner_r` or `flute_len` of that tool in the project file, then open it again. To keep such a project open later, `project::validate` would need a "tool held" state that blocks only the post of the operations that use the tool.
