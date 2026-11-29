@@ -92,6 +92,7 @@ mod stock_size;
 mod dxf_profile;
 mod stock_axis;
 mod stock_material;
+mod stock_face_to_size;
 mod setup_settings_page;
 mod machine_page;
 mod setup_user_machines;
@@ -140,6 +141,8 @@ mod page_layout_tool_library;
 mod tool_library_editor;
 // #4334: the frame (header and footer) of the tool library window.
 mod tool_library_frame;
+// #4370: the tool editor's Name field and RenameTool.
+mod tool_library_rename;
 // #3894: the 3D and side preview of the tool library window's editor.
 mod tool_library_preview;
 // #3895: the holder, gauge length and stick-out in the tool library window.
@@ -156,10 +159,14 @@ mod tool_library_holders_ui;
 mod tool_library_holder_form;
 // #4455: the holder form's largest diameter and an Apply with no edit.
 mod tool_library_holder_largest;
+// #4389: the Holders page's holder files.
+mod tool_library_holder_files;
 // #4496: a gauge length edit in the generic component editor.
 mod tool_library_generic_gauge;
 // #3898 (U7 of #3663): My library, the component editor and the stack.
 mod tool_library_components;
+// #4339: the "Convert to components" preview.
+mod tool_library_convert;
 mod tool_library_stack;
 mod tool_library_turning_stack;
 mod tool_library_mockup;
@@ -174,14 +181,19 @@ mod ribbon_cell_fill;
 mod theme_op_tabs_tree;
 mod theme_tree_hits;
 mod waterjet_recipe;
+// #4081: the Laser Profile on the ribbon and its page.
+mod laser_ribbon;
 mod catalog_filters;
 mod cycle_combo;
 mod holes_break_through;
 mod holes_fine_bore;
+// #2830: the Bore strategy (rings or one helix per hole).
+mod bore_strategy;
 mod bore_entry_group;
 mod ma_deburr_page;
 mod radial_step_field;
 mod auto_input_manual;
+mod numeric_commit;
 // #1509: 2D Adaptive's Method choice on the Passes tab.
 mod adaptive_method;
 mod pass_start;
@@ -258,6 +270,7 @@ mod tool_cutter_params;
 mod tool_undercut;
 // #2397: the new-tool flow in Properties and the shape window it opens.
 mod tool_shape_window;
+mod guided_tool;
 // #441: the Theme ribbon door; the Stock page shows stock only.
 mod theme_door;
 mod recent_door;
@@ -1038,7 +1051,7 @@ fn drag_and_type_edit_the_same_staged_number() {
 
     // The typed entry: click focuses (the DragValue re-renders itself as
     // a TextEdit with select-all), typing replaces, and
-    // update_while_editing commits the parse live. The click pins the row
+    // Enter commits the parse to the draft. The click pins the row
     // by rect; while editing the widget may widen, so the row's top edge
     // is the stable locator for the keystroke's node (the text event goes
     // to the focused widget - any node on that row carries it).
@@ -1055,6 +1068,8 @@ fn drag_and_type_edit_the_same_staged_number() {
         .unwrap()
         .type_text("25");
     harness.run();
+    harness.key_press(Key::Enter);
+    harness.run_steps(2);
     assert!(
         (leave(&harness) - 25.0).abs() < 1e-9,
         "typed path: 25 did not commit (got {})",
@@ -1350,7 +1365,7 @@ fn every_field_lives_on_exactly_one_section() {
         ),
         (
             // The finish picks no geometry (the whole model is its
-            // region) and has no stepdown: tolerance authors the level
+            // region) and has no stepdown: cusp height authors the level
             // spacing itself, and - under the raster patterns - the line
             // spacing too (the cos-law, M2.2b). The Stepover row renders
             // because retype's default pattern is Parallel; its override
@@ -1375,7 +1390,7 @@ fn every_field_lives_on_exactly_one_section() {
                     "Minimum step",
                     "Ramp between lines",
                     "Steep flanks",
-                    "Tolerance",
+                    "Cusp height",
                 ]),
                 ("Feeds", vec!["Feed", "Plunge feed", "Climb milling"]),
             ],
@@ -2957,6 +2972,8 @@ fn tips_match_the_imgui_table() {
             == camcraft_app::operation::Family::Sinker;
         let is_waterjet = camcraft_app::operation::KindInfo::ALL[i].family()
             == camcraft_app::operation::Family::Waterjet;
+        let is_laser = camcraft_app::operation::KindInfo::ALL[i].family()
+            == camcraft_app::operation::Family::Laser;
         let want = if is_turn {
             "The document's machine is a mill - turning operations do not drive it; mount a lathe or a mill-turn (Setup > Machine)".to_owned()
         } else if is_wire {
@@ -2971,6 +2988,9 @@ fn tips_match_the_imgui_table() {
         } else if is_waterjet {
             // #1883: nor the jet's.
             "The document's machine is a mill - waterjet operations do not drive it; mount a waterjet (Setup > Machine)".to_owned()
+        } else if is_laser {
+            // #4081: nor the beam's.
+            "The document's machine is a mill - laser cutting operations do not drive it; mount a laser cutter (Setup > Machine)".to_owned()
         } else if let Some(reason) = tool_law {
             // M10.1 B: the demo's one flat end mill cannot cut every
             // mill kind - those cells say which tool kind is missing.
@@ -3110,6 +3130,8 @@ fn inch_mode_drag_keeps_px_parity_and_types_onto_the_lattice() {
         win.query_all_by_role(egui::accesskit::Role::SpinButton).find(|n| n.rect() == r).expect("the Diameter field").type_text("0.5");
     }
     harness.run();
+    harness.key_press(Key::Enter);
+    harness.run_steps(2);
     assert_eq!(
         tool_library_editor::draft(&mut harness).diameter,
         12.7,
