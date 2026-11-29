@@ -1,0 +1,234 @@
+//! Regressions for the New tool guide's copy and display behavior.
+//! Gate map: covers ui::egui_app::guided_tool, ui::egui_app::tool_preview,
+//! ui::egui_app::tool_turning_row, ui::state_guided_tool.
+
+use super::*;
+use camcraft_app::tools::{ToolKind, TurningData};
+use camcraft_app::units::Unit;
+use egui::accesskit::{Action, ActionData, ActionRequest};
+
+const TURNING_SOURCE: &str = "Guided turning source";
+const TURNING_COPY: &str = "Guided turning copy";
+const TURNING: TurningData = TurningData {
+    vc: 1900.0,
+    feed_per_rev: 0.0009,
+    max_rpm: Some(90_000.5),
+};
+
+#[test]
+fn guided_modal_title_uses_the_theme_text_ink_without_taking_step_focus() {
+    const TITLE: &str = "Guided setup: New tool";
+    fn title_has_ink(shape: &egui::Shape, ink: egui::Color32) -> bool {
+        match shape {
+            egui::Shape::Text(text) if text.galley.text() == TITLE => text
+                .galley
+                .job
+                .sections
+                .iter()
+                .all(|section| section.format.color == ink),
+            egui::Shape::Vec(shapes) => shapes.iter().any(|shape| title_has_ink(shape, ink)),
+            _ => false,
+        }
+    }
+
+    let _lock = snapshot_guard();
+    let mut h = open();
+    let focused_step = "Step 1 of 4: Starting point";
+    for (theme_ref, ink) in [
+        (ThemeRef::Dark, theme::Tokens::DARK.text),
+        (ThemeRef::Named("light".into()), theme::Tokens::LIGHT.text),
+    ] {
+        theme_set(&h.state().state.world, &theme_ref);
+        h.run_steps(3);
+        assert!(
+            h.output()
+                .shapes
+                .iter()
+                .any(|shape| title_has_ink(&shape.shape, ink))
+        );
+        assert!(h.get_by_label(focused_step).is_focused());
+    }
+    theme_set(&h.state().state.world, &ThemeRef::Dark);
+    h.run();
+}
+
+fn turning_review() -> H {
+    let mut h = open();
+    let mut tool = camcraft_app::tools::catalog()
+        .into_iter()
+        .find(|(name, _)| *name == "TN-1600-0R8")
+        .expect("catalog insert")
+        .1;
+    tool.turning = Some(TURNING);
+    let state = &mut h.state_mut().state;
+    state.pending.push_back(CommandKind::SetUnits(Unit::Inches));
+    state.pending.push_back(CommandKind::AddTool {
+        name: TURNING_SOURCE.into(),
+        tool,
+    });
+    h.run_steps(3);
+    source(
+        &mut h,
+        "Copy a document tool",
+        "Document tool",
+        TURNING_SOURCE,
+    );
+    draft(&mut h).draft.name = TURNING_COPY.into();
+    click(&mut h, "Next");
+    click(&mut h, "Next");
+    h.get_by_role_and_label(Role::CheckBox, "Edit cutting data (optional)")
+        .click_accesskit();
+    h.run_steps(3);
+    assert!(
+        h.query_by_role_and_label(Role::SpinButton, "Surface speed")
+            .is_some()
+    );
+    h
+}
+
+fn turning_of(h: &H, name: &str) -> TurningData {
+    let state = &h.state().state;
+    let entity = model::find_by_name(&state.world, name).expect("document tool");
+    model::tool_of(&state.world, &entity)
+        .and_then(|tool| tool.turning)
+        .expect("stored turning data")
+}
+
+#[test]
+fn guided_turning_copy_does_not_write_back_untouched_imperial_fields() {
+    let mut h = turning_review();
+    let done = h.state().state.history.done_len();
+    assert_eq!(draft(&mut h).draft.turning, Some(TURNING));
+    h.run_steps(4);
+    assert_eq!(draft(&mut h).draft.turning, Some(TURNING));
+    click(&mut h, "Finish");
+    assert_eq!(turning_of(&h, TURNING_COPY), TURNING);
+    assert_eq!(turning_of(&h, TURNING_SOURCE), TURNING);
+    assert_eq!(h.state().state.history.done_len(), done + 1);
+    h.state_mut().state.pending.push_back(CommandKind::Undo);
+    h.run_steps(3);
+    assert!(model::find_by_name(&h.state().state.world, TURNING_COPY).is_none());
+    assert_eq!(turning_of(&h, TURNING_SOURCE), TURNING);
+}
+
+#[test]
+fn guided_turning_copy_lands_an_imperial_edit_above_the_old_display_cap() {
+    let mut h = turning_review();
+    let speed = h.get_by_role_and_label(Role::SpinButton, "Surface speed");
+    let (target_node, target_tree) = speed.accesskit_node().locate();
+    // 1950 m/min is valid, but is over the old 6000 ft/min display cap.
+    h.event(egui::Event::AccessKitActionRequest(ActionRequest {
+        action: Action::SetValue,
+        target_node,
+        target_tree,
+        data: Some(ActionData::NumericValue(1950.0 / 0.3048)),
+    }));
+    h.run_steps(3);
+    click(&mut h, "Finish");
+    let landed = turning_of(&h, TURNING_COPY);
+    assert!((landed.vc - 1950.0).abs() < 1e-9);
+    assert_eq!(landed.feed_per_rev, TURNING.feed_per_rev);
+    assert_eq!(landed.max_rpm, TURNING.max_rpm);
+    assert_eq!(turning_of(&h, TURNING_SOURCE), TURNING);
+}
+
+#[test]
+fn guided_pickers_and_source_refusal_reuse_their_inputs_until_the_document_changes() {
+    let mut h = open();
+    h.get_by_role_and_label(Role::RadioButton, "Copy a document tool")
+        .click();
+    h.run_steps(3);
+    pick(&mut h, "Document tool", DOCUMENT_SOURCE);
+    let before = draft(&mut h).display.builds;
+    assert_eq!((before.sources, before.refusal), (1, 1));
+    h.run_steps(4);
+    assert_eq!(draft(&mut h).display.builds, before);
+
+    h.state_mut()
+        .state
+        .pending
+        .push_back(CommandKind::SetToolHolder {
+            name: DOCUMENT_SOURCE.into(),
+            entry: "BT30 ER20".into(),
+            gauge: None,
+            projection: None,
+        });
+    h.run_steps(3);
+    let after = draft(&mut h).display.builds;
+    assert_eq!(after.sources, before.sources + 1);
+    assert_eq!(after.refusal, before.refusal + 1);
+    assert!(
+        h.get_by_role_and_label(Role::Button, "Next")
+            .accesskit_node()
+            .is_disabled()
+    );
+    assert!(
+        h.query_all_by_label_contains("library holder with stored placement")
+            .next()
+            .is_some()
+    );
+    h.run_steps(4);
+    assert_eq!(
+        draft(&mut h).display.builds,
+        after,
+        "the refused body is not read or cloned again"
+    );
+}
+
+fn pick_type(h: &mut H, name: &str, expected: ToolKind) {
+    h.run_steps(4);
+    assert!(h.query_by_role_and_label(Role::Button, name).is_none());
+    // A named action targets the combo itself while the modal is settling.
+    h.get_by_role_and_label(Role::ComboBox, "Type")
+        .click_accesskit();
+    h.run_steps(3);
+    h.query_by_role_and_label(Role::Button, name)
+        .expect("the Type popup opens and shows the named option")
+        .click_accesskit();
+    h.run_steps(3);
+    assert_eq!(draft(h).draft.tool_kind(), expected);
+    // An accessible option click need not count as a pointer click for
+    // egui's menu-close rule.
+    if h.query_by_role_and_label(Role::Button, name).is_some() {
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+        assert!(h.query_by_role_and_label(Role::Button, name).is_none());
+    }
+}
+
+#[test]
+fn guided_cutter_preview_and_holder_picker_reuse_still_frames_and_follow_edits() {
+    let mut h = open();
+    click(&mut h, "Next");
+    pick_type(&mut h, "Thread mill", ToolKind::ThreadMill);
+    let thread = draft(&mut h).display.builds;
+    assert!(thread.cutter > 0 && thread.kinds > 0);
+    h.run_steps(4);
+    assert_eq!(draft(&mut h).display.builds, thread);
+    draft(&mut h).draft.diameter += 0.5;
+    h.run_steps(3);
+    assert_eq!(draft(&mut h).display.builds.cutter, thread.cutter + 1);
+    assert_eq!(draft(&mut h).display.builds.kinds, thread.kinds);
+    h.state_mut()
+        .state
+        .pending
+        .push_back(CommandKind::SetUnits(Unit::Inches));
+    h.run_steps(3);
+    let inches = draft(&mut h).display.builds;
+    assert_eq!(inches.kinds, thread.kinds + 1);
+    assert_eq!(
+        inches.cutter,
+        thread.cutter + 1,
+        "units change presentation, not the outline"
+    );
+
+    click(&mut h, "Next");
+    let spun = draft(&mut h).display.builds;
+    assert_eq!(spun.holders, 1);
+    h.run_steps(4);
+    assert_eq!(draft(&mut h).display.builds, spun);
+    click(&mut h, "Back");
+    pick_type(&mut h, "Turning insert", ToolKind::Turning);
+    click(&mut h, "Next");
+    assert_eq!(draft(&mut h).display.builds.holders, spun.holders + 1);
+}

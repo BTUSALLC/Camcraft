@@ -9,6 +9,13 @@ pub(crate) enum Direction {
     Finish,
 }
 
+/// Draw the modal title with the theme's readable text ink. The step
+/// heading still owns focus.
+pub(crate) fn modal_title(ui: &mut Ui, title: &str) {
+    let ink = super::super::theme::current().text;
+    super::list_row(ui, RichText::new(title).strong().color(ink));
+}
+
 /// Give each step a visible, focusable name without changing the guide's draft.
 pub(crate) fn heading(ui: &mut Ui, index: usize, total: usize, name: &str, focus: bool) {
     let text = RichText::new(format!("Step {index} of {total}: {name}")).heading();

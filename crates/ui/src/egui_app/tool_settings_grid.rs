@@ -14,6 +14,7 @@ use camcraft_app::tools;
 use egui::Ui;
 
 use crate::state::State;
+use crate::state::guided_tool::KindChoices;
 
 use super::fields::{check_row, combo, int_range_row, num_feed, num_plain_row, num_row};
 use super::layout::{CTRL_W, group_open, prop_row, prop_row_hint, text_row};
@@ -89,20 +90,26 @@ pub(super) fn geometry(ui: &mut Ui, state: &mut State) {
 
 /// The Type combo; a new kind seeds its own rows.
 pub(super) fn type_row(ui: &mut Ui, state: &mut State) {
-    let exists = state.tool_ui.exists;
-    let before = state.tool_ui.kind;
-    let offered: Vec<usize> = TOOL_KINDS
+    let current = state.tool_ui.exists.then_some(state.tool_ui.kind);
+    let choices = type_choices(state, current);
+    type_row_with(ui, state, &choices);
+}
+
+pub(super) fn type_choices(state: &State, current: Option<usize>) -> KindChoices {
+    let (indices, labels) = TOOL_KINDS
         .iter()
         .enumerate()
-        .filter(|&(i, (kind, _))| {
-            crate::machine_modes::tool_kind_offered(&state.world, *kind) || (exists && i == before)
-        })
-        .map(|(i, _)| i)
-        .collect();
-    let labels: Vec<&str> = offered.iter().map(|&i| TOOL_KINDS[i].1).collect();
-    let mut sel = offered.iter().position(|&i| i == before).unwrap_or(0);
-    prop_row(ui, "Type", |ui| combo(ui, "tool_kind", &mut sel, &labels));
-    if let Some(&chosen) = offered.get(sel) {
+        .filter(|&(i, (kind, _))| crate::machine_modes::tool_kind_offered(&state.world, *kind) || current == Some(i))
+        .map(|(i, &(_, label))| (i, label))
+        .unzip();
+    KindChoices { indices, labels }
+}
+
+pub(super) fn type_row_with(ui: &mut Ui, state: &mut State, choices: &KindChoices) {
+    let before = state.tool_ui.kind;
+    let mut sel = choices.indices.iter().position(|&i| i == before).unwrap_or(0);
+    prop_row(ui, "Type", |ui| combo(ui, "tool_kind", &mut sel, &choices.labels));
+    if let Some(&chosen) = choices.indices.get(sel) {
         state.tool_ui.kind = chosen;
     }
     if state.tool_ui.kind != before {

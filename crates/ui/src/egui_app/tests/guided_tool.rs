@@ -13,6 +13,8 @@ use camcraft_app::{cutting, machine, spun::SpunProfile, tool_assembly, tool_body
 use egui::accesskit::Role;
 use egui_kittest::kittest::NodeT;
 
+mod review_fixes;
+
 type H = Harness<'static, ShellUi>;
 const DOCUMENT_SOURCE: &str = "EM-0600-4FL";
 
@@ -51,7 +53,11 @@ fn source(h: &mut H, choice: &str, field: &str, name: &str) {
 
 fn pick(h: &mut H, field: &str, name: &str) {
     h.get_by_role_and_label(Role::ComboBox, field).click();
-    h.run();
+    // The name field's blinking caret can request repaints while the
+    // popup is open. Advance frames without waiting for repaint silence.
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::Button, name).scroll_to_me();
+    h.run_steps(2);
     h.get_by_role_and_label(Role::Button, name).click();
     h.run_steps(3);
 }
