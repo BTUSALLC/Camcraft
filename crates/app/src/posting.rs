@@ -691,15 +691,10 @@ fn post_script_body_with(
 ) -> Result<Posted, String> {
     // The one mount, its records and the blocking checks (#2074: shared
     // with the MCP document preview, so the two cannot disagree).
-    let preview::Gated { mount, records, not_judged } = preview::gate(world, cps, label)?;
+    let preview::Gated { mount, records, not_judged, setup: mount_setup } = preview::gate(world, cps, label)?;
     let machine = mount.machine;
     let stream = cnc::serialize(&records);
     let id = document_program_id(world, 1)?;
-    let mount_setup = mount
-        .setups
-        .first()
-        .cloned()
-        .or_else(|| crate::setup::active(world));
     let opts = program_options_for_script(world, cps, post, mount_setup.as_deref(), extra)?;
     // #2319: no mounted machine and a bad default file refuses by name.
     let mch = mounts::posted_machine_for(&machine)?;

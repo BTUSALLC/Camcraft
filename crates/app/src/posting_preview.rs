@@ -13,11 +13,13 @@ use crate::setup_mount::Mount;
 use flecs_ecs::prelude::World;
 use serde_json::Value;
 
-/// What passes the gate: the program's one mount and its joined records.
+/// What passes the gate: the program's one mount, its joined records,
+/// and the setup whose options the script reads (the mount's first).
 pub(super) struct Gated {
     pub mount: Mount,
     pub records: Vec<cnc::Record>,
     pub not_judged: Option<String>,
+    pub setup: Option<String>,
 }
 
 /// The gate of a single-file post through the script `cps` (`label`
@@ -55,7 +57,8 @@ pub(super) fn gate(world: &World, cps: &str, label: Option<&str>) -> Result<Gate
     if !report.problems.is_empty() {
         return Err(format!("post blocked - {}", report.problems.join("; ")));
     }
-    Ok(Gated { mount, records, not_judged: report.not_judged })
+    let setup = mount.setups.first().cloned().or_else(|| crate::setup::active(world));
+    Ok(Gated { mount, records, not_judged: report.not_judged, setup })
 }
 
 /// What a preview of the document stream reads (#2074): the records, the
@@ -67,7 +70,6 @@ pub(super) fn gate(world: &World, cps: &str, label: Option<&str>) -> Result<Gate
 pub fn program_context(world: &World, cps: &str, label: Option<&str>) -> Result<(Vec<cnc::Record>, Value, Option<String>), String> {
     mounts::refuse_per_op(world, "one combined stream")?;
     let gated = gate(world, cps, label)?;
-    let setup = gated.mount.setups.first().cloned().or_else(|| crate::setup::active(world));
     // #2319: no mounted machine and a bad default file refuses by name.
-    Ok((gated.records, mounts::posted_machine_for(&gated.mount.machine)?, setup))
+    Ok((gated.records, mounts::posted_machine_for(&gated.mount.machine)?, gated.setup))
 }
