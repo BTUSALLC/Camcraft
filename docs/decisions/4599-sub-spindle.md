@@ -110,6 +110,14 @@ existing rotary chain. It adds no parallel turning system.
   is a refusal.
 - The words come from the public FANUC multi-path and spindle-synchronisation chapters. The chapter is cited at each
   word.
+- **The machine words are machine data (revision 4).** The codes for spindle sync on and off, phase sync (and the
+  address of its angle), chuck clamp and unclamp, the push-off or torque-skip check (seat and sever) and the part
+  catcher are stated in the `.mch`: an optional `transfer` block on the work spindle (`sync_on`, `sync_off`,
+  `phase_sync`, `phase_address`, `clamp`, `unclamp`, `torque_skip`, `catcher`). They are not written into the post. A
+  step that is used and whose code the file does not state is refused by name, never written as a comment or a guess.
+  Shipped machine files state no real builder codes; tests use made-up numbers. Why: these codes differ from one
+  machine builder to the next on the same control, so a post constant would be wrong on most machines, and machines
+  are data in CamCraft.
 - Both setups mount the same machine file. A stage-2 setup on another machine is refused by name (b2).
 - **The cut (revision 3, b3).** A transfer may state its part-off cut (`part_off`: the parting numbers of a Part
   operation). The transfer then generates that cut with the Part law and its blade, in one section: steps 1-4 before
@@ -302,3 +310,88 @@ through `rest::carry_refusal`, and the stock source command refused "previous" t
 **Not in c:**
 - The radial fit of the jaws to the turned diameter; the C phase angle against B's alignment.
 - The stage-2 stock in the stock view and the program sim verdict; posting of the stage-2 program (part d).
+
+## 10. Part d, as built: the hand-off words and the Z mirror
+
+**Decided:**
+- **The machine words are machine data (revision 4, 4.3).** `work_spindle.transfer` in the `.mch`
+  (`crates/post/src/machine/transfer_codes.rs`): `sync_on`, `sync_off`, `phase_sync`, `phase_address`, `clamp`,
+  `unclamp`, `torque_skip`, `catcher`. Each value is one control word. An unknown key, a block that is not an object,
+  or a value that is not one word is refused when the file is read, with the spindle's id. The script reads
+  `machine.workSpindles[i].transfer` (`syncOn` ... `catcher`, `null` when not stated). A step that is used and whose
+  word the file does not state is refused by name; it is never a comment or a guess. No shipped file states codes.
+  Why: builders use different codes on the same control.
+- **The stream (format v1, no version step).** `PART TRANSFER <from> <to>` takes optional words after the stations:
+  `SYNC <rpm> [PHASE <deg>] PICKOFF <µm> GRIP <µm> [SEAT 1]` (steps 1-4). A new line `PART RELEASE <from> <to>
+  WITHDRAW <µm> [SEVER 1] [UNLOAD 1]` (steps 6-8) stands after the cut, just before `ENDSECTION`. In Rust:
+  `Record::Transfer { from, to, hand: Option<HandOff> }` and `Record::Release(ReleaseRec)` (`post/cnc_transfer.rs`).
+  Why no version step: v1 records took optional words before (`THREAD ... ALT 1`, `AIR 1`); a bare `PART TRANSFER 1 2`
+  reads as before; and a reader older than d refuses `PART RELEASE` by name, so a stream with a hand-off never posts
+  there as a comment.
+- **The app** (`posting_transfer.rs`) writes the transfer's numbers on its record and the release record after the
+  cut (or right after the transfer record when the transfer has no cut). Each section whose setup states a work
+  spindle writes `PARAM WorkSpindle <id>` before `SECTION`. A setup that states none writes nothing, so old streams and
+  every golden stay byte-identical.
+- **The engine** refuses a program with a hand-off (a transfer record with numbers, or a release record), before any
+  hook runs, when the script keeps the prelude's `onPartTransfer` (it carries a marker, `_camcraftDefault`) or
+  defines no `onPartRelease` (`post/transfer_hook.rs`). The legacy line keeps the comment default. Only the transfer
+  part of decision 4.6 is in d; channels are stage 3.
+- **`fanuc-lathe.cps` writes the pick-off in order.** Before the cut: the section's `G97 S<sync> M03` (the section
+  turns at the sync speed; a section that does not is refused), a note with the grip, `sync_on`, `phase_sync` with
+  the angle on `phase_address` (when a phase is stated), `unclamp`, `G53 <z_axis><pick-off Z>` in machine
+  coordinates, `clamp`, `torque_skip` (seat check). After the cut: `torque_skip` (sever check), `G53 <z_axis><withdraw
+  Z>`, `sync_off`, then `catcher` and `unclamp` (unload). The legacy line writes the comment it always wrote.
+  - `unclamp` before the approach: the receiving chuck opens before it moves over the part. The step is not in the
+    4.3 list, but a closed chuck driven onto the bar is a crash, and the word is cheap.
+  - The unload is the catcher word, then the unclamp: the piece drops to the catcher.
+  - The seat check and the sever check use the one `torque_skip` word.
+  - The phase angle takes the C sense of #2103: it is negated when the receiving spindle's C axis turns about -Z.
+  - `G53` is the post's machine-coordinate move (a one-shot rapid). The receiving spindle's `z_axis` must be one
+    address letter that the post does not use already (not C F G I K M N O P Q R S T U W X Z): U and W are the
+    incremental X and Z of G-code system A (decision 4.1), and a longer name such as `Z2` would read as one Z word.
+    Anything else is refused by name.
+  - Units: the G53 values and the grip note scale with G20 (mm / 25.4); the sync speed is rpm and does not (row d
+    of section 6 said "sync speed scaled": an rpm has no length unit to convert, so it stays as stated).
+- **The Z mirror (4.5)** is `post/sub_spindle_z.rs`, which calls `invert::translate_rules` (extended, not copied).
+  A section on a work spindle with `z_sense: post` is written in the machine's frame. The frame, by hand: the
+  sub-spindle faces the main spindle, so the stage-2 frame (chuck below, free end at +Z) stands a half turn about X
+  in the machine. The turning words read only the radius on the meridian and Z, so the post negates Z and keeps the
+  meridian's side. The rules:
+  - Z words, arc centres, `StartZ`, `OriginZ` and the thread record's Z ends negate;
+  - a G18 arc (XZ, and YZ on the +Y meridian) reverses: G2 <-> G3;
+  - a thread half-turn (an XY arc) reverses, as a turn about the axis does under that half turn;
+  - the tool orientation number mirrors in Z: 1 <-> 2, 3 <-> 4, 5 <-> 7 (6, 8, 9 stay);
+  - the spindle direction turns: `SpindleDirection reverse` is removed, or added when absent. M03 of the machine's
+    frame is the other way round seen from the sub-spindle's own headstock, so the cut and the thread hand stay the
+    ones the program states (a right-hand thread posts toward +Z under M04).
+  The script declares `subSpindleZ = true` (the Fanuc lathe post does); any other script is refused by name. With
+  `z_sense: control` the section posts as it is. A work spindle that the machine does not list is refused; a spindle
+  after the first, on a Z axis of its own, that states no `z_sense` is refused (the file reader already requires it,
+  so only a machine built in code can lack it; a fixed headstock is programmed in the turret's Z). The Fanuc lathe
+  post notes a mirrored section and reads its thread-hand note in the program's own frame.
+- **Tests:** `crates/post/tests/script_dialects/lathe_sub_spindle.rs` and `lathe_sub_mirror.rs` (expected values by
+  hand), `crates/app/tests/turning/transfer_post.rs` (the stream numbers, the release place, the `WorkSpindle`
+  parameter, the posted words, and the two-stage document of part c posted end to end with a mirrored stage 2).
+- **One existing check changed by design:** `turning/transfer.rs` `the_posted_program_hands_the_part_over_at_the_transfer`
+  expected the comment `(PART TRANSFER 2->3)` for a Transfer operation. A hand-off is never a comment now (4.6), so
+  the check expects the post's refusal by name on that fixture machine (it states no transfer words, and its axis
+  `Z2` is no one-letter address); `transfer_post.rs` checks the words. Test code that built or matched
+  `Record::Transfer { from, to }` takes the new field (`hand: None`, or `..`); no expected value changed.
+
+**Dropped:**
+- post constants for the hand-off codes (wrong on most machines);
+- negating Y as well (the full half turn): a path on the +Y meridian would move to -Y and post negative diameters;
+- a mirror flag that each script reads and applies itself (each script would carry its own copy of the hand law);
+- a new record in place of the extended transfer line (two records for one step);
+- a feed approach for the last millimetres of the pick-off (no stated feed to use; G53 is the one-shot rapid).
+
+**Not in d:**
+- On a post-mirrored sub-spindle: canned cycles, C-axis live tooling and probing stay refused by name (the mirror's
+  own refusals).
+- Other lathe posts (`tormach-lathe.cps`) state no real `onPartTransfer`: a hand-off through them is refused by name.
+- The pick-off outside the sub-spindle travel is the b2 door (the operation is refused when made or edited).
+- The work offset of the stage-2 setup (G55) is the setup's own `work_offset`; the end-to-end test keeps the
+  fixture's offset.
+- The stage-2 stock in the stock view and the program sim verdict (part c "Not in c") stay open, so #4599's "Done
+  means" (generates, simulates and posts) is not complete: d is `Refs #4599`.
+- Channels, barriers and the multi-stream post (stage 3).
