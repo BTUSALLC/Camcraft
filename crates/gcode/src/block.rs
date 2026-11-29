@@ -16,6 +16,8 @@ pub enum NonModalG {
     Dwell,
     HomeG28,
     SecondaryG30,
+    /// `G10`: set offset data (only `L2`, a work offset origin, is read).
+    OffsetData,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -206,12 +208,12 @@ pub fn decode_block(parsed: &ParsedLine) -> Result<DecodedBlock, GcodeError> {
     }
     if b.path_control == Some(PathControlG::Continuous)
         && (b.p.is_some() || b.q.is_some())
-        && (b.non_modal == Some(NonModalG::Dwell)
+        && (matches!(b.non_modal, Some(NonModalG::Dwell | NonModalG::OffsetData))
             || matches!(b.group1, Some(Group1G::Cycle(_))))
     {
         return Err(GcodeError::InvalidModal {
             line,
-            message: "G64 P/Q cannot share a block with G4 or a canned cycle".to_string(),
+            message: "G64 P/Q cannot share a block with G4, G10 or a canned cycle".to_string(),
         });
     }
 

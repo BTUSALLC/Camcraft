@@ -14,6 +14,7 @@ mod interp;
 mod klartext;
 mod lexer;
 mod motion;
+mod offset_data;
 mod section;
 mod tooling;
 pub mod types;

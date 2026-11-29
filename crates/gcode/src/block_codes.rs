@@ -25,6 +25,7 @@ pub fn apply_g(line: usize, b: &mut DecodedBlock, w: &Word) -> Result<(), GcodeE
         (2, None) => set_group(line, "Group 1 (motion)", &mut b.group1, Group1G::ArcCw),
         (3, None) => set_group(line, "Group 1 (motion)", &mut b.group1, Group1G::ArcCcw),
         (4, None) => set_group(line, "Group 0 (non-modal)", &mut b.non_modal, NonModalG::Dwell),
+        (10, None) => set_group(line, "Group 0 (non-modal)", &mut b.non_modal, NonModalG::OffsetData),
         (17, None) => set_group(line, "Group 2 (plane)", &mut b.plane, ArcPlane::Xy),
         (18, None) => set_group(line, "Group 2 (plane)", &mut b.plane, ArcPlane::Xz),
         (19, None) => set_group(line, "Group 2 (plane)", &mut b.plane, ArcPlane::Yz),

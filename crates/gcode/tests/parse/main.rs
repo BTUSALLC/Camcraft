@@ -11,6 +11,7 @@ mod frames;
 mod numeric_domain;
 mod sections;
 mod three_axis;
+mod work_offset_data;
 
 use std::sync::mpsc;
 use std::thread;
