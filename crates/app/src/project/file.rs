@@ -217,6 +217,10 @@ pub const PROJECT_VERSION: u32 = 84;
 /// and post an axial Drill with milling offsets and spindle direction.
 /// Files without the mode keep the unconditional project version.
 pub const PART_IN_SPINDLE_PROJECT_VERSION: u32 = 85;
+const _: () = assert!(
+    PROJECT_VERSION != PART_IN_SPINDLE_PROJECT_VERSION,
+    "v85 is the part-in-spindle step of #3406: step PROJECT_VERSION past it, or fold part-in-spindle mode into the unconditional ladder"
+);
 
 /// v79 (#3368), a conditional step of the release it shipped in: only
 /// a file that held a flat or ball taper tip said 79, and an older

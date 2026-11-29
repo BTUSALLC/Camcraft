@@ -1,6 +1,7 @@
-//! Review pins for saved spindle mode and cached generation (#3406).
-//! Gate map (M4.4): covers app::project, app::operation::stamp.
+//! Review pins for saved spindle mode, cached generation and edits (#3406).
+//! Gate map (M4.4): covers app::project, app::operation::stamp, app::commands.
 use super::*;
+use camcraft_app::commands::{DeleteEntity, DeleteTool, SetSetupMachine};
 
 fn saved_mode(tag: &str, axial_drill: bool) -> serde_json::Value {
     let (world, mut h) = mill_bar();
@@ -137,4 +138,130 @@ fn loading_refuses_spindle_mode_on_a_lathe_including_setup_overrides() {
             "{why}"
         );
     }
+}
+
+fn spindle_setup() -> (World, History) {
+    let (world, mut h) = mill_bar();
+    h.execute(
+        &world,
+        SetPartInSpindle::new(&world, "Setup1", Some(holding())).expect("mode on"),
+    );
+    (world, h)
+}
+
+fn with_drill_station() -> (World, History) {
+    let (world, mut h) = spindle_setup();
+    h.execute(
+        &world,
+        SetTableStation::put(&world, "Setup1", station(DRILL, 2)).expect("station"),
+    );
+    (world, h)
+}
+
+fn reopen(world: &World) -> World {
+    let text = project::save_text(world).expect("save after edit");
+    let back = new_world();
+    project::open(&back, &text).expect("reopen after edit");
+    back
+}
+
+#[test]
+fn delete_tool_refuses_a_tool_named_by_a_table_station() {
+    let (world, mut h) = with_drill_station();
+    let why = DeleteTool::new(&world, DRILL)
+        .err()
+        .expect("the table station keeps the drill in use")
+        .to_string();
+    assert!(why.contains("Setup1") && why.contains(DRILL), "{why}");
+    assert!(model::find_by_name(&reopen(&world), DRILL).is_some());
+
+    h.execute(
+        &world,
+        SetTableStation::remove(&world, "Setup1", DRILL).expect("remove reference"),
+    );
+    h.execute(
+        &world,
+        DeleteTool::new(&world, DRILL).expect("delete unreferenced drill"),
+    );
+    assert!(model::find_by_name(&reopen(&world), DRILL).is_none());
+}
+
+#[test]
+fn delete_entity_refuses_a_tool_named_by_a_table_station() {
+    let (world, mut h) = with_drill_station();
+    let why = DeleteEntity::new(&world, DRILL)
+        .err()
+        .expect("generic deletion must keep the station's tool")
+        .to_string();
+    assert!(why.contains("Setup1") && why.contains(DRILL), "{why}");
+    assert!(model::find_by_name(&reopen(&world), DRILL).is_some());
+
+    h.execute(
+        &world,
+        SetTableStation::remove(&world, "Setup1", DRILL).expect("remove reference"),
+    );
+    h.execute(
+        &world,
+        DeleteEntity::new(&world, DRILL).expect("delete unreferenced drill"),
+    );
+    assert!(model::find_by_name(&reopen(&world), DRILL).is_none());
+}
+
+fn lathe() -> Machine {
+    Machine {
+        model: "TestBench lathe".into(),
+        kind: Some("lathe".into()),
+        ..Default::default()
+    }
+}
+
+fn assert_lathe_mount_refused(why: camcraft_app::commands::CommandError) {
+    let why = why.to_string();
+    assert!(
+        why.contains("Setup1") && why.contains("mill") && why.contains("lathe"),
+        "{why}"
+    );
+}
+
+#[test]
+fn spindle_setup_refuses_a_lathe_override() {
+    let (world, _h) = spindle_setup();
+    let next = Some(("lathe.mch".into(), Some(lathe())));
+    let why = SetSetupMachine::new(&world, "Setup1", next)
+        .expect_err("lathe override must be refused");
+    assert_lathe_mount_refused(why);
+    reopen(&world);
+}
+
+#[test]
+fn spindle_setup_cannot_clear_its_mill_override_to_follow_a_lathe() {
+    let (world, mut h) = spindle_setup();
+    let mount = camcraft_app::machine::document_of(&world);
+    h.execute(
+        &world,
+        SetSetupMachine::new(&world, "Setup1", Some(mount)).expect("mount a mill on Setup1"),
+    );
+    h.execute(
+        &world,
+        LoadMachine::new(&world, "lathe.mch".into(), Some(lathe()))
+            .expect("the setup keeps its own mill when the document mounts a lathe"),
+    );
+    let why = SetSetupMachine::new(&world, "Setup1", None)
+        .expect_err("following the document lathe must be refused");
+    assert_lathe_mount_refused(why);
+    reopen(&world);
+}
+
+#[test]
+fn document_refuses_a_lathe_if_an_inactive_spindle_setup_follows_it() {
+    let (world, mut h) = spindle_setup();
+    h.execute(
+        &world,
+        CreateSetup::new(&world, Some("OtherSetup"), None).expect("second setup"),
+    );
+    assert_eq!(camcraft_app::setup::active(&world).as_deref(), Some("OtherSetup"));
+    let why = LoadMachine::new(&world, "lathe.mch".into(), Some(lathe()))
+        .expect_err("all document followers must be checked");
+    assert_lathe_mount_refused(why);
+    reopen(&world);
 }

@@ -3,6 +3,24 @@
 
 use super::*;
 
+/// Select the version that can represent all records in the document.
+pub(super) fn written_version(entities: &[EntityDto]) -> u32 {
+    let holds_tip_form = entities
+        .iter()
+        .filter_map(|entity| entity.tool.as_ref())
+        .any(|tool| !tool.tip_form.is_sharp());
+    let ordinary = written_project_version(holds_tip_form);
+    let holds_part_in_spindle = entities
+        .iter()
+        .filter_map(|entity| entity.setup.as_ref())
+        .any(|setup| setup.part_in_spindle.is_some());
+    if holds_part_in_spindle {
+        ordinary.max(PART_IN_SPINDLE_PROJECT_VERSION)
+    } else {
+        ordinary
+    }
+}
+
 pub(super) fn check(file: &ProjectFile) -> Result<(), ProjectError> {
     for dto in &file.entities {
         let Some(setup) = &dto.setup else { continue };

@@ -213,19 +213,8 @@ pub fn collect(world: &World) -> ProjectFile {
         })
         .collect();
     ProjectFile {
-        // Conditional version barriers protect features old readers drop.
-        version: {
-            let ordinary = super::written_project_version(
-                entities.iter().filter_map(|e| e.tool.as_ref()).any(|t| !t.tip_form.is_sharp()),
-            );
-            if entities.iter().filter_map(|e| e.setup.as_ref()).any(|s| s.part_in_spindle.is_some()) {
-                ordinary.max(super::file::PART_IN_SPINDLE_PROJECT_VERSION)
-            } else {
-                ordinary
-            }
-        },
-        // mm omits the field (the default); only an inch document pays
-        // for saying so.
+        version: super::part_in_spindle_wire::written_version(&entities),
+        // Only an inch document states its units.
         units: match units::of(world) {
             Unit::Millimeters => None,
             Unit::Inches => Some("in".into()),
