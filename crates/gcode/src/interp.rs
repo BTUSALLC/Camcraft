@@ -11,11 +11,13 @@ use crate::lexer::tokenize;
 use crate::section::SectionBuilder;
 use crate::types::{
     DwellEvent, GcodeError, LineMap, ModalState, MotionMode, MoveLine,
-    ParseOptions, ParsedProgram, ParsedSection, PathControlMode, ProgramEnd, StopEvent, WorkOffset,
+    ParseOptions, ParsedProgram, ParsedSection, PathControlMode, ProgramEnd, StopEvent,
 };
 
 pub(crate) struct Interpreter<'a> {
     pub(crate) options: &'a ParseOptions,
+    /// Machine origins of `G54`..`G59`: the caller's values, then each program `G10 L2`.
+    pub(crate) wcs_table: [Option<Point3>; 6],
     pub(crate) modal: ModalState,
     pub(crate) pos: Point3,
     pub(crate) active_cycle: Option<ActiveCycle>,
@@ -26,20 +28,18 @@ pub(crate) struct Interpreter<'a> {
     stops: Vec<StopEvent>,
     ended: Option<ProgramEnd>,
     pub(crate) tools: Vec<u32>,
-    /// Machine origins of `G54`..`G59`: the caller's values, then each program `G10 L2`.
-    pub(crate) wcs_table: [Option<Point3>; 6],
 }
 
 impl<'a> Interpreter<'a> {
     fn new(options: &'a ParseOptions) -> Self {
         let modal = ModalState::from_dialect(&options.dialect);
         let pos = options.dialect.initial_position;
-        let refs = &options.references;
-        let wcs_table = WorkOffset::ALL.map(|w| refs.wcs_origin(w));
+        let wcs_table = crate::offset_data::wcs_table(&options.references);
         let mut current = SectionBuilder::new(0, pos, &modal);
         current.work_origin = wcs_table[modal.work_offset.index()];
         Self {
             options,
+            wcs_table,
             modal,
             pos,
             active_cycle: None,
@@ -50,7 +50,6 @@ impl<'a> Interpreter<'a> {
             stops: Vec::new(),
             ended: None,
             tools: Vec::new(),
-            wcs_table,
         }
     }
 

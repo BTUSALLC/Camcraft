@@ -15,7 +15,12 @@ use crate::block::DecodedBlock;
 use crate::block_codes::check_unused_words;
 use crate::domain::check_point;
 use crate::interp::Interpreter;
-use crate::types::{DistanceMode, GcodeError, MotionMode, WorkOffset};
+use crate::types::{DistanceMode, GcodeError, MotionMode, ReferencePositions, WorkOffset};
+
+/// The work origins of `G54`..`G59` at program start: the caller's values.
+pub(crate) fn wcs_table(refs: &ReferencePositions) -> [Option<Point3>; 6] {
+    WorkOffset::ALL.map(|w| refs.wcs_origin(w))
+}
 
 impl<'a> Interpreter<'a> {
     /// Machine origin of `wcs` now: the caller's value or the last program G10 for it.

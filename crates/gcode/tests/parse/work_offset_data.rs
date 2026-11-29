@@ -1,5 +1,6 @@
 //! `G10 L2 P<n>` work offset data (#4722): the program sets the machine origin of G54-G59, and the next moves in that offset use it.
 //! Provenance: G10 L2 from the public FANUC milling operator manual ("Changing workpiece coordinate system") and RS-274/NGC (NISTIR 6556 §3.5.5). Programs are made up; expected values are by hand.
+//! Gate map: covers camcraft_gcode::offset_data.
 
 use camcraft_gcode::{Dialect, GcodeError, ParseOptions, ParsedSection, ReferencePositions, WorkOffset};
 use camcraft_geometry::geometry::units::Unit;
