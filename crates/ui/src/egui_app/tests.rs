@@ -134,6 +134,8 @@ mod sim_work_turn;
 mod sim_op_steps;
 mod page_layout;
 mod page_layout_windows;
+// #1119: the census of unnamed widgets, run from the layout tests.
+mod name_census;
 // #3892: the tool library window (page_layout.rs is full).
 mod page_layout_tool_library;
 // #3893: the tool editor in the tool library window.

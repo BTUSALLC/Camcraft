@@ -64,6 +64,14 @@ pub(crate) fn field(ui: &mut Ui, label: &str) {
     ui.label(label);
 }
 
+/// [`field`] over one control: the caption names the seam's control that
+/// `add` draws under it (#1119). Nothing visible changes.
+pub(crate) fn captioned<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.add_space(3.0);
+    let lab = ui.label(label);
+    super::layout::named_by(ui, lab.id, add)
+}
+
 pub(crate) fn num(ui: &mut Ui, u: Unit, v: &mut f64) {
     num_prec(ui, u, v, 4, u.suffix());
 }
