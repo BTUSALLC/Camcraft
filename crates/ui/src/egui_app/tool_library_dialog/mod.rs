@@ -80,7 +80,7 @@ pub(crate) mod thread_form;
 pub(crate) mod thumbs;
 pub(crate) mod tool_tab;
 
-use egui::{Id, Ui, Window};
+use egui::{Id, Ui};
 
 use crate::actions;
 use crate::state::{LibraryPage, State, ToolEditorTab, UiTarget};
@@ -153,10 +153,9 @@ pub(crate) fn tool_library_window(ctx: &egui::Context, state: &mut State) {
     }
     let screen = ctx.viewport_rect();
     let (w, left) = width(screen);
-    // Flat, docked look (#4245): the theme's window fill and hairline, a
-    // small radius, no shadow; the panels give their own margins.
-    let frame = egui::Frame::window(&ctx.global_style()).shadow(egui::Shadow::NONE).inner_margin(0.0);
-    Window::new(TITLE)
+    // One window frame for all windows (#4797); the panels give their own margins.
+    let frame = super::window_chrome::frame(ctx).inner_margin(0.0);
+    super::window_chrome::window(ctx, TITLE)
         .id(Id::new("tool-library"))
         .title_bar(false)
         .frame(frame)
