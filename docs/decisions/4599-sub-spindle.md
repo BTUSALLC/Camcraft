@@ -87,9 +87,11 @@ existing rotary chain. It adds no parallel turning system.
   list.
 - **The transfer operation** (Turn family) links the two setups. It is its own operation, not a side effect of the
   part-off.
-- **Legacy flag.** The loader migrates `Part{bar_transfer: true}` to a transfer operation after the part-off, with a
-  project-version bump. On a machine with one work spindle the migrated program posts as today. A round-trip test pins
-  it.
+- **Legacy flag (revision 3).** `Part{bar_transfer: true}` is not migrated. It stays a stream intent
+  (`PART TRANSFER 1 2` after the cut), so old files load and post as before. The editor does not offer it on a new
+  Part operation; an operation that has it keeps it. Why: an old file has no stage-2 setup, so a migrated transfer
+  would have no `to_setup` and its own door would refuse it. A migration that makes a setup would guess the flip and
+  the work offset.
 - Each change is an undoable command with its MCP tool. A command refuses an operation that names a spindle or channel
   the machine lacks, and the gate refuses it again after a machine change.
 
@@ -99,7 +101,7 @@ existing rotary chain. It adds no parallel turning system.
 2. Move the sub-spindle to the grip Z.
 3. Clamp the sub-spindle chuck.
 4. Optional: a push-off or torque-skip seat check.
-5. The part-off cut, inside the transfer.
+5. The part-off cut, inside the transfer (revision 3: the transfer owns the cut, see below).
 6. Optional: a sever check (sub-spindle withdraws under a torque limit).
 7. Withdraw.
 8. Unload to the part catcher (the `bar_unload` signal), if used.
@@ -109,6 +111,11 @@ existing rotary chain. It adds no parallel turning system.
 - The words come from the public FANUC multi-path and spindle-synchronisation chapters. The chapter is cited at each
   word.
 - Both setups mount the same machine file. A stage-2 setup on another machine is refused by name (b2).
+- **The cut (revision 3, b3).** A transfer may state its part-off cut (`part_off`: the parting numbers of a Part
+  operation). The transfer then generates that cut with the Part law and its blade, in one section: steps 1-4 before
+  the cut, steps 6-8 after it. A transfer that states no cut hands over a part that is already free. Why: the
+  sub-spindle must grip before the cut and withdraw after it. Two operations in a row could be reordered or split by
+  an edit; one operation cannot.
 - **C phase** is a transfer parameter: phase sync on or off, and the angle. If stage 1 left stock that is not round
   (live milling) and the phase is not stated, the stage-2 milling and the carry are refused by name. When the flip is
   about X, the sub-spindle C runs the other way; the C sense law of #2103 applies.
@@ -188,7 +195,7 @@ Expected values come from closed form or from the public FANUC manual, never fro
 | Stage | Test |
 |---|---|
 | a | the transfer is refused with no second work spindle; an old lathe file reads with one work spindle and the same gate result; a W axis letter refused on a system-A post |
-| b | each refusal of 4.3; the legacy flag round trip; a one-spindle lathe gives byte-identical goldens for every shipped lathe and mill-turn post |
+| b | each refusal of 4.3; the legacy flag loads and posts unchanged; a one-spindle lathe gives byte-identical goldens for every shipped lathe and mill-turn post |
 | c | the carry offset in closed form for a cylinder; an unsevered part-off; a grip of zero; a grip longer than the piece; no chuck; the C phase refusal on a milled stage 1 |
 | d | a flipped arc (G2↔G3 in G18, by hand); the tip orientation and the thread hand after the flip; a pick-off outside the sub-spindle travel; inch units (G20, pick-off Z and sync speed scaled) |
 | 3 | an empty channel; an unpaired wait; two barriers in crossed order; a barrier number used twice; a barrier on three paths; an ownership change without a barrier |
