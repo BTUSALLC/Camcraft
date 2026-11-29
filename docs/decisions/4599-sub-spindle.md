@@ -108,6 +108,7 @@ existing rotary chain. It adds no parallel turning system.
   is a refusal.
 - The words come from the public FANUC multi-path and spindle-synchronisation chapters. The chapter is cited at each
   word.
+- Both setups mount the same machine file. A stage-2 setup on another machine is refused by name (b2).
 - **C phase** is a transfer parameter: phase sync on or off, and the angle. If stage 1 left stock that is not round
   (live milling) and the phase is not stated, the stage-2 milling and the carry are refused by name. When the flip is
   about X, the sub-spindle C runs the other way; the C sense law of #2103 applies.

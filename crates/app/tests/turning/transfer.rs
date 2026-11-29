@@ -200,6 +200,24 @@ fn a_transfer_between_setups_on_one_spindle_is_refused_by_name() {
     );
 }
 
+/// A transfer hands the part over inside one machine: a stage-2 setup that mounts another
+/// machine is refused by name, with both machine files named.
+#[test]
+fn a_transfer_to_a_setup_on_another_machine_is_refused_by_name() {
+    let (world, mut h) = two_stage_world();
+    let other = Machine { model: "TestBench other lathe".to_owned(), ..sub_lathe() };
+    h.execute(
+        &world,
+        camcraft_app::commands::SetSetupMachine::new(&world, "Sub", Some(("other.mch".into(), Some(other))))
+            .expect("mount another machine on Sub"),
+    );
+    let err = refusal(&world, transfer());
+    assert!(
+        err.contains("T1") && err.contains("'Sub'") && err.contains("other.mch") && err.contains("sub.mch"),
+        "{err}"
+    );
+}
+
 #[test]
 fn a_transfer_on_a_one_spindle_machine_is_refused_by_name() {
     let (world, mut h) = two_stage_world();

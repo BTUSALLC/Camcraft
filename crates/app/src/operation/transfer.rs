@@ -92,6 +92,16 @@ pub fn problems(world: &World, name: &str, op_setup: Option<&str>, params: &OpPa
     } else {
         true
     };
+    // A hand-off stays inside one machine: both setups must mount the same machine file.
+    if setups_ok && let Some(from_name) = from.as_deref() {
+        let (from_file, to_file) =
+            (crate::setup_mount::machine_of(world, Some(from_name)).0, crate::setup_mount::machine_of(world, Some(to)).0);
+        if from_file != to_file {
+            out.push(format!(
+                "{name}: transfer to setup '{to}' mounts the machine '{to_file}', but setup '{from_name}' mounts '{from_file}' - a transfer stays inside one machine"
+            ));
+        }
+    }
     let Some(machine) = machine else {
         out.push(format!("{name}: a transfer needs a machine with two work spindles; its setup has no machine mounted"));
         number_problems(name, t, &mut out);

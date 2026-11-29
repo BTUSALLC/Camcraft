@@ -140,7 +140,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
     } = job;
     let avoid_ok = avoid.transpose()?;
     // #4599 b2: a transfer cuts nothing - an empty path, nothing for a law to judge.
-    if matches!(params, OpParams::Transfer(_)) { return Ok((Toolpath::default(), Vec::new())); }
+    if matches!(params, OpParams::Transfer(_)) {
+        return Ok((Toolpath::default(), Vec::new()));
+    }
     // The sinker burn (#541) is its own law: one electrode plunged to a
     // depth read from its datum; no milling law has an electrode to
     // judge, the burn's door refuses a depth past the floor by name and
