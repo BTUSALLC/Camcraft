@@ -363,7 +363,23 @@ fn each_drilling_post_records_the_full_diameter_depth() {
         }
         let nc = nc.unwrap_or_else(|| panic!("{post}: no NC golden of drill_full_diameter records the depth"));
         assert!(nc.contains("12.803"), "{post}: the full-diameter depth 12.803 is missing:\n{nc}");
+        assert!(every_depth_is_below_zero(&nc), "{post}: the full-diameter depth is not Z-12.803 (wrong sign):\n{nc}");
     }
+}
+
+/// True when each `12.803` of `nc` is a depth below the part zero: the
+/// character before it is `-`. A `Z12.803` or `Z+12.803` drills up.
+fn every_depth_is_below_zero(nc: &str) -> bool {
+    nc.match_indices("12.803").all(|(i, _)| nc[..i].ends_with('-'))
+}
+
+#[test]
+fn a_full_diameter_depth_above_zero_is_refused() {
+    assert!(every_depth_is_below_zero("G73 X20. Y10. Z-12.803 R1. Q4. F60."));
+    assert!(every_depth_is_below_zero("R00=0 R01=4 R02=1 R03=-12.803 R04=0"));
+    assert!(!every_depth_is_below_zero("G73 X20. Y10. Z12.803 R1. Q4. F60."));
+    assert!(!every_depth_is_below_zero("G73 X20. Y10. Z+12.803 R1. Q4. F60."));
+    assert!(!every_depth_is_below_zero("G73 X20. Y10. Z-12.803 R1.\nG73 X30. Y10. Z12.803 R1."));
 }
 
 #[test]
