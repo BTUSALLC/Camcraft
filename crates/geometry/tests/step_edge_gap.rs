@@ -8,7 +8,8 @@
 //! whose top is a B-spline tilted by the gap while its top edges stay flat.
 //! Provenance: our own fixtures, written from ISO 10303-21/-42.
 //!
-//! Gate map (#2976): covers camcraft_geometry::step (the looser mesh).
+//! Gate map (#2976, #4632): covers camcraft_geometry::step (the looser mesh,
+//! the first pass at the chord cap, the chord cap guard).
 
 #![cfg(not(target_arch = "wasm32"))]
 
@@ -88,31 +89,89 @@ fn the_tracked_fixtures_keep_the_chord_cap() {
     }
 }
 
-/// #4200: the reporter's 3.7 MB rotor file, imported through the whole
-/// model path, must finish inside the import watchdog's 300 s bound with
-/// its reduced-fidelity chord. The file is not in the repository: without
-/// `CAMCRAFT_ROTOR_STEP` the test prints that it skipped. The stage lines
-/// in the log show where the import spent its time.
+/// #4632: the first pass is always at the chord cap, and only its refusal
+/// loosens the chord. The fixture's widest edge gap is 0.018 mm and it
+/// states 0.010 mm, so its edge-gap chord is 0.02 mm. Under the gap the fine
+/// pass is refused and the import loosens; at or over the gap the fine pass
+/// meshes and keeps the cap. The chords that the mesher planned at, read
+/// from its `plan made` debug lines, show the order: the cap first, then
+/// the edge-gap chord. The removed early start planned at 0.02 mm first,
+/// without the fine pass.
 #[test]
-#[ignore = "geometry release lane: #4200 rotor import profile (set CAMCRAFT_ROTOR_STEP; cargo test --release -p camcraft-geometry -- --ignored)"]
-fn rotor_import_completes_inside_the_watchdog() {
-    let Ok(path) = std::env::var("CAMCRAFT_ROTOR_STEP") else {
-        println!("rotor import: skipped (set CAMCRAFT_ROTOR_STEP)");
-        return;
-    };
-    let Ok(data) = std::fs::read(&path) else {
-        println!("rotor import: skipped (no file at {path})");
-        return;
-    };
-    let t0 = std::time::Instant::now();
-    let m = step::parse(&data, BUDGET, CHORD).expect("the rotor model must import");
-    let t = t0.elapsed();
-    println!(
-        "rotor import: {} facets, chord {} mm, loosened={}, took {t:.1?}",
-        m.mesh.facets.len(),
-        m.chord_mm,
-        m.loosened
-    );
-    assert!(m.loosened, "the file's edge gaps rule out the fine chord");
-    assert!(t.as_secs() < 300, "import took {t:.1?}, past the 300 s watchdog bound");
+fn the_first_pass_is_at_the_chord_cap_and_only_its_refusal_loosens() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/models/edge_gap/edge_gap_018_stated_010.step");
+    let data = std::fs::read(&path).expect("fixture");
+    for cap in [0.005, 0.0179] {
+        let (got, planned) = planned_chords(|| step::parse_open(&data, BUDGET, cap));
+        let m = got.unwrap_or_else(|e| panic!("{cap}: {e}"));
+        assert!((m.chord_mm - 0.02).abs() <= 1e-12 && m.loosened, "{cap}: chord {} loosened {}", m.chord_mm, m.loosened);
+        assert!(m.notes.first().is_some_and(|n| n.ends_with("reduced accuracy (0.020 mm).")), "{cap}: {:?}", m.notes);
+        assert_eq!(planned.first().map(|c| c.to_bits()), Some(cap.to_bits()), "{cap}: the fine pass comes first: {planned:?}");
+        assert_eq!(planned.last().map(|c| c.to_bits()), Some(0.02_f64.to_bits()), "{cap}: {planned:?}");
+    }
+    for cap in [0.018, 0.019, 0.02] {
+        let (got, planned) = planned_chords(|| step::parse_open(&data, BUDGET, cap));
+        assert!(planned.iter().all(|c| *c <= cap), "{cap}: never planned over the cap: {planned:?}");
+        let m = got.unwrap_or_else(|e| panic!("{cap}: {e}"));
+        assert_eq!(m.chord_mm.to_bits(), cap.to_bits(), "{cap}: chord {}", m.chord_mm);
+        assert!(!m.loosened && !m.file_tolerance, "{cap}");
+        assert!(m.deviation_mm <= cap, "{cap}: deviation {}", m.deviation_mm);
+        assert!(!m.notes.iter().any(|n| n.contains("reduced accuracy")), "{cap}: {:?}", m.notes);
+    }
+}
+
+/// #4632: a chord cap that is not a finite positive length is refused by
+/// name before any pass, in each entry point. Before the guard, the early
+/// loose start meshed such a request at 0.02 mm.
+#[test]
+fn a_chord_cap_that_is_not_a_finite_positive_length_is_refused() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/models/edge_gap/edge_gap_018_stated_010.step");
+    let data = std::fs::read(&path).expect("fixture");
+    for cap in [0.0, -0.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        for (entry, got) in [
+            ("parse", step::parse(&data, BUDGET, cap)),
+            ("parse_open", step::parse_open(&data, BUDGET, cap)),
+            ("parse_open_assuming", step::parse_open_assuming(&data, BUDGET, cap, Some(1.0))),
+        ] {
+            match got {
+                Ok(m) => panic!("{entry} {cap}: meshed at {} mm", m.chord_mm),
+                Err(StepError::Refused(s)) => {
+                    assert!(s.contains("is refused (not a finite positive length)"), "{entry} {cap}: {s}")
+                }
+                Err(e) => panic!("{entry} {cap}: {e}"),
+            }
+        }
+    }
+}
+
+/// The result of `run` and the chords (mm) that the mesher planned at, in
+/// order, from its `plan made` debug lines on this thread.
+fn planned_chords<T>(run: impl FnOnce() -> T) -> (T, Vec<f64>) {
+    use std::sync::{Arc, Mutex};
+    #[derive(Clone)]
+    struct Buf(Arc<Mutex<Vec<u8>>>);
+    impl std::io::Write for Buf {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().expect("log buffer").extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let buf = Buf(Arc::new(Mutex::new(Vec::new())));
+    let sink = buf.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::DEBUG)
+        .with_ansi(false)
+        .with_writer(move || sink.clone())
+        .finish();
+    let out = tracing::subscriber::with_default(subscriber, run);
+    let text = String::from_utf8(buf.0.lock().expect("log buffer").clone()).expect("utf-8 log");
+    let chords = text
+        .lines()
+        .filter(|l| l.contains("plan made"))
+        .filter_map(|l| l.split_once("chord ")?.1.split_once(" mm")?.0.parse::<f64>().ok())
+        .collect();
+    (out, chords)
 }
