@@ -232,3 +232,63 @@ fn guided_cutter_preview_and_holder_picker_reuse_still_frames_and_follow_edits()
     click(&mut h, "Next");
     assert_eq!(draft(&mut h).display.builds.holders, spun.holders + 1);
 }
+
+#[test]
+fn guided_holder_clamp_reuses_the_fit_across_still_frames_steps_and_units() {
+    fn shows(h: &H, label: &str) -> bool {
+        h.query_all_by_label_contains(label).next().is_some()
+    }
+
+    let mut h = open();
+    h.state_mut()
+        .state
+        .pending
+        .push_back(CommandKind::SetUnits(Unit::Millimeters));
+    source(
+        &mut h,
+        "Copy a document tool",
+        "Document tool",
+        DOCUMENT_SOURCE,
+    );
+    draft(&mut h).draft.shank_d = 6.0;
+    click(&mut h, "Next");
+    pick(&mut h, "Holder", "BT30 ER20");
+    assert!(shows(&h, "Fits: the shank Ø6"));
+    assert!(shows(&h, "1 to 13 mm (ER20 collets)"));
+    assert_eq!(draft(&mut h).display.builds.clamp, 1);
+    h.run_steps(4);
+    assert_eq!(draft(&mut h).display.builds.clamp, 1);
+
+    click(&mut h, "Next");
+    h.run_steps(4);
+    assert!(shows(&h, "Fits: the shank Ø6"));
+    assert_eq!(draft(&mut h).display.builds.clamp, 1);
+    h.state_mut()
+        .state
+        .pending
+        .push_back(CommandKind::SetUnits(Unit::Inches));
+    h.run_steps(3);
+    assert!(shows(&h, "Fits: the shank Ø0.236"));
+    assert!(shows(&h, "in (ER20 collets)"));
+    assert_eq!(draft(&mut h).display.builds.clamp, 1);
+
+    draft(&mut h).draft.shank_d = 8.0;
+    h.run_steps(3);
+    assert!(shows(&h, "Fits: the shank Ø0.315"));
+    assert_eq!(draft(&mut h).display.builds.clamp, 2);
+    draft(&mut h).holder = HolderPick::Named("BT30 ER16".into());
+    h.run_steps(3);
+    assert!(shows(&h, "in (ER16 collets)"));
+    assert_eq!(draft(&mut h).display.builds.clamp, 3);
+
+    draft(&mut h).draft.shank_d = 12.0;
+    h.run_steps(3);
+    assert!(!shows(&h, "Fits:"));
+    assert!(shows(&h, "does not fit"));
+    assert!(
+        h.get_by_role_and_label(Role::Button, "Finish")
+            .accesskit_node()
+            .is_disabled()
+    );
+    assert_eq!(draft(&mut h).display.builds.clamp, 3);
+}

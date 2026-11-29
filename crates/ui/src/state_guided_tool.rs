@@ -203,7 +203,7 @@ impl GuidedTool {
         }
     }
 
-    pub(crate) fn review(&mut self, state: &State) -> Result<&Review, &str> {
+    pub(crate) fn review(&mut self, state: &State) -> Result<(&Review, Option<&str>), &str> {
         let input = self.input(state);
         if self
             .checked
@@ -229,7 +229,12 @@ impl GuidedTool {
                 .map_err(|error| error.to_string());
             (input, checked)
         });
-        checked.as_ref().map_err(String::as_str)
+        let review = checked.as_ref().map_err(String::as_str)?;
+        let clamp = review
+            .holder
+            .as_ref()
+            .map(|holder| self.display.holder_clamp(holder, self.draft.shank_d, state.units()));
+        Ok((review, clamp))
     }
 }
 

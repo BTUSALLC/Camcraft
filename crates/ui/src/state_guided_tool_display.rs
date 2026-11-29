@@ -3,10 +3,13 @@
 use std::rc::Rc;
 
 use camcraft_app::commands::HolderPick;
+use camcraft_app::holder_library::{Clamp, HolderRef};
+use camcraft_app::units::Unit;
 use camcraft_app::{holder_library, model, tools};
 
 use super::{SourceSnapshot, Start, State, ToolUi};
 use crate::egui_app::tool_preview::CutterPreview;
+use crate::egui_app::{clamp_result, clamp_text};
 
 #[derive(Default)]
 pub(crate) struct GuideDisplay {
@@ -15,6 +18,7 @@ pub(crate) struct GuideDisplay {
     sources: Option<((Start, u64), Rc<SourceChoices>)>,
     kinds: Option<((u64, u64), Rc<KindChoices>)>,
     holders: Option<(bool, HolderChoices)>,
+    clamp: Option<HolderClamp>,
     cutter: Option<(ToolUi, CutterPreview)>,
     // The snapshot is replaced only by set_source, which clears this memo.
     refusal: Option<(u64, String, Option<&'static str>)>,
@@ -37,12 +41,20 @@ pub(crate) struct HolderChoices {
     pub(crate) names: Vec<String>,
 }
 
+struct HolderClamp {
+    entry: String,
+    shank_bits: u64,
+    result: Result<Clamp, String>,
+    text: Option<(Unit, String)>,
+}
+
 #[cfg(test)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct DisplayBuilds {
     pub(crate) sources: usize,
     pub(crate) kinds: usize,
     pub(crate) holders: usize,
+    pub(crate) clamp: usize,
     pub(crate) cutter: usize,
     pub(crate) refusal: usize,
 }
@@ -132,6 +144,49 @@ impl GuideDisplay {
             (spun, HolderChoices { picks, names })
         });
         choices
+    }
+
+    pub(super) fn holder_clamp(&mut self, holder: &HolderRef, shank: f64, units: Unit) -> &str {
+        // HolderRef resolves against compiled-in tables. The canonical name
+        // identifies the entry's contents for the life of this guide.
+        let shank_bits = shank.to_bits();
+        if self
+            .clamp
+            .as_ref()
+            .is_some_and(|old| old.entry != holder.entry || old.shank_bits != shank_bits)
+        {
+            self.clamp = None;
+        }
+        let check = self.clamp.get_or_insert_with(|| {
+            let _span = crate::frame_cost::span("ui/guided_tool/holder_clamp");
+            #[cfg(test)]
+            {
+                self.builds.clamp += 1;
+            }
+            let resolved = holder.resolve();
+            HolderClamp {
+                entry: holder.entry.clone(),
+                shank_bits,
+                result: clamp_result(
+                    &holder.entry,
+                    resolved.as_ref().map_err(ToString::to_string),
+                    shank,
+                ),
+                text: None,
+            }
+        });
+        match &check.result {
+            Ok(clamp) => {
+                if check.text.as_ref().is_some_and(|(old, _)| *old != units) {
+                    check.text = None;
+                }
+                &check
+                    .text
+                    .get_or_insert_with(|| (units, clamp_text(*clamp, shank, units)))
+                    .1
+            }
+            Err(error) => error,
+        }
     }
 
     pub(crate) fn cutter(&mut self, draft: &ToolUi) -> &CutterPreview {
