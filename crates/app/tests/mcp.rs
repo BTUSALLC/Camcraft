@@ -8,7 +8,9 @@
 //! Gate map (M4.4): covers app::mcp, app::script, app::project::json,
 //! app::cli, app::tool_library, app::commands (tool_import),
 //! app::operation (detect_holes, #312), app::mcp::pockets (detect_pockets, #35),
-//! app::pattern_folder, app::commands::pattern_folder, app::mcp::pattern_tools (#3012).
+//! app::pattern_folder, app::commands::pattern_folder, app::mcp::pattern_tools (#3012),
+//! app::model_group, app::commands::model_group, app::project::model_group_dto,
+//! app::mcp::model_group_tools (#4596).
 
 mod common;
 #[path = "mcp/add_tool_spindle_warning.rs"]
@@ -33,6 +35,8 @@ mod hole_pattern;
 #[path = "mcp/op_type_fields.rs"]
 mod op_type_fields;
 // #3012: pattern folders - commands, project file, MCP and the post.
+#[path = "mcp/model_groups.rs"]
+mod model_groups;
 #[path = "mcp/pattern_folder.rs"]
 mod pattern_folder;
 #[path = "mcp/pattern_folder_law.rs"]

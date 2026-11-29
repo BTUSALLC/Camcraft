@@ -94,6 +94,11 @@ impl SetWcsOrigin {
             return Err(CommandError::Invalid(format!("{label}: origin must be finite")));
         }
         let entity_name = crate::setup::wcs_entity_name(world, setup);
+        if model::find_by_name(world, &entity_name).is_none()
+            && !model::name_is_free(world, &entity_name)
+        {
+            return Err(CommandError::NameConflict(entity_name));
+        }
         let prev = match model::find_by_name(world, &entity_name) {
             Some(entity) => {
                 if !model::is_wcs(world, &entity) {

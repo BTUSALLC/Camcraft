@@ -52,6 +52,11 @@ impl SetStock {
     pub fn new(world: &World, shape: StockShape, location: Location) -> Result<Self, CommandError> {
         let active = crate::setup::active(world);
         let stock_name = crate::setup::stock_entity_name(world, active.as_deref());
+        if model::find_by_name(world, &stock_name).is_none()
+            && !model::name_is_free(world, &stock_name)
+        {
+            return Err(CommandError::NameConflict(stock_name));
+        }
         if !shape.is_sane() {
             return Err(CommandError::Invalid(format!(
                 "stock parameters must be finite and positive: {shape:?}"

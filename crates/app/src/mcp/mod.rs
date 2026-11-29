@@ -52,6 +52,8 @@ mod port_flag;
 mod wire;
 mod live;
 mod model_tools;
+// #4596: persistent Browser groups over ordinary part models.
+mod model_group_tools;
 // #1862: DXF profiles placed on a setup's stock.
 mod sketch_tools;
 mod svg_tools;

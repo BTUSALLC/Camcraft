@@ -1,7 +1,10 @@
 //! M1.1 acceptance: everything is a command, undo/redo is exact, and
 //! malformed input never enters the history.
 //!
-//! Gate map (M4.4): covers app::commands, app::geometry, app::model, app::operation, app::schema, geometry::geometry::stock, tools::tools, app::units, app::world.
+//! Gate map (M4.4): covers app::commands, app::geometry, app::model, app::model_group, app::operation, app::schema, geometry::geometry::stock, tools::tools, app::units, app::world.
+
+#[path = "commands_undo/model_groups.rs"]
+mod model_groups;
 
 use std::path::{Path, PathBuf};
 

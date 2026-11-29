@@ -9,7 +9,7 @@
 //! STEP never freezes the window; the resulting `ImportModel` command is
 //! executed on this thread, so the history stays the single source of truth.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, TryRecvError};
 use camcraft_app::clock::Instant;
@@ -39,8 +39,11 @@ use camcraft_app::tools::{Tool, ToolKind, catalog};
 use camcraft_app::units::{self, Unit};
 use camcraft_app::{machine, model, posting, project, world::new_world};
 
+#[path = "state_model_group.rs"]
+mod model_group_ui;
 #[path = "state_per_op.rs"]
 mod per_op;
+pub use model_group_ui::ModelGroupPicker;
 #[path = "state_stock_pose.rs"]
 mod stock_pose;
 pub use stock_pose::SIM_NOTE_TILTED;
@@ -216,6 +219,33 @@ pub enum CommandKind {
     DeleteSelected,
     DeleteByName(String),
     Select(Option<String>),
+    /// Persistent Browser grouping (#4596). The app command allocates the
+    /// stable key; the second rename is a separate history entry.
+    CreateModelGroup {
+        label: Option<String>,
+        members: Vec<String>,
+    },
+    RenameModelGroup {
+        key: String,
+        label: String,
+    },
+    SetModelGroupMembers {
+        key: String,
+        members: Vec<String>,
+    },
+    DeleteModelGroup(String),
+    /// UI-only doors into group naming and the anchored member choosers.
+    BeginModelGroupRename(String),
+    OpenModelGroupChoice {
+        model: String,
+        row: usize,
+    },
+    OpenModelGroupMembers {
+        group: String,
+        row: Option<usize>,
+        anchor: Option<[f32; 2]>,
+    },
+    ToggleModelGroupVisibility(String),
     FrameAll,
     Quit,
     /// The answer to the unsaved-changes prompt (#107): New, Open or Quit
@@ -1740,6 +1770,8 @@ pub enum TreeMenuTarget {
     /// clicked row's index, so the menu anchors on the row clicked even
     /// when the name stands in the tree twice.
     Model { name: String, row: usize },
+    /// A persistent group row, anchored to that row's occurrence.
+    ModelGroup { name: String, row: usize },
     /// A tool row, anchored on the clicked occurrence.
     Tool { name: String, row: usize },
     /// A setup's Fixtures node (`""` - the implicit setup): "Import
@@ -1810,6 +1842,15 @@ pub struct State {
     /// computed from it keeps running - hiding geometry must never
     /// silently change what the machine does).
     pub hidden_models: Vec<String>,
+    /// View-only group eyes. A group hide never changes `hidden_models`.
+    pub hidden_model_groups: Vec<String>,
+    /// Browser disclosure state for persistent model groups.
+    pub expanded_model_groups: Vec<String>,
+    /// Names owned by currently hidden groups. Rebuilt only when the
+    /// document or a group eye changes, so per-model frame checks are O(1).
+    pub(crate) hidden_model_group_members: HashSet<String>,
+    /// Document revision mirrored into the model-group view state.
+    pub(crate) model_group_view_synced_doc: Option<u64>,
     /// #1863: a DXF drawing that states no unit, held for the units prompt.
     pub dxf_units_prompt: Option<DxfUnitsPrompt>,
     /// #1863: the Stock page's DXF profile placement drafts.
@@ -2054,6 +2095,12 @@ pub struct State {
     pub retype_confirm: Option<(String, usize)>,
     /// Inline rename editor: stable key and current draft.
     pub rename_draft: Option<(String, String)>,
+    /// Inline model-group rename editor: stable key and user-facing draft.
+    pub rename_model_group: Option<(String, String)>,
+    /// Select the generated label once the new group's rename field gains focus.
+    pub select_all_model_group_name: bool,
+    /// One anchored group chooser or membership checklist.
+    pub model_group_picker: Option<ModelGroupPicker>,
     /// Operation key being dragged in the browser; discarded on release.
     pub dragging_op: Option<String>,
     pub pending: VecDeque<CommandKind>,
@@ -2357,6 +2404,8 @@ pub enum UiTarget {
     Wcs,
     /// A model entity: the info page.
     Model(String),
+    /// A persistent model group: its label and ordered members.
+    ModelGroup(String),
     /// A tool entity, or the empty name for the tool page as destination
     /// (the catalog / new-draft form, e.g. CAM > Tool Library).
     Tool(String),
@@ -2396,6 +2445,8 @@ impl UiTarget {
             UiTarget::Model(name) => model::model_entities(world)
                 .into_iter()
                 .any(|(n, _)| *name == n),
+            UiTarget::ModelGroup(name) => model::find_by_name(world, name)
+                .is_some_and(|entity| camcraft_app::model_group::is_group(world, &entity)),
             UiTarget::Tool(name) => {
                 name.is_empty()
                     || model::find_by_name(world, name).is_some_and(|e| model::is_tool(world, &e))
@@ -2469,6 +2520,10 @@ impl State {
             geo_row_marked: Vec::new(),
             op_tab: 0,
             hidden_models: Vec::new(),
+            hidden_model_groups: Vec::new(),
+            expanded_model_groups: Vec::new(),
+            hidden_model_group_members: HashSet::new(),
+            model_group_view_synced_doc: Some(0),
             dxf_units_prompt: None,
             sketch_ui: SketchUi::default(),
             hidden_stocks: Vec::new(),
@@ -2541,6 +2596,9 @@ impl State {
             tree_menu: None,
             retype_confirm: None,
             rename_draft: None,
+            rename_model_group: None,
+            select_all_model_group_name: false,
+            model_group_picker: None,
             dragging_op: None,
             pending: VecDeque::new(),
             picker_in_click: false,
@@ -3229,6 +3287,9 @@ impl State {
         self.boundary_view.shown = false;
         self.op_ui.start_exit_pick = None;
         self.rename_draft = None;
+        self.rename_model_group = None;
+        self.select_all_model_group_name = false;
+        self.model_group_picker = None;
     }
 
     pub(crate) fn close_operation_editor(&mut self, name: &str) {
@@ -3272,7 +3333,7 @@ impl State {
         let mut suffix = 1usize;
         let name = loop {
             let candidate = if suffix == 1 { base.clone() } else { format!("{base} {suffix}") };
-            let taken = model::find_by_name(&self.world, &candidate).is_some()
+            let taken = !model::name_is_free(&self.world, &candidate)
                 || camcraft_app::setup::operation_order(&self.world)
                     .into_iter()
                     .any(|(key, entity)| model::operation_label(&self.world, &key, &entity) == candidate);
@@ -3308,7 +3369,7 @@ impl State {
 
     #[must_use]
     pub(crate) fn hidden_in_view(&self, name: &str) -> bool {
-        self.hidden_models.iter().any(|n| n == name)
+        self.model_hidden_in_view(name)
             || self.hidden_stocks.iter().any(|n| n == name)
             || self.fixture_hidden_by_setup(name)
     }
@@ -3449,6 +3510,7 @@ impl State {
         self.ai_chat.poll(&mut self.history);
         // #183: an agent's live calls, after the user's own clicks.
         crate::mcp_host::pump(self);
+        self.sync_model_group_view();
         self.ai_chat.poll(&mut self.history);
         drop(s);
         let s = span("commands/import+files");
@@ -3461,6 +3523,7 @@ impl State {
         self.take_picked_files();
         // #2428: non-blocking check for the one-shot startup update result.
         self.poll_update_check();
+        self.sync_model_group_view();
         drop(s);
         // A refusal that no longer describes the page retires, with its
         // status-strip mirror (crate::feedback).
@@ -3501,9 +3564,14 @@ impl State {
 
     pub(crate) fn run(&mut self, action: CommandKind) {
         let before_entries = self.history.done_entry_ids();
+        let before_doc = self.doc_version;
         self.run_action(action);
-        if self.history.in_group() && self.history.done_entry_ids() != before_entries {
+        let history_changed = self.history.done_entry_ids() != before_entries;
+        if self.history.in_group() && history_changed {
             self.history.cancel_group();
+        }
+        if history_changed || self.doc_version != before_doc {
+            self.reconcile_model_group_view();
         }
     }
 
@@ -3565,6 +3633,7 @@ impl State {
                 self.post_last_dir = None;
                 self.post_last_name = None;
                 self.rename_draft = None;
+                self.reset_model_group_view();
                 self.dragging_op = None;
                 // #3608: a new document has no file; a held Save is dropped.
                 self.save_guard = crate::save_guard::SaveGuard::default();
@@ -3641,6 +3710,26 @@ impl State {
                     SelectEntity::new(&self.world, name.as_deref()),
                 );
                 self.selection_version = self.selection_version.wrapping_add(1);
+            }
+            CommandKind::CreateModelGroup { label, members } => {
+                self.dispatch_create_model_group(label, members);
+            }
+            CommandKind::RenameModelGroup { key, label } => {
+                self.dispatch_rename_model_group(&key, label);
+            }
+            CommandKind::SetModelGroupMembers { key, members } => {
+                self.dispatch_set_model_group_members(&key, members);
+            }
+            CommandKind::DeleteModelGroup(key) => self.dispatch_delete_model_group(&key),
+            CommandKind::BeginModelGroupRename(key) => self.begin_model_group_rename(&key),
+            CommandKind::OpenModelGroupChoice { model, row } => {
+                self.open_model_group_choice(&model, row);
+            }
+            CommandKind::OpenModelGroupMembers { group, row, anchor } => {
+                self.open_model_group_members(&group, row, anchor);
+            }
+            CommandKind::ToggleModelGroupVisibility(key) => {
+                self.toggle_model_group_visibility(&key);
             }
             CommandKind::FrameAll => self.frame_all(),
             CommandKind::Quit => self.request_quit = true,
@@ -4254,6 +4343,18 @@ impl State {
                 }
             }
             CommandKind::TagFixture { name, setup } => {
+                if let Some((key, def)) =
+                    camcraft_app::model_group::group_of_model(&self.world, &name)
+                {
+                    self.refuse(
+                        ErrorScope::Setup,
+                        format!(
+                            "fixture not marked: remove {name} from model group {} ({key}) first",
+                            def.label
+                        ),
+                    );
+                    return;
+                }
                 match TagFixture::new(&self.world, &name, setup.as_deref()) {
                     Ok(command) => {
                         self.history.execute(&self.world, command);
@@ -4647,6 +4748,8 @@ impl State {
                         }
                         Err(err) => self.status = format!("import refused: {err}"),
                     }
+                } else if !model::name_is_free(&self.world, &name) {
+                    self.status = format!("import refused: '{name}' is reserved by a model group");
                 } else {
                     // Fresh model: the spawn path, unchanged.
                     self.history.execute(&self.world, command);
@@ -4896,6 +4999,7 @@ impl State {
         self.post_last_dir = None;
         self.post_last_name = None;
         self.rename_draft = None;
+        self.reset_model_group_view();
         self.dragging_op = None;
         // #3608: the old document's stamp and a held Save are dropped; a
         // desktop open stamps its own file after this.
