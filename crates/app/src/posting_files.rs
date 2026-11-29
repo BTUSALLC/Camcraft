@@ -49,6 +49,8 @@ pub const BUILTINS: &[(&str, AssetFile)] = &[
     ("LinuxCNC", AssetFile("linuxcnc.cps")),
     // #2481: classic Grbl 1.1 - no canned cycles (drilling as plain moves), M0 tool change, 80-character lines.
     ("Grbl 1.1", AssetFile("grbl.cps")),
+    // #3192: FluidNC (ESP32, grbl-derived) - the Grbl 1.1 words, M0 tool change; not verified on a machine.
+    ("FluidNC", AssetFile("fluidnc.cps")),
     ("Doosan DNM", AssetFile("doosan-dnm.cps")),
     ("Makera Carvera", AssetFile("carvera.cps")),
     ("Mach4", AssetFile("mach4.cps")),
@@ -122,8 +124,12 @@ pub const MACHINES: &[(&str, AssetFile)] = &[
     // #2303: a generic LinuxCNC mill; pairs with the "LinuxCNC" post. It states no
     // safe_retract and no rigid_tapping: the user states them for the real machine.
     ("LinuxCNC 3-axis", AssetFile("linuxcnc-3axis.mch")),
+    // #3244: Mikron WF3 DCM 3-axis mill (LinuxCNC EtherCAT retrofit; paulsvc/linuxcnc-mill2-config).
+    ("Mikron WF3 DCM (LinuxCNC)", AssetFile("mikron-wf3-dcm-linuxcnc.mch")),
     // #2481: a generic Grbl 1.1 router / mill; pairs with the "Grbl 1.1" post.
     ("Grbl 3-axis", AssetFile("grbl-3axis.mch")),
+    // #3192: a generic 3040 hobby router (typical values, the owner confirms them); pairs with the "FluidNC" post.
+    ("3040 router (FluidNC)", AssetFile("fluidnc-3040.mch")),
     // #620: the PathPilot routers, each from its own manual / spec sheet
     // (the plain xsTECH from its spec sheet and knowledge base: no manual).
     ("Tormach 24R", AssetFile("tormach-24r.mch")),
@@ -141,6 +147,8 @@ pub const MACHINES: &[(&str, AssetFile)] = &[
     ("Makera Carvera Air", AssetFile("makera-carvera-air.mch")),
     // #868: the Z1 (manual quick-change, air blast); posted through the Carvera post.
     ("Makera Z1", AssetFile("makera-z1.mch")),
+    // The Z1 Pro: the Z1 frame with ball screws and 2000 mm/min; same Carvera post.
+    ("Makera Z1 Pro", AssetFile("makera-z1-pro.mch")),
     // #728: Sienci's AltMill routers (SLB-EXT, grblHAL); pair with the "grblHAL" post.
     ("Sienci AltMill 2x4", AssetFile("sienci-altmill-2x4.mch")),
     ("Sienci AltMill 4x4", AssetFile("sienci-altmill-4x4.mch")),
@@ -148,6 +156,14 @@ pub const MACHINES: &[(&str, AssetFile)] = &[
     // #3038: the 1000x1500 frame, the smaller of the owner's and Ooznest's travel; Estlcam control, so no post is
     // named until #3735 (sources in docs/decisions/3038-workbee-estlcam.md).
     ("Ooznest WorkBee 1000x1500 (Estlcam)", AssetFile("ooznest-workbee-1000x1500.mch")),
+    // #3071: hobby router frames from the makers' published figures, on the
+    // "Grbl 1.1" post (sources in docs/decisions/3071-hobby-routers.md).
+    ("Carbide 3D Shapeoko 5 Pro 4x4", AssetFile("carbide3d-shapeoko-5-pro-4x4.mch")),
+    ("Carbide 3D Shapeoko 5 Pro 4x2", AssetFile("carbide3d-shapeoko-5-pro-4x2.mch")),
+    ("Carbide 3D Shapeoko 5 Pro 2x2", AssetFile("carbide3d-shapeoko-5-pro-2x2.mch")),
+    ("Inventables X-Carve 2021 1000 mm", AssetFile("inventables-x-carve-1000.mch")),
+    ("Inventables X-Carve Pro 4x4", AssetFile("inventables-x-carve-pro-4x4.mch")),
+    ("Inventables X-Carve Pro 4x2", AssetFile("inventables-x-carve-pro-4x2.mch")),
     // #614: Doosan DNM 5700 VMC (Fanuc 0i-MF). #1433: the plain 3-axis
     // machine, and the catalog's optional A table as its own entry (no
     // published nose_to_axis, so that one refuses until a setup states it).
@@ -173,6 +189,9 @@ pub const MACHINES: &[(&str, AssetFile)] = &[
     // the LN2W dialect (docs/decisions/4045-sodick-ln2w-dialect.md).
     ("Sodick AQ600L", AssetFile("sodick-aq600l.mch")),
     ("AGIECUT Classic 2S (template)", AssetFile("agiecut-classic-2s.mch")),
+    // #2701: the G-EDM DIY wire template; no travel, guide height or
+    // condition invented (assets/machines/AGENTS.md); names the G-EDM post.
+    ("G-EDM Wire EDM (template)", AssetFile("g-edm.mch")),
 ];
 
 fn post_dir() -> &'static DataFiles {
@@ -364,6 +383,7 @@ fn embedded(kind: &str, file: &str) -> Option<&'static str> {
         ("posts", "tinyg.cps") => Some(include_str!("../../../assets/posts/tinyg.cps")),
         ("posts", "linuxcnc.cps") => Some(include_str!("../../../assets/posts/linuxcnc.cps")),
         ("posts", "grbl.cps") => Some(include_str!("../../../assets/posts/grbl.cps")),
+        ("posts", "fluidnc.cps") => Some(include_str!("../../../assets/posts/fluidnc.cps")),
         ("posts", "doosan-dnm.cps") => Some(include_str!("../../../assets/posts/doosan-dnm.cps")),
         ("posts", "carvera.cps") => Some(include_str!("../../../assets/posts/carvera.cps")),
         ("posts", "mach4.cps") => Some(include_str!("../../../assets/posts/mach4.cps")),
@@ -401,8 +421,16 @@ fn embedded(kind: &str, file: &str) -> Option<&'static str> {
         ("machines", "grblhal-3axis.mch") => Some(include_str!("../../../assets/machines/grblhal-3axis.mch")),
         ("machines", "tinyg-3axis.mch") => Some(include_str!("../../../assets/machines/tinyg-3axis.mch")),
         ("machines", "linuxcnc-3axis.mch") => Some(include_str!("../../../assets/machines/linuxcnc-3axis.mch")),
+        ("machines", "mikron-wf3-dcm-linuxcnc.mch") => Some(include_str!("../../../assets/machines/mikron-wf3-dcm-linuxcnc.mch")),
         ("machines", "grbl-3axis.mch") => Some(include_str!("../../../assets/machines/grbl-3axis.mch")),
+        ("machines", "fluidnc-3040.mch") => Some(include_str!("../../../assets/machines/fluidnc-3040.mch")),
         ("machines", "ooznest-workbee-1000x1500.mch") => Some(include_str!("../../../assets/machines/ooznest-workbee-1000x1500.mch")),
+        ("machines", "carbide3d-shapeoko-5-pro-4x4.mch") => Some(include_str!("../../../assets/machines/carbide3d-shapeoko-5-pro-4x4.mch")),
+        ("machines", "carbide3d-shapeoko-5-pro-4x2.mch") => Some(include_str!("../../../assets/machines/carbide3d-shapeoko-5-pro-4x2.mch")),
+        ("machines", "carbide3d-shapeoko-5-pro-2x2.mch") => Some(include_str!("../../../assets/machines/carbide3d-shapeoko-5-pro-2x2.mch")),
+        ("machines", "inventables-x-carve-1000.mch") => Some(include_str!("../../../assets/machines/inventables-x-carve-1000.mch")),
+        ("machines", "inventables-x-carve-pro-4x4.mch") => Some(include_str!("../../../assets/machines/inventables-x-carve-pro-4x4.mch")),
+        ("machines", "inventables-x-carve-pro-4x2.mch") => Some(include_str!("../../../assets/machines/inventables-x-carve-pro-4x2.mch")),
         ("machines", "tormach-24r.mch") => Some(include_str!("../../../assets/machines/tormach-24r.mch")),
         ("machines", "tormach-xstech-pro.mch") => Some(include_str!("../../../assets/machines/tormach-xstech-pro.mch")),
         ("machines", "tormach-xstech.mch") => Some(include_str!("../../../assets/machines/tormach-xstech.mch")),
@@ -413,6 +441,7 @@ fn embedded(kind: &str, file: &str) -> Option<&'static str> {
         ("machines", "makera-carvera.mch") => Some(include_str!("../../../assets/machines/makera-carvera.mch")),
         ("machines", "makera-carvera-air.mch") => Some(include_str!("../../../assets/machines/makera-carvera-air.mch")),
         ("machines", "makera-z1.mch") => Some(include_str!("../../../assets/machines/makera-z1.mch")),
+        ("machines", "makera-z1-pro.mch") => Some(include_str!("../../../assets/machines/makera-z1-pro.mch")),
         ("machines", "sienci-altmill-2x4.mch") => Some(include_str!("../../../assets/machines/sienci-altmill-2x4.mch")),
         ("machines", "sienci-altmill-4x4.mch") => Some(include_str!("../../../assets/machines/sienci-altmill-4x4.mch")),
         ("machines", "sienci-altmill-4x8.mch") => Some(include_str!("../../../assets/machines/sienci-altmill-4x8.mch")),
@@ -429,6 +458,7 @@ fn embedded(kind: &str, file: &str) -> Option<&'static str> {
         ("machines", "sodick-alc400g.mch") => Some(include_str!("../../../assets/machines/sodick-alc400g.mch")),
         ("machines", "sodick-aq600l.mch") => Some(include_str!("../../../assets/machines/sodick-aq600l.mch")),
         ("machines", "agiecut-classic-2s.mch") => Some(include_str!("../../../assets/machines/agiecut-classic-2s.mch")),
+        ("machines", "g-edm.mch") => Some(include_str!("../../../assets/machines/g-edm.mch")),
         ("machines", "3axis-vmc.mch") => Some(include_str!("../../../assets/machines/3axis-vmc.mch")),
         _ => None,
     }

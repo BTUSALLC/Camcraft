@@ -25,11 +25,15 @@
 //! #3919: the built-in shrink-fit chucks (`builtin_shrink`).
 //! #4339: standalone tools converted to component stacks (`convert`), the
 //! posted program and holder outline they keep (`convert_outline`).
+//! #4340: the tool copy with its holder and stack (`duplicate_tool`).
+//! #4389: holder files, their import command and MCP tools (`holder_files`).
 //! Gate map (M4.4): covers app::tool_library, app::commands (tool_import, tool_assembly),
 //! app::mcp (import_tool_library), app::script (importTools), app::tool_body, app::tool_assembly,
 //! app::project (component_wire, assembly_wire), app::component_library, app::commands (component_sync),
-//! app::mcp (component_tools, assembly_tools, component_library_tools), app::tool_convert,
-//! app::commands (tool_convert), app::mcp (convert_tools).
+//! app::mcp (component_tools, assembly_tools, component_library_tools),
+//! app::commands (tool_duplicate), app::mcp (tool_duplicate),
+//! app::commands (holder_file), app::mcp (holder_file_tools),
+//! app::tool_convert, app::commands (tool_convert), app::mcp (convert_tools).
 
 use camcraft_app::commands::{
     AddTool, CreateOperation, GenerateOperation, History, ImportMode, ImportReport, ImportTools, SetStock, SetToolBody,
@@ -77,6 +81,10 @@ mod lathe_stack;
 mod lathe_stack_pad;
 #[path = "tool_library_holders/builtin_shrink.rs"]
 mod builtin_shrink;
+#[path = "tool_library_holders/duplicate_tool.rs"]
+mod duplicate_tool;
+#[path = "tool_library_holders/holder_files.rs"]
+mod holder_files;
 
 const DRAWN: &str = "Six";
 const MESH: &str = "Four";

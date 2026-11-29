@@ -24,7 +24,7 @@ both sit between CAD and the machine, see
 | Lathe | Turning, plus the axial Drill | Fanuc Lathe, Tormach PathPilot Lathe | Turning center 2-axis, Tormach 8L, 15L, 15LX |
 | Mill-turn (live tooling) | milling and turning | every post except plasma | Multitasking 5-axis |
 | Plasma | Plasma Profile only | Tormach PathPilot Plasma | Tormach 1300PL |
-| Wire / sinker EDM | Wire Contour (wire EDM); Sinker Burn, Side Burn (sinker EDM) | Generic ISO Wire EDM, Sodick Wire EDM (Mark 21), Sodick Wire EDM (LN2W), Agie Wire EDM (AgieVision), G-EDM Wire EDM; Sinker EDM (ISO) | Sodick ALC400G, Sodick AQ600L (complete their EDM data), AGIECUT Classic 2S (template, for the Agie Wire EDM (AgieVision) post only); supply a sinker machine file |
+| Wire / sinker EDM | Wire Contour (wire EDM); Sinker Burn, Side Burn (sinker EDM) | Generic ISO Wire EDM, Sodick Wire EDM (Mark 21), Sodick Wire EDM (LN2W), Agie Wire EDM (AgieVision), G-EDM Wire EDM; Sinker EDM (ISO) | Sodick ALC400G, Sodick AQ600L (complete their EDM data), AGIECUT Classic 2S (template, for the Agie Wire EDM (AgieVision) post only), G-EDM Wire EDM (template, for the G-EDM Wire EDM post; enter your travels and conditions); supply a sinker machine file |
 
 A **waterjet** machine file needs linear X and Y axes; Z is optional. It
 is refused by name if it states a spindle, live tooling, a rotary axis or
@@ -135,7 +135,7 @@ tapping uses G84.
 
 A router declares `router` in its machine file. It follows the mill's
 operation, posting and safety rules, using its stated travel, spindle
-range and tool table. The Tormach 24R, xsTECH and Sienci AltMill files
+range and tool table. The Tormach 24R, xsTECH, Sienci AltMill, Shapeoko and X-Carve files
 declare this kind.
 
 Router options stay on the **Milling** tab; there is no separate Router
@@ -153,7 +153,13 @@ before applying. Mounting a router does not relax the mill's checks:
 an out-of-travel move or excessive spindle rpm is refused by name.
 
 The library also supplies **Sienci AltMill 2x4**, **4x4** and **4x8**
-machines, paired with the **grblHAL** post. **grblHAL 3-axis** and
+machines, paired with the **grblHAL** post. For hobby frames it supplies
+**Carbide 3D Shapeoko 5 Pro** (4x4, 4x2 and 2x2), **Inventables X-Carve
+2021 1000 mm** and **Inventables X-Carve Pro** (4x4 and 4x2), paired with
+the **Grbl 1.1** post. These files state only the travel and the spindle
+that the makers publish. They state no axis rates and no machine-Z retract,
+so the Z lift stays in the work offset, and each tool change is an M0 stop.
+**grblHAL 3-axis** and
 **TinyG 3-axis** are generic controller examples. Check their travel,
 spindle and retract settings against your actual machine before use. For a
 complete sheet-goods walkthrough on the Sienci AltMill 4x4 (plus shop-router
