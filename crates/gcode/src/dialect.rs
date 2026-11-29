@@ -168,6 +168,10 @@ impl ReferencePositions {
 pub struct ParseOptions {
     pub dialect: Dialect,
     pub references: ReferencePositions,
+    /// Machine M codes that move no axis (a clamp, a door, a conveyor signal).
+    /// Each listed code on a block is kept as a [`crate::types::PassiveMEvent`] and moves nothing.
+    /// A code that the parser reads itself, or M98/M99, is refused as a value.
+    pub passive_m: Vec<u16>,
 }
 
 /// Snapshot of modal groups tracked during parsing.

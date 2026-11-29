@@ -1,6 +1,6 @@
 //! The one integration suite of `camcraft-gcode`: NC text in, `cl::Toolpath` sections or a line-numbered refusal out.
 //! Provenance: RS-274/NGC (NISTIR 6556), ISO 6983, the LinuxCNC G-code reference and the Haas G04 reference (behaviour only).
-//! Gate map: covers camcraft_gcode::{types, lexer, block, block_codes, arc, cycle, cycle_expand, dialect, domain, frame, motion, section, tooling, interp, error}.
+//! Gate map: covers camcraft_gcode::{types, lexer, block, block_codes, arc, cycle, cycle_expand, dialect, domain, frame, motion, passive_m, section, tooling, interp, error}.
 
 mod codes_and_dwell;
 mod cycle_bounds;
@@ -9,6 +9,7 @@ mod degenerate_input;
 mod dialects_and_planes;
 mod frames;
 mod numeric_domain;
+mod passive_m;
 mod sections;
 mod three_axis;
 
