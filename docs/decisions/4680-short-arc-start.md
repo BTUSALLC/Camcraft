@@ -23,3 +23,15 @@ unknown-start arc with a feed can also change a valid path. To permit
 such an arc later, the stream would need to establish its start before
 the arc, or carry enough information to prove and post the intended
 motion without that position.
+
+**Follow-up after pre-review.** One rule (`post::arc_start`) now serves
+the writer and the engine. After a touch, retreat or guard, the start
+stays unknown until an absolute move or cycle gives all three axes. A
+later `StartX`, `StartY` or `StartZ` does not end that state, in the
+same section or in a later one: a parameter moves no tool. The engine
+applies the same rule to each parsed arc. A saved or hand-written
+stream therefore cannot post an arc that the writer refuses. The engine
+writes the same counted warning and omits the arc, so the standalone
+`post` command refuses before it writes NC. Dropped: a check in the
+standalone command only, because the app and the preview also post
+parsed text through the engine.
