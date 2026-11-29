@@ -140,6 +140,8 @@ mod page_layout_tool_library;
 mod tool_library_editor;
 // #4334: the frame (header and footer) of the tool library window.
 mod tool_library_frame;
+// #4370: the tool editor's Name field and RenameTool.
+mod tool_library_rename;
 // #3894: the 3D and side preview of the tool library window's editor.
 mod tool_library_preview;
 // #3895: the holder, gauge length and stick-out in the tool library window.
@@ -1356,7 +1358,7 @@ fn every_field_lives_on_exactly_one_section() {
         ),
         (
             // The finish picks no geometry (the whole model is its
-            // region) and has no stepdown: tolerance authors the level
+            // region) and has no stepdown: cusp height authors the level
             // spacing itself, and - under the raster patterns - the line
             // spacing too (the cos-law, M2.2b). The Stepover row renders
             // because retype's default pattern is Parallel; its override
@@ -1381,7 +1383,7 @@ fn every_field_lives_on_exactly_one_section() {
                     "Minimum step",
                     "Ramp between lines",
                     "Steep flanks",
-                    "Tolerance",
+                    "Cusp height",
                 ]),
                 ("Feeds", vec!["Feed", "Plunge feed", "Climb milling"]),
             ],
