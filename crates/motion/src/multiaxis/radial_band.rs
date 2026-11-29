@@ -13,6 +13,7 @@ use crate::geometry::Point3;
 use crate::machining2d::{GenError, ARC_FIT_TOL};
 
 use super::radial::RadialHeights;
+use super::radial_guard;
 
 /// The radial cut band the op states, `None` when it states neither edge
 /// (#2774). Each supported one-sided band is honored: a Bottom radius alone
@@ -97,7 +98,7 @@ pub(super) fn band_select(
         for mv in &ms[s..i] {
             for (a, b) in mv.segments3(ARC_FIT_TOL) {
                 for p in [a, b] {
-                    let q = rho(p.x, p.y, p.z);
+                    let q = real_radius(rho(p.x, p.y, p.z));
                     run_min = run_min.min(q);
                     run_max = run_max.max(q);
                 }
@@ -124,17 +125,29 @@ pub(super) fn band_select(
     }
     let mut path = Toolpath::new(out);
     path.notes = base.notes.clone();
+    // #3490: the WHOLE selected ladder, not one station's overlap, must
+    // stand in the band by the real radius. This is the generator's door
+    // for a station that spans wider than the band or a misread tip.
+    radial_guard::guard_band(&path, band, &|x, y, z| real_radius(rho(x, y, z)), kind)?;
     Ok(path)
 }
 
 /// The band as the refusals read it: an open-ended one-sided band names the
 /// skin's end, never an `inf`.
-fn band_text(lo: f64, hi: f64) -> String {
+pub(super) fn band_text(lo: f64, hi: f64) -> String {
     if hi.is_finite() {
         format!("{lo:.3}..{hi:.3}")
     } else {
         format!("{lo:.3}..the skin's end")
     }
+}
+
+/// The real radius a band decision reads: a tip whose ball center crosses
+/// the axis stands `|rho|` out on the other side, never clamped to zero
+/// (#3490). The signed value is kept for the edge solve, which needs the
+/// side of the axis; this read is the one the band and its guard agree on.
+fn real_radius(signed: f64) -> f64 {
+    signed.abs()
 }
 
 /// #2774: trim a planning-frame ladder to the radial BAND `lo`..=`hi` about
@@ -172,13 +185,12 @@ pub(super) fn band_trim(
         }
     };
     // A band that covers the path's whole reach trims nothing: the trim
-    // hands the base path on unchanged. The per-span solve below would
-    // still chop runs where the retip read dips past the axis - the read
-    // is a flank convention, and a radius is a distance, so a point it
-    // reads negative stands at the axis - and the relink would turn each
-    // chop into a retract, index and plunge (#2774). The read clamped at
-    // 0 stays convex, so one ternary search reads the chord's low point.
-    let radius = |p: &Point3| rho(p.x, p.y, p.z).max(0.0);
+    // hands the base path on unchanged. The radius read is the REAL one:
+    // where the retip convention reads negative, the tip stands that far
+    // out on the OTHER side of the axis, never at zero (#3490). The signed
+    // value below still solves the edge crossings; this coverage read and
+    // the whole-output guard agree on the distance the band names.
+    let radius = |p: &Point3| real_radius(rho(p.x, p.y, p.z));
     let chord_covered = |a: &Point3, b: &Point3| -> bool {
         let r = |t: f64| {
             let p = chord(a, b, t);
@@ -216,6 +228,7 @@ pub(super) fn band_trim(
         }
     }
     if whole {
+        radial_guard::guard_band(base, band, &|x, y, z| real_radius(rho(x, y, z)), kind)?;
         let mut path = Toolpath::new(ms.clone());
         path.notes = base.notes.clone();
         return Ok(path);
@@ -230,7 +243,7 @@ pub(super) fn band_trim(
         }
         for (a, b) in mv.segments3(ARC_FIT_TOL) {
             for p in [a, b] {
-                let q = rho(p.x, p.y, p.z);
+                let q = real_radius(rho(p.x, p.y, p.z));
                 min_r = min_r.min(q);
                 max_r = max_r.max(q);
             }
@@ -265,6 +278,10 @@ pub(super) fn band_trim(
     }
     let mut path = Toolpath::new(out);
     path.notes = base.notes.clone();
+    // #3490: every kept tip of the trimmed ladder must stand in the
+    // band by its real radius, whether the trim cut it or a span slipped
+    // through. The refusal names the move and the offending radius.
+    radial_guard::guard_band(&path, band, &|x, y, z| real_radius(rho(x, y, z)), kind)?;
     Ok(path)
 }
 

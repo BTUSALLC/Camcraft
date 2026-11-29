@@ -131,19 +131,28 @@ fn rotary_contour_about(
     radial: RadialHeights,
 ) -> Result<Toolpath, GenError> {
     let lean = ax.dir.dot(UP).abs();
+    let f = frame(&ax)?;
+    let r = p.tool_diameter * 0.5;
+    let band = radial_band::band_window(&radial, "Rotary Contour").map_err(|e| to_world(e, &f, &ax, c, r))?;
     if lean < LEAN_MIN {
-        let f = frame(&ax)?;
-        let r = p.tool_diameter * 0.5;
-        let base = flat::plan(&f.local_facets(facets), p)
+        // #3490: a laid bar read the four radial fields not at all. The
+        // clearance and retract radii replace the frame's Z heights
+        // (they ARE radii here), and the band selects the rings before
+        // the laid relink - so every stated field has an effect.
+        let mut laid_p = *p;
+        if let Some(clear) = radial.clearance {
+            laid_p.clearance_z = clear;
+        }
+        if let Some(hop) = radial.retract {
+            laid_p.retract_z = Some(hop);
+        }
+        let base = flat::plan(&f.local_facets(facets), &laid_p, band)
             .map_err(|e| to_world(e, &f, &ax, c, r))?;
         return posed(&f, &base, &ax, c, r);
     }
-    let f = frame(&ax)?;
     let local = f.local_facets(facets);
     let uz = if ax.dir.dot(UP) < 0.0 { -lean } else { lean };
     let q = stations(&local, p, &f, &|h| (h - ax.origin.z) / uz);
-    let r = p.tool_diameter * 0.5;
-    let band = radial_band::band_window(&radial, "Rotary Contour").map_err(|e| to_world(e, &f, &ax, c, r))?;
     let mut base = finishing3d::waterline(&local, &q).map_err(|e| to_world(e, &f, &ax, c, r))?;
     if radial.clearance.is_some() || radial.retract.is_some() || band.is_some() {
         let clear = radial.clearance.unwrap_or(q.clearance_z);

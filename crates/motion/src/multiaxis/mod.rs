@@ -57,6 +57,7 @@ pub mod parallel5d;
 pub mod rough;
 mod radial;
 mod radial_band;
+mod radial_guard;
 pub mod rotary;
 pub mod rotary_offset;
 pub mod radial_drop;

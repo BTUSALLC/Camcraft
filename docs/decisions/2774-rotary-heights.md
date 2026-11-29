@@ -195,3 +195,31 @@ each pinned by its own test:
   (an orthonormal basis), never re-perpendicularized through `off_axis`.
 - **Zero display.** The panel echo displays the resolved zero for the
   field that permits it (the Bottom floor, the checkbox default).
+
+**Review rework (PR #4379, three reproduced defects at head `ca1fe00d`).**
+One law closes the class instead of three patches:
+
+- **What was decided.** A single whole-output guard
+  (`motion::multiaxis::radial_guard::guard_band`) runs inside
+  `band_select` and `band_trim`, at the generator door a stale project
+  file cannot bypass. It reads every kept cut tip at its REAL radius and
+  refuses with the move index and radius when one stands outside the
+  closed band. A laid contour now applies the band to its rings before
+  the laid relink and maps the stated clearance/retract into the laid
+  frame; a band off the skin refuses there. One `real_radius` read
+  (`|rho|`, never a clamp at 0) drives the coverage test, the diagnostic
+  reach and the guard; the per-span edge solve keeps the signed value
+  because it encodes the side of the axis.
+- **Why.** The review reproduced a laid path that ignored all four radial
+  fields, a crossed tip clamped to radius 0, and a station spanning
+  R3..R12 kept whole inside an R4..R6 band. A guard on the whole kept
+  ladder catches each, and the next case of the same class, without
+  weakening the envelope law or the one-sided and closed-edge rules
+  already pinned.
+- **Considered and dropped.** Trimming an over-wide station span-wise was
+  dropped: a contour ring is kept whole by design, and a refusal names
+  the bad move rather than inventing a cut the ring cannot make. Clamping
+  the crossed read at 0 was dropped - it is the defect itself.
+- **Cost to change later.** The guard reads banded cut ladders only, so
+  another rotary kind with a band must call the same two selectors, or
+  add its own call at its selection door.

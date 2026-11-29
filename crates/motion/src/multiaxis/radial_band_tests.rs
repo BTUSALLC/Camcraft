@@ -174,6 +174,36 @@ fn the_ring_select_honors_one_sided_bands() {
     assert!(e.to_string().contains("crosses no part skin"), "{e}");
 }
 
+/// #3490 finding 2: a ball center 0.5 mm off the axis with a 3 mm ball
+/// reads -2.5 in the retip convention. The old coverage read clamped it
+/// to 0, called the band 0..1 covered, and handed the pass on with tips
+/// 2.500 mm out. The real-radius read drops the whole pass and refuses
+/// by name instead.
+#[test]
+fn a_crossed_axis_tip_is_not_covered_by_a_zero_clamp() {
+    let rho3 = |_x: f64, y: f64, z: f64| (y * y + z * z).sqrt() - 3.0;
+    let base = path(vec![(pt(0.0, 0.5, 0.0), pt(4.0, 0.5, 0.0))]);
+    let e = band_trim(&base, (0.0, 1.0), &rho3, "Rotary Parallel")
+        .expect_err("a pass whose real tip radius is 2.500 is not in a 0..1 band");
+    let msg = e.to_string();
+    assert!(msg.contains("crosses no part skin"), "{msg}");
+    assert!(msg.contains("2.500"), "{msg}");
+}
+
+/// #3490 finding 3: the overlap test keeps a station whole when any
+/// part of it touches the band. A station spanning R3..R12 with band
+/// R4..R6 used to survive with a kept tip at 12.000. The whole-output
+/// guard refuses it and names the tip radius.
+#[test]
+fn a_station_wider_than_the_band_is_refused_by_the_whole_output_guard() {
+    let base = path(vec![(pt(0.0, 3.0, 0.0), pt(0.0, 12.0, 0.0))]);
+    let e = band_select(&base, (4.0, 6.0), &rho, "Rotary Contour")
+        .expect_err("a station from R3 to R12 cannot stand in an R4..R6 band");
+    let msg = e.to_string();
+    assert!(msg.contains("cut move 0") && msg.contains("outside the band"), "{msg}");
+    assert!(msg.contains("3.000") || msg.contains("12.000"), "{msg}");
+}
+
 /// A stated radius that is no distance above the axis refuses by name -
 /// the API backstop of the command gate's own range law.
 #[test]

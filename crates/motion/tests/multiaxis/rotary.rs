@@ -821,3 +821,106 @@ fn the_parallel_links_its_passes_radially_under_the_radius_law() {
     let plain = rotary_parallel(&facets, &p, &c).expect("the Z-plane twin");
     assert_ne!(plain.moves, got.moves, "the radial switch must move the links");
 }
+
+/// A plain round bar laid with its axis along world X (#3490 pins).
+fn laid_cylinder(radius: f64, length: f64, n_circ: usize) -> Vec<Triangle> {
+    revolve(
+        n_circ,
+        &[(0.0, 0.0), (radius, 0.0), (radius, length), (0.0, length)],
+    )
+    .into_iter()
+    .map(|f| Triangle::new(laid(f.a), laid(f.b), laid(f.c)))
+    .collect()
+}
+
+/// #3490 finding 1: a laid bar used to bypass all four radial fields -
+/// `flat::plan` returned before the band was read. A band off the skin
+/// must refuse by name, and the unbanded twin still cuts the bar.
+#[test]
+fn a_laid_contour_band_that_misses_the_skin_is_refused() {
+    let facets = laid_cylinder(3.0, 20.0, 16);
+    let mut p = finish(8.0, 2.0);
+    p.tool_diameter = 4.0; // a 2 mm ball, as in the review's probe
+    let c = control(0.0, 0.0, None);
+    let radial = RadialHeights {
+        clearance: Some(15.0),
+        retract: Some(12.0),
+        top: Some(3.4),
+        bottom: Some(3.2),
+    };
+    let e = rotary_contour_radial(&facets, &p, &c, radial)
+        .expect_err("a band 3.2..3.4 misses the r3 skin");
+    let msg = e.to_string();
+    assert!(msg.contains("crosses no part skin") || msg.contains("band"), "{msg}");
+    let plain = rotary_contour_radial(&facets, &p, &c, RadialHeights::NONE)
+        .expect("the same laid bar with no band");
+    assert!(plain.moves.iter().any(|m| m.kind == MoveKind::Feed));
+}
+
+/// #3490 finding 1, positive half: a band that DOES cross the laid skin
+/// windows the rings - the radial fields now act on this geometry.
+#[test]
+fn a_laid_contour_band_windows_its_rings_by_radius() {
+    let facets = laid_cylinder(3.0, 20.0, 16);
+    let mut p = finish(8.0, 2.0);
+    p.tool_diameter = 4.0;
+    let c = control(0.0, 0.0, None);
+    let radial = RadialHeights {
+        clearance: Some(15.0),
+        retract: Some(12.0),
+        top: Some(3.5),
+        bottom: Some(2.5),
+    };
+    let got = rotary_contour_radial(&facets, &p, &c, radial)
+        .expect("a band over the r3 skin");
+    let rho = |q: Point3| (q.y * q.y + q.z * q.z).sqrt();
+    let mut cuts = 0usize;
+    for m in &got.moves {
+        if m.kind == MoveKind::Feed && rho(m.to) < 12.0 {
+            let r = rho(m.to);
+            assert!((2.5 - 1e-3..=3.5 + 1e-3).contains(&r), "a laid cut tip stands at {r:.3}");
+            cuts += 1;
+        }
+    }
+    assert!(cuts > 0, "the laid band cut nothing");
+}
+
+/// #3490 finding 2, at the generator: a thin laid bar with a 6 mm ball
+/// used to leave 136 cut tips over the 1.0 ceiling (highest 2.500)
+/// because a crossed ball center was read as radius 0. The whole-output
+/// guard and the real-radius read keep every cut tip inside the band.
+#[test]
+fn a_thin_laid_bar_keeps_every_cut_tip_inside_a_top_only_band() {
+    let facets = laid_cylinder(0.8, 20.0, 24);
+    let mut p = finish(5.0, -2.5);
+    p.tool_diameter = 6.0;
+    p.clearance_z = 25.0;
+    let c = control(0.0, 0.0, None);
+    let radial = RadialHeights {
+        clearance: Some(12.0),
+        retract: Some(10.0),
+        top: Some(1.0),
+        bottom: None,
+    };
+    let got = match rotary_parallel_radial(&facets, None, &p, &c, radial) {
+        Ok(got) => got,
+        Err(e) => panic!("the banded thin bar must not leave stray cut tips: {e}"),
+    };
+    let rho = |q: Point3| (q.y * q.y + q.z * q.z).sqrt();
+    let mut cuts = 0usize;
+    for m in &got.moves {
+        if m.kind == MoveKind::Feed || m.kind == MoveKind::Plunge {
+            // The relink's retract to the R10 hop cylinder is air, not a
+            // cut tip; the band reads the cut below it.
+            for q in [m.from, m.to] {
+                let r = rho(q);
+                if r >= 10.0 - 1e-6 {
+                    continue;
+                }
+                assert!(r <= 1.0 + 1e-3, "a cut tip stands at {r:.3}, over the R1 ceiling");
+            }
+            cuts += 1;
+        }
+    }
+    assert!(cuts > 100, "the band barely cut the thin bar: {cuts} moves");
+}
