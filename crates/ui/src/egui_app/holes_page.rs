@@ -13,6 +13,9 @@ use camcraft_app::machine::Kind;
 use camcraft_app::machining2d::BoreStrategy;
 use camcraft_app::machining3d::Entry3D;
 use camcraft_app::setup_mount;
+mod bore_strategy;
+pub(crate) use bore_strategy::HELICAL_ENTRY_REFUSED;
+use bore_strategy::{bore_strategy_rows, HELICAL_ENTRY_HINT};
 
 pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut Cx<'_>) {
     let (u, tab, op_ctx) = (cx.u, cx.tab, cx.op_ctx);
@@ -393,32 +396,5 @@ fn hole_floor(ui: &mut Ui, world: &World, setup: Option<&str>, bottom_z: &mut Op
     match bottom_z {
         Some(b) => height_editor(ui, "Bottom Z", world, setup, b, tag),
         None => hint(ui, "every hole stops at its own floor from the model"),
-    }
-}
-
-/// The Lead-in hint of a Helical Bore (#2830 x #3828): its helix is the
-/// entry of each hole.
-pub(crate) const HELICAL_ENTRY_HINT: &str =
-    "Helical: each hole opens with a helix on the wall radius from the plunge height; the helix is the entry, and the level links do not apply";
-/// The note under the Entry group when a Bore is Helical and the entry is
-/// Ramp or Helix (#2830 x #3828): the generator refuses the operation.
-pub(crate) const HELICAL_ENTRY_REFUSED: &str =
-    "Ramp and Helix entries are not available with the Helical strategy (the helix is the entry): set the entry to Plunge, or the operation is refused";
-
-/// The Bore strategy (#2830): the ring ladder, or one helix per hole
-/// with an optional spring pass.
-fn bore_strategy_rows(ui: &mut Ui, strategy: &mut BoreStrategy) {
-    const NAMES: [&str; 2] = ["Rings (level by level)", "Helical"];
-    let mut idx = usize::from(*strategy != BoreStrategy::Rings);
-    let before = idx;
-    prop_row_hint(ui, "Strategy", "how the tool cuts each hole", |ui| combo(ui, "bore_strategy", &mut idx, &NAMES));
-    if idx != before {
-        *strategy = if idx == 1 { BoreStrategy::Helical { spring_pass: false } } else { BoreStrategy::Rings };
-    }
-    if let BoreStrategy::Helical { spring_pass } = strategy {
-        check_row(ui, "Spring pass", spring_pass);
-        hint(ui, "one helix on the wall radius to the floor, then a floor circle - holes up to twice the tool diameter");
-    } else {
-        hint(ui, "a dive at the centre, then rings out to the wall at each stepdown");
     }
 }
