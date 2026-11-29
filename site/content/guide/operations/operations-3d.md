@@ -178,8 +178,8 @@ Protected items stay highlighted while the operation is selected.
 | Heights | Top Z / Bottom Z | model top / model bottom: the first ring's plane and the last level's |
 | Heights | Hop below clearance (Retract Z) | off |
 | Passes | Pattern | Parallel |
-| Passes | Tolerance | 0.05 |
-| Passes | Stepover | Auto: from tolerance and tool by the scallop law |
+| Passes | Cusp height | 0.05 |
+| Passes | Stepover | Auto: from cusp height and tool by the scallop law |
 | Passes | Minimum step | Auto |
 | Passes | Ramp between lines / Ramp ring entries | off / off |
 | Passes | Ramp angle (when ramping) | 45° |

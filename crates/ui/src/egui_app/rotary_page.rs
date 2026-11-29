@@ -181,8 +181,8 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
                 if strategy.steps_by_load() {
                     super::load_field::optimal_load_field(ui, optimal_load);
                 }
-                prop_row(ui, "Cusp height", |ui| num(ui, u, tolerance));
-                hint(ui, "surface finish: the highest ridge left between adjacent passes, by the scallop law. The verify pass judges the swept envelope against the model within it");
+                prop_row(ui, "Tolerance", |ui| num(ui, u, tolerance));
+                hint(ui, "the verify budget: the swept envelope is judged against the model within it");
                 rotary_axis_editor(ui, lead_deg, lag_deg, max_tilt_deg);
             }
             if tab == SEC_FEEDS {
@@ -278,8 +278,8 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
                     super::load_field::optimal_load_field(ui, optimal_load);
                 }
                 hint(ui, "levels come from the mesh: each shelf cuts around the material standing above it");
-                prop_row(ui, "Cusp height", |ui| num(ui, u, tolerance));
-                hint(ui, "surface finish: the highest ridge left between adjacent passes, by the scallop law. The verify pass judges the swept envelope against the model within it");
+                prop_row(ui, "Tolerance", |ui| num(ui, u, tolerance));
+                hint(ui, "the verify budget: the swept envelope is judged against the model within it");
                 hint(ui, "the ladder is move for move the 3-D pocket's; the spindle adds a pose where a wall or corner needs one, and stands vertical where a floor does not ask");
                 axis_editor(ui, lead_deg, lag_deg, max_tilt_deg);
                 shank_avoid_editor(ui, shank_avoid);

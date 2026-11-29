@@ -234,8 +234,8 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
                 hint(ui, "no pattern - the picked edge chains are the path, machined where they stand; see Geometry");
                 axis_editor(ui, lead_deg, lag_deg, max_tilt_deg);
                 shank_avoid_editor(ui, shank_avoid);
-                prop_row(ui, "Cusp height", |ui| num(ui, u, tolerance));
-                hint(ui, "surface finish: the highest ridge left between adjacent passes, by the scallop law. The envelope scan measures the chain-riding path against it; the value authors no path here");
+                prop_row(ui, "Tolerance", |ui| num(ui, u, tolerance));
+                hint(ui, "the verify budget: it authors nothing here - the envelope scan measures the chain-riding path against it");
             }
             if tab == SEC_FEEDS {
                 prop_row(ui, "Feed", |ui| num_feed(ui, u, feed));
