@@ -249,7 +249,12 @@ pub(super) fn orientation_editor(ui: &mut Ui, u: Unit, tilt: &mut Option<Tilt>) 
 
 /// Combo over `&[&str]` with a usize model (imgui's combo idiom).
 pub(crate) fn combo(ui: &mut Ui, id: &str, idx: &mut usize, names: &[&str]) {
-    let cur = names.get((*idx).min(names.len().saturating_sub(1))).copied().unwrap_or("");
+    combo_with_missing(ui, id, idx, names, None);
+}
+
+/// Optionally show the current label when its index is outside the options.
+pub(super) fn combo_with_missing(ui: &mut Ui, id: &str, idx: &mut usize, names: &[&str], missing: Option<&str>) {
+    let cur = names.get(*idx).copied().or(missing).or_else(|| names.last().copied()).unwrap_or("");
     let r = ComboBox::from_id_salt(id).width(CTRL_W).selected_text(cur).show_ui(ui, |ui| {
         for (i, n) in names.iter().enumerate() {
             ui.selectable_value(idx, i, *n);

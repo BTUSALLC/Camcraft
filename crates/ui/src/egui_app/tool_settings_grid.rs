@@ -16,7 +16,7 @@ use egui::Ui;
 use crate::state::State;
 use crate::state::guided_tool::KindChoices;
 
-use super::fields::{check_row, combo, int_range_row, num_feed, num_plain_row, num_row};
+use super::fields::{check_row, combo_with_missing, int_range_row, num_feed, num_plain_row, num_row};
 use super::layout::{CTRL_W, group_open, prop_row, prop_row_hint, text_row};
 
 /// Tool kind labels, same order as `ToolKind` (mirrors `ToolUi::from_tool`).
@@ -92,7 +92,7 @@ pub(super) fn geometry(ui: &mut Ui, state: &mut State) {
 pub(super) fn type_row(ui: &mut Ui, state: &mut State) {
     let current = state.tool_ui.exists.then_some(state.tool_ui.kind);
     let choices = type_choices(current, |kind| crate::machine_modes::tool_kind_offered(&state.world, kind));
-    type_row_with(ui, state, &choices);
+    type_row_with(ui, state, &choices, None);
 }
 
 pub(super) fn type_choices(current: Option<usize>, offered: impl Fn(tools::ToolKind) -> bool) -> KindChoices {
@@ -105,16 +105,27 @@ pub(super) fn type_choices(current: Option<usize>, offered: impl Fn(tools::ToolK
     KindChoices { indices, labels }
 }
 
-pub(super) fn type_row_with(ui: &mut Ui, state: &mut State, choices: &KindChoices) {
+/// The guide supplies the current label so a lost option cannot change the draft.
+pub(super) fn type_row_with(
+    ui: &mut Ui,
+    state: &mut State,
+    choices: &KindChoices,
+    missing_label: Option<&str>,
+) -> bool {
     let before = state.tool_ui.kind;
-    let mut sel = choices.indices.iter().position(|&i| i == before).unwrap_or(0);
-    prop_row(ui, "Type", |ui| combo(ui, "tool_kind", &mut sel, &choices.labels));
-    if let Some(&chosen) = choices.indices.get(sel) {
+    let fallback = missing_label.map_or(0, |_| choices.indices.len());
+    let mut sel = choices.indices.iter().position(|&i| i == before).unwrap_or(fallback);
+    prop_row(ui, "Type", |ui| {
+        combo_with_missing(ui, "tool_kind", &mut sel, &choices.labels, missing_label)
+    });
+    let Some(&chosen) = choices.indices.get(sel) else {
+        return false;
+    };
+    if chosen != before {
         state.tool_ui.kind = chosen;
-    }
-    if state.tool_ui.kind != before {
         super::tool_settings::seed_kind(state, before);
     }
+    true
 }
 
 /// The diameter row, named by what the kind calls its diameter.

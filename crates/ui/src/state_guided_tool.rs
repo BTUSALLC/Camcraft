@@ -14,6 +14,8 @@ use display::GuideDisplay;
 pub(crate) use display::KindChoices;
 
 const SOURCE_MISSING: &str = "The source tool is no longer in the document.";
+pub(crate) const UNAVAILABLE_TYPE: &str =
+    "This tool type is not available for the mounted machines. Choose a supported type in Cutter or restore a compatible machine.";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Start {
@@ -124,6 +126,9 @@ struct ReviewInput {
 
 impl ReviewInput {
     fn command(&self, state: &State) -> Result<AddTool, CommandError> {
+        if !crate::machine_modes::tool_kind_offered(&state.world, self.draft.tool_kind()) {
+            return Err(CommandError::Needs(UNAVAILABLE_TYPE.into()));
+        }
         if let Some(reason) = self
             .copy_source
             .as_ref()

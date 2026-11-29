@@ -2,7 +2,7 @@
 
 use egui::{Id, Modal, ScrollArea, Ui};
 
-use crate::state::guided_tool::{GuidedTool, Review, Start, Step};
+use crate::state::guided_tool::{GuidedTool, Review, Start, Step, UNAVAILABLE_TYPE};
 use crate::state::{CommandKind, State, is_spun_kind};
 
 use super::fields::combo_owned;
@@ -171,7 +171,10 @@ fn cutter(ui: &mut Ui, state: &mut State, guide: &mut GuidedTool) {
             "guided_tool_name",
             CTRL_W * 1.3,
         );
-        rows::type_row_with(ui, state, &kinds);
+        let current = rows::kind_name(state.tool_ui.kind);
+        if !rows::type_row_with(ui, state, &kinds, Some(current)) {
+            note(ui, UNAVAILABLE_TYPE);
+        }
         rows::diameter_row(ui, state);
         rows::corner_row(ui, state);
         rows::flute_row(ui, state);

@@ -276,7 +276,7 @@ fn guided_document_source_refusal_follows_machine_unmount_and_source_deletion() 
     );
 }
 
-fn pick_type(h: &mut H, name: &str, expected: ToolKind) {
+pub(super) fn pick_type(h: &mut H, name: &str, expected: ToolKind) {
     h.run_steps(4);
     assert!(h.query_by_role_and_label(Role::Button, name).is_none());
     // A named action targets the combo itself while the modal is settling.
