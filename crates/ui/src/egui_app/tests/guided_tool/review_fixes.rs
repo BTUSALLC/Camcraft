@@ -268,13 +268,13 @@ fn guided_holder_clamp_reuses_the_fit_across_still_frames_steps_and_units() {
         .pending
         .push_back(CommandKind::SetUnits(Unit::Inches));
     h.run_steps(3);
-    assert!(shows(&h, "Fits: the shank Ø0.236"));
+    assert!(shows(&h, "Fits: the shank Ø0.23622 is"));
     assert!(shows(&h, "in (ER20 collets)"));
     assert_eq!(draft(&mut h).display.builds.clamp, 1);
 
     draft(&mut h).draft.shank_d = 8.0;
     h.run_steps(3);
-    assert!(shows(&h, "Fits: the shank Ø0.315"));
+    assert!(shows(&h, "Fits: the shank Ø0.31496 is"));
     assert_eq!(draft(&mut h).display.builds.clamp, 2);
     draft(&mut h).holder = HolderPick::Named("BT30 ER16".into());
     h.run_steps(3);
