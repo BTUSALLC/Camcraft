@@ -1477,6 +1477,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             direction_angle,
             stepover,
             tolerance,
+            chord_tolerance,
             feed,
             plunge_feed,
             climb,
@@ -1516,6 +1517,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 stepover: *stepover,
                 tool_diameter: d,
                 tolerance: *tolerance,
+                chord_tolerance: *chord_tolerance,
+                
                 clearance_z: hl.clearance,
                 retract_z: hl.retract,
                 top_z: req_z(hl.top, "Top of Part Z")?,
@@ -1844,6 +1847,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         // pattern combo runs, with the axis stamp bolted on.
         OpParams::Contour5D {
             tolerance,
+            chord_tolerance,
             feed,
             plunge_feed,
             climb,
@@ -1855,6 +1859,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         }
         | OpParams::Parallel5D {
             tolerance,
+            chord_tolerance,
             feed,
             plunge_feed,
             climb,
@@ -1902,6 +1907,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 stepover: if is_contour { None } else { stepover },
                 tool_diameter: d,
                 tolerance: *tolerance,
+                chord_tolerance: *chord_tolerance,
+                
                 clearance_z: hl.clearance,
                 retract_z: hl.retract,
                 top_z: req_z(hl.top, "Top of Part Z")?,
@@ -1954,6 +1961,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         // for, so it reads back below, the twins' stepover trick.
         OpParams::Swarf {
             tolerance,
+            chord_tolerance,
             stepover,
             feed,
             plunge_feed,
@@ -1965,6 +1973,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         }
         | OpParams::AdvancedSwarf {
             tolerance,
+            chord_tolerance,
             stepover,
             feed,
             plunge_feed,
@@ -2003,6 +2012,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 stepover: *stepover,
                 tool_diameter: d,
                 tolerance: *tolerance,
+                chord_tolerance: *chord_tolerance,
+                
                 clearance_z: hl.clearance,
                 retract_z: hl.retract,
                 top_z: req_z(hl.top, "Top of Part Z")?,
@@ -2043,6 +2054,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         // the surface normal's.
         OpParams::RotaryContour {
             tolerance,
+            chord_tolerance,
             feed,
             plunge_feed,
             climb,
@@ -2053,6 +2065,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         }
         | OpParams::RotaryParallel {
             tolerance,
+            chord_tolerance,
             feed,
             plunge_feed,
             climb,
@@ -2095,6 +2108,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 stepover: if is_contour { None } else { stepover },
                 tool_diameter: d,
                 tolerance: *tolerance,
+                chord_tolerance: *chord_tolerance,
+                
                 clearance_z: hl.clearance,
                 retract_z: hl.retract,
                 top_z: req_z(hl.top, "Top of Part Z")?,
@@ -2402,6 +2417,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         // twins', field for field.
         OpParams::Flow5D {
             tolerance,
+            chord_tolerance,
             stepover,
             feed,
             plunge_feed,
@@ -2434,6 +2450,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 stepover: *stepover,
                 tool_diameter: d,
                 tolerance: *tolerance,
+                chord_tolerance: *chord_tolerance,
+                
                 clearance_z: hl.clearance,
                 retract_z: hl.retract,
                 top_z: req_z(hl.top, "Top of Part Z")?,

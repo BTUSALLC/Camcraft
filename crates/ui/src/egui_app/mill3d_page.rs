@@ -159,7 +159,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
             fill_openings,
             gap_link,
             waterlines,
-            pass_start, picks: _,
+            chord_tolerance, pass_start, picks: _,
         } => {
             if tab == SEC_HEIGHTS {
                 height_editor(
@@ -366,6 +366,8 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
                 prop_row(ui, "Cusp height", |ui| num(ui, u, tolerance));
                 hint(ui, "surface finish: the highest ridge left between adjacent passes, by the scallop law. Levels drop by 2 x sqrt(tool radius x cusp height), so the cusp under the ball stays within it");
                 hint(ui, "stepdown follows from cusp height and tool - it is not a second knob");
+                auto_opt(ui, "Chord tolerance", "Auto", chord_tolerance, "a quarter of cusp height", *tolerance * 0.25, |ui, c| num(ui, u, c));
+                hint(ui, "chord fit: the allowed chord error when fitted lines and arcs follow the model. Auto: a quarter of the cusp height, what every program posted before this field existed");
             }
             if tab == SEC_FEEDS {
                 prop_row(ui, "Feed", |ui| num_feed(ui, u, feed));

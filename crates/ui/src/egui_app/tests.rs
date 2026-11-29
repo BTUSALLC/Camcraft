@@ -1382,6 +1382,7 @@ fn every_field_lives_on_exactly_one_section() {
                     "Ramp between lines",
                     "Steep flanks",
                     "Cusp height",
+                    "Chord tolerance",
                 ]),
                 ("Feeds", vec!["Feed", "Plunge feed", "Climb milling"]),
             ],

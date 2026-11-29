@@ -65,6 +65,7 @@ fn a_keyed_bar_cut_all_the_way_round_leaves_only_the_corner_rest() {
     h.execute(&world, ImportModel::from_mesh("key", Mesh::from_facets(keyway_bar())));
     let op = OpParams::RotaryParallel {
         tolerance: 0.1,
+        chord_tolerance: None,
         stepover: Some(1.5),
         clearance_z: Height::fixed(25.0),
         retract_z: None,

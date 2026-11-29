@@ -6,7 +6,7 @@ use crate::geometry::{Point3, Triangle};
 use crate::machining2d::{fit_arcs, GenError};
 
 use super::gaplink::straight_ok;
-use super::params::{BLEND_MZ, Finish3DParams, FinishPattern, SPLIT_MZ, TOUCH_EPS};
+use super::params::{BLEND_MZ, Finish3DParams, FinishPattern, SPLIT_MZ, TOUCH_EPS, chord_budget};
 use super::scan::{level_region, push_walk};
 use super::grid::SupSet;
 use super::support::{build_sups, closest_pt_tri, column_clear, dist2_pt_tri};
@@ -347,7 +347,7 @@ pub(super) fn emit_rings_seamed(
             // Z-direction envelope sees more than the XY figure of
             // speech promised (the tilted wedge's low corner, 0.144 mm
             // at a full-tolerance fit).
-            let mut walk = fit_arcs(&poly, p.tolerance * 0.25);
+            let mut walk = fit_arcs(&poly, chord_budget(p));
             let mut entry = poly[0];
             let cur = b.at();
             // The plane the air moves park above the ring entry:
@@ -401,7 +401,7 @@ pub(super) fn emit_rings_seamed(
             // judged below and refused by name, never moved.
             if closed && seam.as_deref_mut().is_some_and(|s| s.seat(&mut poly)) {
                 entry = poly[0];
-                walk = fit_arcs(&poly, p.tolerance * 0.25);
+                walk = fit_arcs(&poly, chord_budget(p));
             }
             if closed && !p.entry_ramp {
                 let blocked = |q: &Point2| {
@@ -418,7 +418,7 @@ pub(super) fn emit_rings_seamed(
                             poly[..n].rotate_left(i);
                             poly[n] = poly[0];
                             entry = poly[0];
-                            walk = fit_arcs(&poly, p.tolerance * 0.25);
+                            walk = fit_arcs(&poly, chord_budget(p));
                             break;
                         }
                     }
@@ -557,7 +557,7 @@ pub(super) fn emit_rings_seamed(
                     if !column_clear(f.x, f.y, z_tip + r, p.clearance_z.max(z_tip) + r, r - p.tolerance, &sups) {
                         return Err(s.blocked_exit(z_tip));
                     }
-                    walk = fit_arcs(&poly, p.tolerance * 0.25);
+                    walk = fit_arcs(&poly, chord_budget(p));
                 }
                 push_walk(b, &walk, z_tip, p.feed);
                 *last = Some(z_tip);

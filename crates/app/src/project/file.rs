@@ -210,7 +210,16 @@ use super::*;
 /// the `BREAKING CHANGE` footer of the commit that stepped the ladder).
 /// A v83 reader would drop the table and the stacks, and the next
 /// component edit could not update the tools built from them.
-pub const PROJECT_VERSION: u32 = 84;
+/// v85 (#4627): the 3D and rotary finish kinds may state their chord
+/// tolerance (`chord_tolerance`); absent is Auto - the quarter of the
+/// cusp height every v84 file already fit its lines and arcs with,
+/// byte for byte. No v84 file states a chord, so nothing moves: pure
+/// step-up, #2772's rung. The step is still a compatibility break: a
+/// v84 reader would silently drop a stated chord and post moves
+/// different from the ones the file's author saw, so every file this
+/// build writes says v85 and a v84 reader refuses the new files (see
+/// the `BREAKING CHANGE` footer of the commit that stepped the ladder).
+pub const PROJECT_VERSION: u32 = 85;
 
 /// v79 (#3368), a conditional step of the release it shipped in: only
 /// a file that held a flat or ball taper tip said 79, and an older
