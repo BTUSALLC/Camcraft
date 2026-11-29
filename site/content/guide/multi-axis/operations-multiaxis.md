@@ -110,7 +110,7 @@ the ball off its dead centre on flat-ish ground.
 
 | Tab | Setting | Default |
 |---|---|---|
-| Passes | Stepover | Auto: from tolerance and tool by the scallop law, times the slope's cosine |
+| Passes | Stepover | Auto: from Cusp height and tool by the scallop law, times the slope's cosine |
 | Passes | Lead / lag / max tilt | 0 / 0 / 90 |
 | Passes | Avoid shank collisions | off |
 | Passes | Cusp height | 0.05 |
@@ -236,9 +236,9 @@ No catalog case yet.
 
 {{ <icon name="op-advanced-swarf" /> }} ![View of successive coarse and fine passes along a ruled flank.](../../../operation-paths.svg#AdvancedSwarf)
 
-**For:** Swarf run coarse to fine. Each rough pass relaxes the tolerance
+**For:** Swarf run coarse to fine. Each rough pass relaxes the Cusp height
 fourfold and doubles the spacing; the last pass cuts to the stated
-tolerance. Choose it over Swarf when one pass would take too much at
+Cusp height. Choose it over Swarf when one pass would take too much at
 once.
 
 Settings as Swarf, plus **Pass count** on the Passes tab: 2 on a new
