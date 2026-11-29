@@ -1,0 +1,87 @@
+// The interface between CamCraft and a WebAssembly plugin component (camcraft-plugin, Apache-2.0).
+// Provenance: CamCraft's plugin design (docs/decisions/plugins-1-types.md); the shape mirrors SolidCraft's
+// published craft:plugin interfaces (MIT OR Apache-2.0), written fresh for CamCraft's own payloads.
+// While the version is 0.x, a new minor version can break the one before (capability importer@0.1).
+package camcraft:plugin@0.1.0;
+
+/// The types that the other interfaces share.
+interface types {
+    /// Why a plugin call stopped.
+    variant plugin-error {
+        permission-denied(string),
+        invalid-input(string),
+        limit-exceeded(string),
+        trap(string),
+        cancelled,
+        unsupported(string),
+        import-failed(string),
+    }
+
+    /// The length unit of the mesh positions.
+    enum units {
+        mm,
+        inch,
+    }
+
+    /// A triangle mesh. `positions` has x, y, z for each vertex. `triangles` has three vertex
+    /// indices (from 0) for each triangle.
+    record mesh {
+        positions: list<f32>,
+        triangles: list<u32>,
+    }
+
+    /// What an importer gives back. `notes` says what the importer did not carry over.
+    record import-result {
+        mesh: mesh,
+        units: units,
+        notes: list<string>,
+    }
+}
+
+/// Messages for the user's log.
+interface log {
+    enum level {
+        info,
+        warning,
+        error,
+    }
+
+    write: func(level: level, message: string);
+}
+
+/// Progress and cancellation of a run.
+interface control {
+    /// The part of the work that is done, from 0.0 to 1.0.
+    progress: func(fraction: f32);
+    /// True when the user stopped the run. The plugin returns `cancelled` then.
+    cancelled: func() -> bool;
+}
+
+/// The file that the user chose. A plugin reads it only through this interface.
+interface source {
+    use types.{plugin-error};
+
+    /// The size of the file in bytes.
+    size: func() -> u64;
+    /// At most `len` bytes from `offset`; `len` can be at most 1 MiB. Fewer bytes at the end of the file.
+    read: func(offset: u64, len: u32) -> result<list<u8>, plugin-error>;
+}
+
+/// An importer: a file in, a mesh out.
+interface importer {
+    use types.{plugin-error, import-result};
+
+    /// Imports the source file. `entry` is the manifest entry name; `params-json` is the JSON
+    /// object of the parameters that the user set from the entry's input schema.
+    import-file: func(entry: string, params-json: string) -> result<import-result, plugin-error>;
+}
+
+/// An importer plugin. It gets no WASI: no files, no clock, no network.
+world importer-plugin {
+    import types;
+    import log;
+    import control;
+    import source;
+
+    export importer;
+}

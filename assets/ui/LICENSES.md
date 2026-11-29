@@ -177,6 +177,15 @@ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION
 OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
+## Plugin approval hash (crates/plugin - docs/decisions/plugins-1-types.md)
+
+`sha2` with its RustCrypto internals (`digest`, `block-buffer`,
+`crypto-common`, `hybrid-array`, `const-oid`, `cpufeatures`) and `typenum`
+are crates.io dependencies licensed MIT OR Apache-2.0. They are the same
+crates as in the AI provider transport section above; camcraft-plugin
+uses them on all targets, wasm32 included. Retained as a licence
+condition, same posture as the egui notice.
+
 ## truck (reference kernel in crates/kernel: feature `truck` and its tests)
 
 `truck-meshalgo`, `truck-modeling`, `truck-shapeops`, `truck-polymesh`,

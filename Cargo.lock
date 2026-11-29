@@ -864,6 +864,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "camcraft-plugin"
+version = "0.28.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "camcraft-post"
 version = "0.28.0"
 dependencies = [
