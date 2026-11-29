@@ -26,6 +26,7 @@ pub(crate) struct Interpreter<'a> {
     pub(crate) current: SectionBuilder,
     pub(crate) dwells: Vec<DwellEvent>,
     stops: Vec<StopEvent>,
+    pub(crate) passive_m: Vec<crate::types::PassiveMEvent>,
     ended: Option<ProgramEnd>,
     pub(crate) tools: Vec<u32>,
 }
@@ -48,6 +49,7 @@ impl<'a> Interpreter<'a> {
             current,
             dwells: Vec::new(),
             stops: Vec::new(),
+            passive_m: Vec::new(),
             ended: None,
             tools: Vec::new(),
         }
@@ -103,6 +105,7 @@ impl<'a> Interpreter<'a> {
                 }
             }
         }
+        self.record_passive_m(b);
         Ok(())
     }
 
@@ -202,10 +205,11 @@ impl<'a> Interpreter<'a> {
     }
 
     fn finish(mut self) -> ParsedProgram {
-        // An empty last section is kept only when a dwell or stop names it.
+        // An empty last section is kept only when a dwell, stop or passive M code names it.
         let idx = self.current.index;
         let named = self.dwells.iter().any(|d| d.section == idx)
-            || self.stops.iter().any(|s| s.section == idx);
+            || self.stops.iter().any(|s| s.section == idx)
+            || self.passive_m.iter().any(|m| m.section == idx);
         if self.current.has_moves() || named {
             self.sections.push(self.current.finish());
         }
@@ -225,6 +229,7 @@ impl<'a> Interpreter<'a> {
             line_map: LineMap { entries },
             dwells: self.dwells,
             stops: self.stops,
+            passive_m: self.passive_m,
             ended: self.ended,
             tools: self.tools,
             final_modal: self.modal,
@@ -244,7 +249,7 @@ pub fn interpret(program: &str, options: &ParseOptions) -> Result<ParsedProgram,
     let lines = tokenize(program)?;
     let mut interp = Interpreter::new(options);
     for parsed in &lines {
-        let block = decode_block(parsed)?;
+        let block = decode_block(parsed, options)?;
         interp.step_block(&block)?;
     }
     Ok(interp.finish())
