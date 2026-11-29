@@ -48,7 +48,7 @@ pub(super) fn window(ctx: &egui::Context, state: &mut State) {
     let height = (ctx.viewport_rect().height() - 204.0).max(100.0);
     let response = Modal::new(Id::new("guided-new-setup")).show(ctx, |ui| {
         ui.set_width(width);
-        layout::list_row(ui, egui::RichText::new(TITLE).strong());
+        guide::modal_title(ui, TITLE);
         guide::heading(
             ui,
             index + 1,
