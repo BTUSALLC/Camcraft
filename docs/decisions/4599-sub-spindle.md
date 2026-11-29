@@ -180,7 +180,8 @@ existing rotary chain. It adds no parallel turning system.
 
 1. **#4599, sub-spindle** (in four PRs, each `Refs #4599` until the last):
    - a. work spindles (4.1) and the transfer gate;
-   - b. the stage setup, the transfer operation with its sequence (4.2, 4.3), the legacy migration;
+   - b. the stage setup (b1), the transfer operation with its sequence (b2, 4.2, 4.3), the part-off cut inside the
+     transfer (b3); the legacy flag stays (revision 3);
    - c. the carry (4.4);
    - d. the Z mirror (4.5) and `onPartTransfer` in `fanuc-lathe.cps`.
 2. **New issues:** Y-axis milling, and G07.1 cylindrical interpolation (each citing #4599). Axial and face stations and
