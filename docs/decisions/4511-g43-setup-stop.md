@@ -4,10 +4,15 @@
 an M0 or M1 setup-change stop, in the same order as its Go-home path.
 Doosan DNM already wrote that order; no change was needed there. The
 sibling mill posts (Haas, Mazak) never arm `G43.4`, so they have no
-setup-change TCPM order to correct. The pin posts a tilted section,
-then an M0 and an M1 stop, and reads the program text to prove that
+setup-change TCPM order to correct. A safety review found that the
+bare `G49` had no guard: a stream ending at the cut, with no clearance
+rapid, posted the cancellation and the reference return without a
+warning. The rule now has one guard. The pin posts a tilted section,
+then an M0 and an M1 stop; it reads the program text to prove that
 `G49` precedes the single lift and that the next preamble lifts no
-second time.
+second time. Two more pins refuse a missing clearance exit and a
+machine with no installation declaration, each by name and with no
+program.
 
 **The research answer.** A bare `G49` can move Z on these controls.
 It is not a pure mode bit. Confidence is HIGH for FANUC-series
@@ -43,28 +48,37 @@ under TCPM is the control's own tool-axis-direction retract (FANUC's
 parameter-set retract amount and the `TRESC` signal with a `G10.6`
 retract position), not a `G28` reference return. A post cannot emit
 that procedure: it needs installed PMC signals and parameters that
-the machine file does not carry. We therefore keep the conservative
-rule: cancel compensation at a safe station, then lift. The section's
-exit rapid has already placed the tip at its clearance height before
-the post writes `G49`. Where that is not true, the operator must use
-the control's own TCP retract; the post does not invent one.
+the machine file does not state. Tip clearance alone does not prove a
+safe envelope for that motion. The post therefore writes `G49` at a
+setup-change stop only when both facts are established: the section's
+last move is a rapid to its stated clearance plane with the tilt held,
+and the machine declares `tcp-cancellation-verified` in
+`controller.identity.installed_options`. The post refuses the program
+by name and writes no NC file when either fact is missing. Where the
+declaration is absent, the operator must use the control's own TCP
+retract; the post does not invent one.
 
 **Why.** A `G28` while `G43.4` is armed is a reference return in
 compensation mode. FANUC warns against it. The Go-home path and the
 #4341 tool-change lift already cancel first. The setup-change branch
 was the one path that omitted the cancellation after a tilted
-section. One added block makes the three stop paths agree.
+section. The added guard makes the three stop paths agree without
+assuming a cancellation envelope that the post cannot measure.
 
 **Considered and dropped.** Reordering to lift first, then `G49`,
 keeps the old alarm risk from the reference return. Writing a
 tool-axis retract instead of `G49` needs machine parameters we cannot
-read, so it would guess. Adding a named refusal whenever a tilted
-section ends in a setup-change stop would reject a legal program that
-the existing order handles safely. Doosan needed no edit: its
-`afterOp` already writes `G49` before the lift.
+read, so it would guess. Refusing every tilted setup-change stop
+would reject legal programs. The guard refuses only where the exit
+pose or the declaration is missing. An option on the post cannot
+serve here: the behavior depends on the installed control, so the
+declaration lives in the machine file beside the other installation
+facts. Doosan needed no edit: its `afterOp` already writes `G49`
+before the lift.
 
-**Cost to change later.** The rule is one block in Fanuc's `afterOp`.
-The test reads program text only; it does not build or change goldens.
+**Cost to change later.** The rule is one guard in Fanuc's `afterOp`
+and one state hook in `onRapid`. The tests read program text and the
+named refusal; they build no goldens and add no machine schema.
 Changing the order again means updating the pin and this record. No
 new dependency is added.
 

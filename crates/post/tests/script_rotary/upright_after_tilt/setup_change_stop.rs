@@ -4,17 +4,59 @@
 //! programmer to cancel compensation before a reference return, and
 //! FANUC A-79348E p.27 says a G49 can move the tool by its offset.
 //!
+//! #4511 review: a bare G49 can move the tool by that offset, and tip
+//! clearance alone does not prove a safe envelope. Fanuc cancels only at
+//! a verified clearance exit on a machine that declares cancellation
+//! verified for its installation. Every other case is refused by name.
+//!
 //! Provenance: our synthetic streams and the two posts' own Go-home
 //! order; public control manuals cited in docs/decisions/4511-*.md.
 //! Gate map: covers assets/posts/fanuc.cps and doosan-dnm.cps (afterOp).
 
 use super::{dump_of, read, tilted_path, tilthead, upright_path};
+use camcraft_post::cl::Toolpath;
 use camcraft_post::post::{AfterOperation, Dump, cnc, dump, engine};
 use serde_json::{Value, json};
 
+/// The machine-file declaration the Fanuc post requires before G49.
+const VERIFIED_OPTION: &str = "tcp-cancellation-verified";
+
+/// State the installation declaration on a machine value. The fact rides
+/// the existing controller.identity.installed_options field; no schema
+/// change is needed.
+fn declare(m: &mut Value) {
+    m["controller"]["identity"] = json!({
+        "model": "TEST TILT HEAD",
+        "nc_software": "test-1",
+        "installed_options": [VERIFIED_OPTION],
+    });
+}
+
+fn verified_machine() -> Value {
+    let mut m = tilthead();
+    declare(&mut m);
+    m
+}
+
+/// A machine whose Z stroke ends just above the section's exit height.
+fn tight_machine() -> Value {
+    let mut m = tilthead();
+    let mut tightened = false;
+    if let Some(axes) = m.pointer_mut("/kinematics/static/axes").and_then(Value::as_array_mut) {
+        for a in axes.iter_mut() {
+            if a.get("letter").and_then(Value::as_str) == Some("Z") {
+                a["travel"] = json!([-30.0, 25.0]);
+                tightened = true;
+            }
+        }
+    }
+    assert!(tightened, "the tilt-head machine states a Z travel");
+    m
+}
+
 /// The tilted section asks for the stop and names the next setup; the
 /// upright section that follows opens a new preamble.
-fn stop_stream(after: AfterOperation) -> Vec<cnc::Record> {
+fn stream_from(after: AfterOperation, path: &Toolpath) -> Vec<cnc::Record> {
     let d = Dump {
         op_name: "Lean1",
         tool_number: 1,
@@ -31,10 +73,23 @@ fn stop_stream(after: AfterOperation) -> Vec<cnc::Record> {
         after,
         ..Default::default()
     };
-    let mut r = dump(&tilted_path(), &d);
+    let mut r = dump(path, &d);
     r.insert(0, cnc::Record::Param { name: "SetupChange".into(), value: json!("Flip B") });
     r.extend(dump_of(&upright_path(), "Flat2", 1));
     r
+}
+
+fn stop_stream(after: AfterOperation) -> Vec<cnc::Record> {
+    stream_from(after, &tilted_path())
+}
+
+/// The reviewer's probe: remove only the final clearance rapid from the
+/// first section. The section then ends at the cut, not at a verified
+/// clearance pose.
+fn no_exit_stream(after: AfterOperation) -> Vec<cnc::Record> {
+    let mut path = tilted_path();
+    path.moves.pop();
+    stream_from(after, &path)
 }
 
 fn words(l: &str) -> Vec<&str> {
@@ -50,6 +105,13 @@ fn post(stem: &str, m: &Value, r: &[cnc::Record]) -> engine::PostOutput {
         .unwrap_or_else(|e| panic!("{stem}: the stream posts or refuses by warning: {e}"))
 }
 
+/// A script error stops the post: no program is written at all.
+fn refusal(stem: &str, m: &Value, r: &[cnc::Record]) -> String {
+    engine::run_with(&read(&format!("assets/posts/{stem}.cps")), m, &cnc::serialize(r), &json!({ "rotaryBrake": true }))
+        .expect_err("{stem}: the post must refuse by name, not write a program")
+        .to_string()
+}
+
 /// Isolate the setup-change lift: the last M5 of the stopped section up
 /// to and excluding the M0 / M1 that the operator sees.
 fn lift_gap<'a>(lines: &'a [Vec<&'a str>], stop: &str, stem: &str, prog: &str) -> Vec<&'a [&'a str]> {
@@ -60,8 +122,8 @@ fn lift_gap<'a>(lines: &'a [Vec<&'a str>], stop: &str, stem: &str, prog: &str) -
     lines[m5..stop_at].iter().map(Vec::as_slice).collect()
 }
 
-fn check_stop(stem: &str, after: AfterOperation, stop: &str) {
-    let out = post(stem, &tilthead(), &stop_stream(after));
+fn check_stop(stem: &str, m: &Value, after: AfterOperation, stop: &str) {
+    let out = post(stem, m, &stop_stream(after));
     assert!(out.warnings.is_empty(), "{stem}: no refusal: {:?}\n{}", out.warnings, out.program);
     let prog = &out.program;
     let lines: Vec<Vec<&str>> = prog.lines().map(words).collect();
@@ -90,39 +152,80 @@ fn check_stop(stem: &str, after: AfterOperation, stop: &str) {
 
 #[test]
 fn fanuc_and_doosan_cancel_tcpm_before_the_setup_change_lift() {
+    let m = verified_machine();
     for stem in ["fanuc", "doosan-dnm"] {
-        check_stop(stem, AfterOperation::ProgramStop, "M0");
-        check_stop(stem, AfterOperation::OptionalStop, "M1");
+        check_stop(stem, &m, AfterOperation::ProgramStop, "M0");
+        check_stop(stem, &m, AfterOperation::OptionalStop, "M1");
     }
 }
 
-/// A machine whose Z stroke ends just above the section's exit height:
-/// a Z motion caused by cancelling TCPM at the cut, or by a G28 under
-/// TCPM, is outside the envelope. The post must write the safe order or
-/// refuse by name. There is no silent lift under G43.4.
 #[test]
-fn a_tight_z_envelope_never_gets_a_lift_under_tcpm() {
-    let mut m = tilthead();
-    let mut tightened = false;
-    if let Some(axes) = m.pointer_mut("/kinematics/static/axes").and_then(Value::as_array_mut) {
-        for a in axes.iter_mut() {
-            if a.get("letter").and_then(Value::as_str) == Some("Z") {
-                a["travel"] = json!([-30.0, 25.0]);
-                tightened = true;
-            }
+fn a_missing_clearance_exit_is_refused_by_name() {
+    let m = verified_machine();
+    for (after, stop) in [(AfterOperation::ProgramStop, "M0"), (AfterOperation::OptionalStop, "M1")] {
+        let why = refusal("fanuc", &m, &no_exit_stream(after));
+        assert!(why.contains("Fanuc") && why.contains("Lean1") && why.contains("Flip B"),
+            "{stop}: the refusal names the post, the operation and the next setup: {why}");
+        assert!(why.contains("G43.4") && why.contains("setup change"),
+            "{stop}: the refusal names the unsafe class: {why}");
+        assert!(why.contains("clearance plane"),
+            "{stop}: the refusal names the missing clearance exit: {why}");
+    }
+}
+
+#[test]
+fn an_unverified_cancellation_machine_is_refused_by_name() {
+    for (after, stop) in [(AfterOperation::ProgramStop, "M0"), (AfterOperation::OptionalStop, "M1")] {
+        let why = refusal("fanuc", &tilthead(), &stop_stream(after));
+        assert!(why.contains("Fanuc") && why.contains("Lean1") && why.contains("setup change"),
+            "{stop}: the refusal names the unsafe class: {why}");
+        assert!(why.contains(VERIFIED_OPTION) && why.contains("installation"),
+            "{stop}: the refusal names the missing declaration: {why}");
+    }
+}
+
+#[test]
+fn a_verified_cancellation_and_clearance_exit_keep_g49_before_the_return() {
+    let m = verified_machine();
+    for stem in ["fanuc", "doosan-dnm"] {
+        check_stop(stem, &m, AfterOperation::ProgramStop, "M0");
+        check_stop(stem, &m, AfterOperation::OptionalStop, "M1");
+    }
+}
+
+#[test]
+fn the_reference_return_never_precedes_g49_in_an_allowed_case() {
+    let m = verified_machine();
+    for stem in ["fanuc", "doosan-dnm"] {
+        for (after, stop) in [(AfterOperation::ProgramStop, "M0"), (AfterOperation::OptionalStop, "M1")] {
+            let out = post(stem, &m, &stop_stream(after));
+            let prog = &out.program;
+            let lines: Vec<Vec<&str>> = prog.lines().map(words).collect();
+            let gap = lift_gap(&lines, stop, stem, prog);
+            let cancel = gap.iter().position(|w| w.contains(&"G49"))
+                .unwrap_or_else(|| panic!("{stem} {stop}: G49 before the return:\n{prog}"));
+            let home = gap.iter().position(|w| w.contains(&"G28") || w.contains(&"G53"))
+                .unwrap_or_else(|| panic!("{stem} {stop}: the reference return:\n{prog}"));
+            assert!(cancel < home, "{stem} {stop}: no reference return while G43.4 is armed:\n{prog}");
         }
     }
-    assert!(tightened, "the tilt-head machine states a Z travel");
+}
+
+/// A tight Z envelope does not permit an unproven cancellation. Fanuc
+/// refuses by name without the declaration; with it, the safe word order
+/// still holds. There is never a silent lift under G43.4.
+#[test]
+fn a_tight_z_envelope_never_gets_a_lift_under_tcpm() {
+    let mut tight = tight_machine();
+    for (after, stop) in [(AfterOperation::ProgramStop, "M0"), (AfterOperation::OptionalStop, "M1")] {
+        let why = refusal("fanuc", &tight, &stop_stream(after));
+        assert!(why.contains(VERIFIED_OPTION) && why.contains("Lean1"),
+            "{stop}: the tight envelope with no declaration is refused by name: {why}");
+    }
+    declare(&mut tight);
     for stem in ["fanuc", "doosan-dnm"] {
-        let out = post(stem, &m, &stop_stream(AfterOperation::ProgramStop));
+        let out = post(stem, &tight, &stop_stream(AfterOperation::ProgramStop));
         let prog = &out.program;
-        let refused = out.warnings.iter().any(|w| {
-            let w = w.to_ascii_lowercase();
-            w.contains("g43.4") || w.contains("tcpm") || w.contains("setup change")
-        });
-        if refused {
-            continue;
-        }
         let lines: Vec<Vec<&str>> = prog.lines().map(words).collect();
         let gap = lift_gap(&lines, "M0", stem, prog);
         let lift = gap.iter().position(|w| lift_at(w))
