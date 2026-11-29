@@ -70,6 +70,10 @@ The main session relays between them.
 
 ## 4. The review session (SlaveSession)
 
+The setup of a second session (model, tasks, number of tasks, merge rule,
+decisions) comes from the `second-session` skill. Run that skill to start,
+change or stop it. This section has the rules for its review lines.
+
 SlaveSession is a separate local session. The maintainer starts it. This
 skill cannot start it. It posts reviews, sets review labels and watches the
 post-merge runs. It sends lines: `REVIEWED`, `RUN`, `TRIAGED`, `BLOCKED`.
