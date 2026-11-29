@@ -1,6 +1,8 @@
 //! #1844: a closed cavity must refuse a tool whose shank or holder cannot reach.
+//! #4739: a ball reaches the round floor of a slot a little wider than itself.
 //! Gate map: covers app::operation::generate.
-//! Provenance: hand-built 40 mm block with a 20 mm square cavity, 30 mm deep.
+//! Provenance: hand-built 40 mm block with a 20 mm square cavity, 30 mm deep; made-up block
+//! 40 x 30 x 20 with a 6.2 mm through slot, round floor R3.1, lowest at Z14 (closed form by hand).
 
 mod area_support;
 
@@ -114,4 +116,94 @@ fn a_wider_shank_touching_the_wall_top_is_refused() {
 fn a_flute_width_shank_can_extend_below_the_wall_top() {
     let (_, warnings) = generate(Tool { shank_d: 6.0, ..tool() }, 10.0).expect("the equal-width shank fits and the holder stays above the wall");
     assert!(!warnings.iter().any(|w| w.blocks_post()), "the flute-width shank verifies clean: {warnings:?}");
+}
+
+/// The #4739 block: a through slot along Y, half width 3.1, a half-cylinder floor about the axis
+/// x = 0, z = 17.1 (lowest at Z14) and walls up to the top Z20. The end caps are cut in strips
+/// under each floor point, so no vertex lies on the edge of another triangle.
+fn slot_block() -> Mesh {
+    let (w, axis, n) = (3.1, 17.1, 90);
+    let mut a: Vec<(f64, f64)> = (0..=n)
+        .map(|k| {
+            let th = std::f64::consts::PI * (1.0 + k as f64 / n as f64);
+            (w * th.cos(), axis + w * th.sin())
+        })
+        .collect();
+    a[0] = (-w, axis);
+    a[n] = (w, axis);
+    let (l0, l1, r1, r0) = ((-20.0, 20.0), (-w, 20.0), (w, 20.0), (20.0, 20.0));
+    let foot = |q: (f64, f64)| (q.0, 0.0);
+    let mut ring = vec![(-20.0, 0.0)];
+    ring.extend(a.iter().map(|&q| foot(q)));
+    ring.extend([(20.0, 0.0), r0, r1]);
+    ring.extend(a.iter().rev().copied());
+    ring.extend([l1, l0]);
+    let (y0, y1) = (-15.0, 15.0);
+    let at = |(x, z): (f64, f64), y: f64| Point3::new(x, y, z);
+    let mut t = Vec::new();
+    for k in 0..ring.len() {
+        let (q, r) = (ring[k], ring[(k + 1) % ring.len()]);
+        t.push(Triangle::new(at(q, y0), at(r, y1), at(r, y0)));
+        t.push(Triangle::new(at(q, y0), at(q, y1), at(r, y1)));
+    }
+    let mut cap = |poly: &[(f64, f64)]| {
+        for k in 1..poly.len() - 1 {
+            let (p, q, r) = (poly[0], poly[k], poly[k + 1]);
+            t.push(Triangle::new(at(p, y0), at(q, y0), at(r, y0)));
+            t.push(Triangle::new(at(p, y1), at(r, y1), at(q, y1)));
+        }
+    };
+    cap(&[a[0], l1, l0, (-20.0, 0.0), foot(a[0])]);
+    for k in 0..n {
+        cap(&[foot(a[k]), foot(a[k + 1]), a[k + 1], a[k]]);
+    }
+    cap(&[a[n], foot(a[n]), (20.0, 0.0), r0, r1]);
+    Mesh::from_facets(t)
+}
+
+#[test]
+fn a_ball_reaches_the_round_floor_of_a_slot_a_little_wider_than_itself() {
+    // By hand: a ball R3 with its tip at z has its centre at z + 3. It stays clear of the walls
+    // while |x| <= 3.1 - 3 = 0.1, and clear of the floor R3.1 while its centre is within 0.1 of
+    // the axis. So the tip reaches Z14.1 with the centre on the axis. A flat 6 mm end stops at
+    // Z17: the section at Z15.5 is only 2 x sqrt(3.1^2 - 1.6^2) = 5.31 mm wide.
+    let world = new_world();
+    let mut history = History::default();
+    history.execute(&world, ImportModel::from_mesh("slot", slot_block()));
+    history.execute(&world, SetStock::new(&world, StockShape::Box { dx: 40.0, dy: 30.0, dz: 20.0 }, Location::default()).expect("stock"));
+    let ball = catalog().into_iter().find(|(n, _)| *n == "BN-0600").map(|(_, t)| t).expect("catalog ball");
+    history.execute(&world, AddTool::new(&world, "ball-6", ball).expect("tool"));
+    let params = OpParams::Pocket3D {
+        pass_start: Default::default(),
+        links: camcraft_app::links::Links::ROUGH3D,
+        stepover: 1.0,
+        stock_to_leave: 0.0,
+        clearance_z: Height::fixed(30.0),
+        retract_z: None,
+        top_z: Height::fixed(20.0),
+        bottom_z: Height::fixed(14.1),
+        stepdown: 1.5,
+        feed: 1000.0,
+        plunge_feed: 300.0,
+        climb: true,
+        strategy: PocketStrategy::OffsetRings,
+        entry: Entry3D::Plunge,
+        helix_radius: 1.0,
+        rest_rough: false,
+        optimal_load: camcraft_app::load::DEFAULT_OPTIMAL_LOAD,
+        feed_opt: false,
+        shell: false,
+        method: camcraft_app::machining2d::AdaptiveMethod::Spiral,
+        picks: Default::default(),
+    };
+    let mut operation = op(SrcRef::Entity("slot".into()), params, AreaControls::default());
+    operation.tool = "ball-6".into();
+    let (path, warnings) = operation::generate(&world, &operation, "R1").expect("the ball fits the slot");
+    assert!(!warnings.iter().any(|w| w.blocks_post()), "the ball path verifies clean: {warnings:?}");
+    let in_slot = |m: &&camcraft_app::cl::Move| m.kind != MoveKind::Rapid && m.to.z < 20.0 - 1e-6 && m.to.x.abs() < 10.0;
+    for m in path.moves.iter().filter(in_slot) {
+        assert!(m.to.x.abs() <= 0.1 + 1e-6, "centre {:?} is within 0.1 of the slot axis", m.to);
+    }
+    let floor = path.moves.iter().filter(in_slot).any(|m| m.kind == MoveKind::Feed && (m.to.z - 14.1).abs() < 1e-6);
+    assert!(floor, "the ball cuts the slot at Z14.1: {:?}", path.notes);
 }

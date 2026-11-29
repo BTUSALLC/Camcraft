@@ -113,6 +113,7 @@ mod reentry;
 mod rest;
 mod shell;
 mod short_moves;
+mod tool_fit;
 mod troch;
 
 #[cfg(test)]
@@ -134,4 +135,5 @@ pub use level_seam::{LevelSeam, PICK_Z_UNREAD};
 pub use params::{engagement_step, Entry3D, Pocket3DParams};
 pub use picked::pocket3d_picked;
 pub use rest::material_above;
+pub use tool_fit::{FIT_STEP, SKIPPED_LEVELS};
 pub use troch::{TROCH_SETTINGS, pocket3d_trochoidal};
