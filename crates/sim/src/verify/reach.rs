@@ -311,20 +311,40 @@ pub(super) fn band_reach_counted(
     stats
 }
 
-/// (e) Cycle reach: a hole deeper than the tool assembly reaches is
-/// a shank collision, reported at the hole's first move. The law
-/// reads the cycle list on purpose - a vertical plunge at a matched
-/// drill sweeps exactly its own disc, so every rim sample sits inside
-/// the flute radius and law (c) has nothing to sample in the annulus;
-/// the plate top around the hole is part, so `part` is true. An
-/// oversized hole deeper than full reach is visible to (c) as well;
-/// the same-move report is not repeated.
-/// No mode gate: only drilling paths ever carry cycles, so this is a
-/// no-op everywhere else.
+/// (e) Cycle reach: measure from the hole's material entry to the
+/// commanded tip depth. The cutter radius is the only bore clearance
+/// the cycle can establish. A wider band must stay at or above the
+/// mouth, even when law (c) has no boundary samples in its annulus.
+/// Keep the full assembly limit when all bands fit. Report the part
+/// collision at the cycle's first move, without repeating the same hit.
 pub(super) fn cycle_reach(path: &Toolpath, cx: &VerifyContext, warns: &mut Vec<Warning>) {
-    let reach = cx.tool.flute_len + cx.tool.shank_len + cx.tool.holder_len;
+    if path.cycles.is_empty() {
+        return;
+    }
+    let cutter = super::Cutter::judged(cx.tool, cx.cutter);
+    let mut reach = cutter.flute_len + cutter.shank_len + cutter.holder_len;
+    let dimensions_valid = cutter.radius > 0.0
+        && reach.is_finite()
+        && [
+            cutter.radius,
+            cutter.flute_len,
+            cutter.shank_len,
+            cutter.holder_len,
+            cutter.shank_radius,
+            cutter.holder_radius,
+        ]
+        .into_iter()
+        .all(|dimension| dimension.is_finite() && dimension >= 0.0);
+    if dimensions_valid {
+        for (above, radius, length) in cutter.shank_bands().into_iter().chain(cutter.holder_bands()) {
+            if length > 0.0 && radius > cutter.radius {
+                reach = reach.min(above);
+            }
+        }
+    }
     for c in &path.cycles {
-        if c.entry_z - c.bottom_z > reach {
+        let depth = c.entry_z - c.bottom_z;
+        if !dimensions_valid || !depth.is_finite() || depth > reach {
             let hit = Warning::ShankHit {
                 at: c.first_move,
                 part: true,
