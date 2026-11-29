@@ -13,5 +13,6 @@ mod finish3d_land;
 mod finish3d_overhang_and_chord;
 mod finish3d_pass_start;
 mod finish3d_waterlines;
+mod link_clear;
 mod refusal_ghost_frames;
 mod scallop_ceiling;

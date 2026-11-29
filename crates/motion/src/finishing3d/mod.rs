@@ -105,6 +105,8 @@ mod hop_tests;
 #[cfg(test)]
 mod ring_seam_tests;
 mod ladder;
+// #4753: the link law of Pencil, Corner and Geodesic.
+mod link;
 mod morph;
 mod pencil;
 mod flow;
