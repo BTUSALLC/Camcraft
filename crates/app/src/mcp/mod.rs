@@ -114,6 +114,8 @@ mod workholding_tools;
 mod sheet_job_tools;
 // #3406: part-in-spindle mode and table tool stations.
 mod part_in_spindle_tools;
+// #3196: face a block to height from numbers.
+mod face_to_size_tools;
 // #3073: saved cut recipes.
 mod recipe_tools;
 // #3647: tool components, assemblies and the component library.
