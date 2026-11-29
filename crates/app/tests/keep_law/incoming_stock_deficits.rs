@@ -79,6 +79,7 @@ fn bore(xy: Point2, radius: f64, floor: f64) -> OpParams {
         pass_start: camcraft_app::machining2d::PassStart::Auto,
         break_through: None,
         links: camcraft_app::links::Links::PLANAR,
+        entry: camcraft_app::machining3d::Entry3D::Plunge,
         clearance_z: Height::fixed(40.0),
         retract_z: None,
         top_z: Height::fixed(MOUTH),
