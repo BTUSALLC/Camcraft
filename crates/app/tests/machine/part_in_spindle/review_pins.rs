@@ -1,7 +1,7 @@
 //! Review pins for saved spindle mode, cached generation and edits (#3406).
 //! Gate map (M4.4): covers app::project, app::operation::stamp, app::commands.
 use super::*;
-use camcraft_app::commands::{DeleteEntity, DeleteTool, SetSetupMachine};
+use camcraft_app::commands::{DeleteEntity, DeleteTool, SetOperationSetup, SetSetupMachine};
 
 fn saved_mode(tag: &str, axial_drill: bool) -> serde_json::Value {
     let (world, mut h) = mill_bar();
@@ -147,6 +147,65 @@ fn spindle_setup() -> (World, History) {
         SetPartInSpindle::new(&world, "Setup1", Some(holding())).expect("mode on"),
     );
     (world, h)
+}
+
+fn spindle_setup_and_mill_face() -> (World, History) {
+    let (world, mut h) = spindle_setup();
+    h.execute(
+        &world,
+        CreateSetup::new(&world, Some("Setup2"), None).expect("ordinary mill setup"),
+    );
+    let tool_name = "EM-0400-2FL";
+    let tool = catalog().into_iter().find(|(name, _)| *name == tool_name).expect("end mill").1;
+    h.execute(&world, AddTool::new(&world, tool_name, tool).expect("add end mill"));
+    let params = OpParams::Face {
+        holes: Default::default(),
+        tilt: None,
+        blend_turns: false,
+        blend_radius: None,
+        stepover: 3.0,
+        clearance_z: Height::fixed(25.0),
+        cut_z: Height::fixed(15.5),
+        top_z: None,
+        stepdown: None,
+        feed: 150.0,
+        plunge_feed: 80.0,
+        climb: true,
+        picks: Default::default(),
+    };
+    h.execute(&world, create(&world, "P1", tool_name, params).expect("mill face"));
+    (world, h)
+}
+
+#[test]
+fn moving_milling_into_a_spindle_setup_is_refused_by_name() {
+    let (world, _h) = spindle_setup_and_mill_face();
+    for target in [Some("Setup1"), None] {
+        let why = SetOperationSetup::new(&world, "P1", target)
+            .err()
+            .expect("milling cannot move into the spindle setup")
+            .to_string();
+        assert!(why.contains("milling work") && why.contains("setup 'Setup1'"), "{why}");
+    }
+}
+
+#[test]
+fn posting_family_refuses_milling_in_a_spindle_setup_by_name() {
+    let (world, mut h) = spindle_setup_and_mill_face();
+    h.execute(&world, GenerateOperation::new(&world, "P1").expect("generate mill face"));
+    let entity = model::find_by_name(&world, "P1").expect("face operation");
+    let mut op = model::operation_of(&world, &entity).expect("face definition");
+    // Seed a fresh cache under an invalid setup so the stream gate reaches the family check.
+    op.setup = Some("Setup1".into());
+    op.stamp = camcraft_app::operation::op_stamp(&world, &op, "P1");
+    entity.entity_view(&world).set(op);
+
+    let why = posting::op_streams(&world).expect_err("the stream must refuse the milling family");
+    assert!(
+        why.starts_with("P1:") && why.contains("milling work") && why.contains("setup 'Setup1'")
+            && why.contains("part-in-spindle mode"),
+        "{why}"
+    );
 }
 
 fn with_drill_station() -> (World, History) {
