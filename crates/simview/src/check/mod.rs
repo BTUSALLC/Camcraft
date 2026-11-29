@@ -55,7 +55,7 @@ fn judge(a: &Args) -> Result<Report, String> {
     let dialect = inputs::choose_dialect(a.dialect.as_deref(), post.as_ref())?;
     let dialect_name = dialect.name.clone();
     let text = std::fs::read_to_string(&a.program).map_err(|e| format!("cannot read {}: {e}", a.program))?;
-    let program = program::read(&text, dialect, &a.wcs, a.start).map_err(|e| format!("{}: {e}", a.program))?;
+    let program = program::read_with(&text, dialect, &a.wcs, a.start, &a.passive_m).map_err(|e| format!("{}: {e}", a.program))?;
     // An unmapped T refuses: a guessed tool gives a wrong verdict (#2213).
     for s in &program.sections {
         if let Some(n) = s.tool

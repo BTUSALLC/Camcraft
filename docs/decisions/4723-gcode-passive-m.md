@@ -12,6 +12,11 @@ included, as for `StopEvent`.
   refused as before (`UnsupportedCode`). The message now names the
   `passive_m` option and the `--passive-m` flag of the check front end
   (#2586).
+- `camcraft-sim check --passive-m <M codes>` (#2586, merged as #4471)
+  gives the list: `10,11` or `M10,M11`, each a whole number from 0 to
+  65535. A value that is not an M code is refused by the flag name. The
+  parser then refuses a code that it reads itself, as above. The flag is
+  in `check --help`.
 - `parse_with` checks the list before the first block. A code that the
   parser reads (M0, M1, M2, M3, M4, M5, M6, M7, M8, M9, M30, M88, M89) or a
   subprogram code (M98, M99) is refused as `InvalidOptions` with the field
@@ -46,8 +51,9 @@ option value.
 - An event order inside the block (before or after the motion). The crate
   does not model when a controller runs a machine code inside a block;
   `after_move` only gives the place in the move list.
-- The CLI flag. It belongs to the check front end (#2586, not merged); this
-  change adds only the option.
+- The option with no front end. The review found that the parser message
+  names `--passive-m`, but no front end read that flag. The check front
+  end (#4471) is merged, so this change adds the flag there too.
 
 **Cost to change later.** `ParseOptions` and `ParsedProgram` have a new
 public field. A caller that builds either struct with all its fields must

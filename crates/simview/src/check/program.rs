@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use camcraft_gcode::{parse_with, Dialect, ParseOptions, ReferencePositions};
+use camcraft_gcode::{Dialect, ParseOptions, ReferencePositions};
 use camcraft_sim::cl::Move;
 use camcraft_sim::geometry::Point3;
 
@@ -85,11 +85,34 @@ fn g_words(line: &str) -> Vec<f64> {
     out
 }
 
+/// [`read_with`] with no passive M codes.
+///
+/// # Errors
+/// The parser's line-numbered refusal, as text.
+pub fn read(text: &str, dialect: Dialect, wcs: &BTreeMap<u8, [f64; 3]>, start: Option<[f64; 3]>) -> Result<Program, String> {
+    read_with(text, dialect, wcs, start, &[])
+}
+
 /// Parse `text` with `dialect`. `wcs` maps the offsets that the run
 /// knows to their machine positions. G28 and G30 return to machine
 /// zero, the reference point of a control that states no other.
 /// `start` is the tool tip before the first move, in its work frame.
-pub fn read(text: &str, dialect: Dialect, wcs: &BTreeMap<u8, [f64; 3]>, start: Option<[f64; 3]>) -> Result<Program, String> {
+/// `passive_m` lists the machine M codes that move no axis (`--passive-m`,
+/// #4723).
+///
+/// # Errors
+/// The parser's line-numbered refusal, as text.
+pub fn read_with(
+    text: &str,
+    dialect: Dialect,
+    wcs: &BTreeMap<u8, [f64; 3]>,
+    start: Option<[f64; 3]>,
+    passive_m: &[u16],
+) -> Result<Program, String> {
+    // The parse below gets the caller's passive M codes.
+    let parse_with = |text: &str, options: &ParseOptions| {
+        camcraft_gcode::parse_with(text, &ParseOptions { passive_m: passive_m.to_vec(), ..options.clone() })
+    };
     let mut references = ReferencePositions {
         g28: Some(Point3::ZERO),
         g30: Some(Point3::ZERO),

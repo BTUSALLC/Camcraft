@@ -7,6 +7,7 @@ mod catalog;
 mod cl_cmd;
 mod exits;
 mod findings;
+mod passive_m;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
