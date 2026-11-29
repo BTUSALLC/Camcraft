@@ -91,15 +91,15 @@ pub(super) fn geometry(ui: &mut Ui, state: &mut State) {
 /// The Type combo; a new kind seeds its own rows.
 pub(super) fn type_row(ui: &mut Ui, state: &mut State) {
     let current = state.tool_ui.exists.then_some(state.tool_ui.kind);
-    let choices = type_choices(state, current);
+    let choices = type_choices(current, |kind| crate::machine_modes::tool_kind_offered(&state.world, kind));
     type_row_with(ui, state, &choices);
 }
 
-pub(super) fn type_choices(state: &State, current: Option<usize>) -> KindChoices {
+pub(super) fn type_choices(current: Option<usize>, offered: impl Fn(tools::ToolKind) -> bool) -> KindChoices {
     let (indices, labels) = TOOL_KINDS
         .iter()
         .enumerate()
-        .filter(|&(i, (kind, _))| crate::machine_modes::tool_kind_offered(&state.world, *kind) || current == Some(i))
+        .filter(|&(i, (kind, _))| offered(*kind) || current == Some(i))
         .map(|(i, &(_, label))| (i, label))
         .unzip();
     KindChoices { indices, labels }

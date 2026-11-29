@@ -132,8 +132,28 @@ fn guided_turning_copy_lands_an_imperial_edit_above_the_old_display_cap() {
     assert_eq!(turning_of(&h, TURNING_SOURCE), TURNING);
 }
 
+fn change_units_and_wcs(h: &mut H) {
+    for command in [
+        CommandKind::SetUnits(Unit::Inches),
+        CommandKind::SetWcs {
+            pos: [0.0, 0.0, 1.0],
+            roll_deg: 0.0,
+            pitch_deg: 0.0,
+            yaw_deg: 0.0,
+        },
+    ] {
+        let before = draft(h).display.builds;
+        let state = &mut h.state_mut().state;
+        let revision = state.doc_version;
+        state.pending.push_back(command);
+        h.run_steps(3);
+        assert!(h.state().state.doc_version > revision);
+        assert_eq!(draft(h).display.builds, before);
+    }
+}
+
 #[test]
-fn guided_pickers_and_source_refusal_reuse_their_inputs_until_the_document_changes() {
+fn guided_pickers_and_source_refusal_follow_selected_tool_inputs() {
     let mut h = open();
     h.get_by_role_and_label(Role::RadioButton, "Copy a document tool")
         .click();
@@ -143,6 +163,31 @@ fn guided_pickers_and_source_refusal_reuse_their_inputs_until_the_document_chang
     assert_eq!((before.sources, before.refusal), (1, 1));
     h.run_steps(4);
     assert_eq!(draft(&mut h).display.builds, before);
+    change_units_and_wcs(&mut h);
+
+    let state = &mut h.state_mut().state;
+    let entity = model::find_by_name(&state.world, DOCUMENT_SOURCE).expect("source");
+    let mut tool = model::tool_of(&state.world, &entity).expect("source definition");
+    tool.rpm *= 0.9;
+    state.pending.push_back(CommandKind::ChangeTool {
+        name: DOCUMENT_SOURCE.into(),
+        tool,
+    });
+    h.run_steps(3);
+    let edited = draft(&mut h).display.builds;
+    assert_eq!(edited.document_reads, before.document_reads + 1);
+    assert_eq!(edited.sources, before.sources + 1);
+    assert_eq!(edited.refusal, before.refusal + 1);
+    assert!(
+        h.query_all_by_label_contains("Select the source again")
+            .next()
+            .is_some()
+    );
+    h.state_mut().state.pending.push_back(CommandKind::Undo);
+    h.run_steps(3);
+    let restored = draft(&mut h).display.builds;
+    assert_eq!(restored.sources, edited.sources + 1);
+    assert_eq!(restored.refusal, edited.refusal + 1);
 
     h.state_mut()
         .state
@@ -155,8 +200,9 @@ fn guided_pickers_and_source_refusal_reuse_their_inputs_until_the_document_chang
         });
     h.run_steps(3);
     let after = draft(&mut h).display.builds;
-    assert_eq!(after.sources, before.sources + 1);
-    assert_eq!(after.refusal, before.refusal + 1);
+    assert_eq!(after.document_reads, restored.document_reads);
+    assert_eq!(after.sources, restored.sources);
+    assert_eq!(after.refusal, restored.refusal + 1);
     assert!(
         h.get_by_role_and_label(Role::Button, "Next")
             .accesskit_node()
@@ -172,6 +218,61 @@ fn guided_pickers_and_source_refusal_reuse_their_inputs_until_the_document_chang
         draft(&mut h).display.builds,
         after,
         "the refused body is not read or cloned again"
+    );
+}
+
+#[test]
+fn guided_document_source_refusal_follows_machine_unmount_and_source_deletion() {
+    const NOZZLE: &str = "Guided nozzle";
+    let mut h = open();
+    h.state_mut().state.pending.push_back(CommandKind::AddTool {
+        name: NOZZLE.into(),
+        tool: camcraft_app::waterjet_tools::waterjet_tool(0.8),
+    });
+    h.get_by_role_and_label(Role::RadioButton, "Copy a document tool")
+        .click();
+    h.run_steps(3);
+    let before = draft(&mut h).display.builds;
+
+    let fixture = machine::draft::MachineDraft::blank(machine::Kind::Waterjet);
+    let mounted = machine::parse_mch(&fixture.value().to_string()).expect("waterjet parses");
+    h.state_mut().state.pending.push_back(CommandKind::EditMachineApply {
+        path: "guided-waterjet.mch".into(),
+        machine: Box::new(mounted),
+    });
+    h.run_steps(3);
+    let after_mount = draft(&mut h).display.builds;
+    assert_eq!(after_mount.mount_reads, before.mount_reads + 1);
+    assert_eq!(after_mount.sources, before.sources + 1);
+    assert_eq!(after_mount.document_reads, before.document_reads);
+    pick(&mut h, "Document tool", NOZZLE);
+    let picked = draft(&mut h).display.builds;
+    assert!(
+        !h.get_by_role_and_label(Role::Button, "Next")
+            .accesskit_node()
+            .is_disabled()
+    );
+
+    h.state_mut().state.pending.push_back(CommandKind::Undo);
+    h.run_steps(3);
+    let after_unmount = draft(&mut h).display.builds;
+    assert_eq!(after_unmount.sources, picked.sources + 1);
+    assert_eq!(after_unmount.refusal, picked.refusal + 1);
+    assert!(
+        h.query_all_by_label_contains("Select the source again")
+            .next()
+            .is_some()
+    );
+
+    h.state_mut().state.pending.push_back(CommandKind::DeleteTool(NOZZLE.into()));
+    h.run_steps(3);
+    let deleted = draft(&mut h).display.builds;
+    assert_eq!(deleted.sources, after_unmount.sources + 1);
+    assert_eq!(deleted.refusal, after_unmount.refusal + 1);
+    assert!(
+        h.query_all_by_label_contains("source tool is no longer in the document")
+            .next()
+            .is_some()
     );
 }
 
@@ -209,18 +310,14 @@ fn guided_cutter_preview_and_holder_picker_reuse_still_frames_and_follow_edits()
     h.run_steps(3);
     assert_eq!(draft(&mut h).display.builds.cutter, thread.cutter + 1);
     assert_eq!(draft(&mut h).display.builds.kinds, thread.kinds);
-    h.state_mut()
-        .state
-        .pending
-        .push_back(CommandKind::SetUnits(Unit::Inches));
+    change_units_and_wcs(&mut h);
+    let before_mount = draft(&mut h).display.builds;
+    h.state_mut().state.pending.push_back(CommandKind::LoadBuiltinMachine("Lathe".into()));
     h.run_steps(3);
-    let inches = draft(&mut h).display.builds;
-    assert_eq!(inches.kinds, thread.kinds + 1);
-    assert_eq!(
-        inches.cutter,
-        thread.cutter + 1,
-        "units change presentation, not the outline"
-    );
+    let mounted = draft(&mut h).display.builds;
+    assert_eq!(mounted.kinds, before_mount.kinds + 1);
+    assert_eq!(mounted.mount_reads, before_mount.mount_reads + 1);
+    assert_eq!(mounted.cutter, before_mount.cutter);
 
     click(&mut h, "Next");
     let spun = draft(&mut h).display.builds;

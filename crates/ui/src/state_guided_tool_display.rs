@@ -4,26 +4,74 @@ use std::rc::Rc;
 
 use camcraft_app::commands::HolderPick;
 use camcraft_app::holder_library::{Clamp, HolderRef};
+use camcraft_app::machine::Kind as MachineKind;
+use camcraft_app::model::ToolAttachment;
+use camcraft_app::tool_picker_inputs::{self, ToolPickerRevisions};
 use camcraft_app::units::Unit;
-use camcraft_app::{holder_library, model, tools};
+use camcraft_app::{cutting, holder_library, model, tools};
+use flecs_ecs::prelude::Entity;
 
-use super::{SourceSnapshot, Start, State, ToolUi};
+use super::{SOURCE_MISSING, SourceSnapshot, Start, State, ToolUi};
 use crate::egui_app::tool_preview::CutterPreview;
 use crate::egui_app::{clamp_result, clamp_text};
+use crate::machine_modes::{MACHINE_MODES, tool_kind_offered_for};
+
+type DocumentTools = Vec<(String, Entity, tools::Tool)>;
+type SelectedSource = Option<(Entity, bool)>;
 
 #[derive(Default)]
 pub(crate) struct GuideDisplay {
-    // Source options depend on the selected collection and the tool and
-    // machine commands that advance the document revision.
-    sources: Option<((Start, u64), Rc<SourceChoices>)>,
-    kinds: Option<((u64, u64), Rc<KindChoices>)>,
+    revisions: ToolPickerRevisions,
+    document: Observed<DocumentTools>,
+    mounted: Observed<Vec<MachineKind>>,
+    sources: Option<(SourceKey, Rc<SourceChoices>)>,
+    kinds: Option<(u64, Rc<KindChoices>)>,
     holders: Option<(bool, HolderChoices)>,
     clamp: Option<HolderClamp>,
     cutter: Option<(ToolUi, CutterPreview)>,
-    // The snapshot is replaced only by set_source, which clears this memo.
-    refusal: Option<(u64, String, Option<&'static str>)>,
+    // set_source clears the entries that compare against the selected snapshot.
+    selected: Option<(u64, SelectedSource)>,
+    refusal: Option<(RefusalKey, Option<&'static str>)>,
     #[cfg(test)]
     pub(crate) builds: DisplayBuilds,
+}
+
+/// A write signal can include unrelated fields (e.g. a tool number).
+/// Only a change of the values the guide reads advances its cache key.
+#[derive(Default)]
+struct Observed<T> {
+    read_at: Option<u64>,
+    revision: u64,
+    value: T,
+}
+
+impl<T: PartialEq> Observed<T> {
+    fn refresh(&mut self, signal: u64, read: impl FnOnce() -> T) {
+        if self.read_at == Some(signal) {
+            return;
+        }
+        self.read_at = Some(signal);
+        let value = read();
+        if value != self.value {
+            self.value = value;
+            self.revision += 1;
+        }
+    }
+}
+
+#[derive(PartialEq, Eq)]
+struct SourceKey {
+    start: Start,
+    document: Option<u64>,
+    mounted: u64,
+}
+
+#[derive(PartialEq, Eq)]
+struct RefusalKey {
+    definition_matches: Option<bool>,
+    attachment: Option<ToolAttachment>,
+    mounted: u64,
+    material: Option<tools::WorkMaterial>,
 }
 
 pub(crate) struct SourceChoices {
@@ -51,6 +99,8 @@ struct HolderClamp {
 #[cfg(test)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct DisplayBuilds {
+    pub(crate) document_reads: usize,
+    pub(crate) mount_reads: usize,
     pub(crate) sources: usize,
     pub(crate) kinds: usize,
     pub(crate) holders: usize,
@@ -60,13 +110,51 @@ pub(crate) struct DisplayBuilds {
 }
 
 impl GuideDisplay {
+    pub(super) fn new(state: &State) -> Self {
+        Self {
+            revisions: ToolPickerRevisions::of(&state.world),
+            ..Self::default()
+        }
+    }
+
+    fn refresh_document(&mut self, state: &State) {
+        self.document.refresh(self.revisions.tools(), || {
+            let _span = crate::frame_cost::span("ui/guided_tool/document_inputs");
+            #[cfg(test)]
+            {
+                self.builds.document_reads += 1;
+            }
+            tool_picker_inputs::document_tools(&state.world)
+        });
+    }
+
+    fn refresh_mounts(&mut self, state: &State) {
+        self.mounted.refresh(self.revisions.machines(), || {
+            let _span = crate::frame_cost::span("ui/guided_tool/mount_inputs");
+            #[cfg(test)]
+            {
+                self.builds.mount_reads += 1;
+            }
+            tool_picker_inputs::mounted_kinds(&state.world)
+        });
+    }
+
     pub(crate) fn sources(
         &mut self,
         state: &State,
         start: Start,
         label: &str,
     ) -> Rc<SourceChoices> {
-        let key = (start, state.doc_version);
+        self.refresh_mounts(state);
+        let document = (start == Start::Document).then(|| {
+            self.refresh_document(state);
+            self.document.revision
+        });
+        let key = SourceKey {
+            start,
+            document,
+            mounted: self.mounted.revision,
+        };
         if self.sources.as_ref().is_some_and(|(old, _)| *old != key) {
             self.sources = None;
         }
@@ -82,17 +170,17 @@ impl GuideDisplay {
                     .into_iter()
                     .map(|(name, t)| (name.to_owned(), t))
                     .collect(),
-                Start::Document => model::named_entities(&state.world)
-                    .into_iter()
-                    .filter_map(|(name, entity)| {
-                        Some((name, model::tool_of(&state.world, &entity)?))
-                    })
+                Start::Document => self
+                    .document
+                    .value
+                    .iter()
+                    .map(|(name, _, tool)| (name.clone(), tool.clone()))
                     .collect(),
             };
             let tools: Vec<_> = tools
                 .into_iter()
                 .filter(|(_, tool)| {
-                    crate::machine_modes::tool_kind_offered(&state.world, tool.kind)
+                    tool_kind_offered_for(tool.kind, &MACHINE_MODES, &self.mounted.value)
                 })
                 .collect();
             let mut names = vec![format!("Choose a {}", label.to_lowercase())];
@@ -105,9 +193,10 @@ impl GuideDisplay {
     pub(crate) fn kinds(
         &mut self,
         state: &State,
-        build: impl FnOnce() -> KindChoices,
+        build: impl FnOnce(&[MachineKind]) -> KindChoices,
     ) -> Rc<KindChoices> {
-        let key = (state.history.identity(), state.doc_version);
+        self.refresh_mounts(state);
+        let key = self.mounted.revision;
         if self.kinds.as_ref().is_some_and(|(old, _)| *old != key) {
             self.kinds = None;
         }
@@ -117,7 +206,7 @@ impl GuideDisplay {
             {
                 self.builds.kinds += 1;
             }
-            (key, Rc::new(build()))
+            (key, Rc::new(build(&self.mounted.value)))
         });
         choices.clone()
     }
@@ -205,6 +294,7 @@ impl GuideDisplay {
     }
 
     pub(super) fn clear_source_refusal(&mut self) {
+        self.selected = None;
         self.refusal = None;
     }
 
@@ -213,10 +303,38 @@ impl GuideDisplay {
         state: &State,
         source: &SourceSnapshot,
     ) -> Option<&'static str> {
+        self.refresh_document(state);
+        self.refresh_mounts(state);
+        let revision = self.document.revision;
+        if self
+            .selected
+            .as_ref()
+            .is_some_and(|(old, _)| *old != revision)
+        {
+            self.selected = None;
+        }
+        let (_, selected) = self.selected.get_or_insert_with(|| {
+            let rows = &self.document.value;
+            let selected = rows
+                .binary_search_by(|(name, _, _)| name.cmp(&source.name))
+                .ok()
+                .map(|index| {
+                    let (_, entity, definition) = &rows[index];
+                    (*entity, *definition == source.tool)
+                });
+            (revision, selected)
+        });
+        let key = RefusalKey {
+            definition_matches: selected.map(|(_, matches)| matches),
+            attachment: selected
+                .and_then(|(entity, _)| model::tool_attachment_of(&state.world, &entity)),
+            mounted: self.mounted.revision,
+            material: cutting::material_of(&state.world),
+        };
         if self
             .refusal
             .as_ref()
-            .is_some_and(|(rev, name, _)| *rev != state.doc_version || *name != source.name)
+            .is_some_and(|(old, _)| *old != key)
         {
             self.refusal = None;
         }
@@ -227,12 +345,17 @@ impl GuideDisplay {
                 {
                     self.builds.refusal += 1;
                 }
-                (
-                    state.doc_version,
-                    source.name.clone(),
-                    source.copy_refusal(state),
-                )
+                let refusal = match key.definition_matches {
+                    Some(matches) => source.refusal_for(
+                        key.attachment,
+                        || matches,
+                        || tool_kind_offered_for(source.tool.kind, &MACHINE_MODES, &self.mounted.value),
+                        key.material,
+                    ),
+                    None => Some(SOURCE_MISSING),
+                };
+                (key, refusal)
             })
-            .2
+            .1
     }
 }

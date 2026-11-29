@@ -157,9 +157,11 @@ fn start(ui: &mut Ui, state: &State, draft: &mut GuidedTool) -> Option<String> {
 }
 
 fn cutter(ui: &mut Ui, state: &mut State, guide: &mut GuidedTool) {
-    let kinds = guide
-        .display
-        .kinds(state, || rows::type_choices(state, None));
+    use crate::machine_modes::{MACHINE_MODES, tool_kind_offered_for};
+
+    let kinds = guide.display.kinds(state, |mounted| {
+        rows::type_choices(None, |kind| tool_kind_offered_for(kind, &MACHINE_MODES, mounted))
+    });
     std::mem::swap(&mut state.tool_ui, &mut guide.draft);
     let fields = |ui: &mut Ui, state: &mut State| {
         text_row(

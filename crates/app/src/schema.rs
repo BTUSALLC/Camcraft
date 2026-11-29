@@ -284,6 +284,14 @@ pub struct ToolDef {
     pub number: Option<u32>,
 }
 
+/// Signals writes to the tool picker inputs. The observers start on first
+/// use; neither the counters nor the observers are saved.
+#[derive(Component, Clone, Default)]
+pub struct ToolPickerRevisions {
+    pub(crate) tools: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    pub(crate) machines: std::sync::Arc<std::sync::atomic::AtomicU64>,
+}
+
 /// A tool's modelled body (#368): a holder or assembly mesh (a vendor
 /// STEP, an STL) placed in the tool's frame, and what the judging laws
 /// read off it, derived from those facets at landing and never stored
@@ -1063,6 +1071,7 @@ pub fn register_schema(world: &World) {
     world.component::<Sketch>();
     world.component::<WcsFlip>();
     world.component::<ToolDef>();
+    world.component::<ToolPickerRevisions>();
     world.component::<ToolBody>();
     world.component::<ToolCutter>();
     world.component::<DocumentComponents>();
