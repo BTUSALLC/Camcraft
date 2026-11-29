@@ -256,14 +256,14 @@ pub(super) fn orientation_editor(ui: &mut Ui, u: Unit, tilt: &mut Option<Tilt>) 
 }
 
 /// Combo over `&[&str]` with a usize model (imgui's combo idiom).
-pub(crate) fn combo(ui: &mut Ui, id: &str, idx: &mut usize, names: &[&str]) {
+pub(crate) fn combo(ui: &mut Ui, id: &str, idx: &mut usize, names: &[&str]) -> egui::Response {
     let cur = names.get((*idx).min(names.len().saturating_sub(1))).copied().unwrap_or("");
     let r = ComboBox::from_id_salt(id).width(CTRL_W).selected_text(cur).show_ui(ui, |ui| {
         for (i, n) in names.iter().enumerate() {
             ui.selectable_value(idx, i, *n);
         }
     });
-    super::layout::name_by_row(ui, r.response);
+    super::layout::name_by_row(ui, r.response)
 }
 
 /// Same, for owned name lists (tool/source lists built per frame).
@@ -308,14 +308,15 @@ pub(super) fn sketch_chain_overrides_ui(
                 }
             };
             ui.horizontal(|ui| {
-                ui.label(format!("{} · {} ({auto_tag})", info.label, info.layer));
+                // #1119: the chain's line names its side combo.
+                let lab = ui.label(format!("{} · {} ({auto_tag})", info.label, info.layer));
                 if info.closed {
                     let mut idx = match side {
                         None => 0,
                         Some(ChainSide::Inside) => 1,
                         Some(ChainSide::Outside) => 2,
                     };
-                    combo(ui, &format!("c_ov_side_{i}"), &mut idx, &["Auto", "Inside", "Outside"]);
+                    super::layout::named_by(ui, lab.id, |ui| combo(ui, &format!("c_ov_side_{i}"), &mut idx, &["Auto", "Inside", "Outside"]));
                     side = match idx {
                         1 => Some(ChainSide::Inside),
                         2 => Some(ChainSide::Outside),

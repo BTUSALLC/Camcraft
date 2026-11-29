@@ -204,8 +204,10 @@ fn cylinder_panel(ui: &mut Ui, state: &mut State, setup: &str) {
             });
         // #1119: the row's label is the combo's accessible name.
         let _ = r.response.labelled_by(lab.id);
-        ui.add(egui::DragValue::new(&mut d.angle).speed(1.0).suffix("°"))
+        let r = ui
+            .add(egui::DragValue::new(&mut d.angle).speed(1.0).suffix("°"))
             .on_hover_text("The angle about the axis it landed on, applied after the landing.");
+        let _ = super::fields::named(r, "Angle after landing");
         ui.checkbox(&mut d.flip, "Flip axis").on_hover_text("Run the wall's axis the other way.");
         ui.data_mut(|m| m.insert_temp(id, d));
     });
