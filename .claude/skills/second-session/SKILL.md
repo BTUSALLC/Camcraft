@@ -34,7 +34,7 @@ Call 1:
 | Question | Options (first is the default) |
 |---|---|
 | Which model does the second session run? | Review-tier Claude model; Smaller Claude model; Local or other-vendor model |
-| Which tasks does it take? (more than one) | PR reviews; Gate runs and pre-merge checks; Red-main log reading; Merge sweep |
+| Which tasks does it take? (more than one) | PR reviews with review labels; Gate runs and pre-merge checks; Reading of post-merge runs and red main; Merge sweep |
 | How many tasks does it work on at one time? | 2; 1; 3 |
 | May it merge? | No merge; Docs and process PRs with a clean review; Clean reviewed `fix` / `perf` / `refactor` PRs too |
 
@@ -100,13 +100,26 @@ Do not count the setup as active before the reply.
 |---|---|---|
 | main | `REQ review #N <full sha>` | Review this head |
 | main | `REQ watch #N` | Report the result of a run |
+| main | `REMIND`, `STATUS?` | Report the state of its tasks |
 | main | `HOLD <what>` / `GO` | Stop or resume merges or builds |
 | second | `REVIEWED #N <sha> <verdict>` | The review is posted |
 | second | `ASK: <question> \| recommend: <option> \| why` | A decision is necessary |
 | second | `RUN <id> <result>` | A run ended |
 | second | `BLOCKED <task> <reason>` | It cannot continue |
 
-Check each review, head and merge at GitHub before you act on a line.
+A second session can also send `TRIAGED` (it read a failed run or a report).
+The coordinator can ask for `REMIND` and `STATUS?`.
+
+- Check each review, head and merge at GitHub before you act on a line. A
+  second session has quoted wrong review ids before.
+- The coordinator cannot message the second session. Relay its `REQ` lines to
+  the second session, and relay the answers to the coordinator.
+- A review request and its relay carry the ownership record URL, the base and
+  the exact head
+  ([the ownership guard](../issue-claims/references/ownership.md)). The
+  reviewer reads the record before its work, reads the owner and the head
+  again before a verdict or a label, and releases the record at the end. This
+  also applies when the review is skipped or fails.
 
 ## 7. During the work
 

@@ -3,6 +3,8 @@
 **Decided.**
 
 - A new skill `second-session` holds the procedure. The main session starts it.
+- Section 4 of `start-orchestrator` (the review session, "SlaveSession") moves into the new skill. One place describes a second session. The maintainer asked for the move on 2026-11-29.
+- The fallback to read-only reviews and the ownership guard of a dispatch stay in `start-orchestrator`, because the coordinator needs them without a second session.
 - AGENTS.md gets the short rule "A second session", a table row and a role row.
 - The skill asks the maintainer with `AskUserQuestion`. Each question has a default.
 - A model that does not meet the review tier posts a pre-check only. It sets no label and merges nothing.
