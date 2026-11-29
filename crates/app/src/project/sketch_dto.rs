@@ -161,8 +161,10 @@ fn read(name: &str, dto: &SketchDto) -> Result<Sketch, ProjectError> {
         .map_err(|e| bad(e.to_string()))?;
     let recipe = dto.recipe.map(crate::sketch_recipe::SketchRecipe::from);
     if let Some(recipe) = recipe {
-        let outline = recipe.primitives().map_err(|e| bad(format!("its recipe is not usable: {e}")))?;
-        if outline != data.primitives() {
+        // Within a tolerance, not bit for bit: polygon corners use `sin` / `cos`, and a file
+        // saved on one platform must open on the others.
+        let same = recipe.matches_outline(data.primitives()).map_err(|e| bad(format!("its recipe is not usable: {e}")))?;
+        if !same {
             return Err(bad(format!("its outline is not the outline of its {} recipe", recipe.shape())));
         }
     }

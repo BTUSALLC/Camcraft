@@ -117,3 +117,37 @@ fn a_corner_radius_below_the_join_tolerance_is_refused_by_name() {
     assert!(matches!(err, RecipeError::UnusableOutline { shape: "rectangle", field: "corner radius" }));
     assert!(err.to_string().contains("corner radius"));
 }
+
+/// A file saved on another platform can hold polygon corners that differ in the last bit
+/// (`sin` / `cos` of a different math library). That outline still matches its recipe; a real
+/// change of the outline does not.
+#[test]
+fn a_stored_outline_matches_its_recipe_within_the_platform_tolerance() {
+    use camcraft_geometry::geo2d::Point2;
+    use camcraft_geometry::sketch_recipe::OUTLINE_MATCH_MM;
+    let recipe = SketchRecipe::Polygon { sides: 7, diameter: 33.3, size: PolygonSize::AcrossFlats };
+    let exact = recipe.primitives().expect("polygon");
+    assert!(recipe.matches_outline(&exact).expect("usable"));
+
+    let moved = |by: &dyn Fn(f64) -> f64| {
+        let mut out = exact.clone();
+        for item in &mut out {
+            if let Primitive::Line { start, end } = &mut item.primitive {
+                *start = Point2::new(by(start.x), by(start.y));
+                *end = Point2::new(by(end.x), by(end.y));
+            }
+        }
+        out
+    };
+    let last_bit = moved(&|v: f64| f64::from_bits(v.to_bits() + 1));
+    assert_ne!(last_bit, exact, "the fixture moves the last bit");
+    assert!(recipe.matches_outline(&last_bit).expect("usable"), "a last-bit difference still matches");
+    let off = moved(&|v: f64| v + 10.0 * OUTLINE_MATCH_MM);
+    assert!(!recipe.matches_outline(&off).expect("usable"), "a moved outline does not match");
+    assert!(!recipe.matches_outline(&exact[1..]).expect("usable"), "a missing edge does not match");
+    let mut layer = exact.clone();
+    layer[0].layer = "other".to_owned();
+    assert!(!recipe.matches_outline(&layer).expect("usable"), "another layer does not match");
+    let circle = SketchRecipe::Circle { diameter: 33.3 }.primitives().expect("circle");
+    assert!(!recipe.matches_outline(&circle).expect("usable"), "another shape does not match");
+}

@@ -226,3 +226,37 @@ fn a_recipe_without_stock_is_refused_before_history() {
     c.ok("undo", json!({}));
     assert!(c.ok("get_job", json!({}))["tools"].as_array().is_none_or(Vec::is_empty), "the next undo still removes the tool");
 }
+
+/// A polygon file saved on another platform can hold corners that differ in the last bit,
+/// because `sin` / `cos` come from the platform math library. The file still opens.
+#[test]
+fn a_polygon_file_with_last_bit_corner_differences_still_opens() {
+    let dir = tmp("lastbit");
+    let file = dir.join("polygon.camproj");
+    let mut c = Client::plate();
+    let recipe = json!({ "shape": "polygon", "sides": 7, "diameter": 33.3, "across": "flats" });
+    c.ok("add_sketch_recipe", json!({ "recipe": recipe, "position": [50.0, 40.0], "name": "Hept" }));
+    c.ok("save_project", json!({ "path": file.display().to_string() }));
+
+    let text = std::fs::read_to_string(&file).expect("saved");
+    let mut doc: Value = serde_json::from_str(&text).expect("json");
+    let row = doc["entities"].as_array_mut().expect("entities").iter_mut().find(|e| e["name"] == json!("Hept")).expect("the profile row");
+    let mut moved = 0;
+    for item in row["sketch"]["primitives"].as_array_mut().expect("primitives") {
+        for end in ["a", "b"] {
+            for v in item["line"][end].as_array_mut().expect("a line end") {
+                let x = v.as_f64().expect("a coordinate");
+                *v = json!(f64::from_bits(x.to_bits() + 1));
+                moved += 1;
+            }
+        }
+    }
+    assert_eq!(moved, 28, "each corner coordinate of the 7 lines moves by its last bit");
+    let other = dir.join("other-platform.camproj");
+    std::fs::write(&other, serde_json::to_string(&doc).expect("json")).expect("write");
+
+    let mut d = Client::new();
+    d.ok("open_project", json!({ "path": other.display().to_string() }));
+    assert_eq!(d.ok("get_job", json!({}))["profiles"][0]["recipe"], recipe);
+    d.ok("edit_sketch_recipe", json!({ "name": "Hept", "recipe": { "shape": "circle", "diameter": 12.0 } }));
+}

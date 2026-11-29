@@ -7,8 +7,10 @@
 //!
 //! Contract. A dimension that is not finite, not positive, too small or too large is refused by
 //! name: nothing is clamped. The outline is centred on the profile origin, closed and
-//! counterclockwise, on the layer [`LAYER`]. The same recipe always gives the same primitives,
-//! bit for bit, so a stored recipe can be checked against its stored outline.
+//! counterclockwise, on the layer [`LAYER`]. On one platform the same recipe gives the same
+//! primitives, bit for bit. A polygon's corners come from `sin` / `cos`, and the platform math
+//! libraries can differ in the last bit, so a stored outline is checked against its recipe with
+//! [`SketchRecipe::matches_outline`], within [`OUTLINE_MATCH_MM`] and [`OUTLINE_MATCH_RAD`].
 
 use crate::dxf::{ImportSummary, LayeredPrimitive, Primitive, Unit, Units};
 use crate::geo2d::Point2;
@@ -23,6 +25,11 @@ pub const MIN_SIZE_MM: f64 = 0.1;
 pub const MAX_SIZE_MM: f64 = 100_000.0;
 /// The most sides of a regular polygon.
 pub const MAX_SIDES: u32 = 1000;
+/// How far a stored outline length may be from its recipe's, mm. Far above the last-bit
+/// difference of two math libraries at [`MAX_SIZE_MM`] (about 1e-11 mm), far below any cut.
+pub const OUTLINE_MATCH_MM: f64 = 1e-6;
+/// How far a stored outline angle may be from its recipe's, radians.
+pub const OUTLINE_MATCH_RAD: f64 = 1e-9;
 
 /// Which size a polygon's `diameter` states.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -186,6 +193,33 @@ impl SketchRecipe {
             }
         };
         Ok(out)
+    }
+
+    /// True when `outline` is this recipe's outline: the same primitives in the same order, on
+    /// the same layers, each length within [`OUTLINE_MATCH_MM`] and each angle within
+    /// [`OUTLINE_MATCH_RAD`]. A recipe that is not usable is refused by name.
+    pub fn matches_outline(&self, outline: &[LayeredPrimitive]) -> Result<bool, RecipeError> {
+        let own = self.primitives()?;
+        let mm = |a: f64, b: f64| (a - b).abs() <= OUTLINE_MATCH_MM;
+        let rad = |a: f64, b: f64| (a - b).abs() <= OUTLINE_MATCH_RAD;
+        let pt = |a: Point2, b: Point2| mm(a.x, b.x) && mm(a.y, b.y);
+        Ok(own.len() == outline.len()
+            && own.iter().zip(outline).all(|(a, b)| {
+                a.layer == b.layer
+                    && match (&a.primitive, &b.primitive) {
+                        (Primitive::Line { start: s0, end: e0 }, Primitive::Line { start: s1, end: e1 }) => {
+                            pt(*s0, *s1) && pt(*e0, *e1)
+                        }
+                        (
+                            Primitive::Arc { center: c0, radius: r0, start_angle: a0, sweep_angle: w0 },
+                            Primitive::Arc { center: c1, radius: r1, start_angle: a1, sweep_angle: w1 },
+                        ) => pt(*c0, *c1) && mm(*r0, *r1) && rad(*a0, *a1) && rad(*w0, *w1),
+                        (Primitive::Circle { center: c0, radius: r0 }, Primitive::Circle { center: c1, radius: r1 }) => {
+                            pt(*c0, *c1) && mm(*r0, *r1)
+                        }
+                        _ => false,
+                    }
+            }))
     }
 
     /// The recipe as a sketch: its outline in millimetres, chained.
