@@ -1,9 +1,7 @@
-# SainSmart Genmitsu 3030-PROVer Ultra as a machine file
+## #4750 - SainSmart Genmitsu 3030-PROVer Ultra as a machine file
 
 One library machine on the **Grbl 1.1** post, in the style of the #3071
-hobby routers (`docs/decisions/3071-hobby-routers.md`). No issue number
-is assigned yet; rename this file to `<issue>-genmitsu-3030-prover-ultra.md`
-when the issue is filed.
+hobby routers (`docs/decisions/3071-hobby-routers.md`).
 
 ## Sources, value by value
 

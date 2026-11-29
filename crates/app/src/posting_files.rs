@@ -164,8 +164,8 @@ pub const MACHINES: &[(&str, AssetFile)] = &[
     ("Inventables X-Carve 2021 1000 mm", AssetFile("inventables-x-carve-1000.mch")),
     ("Inventables X-Carve Pro 4x4", AssetFile("inventables-x-carve-pro-4x4.mch")),
     ("Inventables X-Carve Pro 4x2", AssetFile("inventables-x-carve-pro-4x2.mch")),
-    // The 3030-PROVer Ultra (710 W spindle, Grbl 1.1h) from SainSmart's published
-    // figures (sources in docs/decisions/genmitsu-3030-prover-ultra.md).
+    // #4750: the 3030-PROVer Ultra (710 W spindle, Grbl 1.1h) from SainSmart's published
+    // figures (sources in docs/decisions/4750-genmitsu-3030-prover-ultra.md).
     ("SainSmart Genmitsu 3030-PROVer Ultra", AssetFile("sainsmart-genmitsu-3030-prover-ultra.mch")),
     // #614: Doosan DNM 5700 VMC (Fanuc 0i-MF). #1433: the plain 3-axis
     // machine, and the catalog's optional A table as its own entry (no

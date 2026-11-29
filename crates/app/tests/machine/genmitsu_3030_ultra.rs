@@ -7,7 +7,7 @@
 //! Provenance: our own tests over our own machine file and post. The
 //! figures are from SainSmart's public product page and user manual for
 //! the 3030-PROVer Ultra (read 2026-11-28). See
-//! docs/decisions/genmitsu-3030-prover-ultra.md.
+//! docs/decisions/4750-genmitsu-3030-prover-ultra.md.
 
 use camcraft_app::machine::{Machine, parse_mch};
 use camcraft_app::post::{engine, machine};
@@ -96,6 +96,17 @@ fn the_3030_ultra_tool_change_is_a_stop_after_a_lift_in_the_work_offset() {
             !["M6", "G53", "G28", "G30"].contains(&w),
             "{w} is not written\n{nc}"
         );
+    }
+}
+
+/// The machine check refuses a feed above the ceiling of the axes that a
+/// move drives (`posting_default_machine`). Each axis states 2,000 mm/min,
+/// so a move on one axis or on all three tops out there.
+#[test]
+fn the_3030_ultra_feed_ceiling_is_2000_mm_per_min_on_each_move() {
+    let m = shipped();
+    for d in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0], [3.0, 4.0, -1.0]] {
+        assert_eq!(m.feed_ceiling(d), Some(2000.0), "{d:?}");
     }
 }
 
