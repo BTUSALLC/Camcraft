@@ -64,6 +64,7 @@ pub fn requires_approval(tool: &str, args: &Value) -> Option<GateKind> {
         }
         "save_project"
         | "export_tool_library"
+        | "export_holders"
         | "save_library_component"
         | "delete_library_component"
         | "save_post_script" => Some(GateKind::FileWrite),
