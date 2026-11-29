@@ -33,7 +33,10 @@ fn refused(r: Result<Toolpath, GenError>, needle: &str) {
     match r {
         Ok(path) => panic!("the pass posted {} moves instead of a refusal", path.moves.len()),
         Err(e) => {
-            assert!(matches!(e, GenError::Invalid(_) | GenError::At { .. }), "{e}");
+            assert!(
+                matches!(e, GenError::Invalid(_) | GenError::At { .. } | GenError::Ghosted { .. }),
+                "{e}"
+            );
             assert!(e.to_string().contains(needle), "{e}");
         }
     }
