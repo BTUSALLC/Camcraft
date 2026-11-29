@@ -352,6 +352,17 @@ fn q(v: f64) -> String {
     ((v * 1000.0).round() as i64).to_string()
 }
 
+const ARC_START_WARNING_PREFIX: &str = "arc at record ";
+const ARC_START_WARNING_REASON: &str = " refused: start position is unknown";
+
+/// The writer omitted an arc. The standalone post must refuse even when
+/// it would only report other warnings.
+pub fn is_unknown_arc_start_warning(text: &str) -> bool {
+    text.strip_prefix(ARC_START_WARNING_PREFIX)
+        .and_then(|rest| rest.strip_suffix(ARC_START_WARNING_REASON))
+        .is_some_and(|record| record.parse::<usize>().is_ok())
+}
+
 /// The writer side: the stream as text, `records` in driver order. The
 /// canonical v1 spelling keys every coordinate (`X 1000`, spaced, as
 /// `docs/CNC-INTERMEDIATE.md` specs it); the parser also accepts the
@@ -393,7 +404,7 @@ pub fn serialize(records: &[Record]) -> String {
                 };
                 if m.center.is_some() && start.is_none() {
                     s.push_str(&format!(
-                        "WARN arc at record {} refused: start position is unknown\n",
+                        "WARN {ARC_START_WARNING_PREFIX}{}{ARC_START_WARNING_REASON}\n",
                         index + 1,
                     ));
                     continue;

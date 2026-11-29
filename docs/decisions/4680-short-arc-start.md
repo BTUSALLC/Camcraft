@@ -5,6 +5,10 @@ start and apply the existing micrometre lattice rule to it. A known short
 arc that collapses on the lattice becomes a feed. A stated full circle
 still has matching unrounded in-plane ends and keeps its arc record.
 With an unknown start, write a counted `WARN` and omit the arc.
+Document preview reports the warning and returns no program. The app
+refuses before writing or staging NC. The standalone `post` command
+also refuses this warning before writing NC, and still logs ordinary
+warnings as before.
 
 **Why.** The baseline in #4680 shows both a first short arc and a short
 arc after a touch becoming full circles on Fanuc. A touch stops at the

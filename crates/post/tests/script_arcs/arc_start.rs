@@ -2,7 +2,9 @@
 //! Provenance: the reported stream inputs and our micrometre lattice law.
 //! Gate map (M4.4): covers camcraft_post::post::cnc,
 //! camcraft_post::post::cnc_arc_lattice, camcraft_post::post::engine,
-//! assets/posts/fanuc.cps.
+//! the post binary, assets/posts/fanuc.cps.
+
+use std::process::Command;
 
 use camcraft_post::cl::{ArcPlane, MoveKind};
 use camcraft_post::post::cnc::{self, MoveRec, Record};
@@ -124,4 +126,38 @@ fn full_circle_and_visible_arc_from_declared_program_start_keep_their_sweep() {
         assert_eq!(arcs.len(), 1, "{}", out.program);
         assert_eq!(arcs[0].coincident, full_circle, "{}", arcs[0].line);
     }
+}
+
+#[test]
+fn standalone_post_blocks_an_omitted_arc_before_writing_nc() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let script = dir.path().join("minimal.cps");
+    let input = dir.path().join("input.cnc");
+    let output = dir.path().join("output.nc");
+    std::fs::write(&script, "function onOpen() { writeln('%'); }\nfunction onComment() {}\n")
+        .expect("script");
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_post"))
+            .args([&script, &input, &output])
+            .output()
+            .expect("run post")
+    };
+
+    let refused = cnc::serialize(&[arc(0.0004, 0.0, 0.0)]);
+    std::fs::write(&input, refused).expect("stream with a refused arc");
+    let result = run();
+    assert!(!result.status.success(), "{result:?}");
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(stderr.contains("arc at record 1 refused: start position is unknown"), "{stderr}");
+    assert!(!output.exists(), "refusal must not create output");
+    std::fs::write(&output, "previous output\n").expect("existing output");
+    assert!(!run().status.success());
+    assert_eq!(std::fs::read_to_string(&output).expect("existing output"), "previous output\n");
+
+    let warned = cnc::serialize(&[Record::Warn { text: "ordinary warning".into() }]);
+    std::fs::write(&input, warned).expect("stream with an ordinary warning");
+    let result = run();
+    assert!(result.status.success(), "{result:?}");
+    assert!(String::from_utf8_lossy(&result.stderr).contains("ordinary warning"));
+    assert_eq!(std::fs::read_to_string(&output).expect("output"), "%\n");
 }
