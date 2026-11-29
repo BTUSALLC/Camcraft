@@ -97,6 +97,8 @@ pub use component_views::{
 #[path = "state_tool_list.rs"]
 mod tool_list;
 pub use tool_list::{ListBuilds, ToolHits, ToolListCache, ToolRow};
+#[path = "state_guided_tool.rs"]
+pub(crate) mod guided_tool;
 #[path = "state_setup_mount.rs"]
 mod setup_mount;
 #[path = "state_pockets.rs"]
@@ -386,6 +388,8 @@ pub enum CommandKind {
         name: String,
         tool: Tool,
     },
+    /// Add the reviewed guide draft through the existing AddTool command.
+    FinishGuidedTool,
     /// Tool library: replace a tool entity's numbers (referencing
     /// operations read Stale from their stamp - no cascade writes).
     ChangeTool {
@@ -1255,7 +1259,7 @@ fn fit_circle(pts: &[[f64; 3]]) -> Option<([f64; 2], f64)> {
 /// Editable fields of the Tool Library pane's tool page; see [`StockUi`]
 /// for the transient-ness rule. `exists` records whether `name` resolved
 /// to a tool entity when the draft was fetched: Apply edits, Add creates.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ToolUi {
     pub name: String,
     pub exists: bool,
@@ -2270,6 +2274,7 @@ pub struct State {
     pub tool_shape_editor: Option<String>,
     /// #3892: the tool library window - `None` closed (view state).
     pub tool_library: Option<ToolLibraryView>,
+    pub(crate) guided_tool: Option<guided_tool::GuidedTool>,
     /// #3898: the component library the tool library window reads (a
     /// cached read of the built-ins and the user's file).
     pub component_lib: ComponentLib,
@@ -2625,6 +2630,7 @@ impl State {
             },
             tool_shape_editor: None,
             tool_library: None,
+            guided_tool: None,
             component_lib: ComponentLib::default(),
             component_views: ComponentViews::default(),
             tool_list: ToolListCache::default(),
@@ -3557,6 +3563,7 @@ impl State {
             CommandKind::OpenModelDialog => self.open_model_dialog(),
             CommandKind::ImportFile(path) => self.import_path(path),
             CommandKind::NewDocument => {
+                self.guided_tool = None;
                 self.reset_ai_document();
                 self.abandon_imports();
                 self.project_path = None;
@@ -3818,20 +3825,11 @@ impl State {
             CommandKind::SetWcsFlip { flip } => self.dispatch_set_wcs_flip(flip),
             // #828: a new tool starts with the machine's default holder,
             // named in the status line (or why it was left off).
-            CommandKind::AddTool { name, tool } => match AddTool::with_holder(&self.world, &name, tool, HolderPick::MachineDefault) {
-                Ok(command) => {
-                    let number = command.number();
-                    // #3792: a speed outside the machine's range is said here too.
-                    let notes: Vec<String> = command.note().into_iter().chain(command.warning()).collect();
-                    self.history.execute(&self.world, command);
-                    self.doc_version += 1;
-                    self.status = match notes.is_empty() {
-                        false => format!("tool {name} added (T{number}) - {}", notes.join(" - ")),
-                        true => format!("tool {name} added (T{number})"),
-                    };
-                }
-                Err(err) => self.refuse(ErrorScope::Tool, format!("tool not added: {err}")),
-            },
+            CommandKind::AddTool { name, tool } => {
+                let command = AddTool::with_holder(&self.world, &name, tool, HolderPick::MachineDefault);
+                self.land_added_tool(&name, command);
+            }
+            CommandKind::FinishGuidedTool => self.finish_guided_tool(),
             CommandKind::SetToolNumber { name, number } => {
                 match SetToolNumber::new(&self.world, &name, number) {
                     Ok(command) => {
@@ -4906,6 +4904,7 @@ impl State {
     /// Install a fully loaded replacement (disk or browser bytes, #1613).
     /// User preferences belong to the window, not to either document.
     fn reset_for_open(&mut self, loaded: World) {
+        self.guided_tool = None;
         use camcraft_app::commands::{color_vision_of, color_vision_set, theme_set};
         theme_set(&loaded, &theme_of(&self.world));
         color_vision_set(&loaded, color_vision_of(&self.world));
