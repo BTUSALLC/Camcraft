@@ -66,8 +66,7 @@ pub fn requires_approval(tool: &str, args: &Value) -> Option<GateKind> {
         | "set_setup_nose_to_axis"
         | "set_sheet_job"
         | "set_part_in_spindle"
-        | "set_table_station" => {            Some(GateKind::LimitEdit)
-        }
+        | "set_table_station" => Some(GateKind::LimitEdit),
         "save_project"
         | "export_tool_library"
         | "export_holders"

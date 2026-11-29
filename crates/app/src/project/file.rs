@@ -220,14 +220,16 @@ use super::*;
 /// be edited by its dimensions.
 pub const PROJECT_VERSION: u32 = 85;
 
-/// v85 (#3406), conditional: a setup holds the part in its spindle.
+/// v86 (#3406), conditional: a setup holds the part in its spindle.
 /// Older readers must refuse these files rather than discard the mode
 /// and post an axial Drill with milling offsets and spindle direction.
-/// Files without the mode keep the unconditional project version.
-pub const PART_IN_SPINDLE_PROJECT_VERSION: u32 = 85;
+/// Files without the mode keep the unconditional project version (v85).
+/// A v86 file is the v85 shape plus the mode, so this build reads it as
+/// v85 (`apply.rs`), and a v85 reader refuses it.
+pub const PART_IN_SPINDLE_PROJECT_VERSION: u32 = 86;
 const _: () = assert!(
-    PROJECT_VERSION != PART_IN_SPINDLE_PROJECT_VERSION,
-    "v85 is the part-in-spindle step of #3406: step PROJECT_VERSION past it, or fold part-in-spindle mode into the unconditional ladder"
+    PROJECT_VERSION < PART_IN_SPINDLE_PROJECT_VERSION,
+    "v86 is the part-in-spindle step of #3406: step it past PROJECT_VERSION, or fold part-in-spindle mode into the unconditional ladder"
 );
 
 /// v79 (#3368), a conditional step of the release it shipped in: only

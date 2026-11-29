@@ -40,15 +40,19 @@ shows the record.
   name in the same undo step. These checks keep command edits valid for
   save and reopen. The loader still
   refuses malformed machine and tool references by name.
-- **Conditional version barrier.** A file with spindle mode uses v85.
+- **Conditional version barrier.** A file with spindle mode uses v86.
   Older readers refuse it. Without the barrier, an older reader could
   discard the mode and post an axial Drill with milling offsets and
-  spindle direction. Files without the mode keep v84.
+  spindle direction. Files without the mode keep the unconditional
+  version, v85. The step was v85 first. #4477 (sketch recipes) then made
+  v85 unconditional, so the step moved to v86. This build reads a v86 file
+  as v85 plus the mode. A compile-time assertion keeps the step above the
+  unconditional version.
 
 **Dropped.**
 - Load-time repair of invalid spindle mode: removing a station or
   changing the mode on load could change the intended machining setup.
-- An unconditional version step: ordinary files can still open in a v84
+- An unconditional version step: ordinary files can still open in a v85
   reader.
 - Stacking on #4288 (the laser PR also edits `family_gate`): the hook
   is four lines at the top of the function, far from the laser hunks,
