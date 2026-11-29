@@ -121,3 +121,12 @@ fn a_side_change_or_a_tool_change_with_compensation_active_is_refused() {
     let tool = "G21 G90 G17\nT1 M6\nG0 X0. Y-5. Z0.\nG1 G41 X0. Y0. D1 F300\nT2 M6\nX10.\nG40 Y-5.\nM30";
     assert_refused(tool, &opts, 5, &["compensation"]);
 }
+
+/// A line out along X and back to (0, 0.005): a turn of pi less 5e-4 rad, a cusp of two
+/// straight lines. Under G41 (r = 1) the cutter is in the thin space between them, and the
+/// offset lines meet about 4000 mm back: the second line reverses, a gouge.
+#[test]
+fn a_cusp_between_two_lines_too_thin_for_the_cutter_is_refused_as_a_gouge() {
+    let nc = "G21 G90 G17\nG0 X0. Y-5. Z0.\nG1 G41 X0. Y0. D1 F300\nX10.\nX0. Y0.005\nG40 X-5.\nM30";
+    assert_refused(nc, &with_d(&[(1, 1.0)]), 4, &["gouge", "reverses"]);
+}

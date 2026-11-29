@@ -33,6 +33,36 @@
   change, a section state change, `G28`/`G30`/`G53`, a dwell or a stop with
   compensation on; a program end with compensation on.
 
+**Radius 0 and tangent joins.**
+- Callers choose the reading of `D`. In wear mode the NC path is the
+  cutter centre and `D` is the wear (often 0). In control mode `D` is the
+  full radius. The crate takes the radii it is given.
+- At radius 0 the centre path is the programmed path, element for
+  element, with no corner element. An engage or cancel of any length and
+  an inside arc of any radius are accepted.
+- An offset arc ends on the ray from its centre to its programmed end
+  point, at the radius of that point. The arc tolerance lets the end lie
+  off the circle of the start radius; at radius 0 the arc then ends at the
+  programmed point.
+- A join that turns by 1e-3 rad (about 0.06 degree) or less is smooth: no
+  corner element and no intersection. NC words with three decimals turn a
+  tangent join on a small arc by a few 1e-4 rad. Before this rule such a
+  join was an inside or outside corner by the sign of the rounding, and
+  near-tangent offsets could miss each other ("do not meet") or meet at a
+  point far from the corner. The step that a smooth join leaves is not
+  more than the radius times 1e-3.
+- A join that turns by pi less 1e-3 rad or more is a cusp. The tangents
+  cannot give the sense of the turn, so the curvatures give it: the path
+  turns left when the next element bends to the right of the last element
+  run back. A cusp into the thin space between an arc and a line is an
+  inside corner; a cusp round the tip of the part rolls. Two straight
+  lines keep the sign of the turn, so a cusp too thin for the cutter is
+  still refused as a gouge.
+- At an inside corner the intersection on both elements is used first,
+  then the one nearest to the programmed corner. At a cusp the two
+  intersections are almost the same distance from the corner, and only
+  one of them trims both elements.
+
 **Why.**
 - The outside-corner arc keeps the cutter at the radius from the contour
   all the way round. It is the exact offset. CamCraft's own centre path for

@@ -6,6 +6,7 @@ mod codes_and_dwell;
 mod cycle_bounds;
 mod cutter_comp;
 mod cutter_comp_refusals;
+mod cutter_comp_tangent;
 mod cycle_rules;
 mod degenerate_input;
 mod dialects_and_planes;

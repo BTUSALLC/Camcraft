@@ -20,11 +20,11 @@ pub struct Want {
     pub arc: Option<((f64, f64), bool)>,
 }
 
-fn line(line: usize, from: (f64, f64), to: (f64, f64)) -> Want {
+pub fn line(line: usize, from: (f64, f64), to: (f64, f64)) -> Want {
     Want { line, from, to, arc: None }
 }
 
-fn arc(line: usize, from: (f64, f64), to: (f64, f64), centre: (f64, f64), ccw: bool) -> Want {
+pub fn arc(line: usize, from: (f64, f64), to: (f64, f64), centre: (f64, f64), ccw: bool) -> Want {
     Want { line, from, to, arc: Some((centre, ccw)) }
 }
 

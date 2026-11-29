@@ -6,6 +6,8 @@
 //! - The engage block (G41/G42) is a line from the uncompensated point to the point offset by the
 //!   radius, perpendicular to the start of the first contour block. The cancel block (G40) is the
 //!   mirror: from the point perpendicular to the end of the last contour block to its own end point.
+//! - At radius 0 the centre path is the programmed path, element for element.
+//! - A join that turns by no more than `TANGENT_EPS` is smooth: no corner element.
 //! - An inside corner is the intersection of the two offset elements (no extra motion).
 //! - An outside corner is an arc of the cutter radius about the programmed corner point, so the
 //!   cutter stays at the radius from the part contour all the way around.
@@ -26,6 +28,12 @@ const REVERSE_EPS: f64 = 1e-7;
 const MEET_TOL: f64 = 1e-6;
 /// Below this cross product two unit tangents are parallel.
 const PARALLEL_EPS: f64 = 1e-9;
+/// A join that turns by no more than this (rad, about 0.06 degree) is smooth, and a join that
+/// turns by no less than pi minus this is a cusp. NC words with three decimals put the ends of
+/// a tangent join on small arcs up to a few 1e-4 rad apart.
+const TANGENT_EPS: f64 = 1e-3;
+/// Below this sum of curvatures (1/mm) the two elements of a cusp run back on the same curve.
+const CURVE_EPS: f64 = 1e-9;
 
 /// One programmed block (or one centre move): a line, or an XY arc with its centre and sense
 /// (`true` = counter-clockwise, G3). Z runs linearly from `from.z` to `to.z`.
@@ -110,6 +118,8 @@ struct Offset {
     /// Programmed tangents at the start and the end.
     ts: V,
     te: V,
+    /// Signed curvature of the programmed element (1/mm, > 0 counter-clockwise).
+    k: f64,
 }
 
 impl Offset {
@@ -119,13 +129,16 @@ impl Offset {
         let Some((c, ccw)) = e.arc else {
             let d = unit(sub(p1, p0));
             let n = mul(left(d), s * r);
-            return Ok(Offset { geo: Geo::Line { d }, start: add(p0, n), end: add(p1, n), ts: d, te: d });
+            return Ok(Offset { geo: Geo::Line { d }, start: add(p0, n), end: add(p1, n), ts: d, te: d, k: 0.0 });
         };
         let c = (c.x, c.y);
-        let big_r = len(sub(p0, c));
+        let (big_r, end_r) = (len(sub(p0, c)), len(sub(p1, c)));
         let toward = if ccw { s } else { -s };
         let off_r = big_r - toward * r;
-        if off_r <= XY_EPS {
+        // The programmed end can lie off the circle of the start radius (within the arc
+        // tolerance): the offset end is on the ray to it, at its own radius less the offset.
+        let off_end = end_r - toward * r;
+        if off_r.min(off_end) <= XY_EPS {
             return Err(gouge(
                 e.line,
                 format!(
@@ -146,9 +159,10 @@ impl Offset {
         Ok(Offset {
             geo: Geo::Arc { c, r: off_r, ccw, a0, sweep },
             start: add(c, mul(u0, off_r)),
-            end: add(c, mul(u1, off_r)),
+            end: add(c, mul(u1, off_end)),
             ts: tangent(p0),
             te: tangent(p1),
+            k: if ccw { 1.0 / big_r } else { -1.0 / big_r },
         })
     }
 
@@ -164,6 +178,14 @@ impl Offset {
                 let x = (signed - half + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
                 (x + half) * r
             }
+        }
+    }
+
+    /// The length of the offset element (mm).
+    fn length(&self) -> f64 {
+        match self.geo {
+            Geo::Line { d } => dot(sub(self.end, self.start), d),
+            Geo::Arc { r, sweep, .. } => r * sweep,
         }
     }
 }
@@ -212,19 +234,33 @@ fn circle_circle(c1: V, r1: f64, c2: V, r2: f64) -> Vec<V> {
 /// and the start of the second element.
 type Corner = (V, Option<(V, bool)>, V);
 
+/// The turn at a join: `Some(true)` left, `Some(false)` right, `None` a straight reversal.
+/// At a cusp the tangents are opposed and cannot tell the sense; the curvatures can. The path
+/// turns left when the next element bends to the right of the last element run back.
+fn turn_left(a: &Offset, b: &Offset) -> Option<bool> {
+    let cr = cross(a.te, b.ts);
+    let bend = a.k + b.k;
+    let cusp = std::f64::consts::PI - cr.atan2(dot(a.te, b.ts)).abs() <= TANGENT_EPS;
+    if cusp && bend.abs() > CURVE_EPS {
+        return Some(bend < 0.0);
+    }
+    (cr.abs() > PARALLEL_EPS).then_some(cr > 0.0)
+}
+
 /// The corner between two consecutive XY elements that meet at `at`.
 fn corner(side: CompSide, a: &Offset, b: &Offset, at: V, lines: (usize, usize)) -> Result<Corner, GcodeError> {
-    let (cr, dt) = (cross(a.te, b.ts), dot(a.te, b.ts));
-    if cr.abs() <= PARALLEL_EPS && dt > 0.0 {
+    if cross(a.te, b.ts).atan2(dot(a.te, b.ts)).abs() <= TANGENT_EPS {
         return Ok((a.end, None, b.start));
     }
-    let outside = cr.abs() <= PARALLEL_EPS || (side == CompSide::Left) == (cr < 0.0);
-    if outside {
+    let inside = turn_left(a, b).is_some_and(|l| l == (side == CompSide::Left));
+    if !inside {
         return Ok((a.end, Some((at, side == CompSide::Right)), b.start));
     }
+    // An intersection on both elements trims both; the other one of a pair extends both.
+    let off_either = |p: &V| a.param(*p) > a.length() + MEET_TOL || b.param(*p) < -MEET_TOL;
     let x = meet_points(a, b)
         .into_iter()
-        .min_by(|p, q| len(sub(*p, at)).total_cmp(&len(sub(*q, at))))
+        .min_by(|p, q| off_either(p).cmp(&off_either(q)).then(len(sub(*p, at)).total_cmp(&len(sub(*q, at)))))
         .ok_or_else(|| {
             gouge(lines.1, format!("the offset paths of lines {} and {} do not meet on the inside corner (gouge)", lines.0, lines.1))
         })?;
@@ -253,6 +289,9 @@ pub(crate) fn expand(side: CompSide, r: f64, engage: &Element, body: &[Element],
     let Some(&(first, first_off)) = offsets.first() else {
         return Err(gouge(cancel.line, format!("no contour block with XY motion between the {} block on line {} and the G40 block", side_code(side), engage.line)));
     };
+    if r <= 0.0 {
+        return Ok(std::iter::once(engage).chain(body).chain(std::iter::once(cancel)).copied().collect());
+    }
     let mut out = Vec::with_capacity(body.len() * 2 + 2);
     let mut at = first_off.start;
     out.push(engage.at(xy(engage.from), at, engage.from.z, engage.to.z));
