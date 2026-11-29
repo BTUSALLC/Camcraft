@@ -258,7 +258,7 @@ impl WorkMaterial {
 pub fn fz_scale(d: f64) -> f64 {
     const KNOTS: [(f64, f64); 7] =
         [(0.0, 0.0), (3.0, 0.25), (6.0, 0.5), (10.0, 1.0), (12.0, 1.0), (20.0, 1.4), (32.0, 1.8)];
-    if d.is_nan() || d <= 0.0 {
+    if !d.is_finite() || d <= 0.0 {
         return 0.0;
     }
     for w in KNOTS.windows(2) {

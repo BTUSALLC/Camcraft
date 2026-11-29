@@ -72,8 +72,7 @@ fn hand_values_between_the_knots() {
 
 #[test]
 fn no_diameter_gives_no_chip_load() {
-    for d in [0.0, -3.0, f64::NAN, f64::NEG_INFINITY] {
+    for d in [0.0, -3.0, f64::NAN, f64::NEG_INFINITY, f64::INFINITY] {
         assert_eq!(fz_scale(d), 0.0, "d {d}");
     }
-    assert!((fz_scale(f64::INFINITY) - 1.8).abs() < 1e-12);
 }
