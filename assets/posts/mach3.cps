@@ -4,8 +4,8 @@
 // from our own grblhal.cps (#710): its comment, coolant, traverse and
 // lift laws hold here. The Mach3 differences: `T<n> M6` then `G43 H<n>`
 // (Mach3 keeps a tool table; what M6 itself does is the user's M6Start /
-// M6End macro, so the post lifts Z before it), the dwell unit is a Mach3
-// setting (seconds or milliseconds, a post option here), and no Custom
+// M6End macro, so the post lifts Z before it), a cycle dwell P is in
+// seconds whatever the G04 ms setting is (#4693), and no Custom
 // Macro B (no # variables or [ ] expressions are written). No vendor or
 // CAM post script text and no other CAM's output used; original work.
 // The goldens lock this file's decisions.
@@ -47,7 +47,7 @@ declaredOptions = {
   writeVersion: { type: "boolean", title: "Write post version", group: "Header & comments", description: "Emit post version metadata comment in the header", default: false },
   optionalStop: { type: "boolean", title: "Optional stop (M1)", group: "Behavior", description: "Write M1 before tool changes after the first operation", default: false },
   useRadiusArcs: { type: "boolean", title: "Use radius (R) arcs", group: "Cycles & arcs", description: "Write R word instead of I/J/K arc centers", default: false },
-  dwellInMilliseconds: { type: "boolean", title: "Dwell P in milliseconds", group: "Cycles & arcs", description: "Set this when Mach3's General Config has \"G04 Dwell param in ms\" on: P is then written in milliseconds, else in seconds", default: false },
+  dwellInMilliseconds: { type: "boolean", title: "Dwell P in milliseconds", group: "Cycles & arcs", description: "No effect: Mach3's \"G04 Dwell param in ms\" setting changes G04 only, and this post writes no G04. A canned-cycle dwell P is always in seconds (#4693)", default: false },
 };
 
 // Determinism law: no timestamps, no randomness - the same stream
@@ -726,12 +726,14 @@ function emitArcWithRadius(p, g, fwd) {
 // Mach3 lists G73, G81, G82, G83, G85, G86, G89 with G98/G99; this post
 // writes all of them (G85 for the ream cycle, #1445). One block per hole,
 // holes of an unchanged cycle continuing modally with bare X Y lines.
-// The dwell P is in seconds, or in milliseconds when the user's Mach3 has
-// "G04 Dwell param in ms" on (the dwellInMilliseconds option). Mach3's
+// #4693: a cycle's dwell P is always seconds (Using Mach3Mill, G82 and
+// G89). Mach3's "G04 Dwell param in ms" setting changes G04 only, and
+// this post writes no G04, so the dwellInMilliseconds option never
+// changes a cycle P. Mach3's
 // G84 needs a spindle that follows the feed, which this post cannot
 // know, so a tap is refused by name - a tap cannot be plain moves.
 function secs(s) {
-  return optBool("dwellInMilliseconds", false) ? String(Math.round(Number(s) * 1000)) : trim(Number(s).toFixed(3));
+  return trim(Number(s).toFixed(3));
 }
 // #1028: when the input omits the approach, move over the hole at the
 // section's hop and only then descend to R. An open group has
