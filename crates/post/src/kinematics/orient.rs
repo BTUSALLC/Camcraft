@@ -56,9 +56,11 @@ pub fn subproblem2(w1: [f64; 3], w2: [f64; 3], p: [f64; 3], q: [f64; 3]) -> Vec<
     let n2 = dot(w1xw2, w1xw2);
     let gamma2 = (dot(p, p) - alpha * alpha - beta * beta - 2.0 * alpha * beta * c12) / n2;
     let base = add(scale(w1, alpha), scale(w2, beta));
+    // A tiny positive γ² is two real, nearly equal solutions (an axis just off the pole); it is
+    // never rounded to zero, which would put c on the axis and lose the turn angle.
     let gammas: Vec<f64> = if gamma2 < -TOUCH_TOL {
         Vec::new()
-    } else if gamma2 <= TOUCH_TOL {
+    } else if gamma2 <= 0.0 {
         vec![0.0]
     } else {
         let g = gamma2.sqrt();

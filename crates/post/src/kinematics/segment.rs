@@ -18,7 +18,7 @@ use std::f64::consts::PI;
 use super::chain::LayoutClass;
 use super::chain_solve::{wrap_deg, ChainPose, ChainSolver};
 use super::math::{cross, dot, norm, normalize_finite, scale, sub};
-use super::orient::orient_candidates;
+use super::orient::{orient_candidates, tool_axis_in_part};
 use super::position::machine_xyz;
 use super::types::KinematicsError;
 
@@ -76,19 +76,50 @@ fn wrap_pi(x: f64) -> f64 {
     if r <= -PI { r + 2.0 * PI } else { r }
 }
 
-/// Range of `g(φ) = ka cos φ + kb sin φ` on `[0, Φ]`.
-fn sinusoid_range(ka: f64, kb: f64, big_phi: f64) -> (f64, f64) {
+/// Range of `g(φ) = ka cos φ + kb sin φ` on `[0, Φ]`, and the `φ` of its maximum.
+fn sinusoid_range(ka: f64, kb: f64, big_phi: f64) -> (f64, f64, f64) {
     let g = |p: f64| ka * p.cos() + kb * p.sin();
-    let mut lo = g(0.0).min(g(big_phi));
-    let mut hi = g(0.0).max(g(big_phi));
+    let lo0 = g(0.0).min(g(big_phi));
+    let (mut hi, mut at) = if g(0.0) >= g(big_phi) { (g(0.0), 0.0) } else { (g(big_phi), big_phi) };
+    let mut lo = lo0;
     let crit = kb.atan2(ka);
     for c in [crit, crit + PI, crit - PI, crit + 2.0 * PI] {
         if c > 0.0 && c < big_phi {
             lo = lo.min(g(c));
-            hi = hi.max(g(c));
+            if g(c) > hi {
+                hi = g(c);
+                at = c;
+            }
         }
     }
-    (lo, hi)
+    (lo, hi, at)
+}
+
+fn finite_input(mv: &MoveInput, lim: &MoveLimits, start: &ChainPose) -> Result<(), KinematicsError> {
+    let bad = |field: &'static str| Err(KinematicsError::NonFiniteInput { field });
+    if !mv.to_tip.iter().all(|v| v.is_finite()) {
+        return bad("move end tip");
+    }
+    if !start.angles.iter().chain(start.xyz.iter()).all(|v| v.is_finite()) {
+        return bad("move start pose");
+    }
+    if !mv.tool_length.is_finite() || !mv.tip_length.is_finite() {
+        return bad("move lengths");
+    }
+    if mv.feed.is_some_and(|f| !f.is_finite()) {
+        return bad("move feed");
+    }
+    let invalid = |message: String| Err(KinematicsError::InvalidConfig { message });
+    if mv.tool_length < 0.0 || mv.tip_length < 0.0 || mv.feed.is_some_and(|f| f <= 0.0) {
+        return invalid(format!("move {}: lengths must be >= 0 and the feed > 0", mv.index));
+    }
+    let tol_ok = lim.pole_tol_deg.is_finite() && lim.pole_tol_deg > 0.0;
+    let cone_ok = lim.pole_cone_deg.is_finite() && lim.pole_cone_deg >= lim.pole_tol_deg;
+    let rates_ok = lim.rate_deg_min.iter().flatten().all(|r| r.is_finite() && *r > 0.0);
+    if !(tol_ok && cone_ok && rates_ok) {
+        return invalid(format!("move limits {lim:?}: tolerances must be finite, positive and ordered"));
+    }
+    Ok(())
 }
 
 impl ChainSolver {
@@ -142,6 +173,7 @@ impl ChainSolver {
         let s = chain.spindle_axis;
         let sgn = if chain.class == LayoutClass::TableTable { -1.0 } else { 1.0 };
         let shape = |message: String| KinematicsError::SegmentShape { move_index: mv.index, message };
+        finite_input(mv, lim, start)?;
 
         let a = normalize_finite(mv.from_axis, "move start axis")?;
         let u1 = normalize_finite(mv.to_axis, "move end axis")?;
@@ -149,6 +181,11 @@ impl ChainSolver {
         let big_phi = norm(cross(a, u1)).atan2(cos_big);
         if big_phi > PI - 1e-6 {
             return Err(shape("the tool axis turns by 180 degrees in one move; split the move".into()));
+        }
+        let start_phi = [self.phi_of(0, start.angles[0]), self.phi_of(1, start.angles[1])];
+        let start_axis = tool_axis_in_part(chain, start_phi);
+        if norm(cross(start_axis, a)) > 1e-6 || dot(start_axis, a) < 0.0 {
+            return Err(shape("the start pose does not give the move's start tool axis".into()));
         }
         let b = if big_phi > 1e-12 {
             let raw = sub(u1, scale(a, cos_big));
@@ -163,7 +200,7 @@ impl ChainSolver {
         let c2 = dot(k, cross(w, s));
         let r = c1.hypot(c2);
         let delta = c2.atan2(c1);
-        let (g_lo, g_hi) = sinusoid_range(dot(k, a), dot(k, b), big_phi);
+        let (g_lo, g_hi, phi_at_hi) = sinusoid_range(dot(k, a), dot(k, b), big_phi);
         let pole_clearance = g_hi.clamp(-1.0, 1.0).acos();
         if (-g_lo).clamp(-1.0, 1.0).acos() <= lim.pole_tol_deg.to_radians() {
             return Err(shape("the tool axis passes the anti-pole of the turn axis".into()));
@@ -177,16 +214,25 @@ impl ChainSolver {
             });
         }
         let acos_h = |x: f64| x.clamp(-1.0, 1.0).acos();
+        // Through the pole only when its nearest point is strictly inside the arc: an end beside
+        // the pole stays on its branch, and the turn there is judged for its rate.
+        let tol_rad = lim.pole_tol_deg.to_radians();
+        let near = |v: [f64; 3]| dot(k, v).clamp(-1.0, 1.0).acos() <= tol_rad;
+        let (start_near, end_near) = (near(a), near(u1));
         let through = r > 0.0
             && (c0 + r) >= 1.0 - 1e-12
-            && pole_clearance <= lim.pole_tol_deg.to_radians();
+            && pole_clearance <= tol_rad
+            && phi_at_hi > 0.0
+            && phi_at_hi < big_phi
+            && !start_near
+            && !end_near;
 
         // Start on the branch: σ = sign of (t − δ).
         let t0 = sgn * self.phi_of(tilt, start.angles[tilt]);
         let alpha0 = wrap_pi(t0 - delta);
         let h0 = h(dot(k, a));
         let h1 = h(dot(k, u1));
-        let sigmas: Vec<f64> = if alpha0.abs() < 1e-9 || (PI - alpha0.abs()) < 1e-9 {
+        let sigmas: Vec<f64> = if start_near || end_near || alpha0.abs() < 1e-9 || (PI - alpha0.abs()) < 1e-9 {
             vec![1.0, -1.0]
         } else {
             vec![alpha0.signum()]
@@ -209,15 +255,22 @@ impl ChainSolver {
             let to_cmd = |t: f64| start.angles[tilt] + factor * sgn * (t - t0).to_degrees();
             let (ca, cb) = (to_cmd(t_lo), to_cmd(t_hi));
             let tilt_range = (ca.min(cb), ca.max(cb));
-            let tilt_end = to_cmd(t_end);
 
             // The turn angle at the end: the closed-form candidate on this tilt.
             let hold = self.phi_of(turn, start.angles[turn]);
             let phys_tilt_end = sgn * t_end;
+            // The closed-form candidate on this tilt. At the pole the candidate's tilt (with the
+            // turn held) differs from the continued tilt by at most twice the pole angle.
+            let match_tol = 1e-7 + 2.0 * chain.pole_sin_tol.min(1.0).asin();
             let cand = orient_candidates(chain, u1, hold)?
                 .into_iter()
-                .find(|c| wrap_pi(c.phi[tilt] - phys_tilt_end).abs() < 1e-7);
+                .map(|c| (wrap_pi(c.phi[tilt] - phys_tilt_end).abs(), c))
+                .filter(|(d, _)| *d <= match_tol)
+                .min_by(|x, y| x.0.total_cmp(&y.0))
+                .map(|(_, c)| c);
             let Some(cand) = cand else { continue };
+            let t_cand = t_end + wrap_pi(sgn * cand.phi[tilt] - t_end);
+            let tilt_end = to_cmd(t_cand);
             let raw_turn = self.command_of(turn, cand.phi[turn]);
             let turn_delta = wrap_deg(raw_turn - start.angles[turn]);
             let turn_end = start.angles[turn] + turn_delta;
@@ -311,7 +364,7 @@ impl ChainSolver {
             return Err(err);
         }
         let clearance = sol.pole_clearance_deg;
-        if !sol.through_pole && clearance < lim.pole_cone_deg && sol.turn_delta.abs() > 1e-9 {
+        if clearance < lim.pole_cone_deg && sol.turn_delta.abs() > 1e-9 {
             let allows = lim.rate_deg_min[turn];
             let needs = match mv.feed {
                 Some(f) if f > 0.0 && mv.tip_length > 0.0 => sol.turn_delta.abs() / (mv.tip_length / f),

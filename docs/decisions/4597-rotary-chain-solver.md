@@ -88,8 +88,9 @@ Each rotation is written with its home axis, as a product of exponentials (Murra
 | head/head (H1 outer, H2 inner) | `u = H1(θ1) H2(θ2) s` | ω1 = H1, ω2 = H2, p = s, q = u |
 | head/table (T table, H head) | `T(θ1) u = H(θ2) s` | `H(-θ2) T(θ1) u = s`: ω1 = H with -θ2, ω2 = T, p = u, q = s |
 
-The subproblem has zero, one or two solutions in closed form. The existing `analytical_branches_validated` solves it.
-The change sets ω1, ω2, p, q and the signs for each class, then calls the same math. My et al. (2023) select the
+The subproblem has zero, one or two solutions in closed form. `orient.rs` solves it once for all classes (a new,
+general `subproblem2`; the old `analytical_branches_validated` stays for `AcSolver`). Each class sets ω1, ω2, p, q
+and the signs, then calls the same math. My et al. (2023) select the
 equations by the rotary labels and their order along the chain in the same way.
 
 - **Angle sign:** the physical angle is `φ = sign · (command - zero_offset)`, where `sign = +1` for `TableRh` and
@@ -257,8 +258,8 @@ publishes or permits.
   - `chain.rs`: `RotaryChain` and the shape refusals;
   - `orient.rs`: subproblem 2 for each class;
   - `position.rs`: the forward chain and the X/Y/Z;
-  - `branch.rs`: continuity and the tie-break;
-  - `segment.rs`: 3.5 and 3.6.
+  - `chain_solve.rs`: the pose branch filter and the tie-break;
+  - `segment.rs`: one move: continuity, 3.5 and 3.6.
 - Each file has a provenance line that names its sources.
 
 
@@ -270,7 +271,9 @@ publishes or permits.
 - `ChainSolver::solve_move` and `check_move` give one move on the continuous joint curve, with the closed-form proof of
   3.5 and 3.6. `MoveLimits` states the pole tolerance, the pole cone and the rotary rate ceilings.
 - One more refusal than 3.7 lists: `SegmentShape`, for a move whose tool axis turns by 180 degrees (the great-circle
-  arc is not unique) or passes the anti-pole of the turn axis.
+  arc is not unique), that passes the anti-pole of the turn axis, or whose start pose does not give its start axis.
+- A move switches branch through the pole only when the nearest point to the pole is strictly inside the arc. A
+  move that starts or ends beside the pole stays on its branch, and its turn there is always judged for rate.
 - Not proven inside a move: the linear X/Y/Z travel while a table turns. The chord subdivision of `path.rs` and the
   gate of #1969 judge it on the solved sub-moves. The ends of each move are in the branch filter.
 - A spindle parallel to the OUTER head axis at home is legal (the pole of a C/A head). The degenerate case is a

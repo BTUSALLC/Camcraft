@@ -112,8 +112,13 @@ impl ChainSolver {
         if !tip.iter().all(|x| x.is_finite()) {
             return Err(KinematicsError::NonFiniteInput { field: "part tip" });
         }
-        if !tool_length.is_finite() || tool_length < 0.0 {
+        if !tool_length.is_finite() {
             return Err(KinematicsError::NonFiniteInput { field: "tool length" });
+        }
+        if tool_length < 0.0 {
+            return Err(KinematicsError::InvalidConfig {
+                message: format!("tool length {tool_length} mm must not be negative"),
+            });
         }
         let u = normalize_finite(axis, "part tool axis")?;
         let turn = self.chain.turn_index();
@@ -131,7 +136,8 @@ impl ChainSolver {
             for i in 0..2 {
                 let r = &self.chain.rotaries[i];
                 per_axis[i] = if cand.at_pole && i == turn {
-                    vec![hold_cmd]
+                    // At the pole the turn is free: keep the hold, or the nearest angle in travel.
+                    vec![r.travel.map_or(hold_cmd, |(lo, hi)| hold_cmd.clamp(lo, hi))]
                 } else {
                     turns(self.command_of(i, cand.phi[i]), r.travel, self.modal.map(|m| m[i]))
                 };
@@ -191,6 +197,9 @@ impl ChainSolver {
     }
 
     pub(crate) fn linear_problem(&self, xyz: [f64; 3]) -> Option<KinematicsError> {
+        if !xyz.iter().all(|v| v.is_finite()) {
+            return Some(KinematicsError::NonFiniteInput { field: "machine xyz" });
+        }
         for (k, name) in ["X", "Y", "Z"].iter().enumerate() {
             if let Some((lo, hi)) = self.chain.linear_travel[k]
                 && (xyz[k] < lo - LINEAR_EPS_MM || xyz[k] > hi + LINEAR_EPS_MM)

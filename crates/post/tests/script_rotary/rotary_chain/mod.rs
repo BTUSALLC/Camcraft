@@ -10,6 +10,7 @@
 //! Gate map (#4597): covers camcraft_post::kinematics.
 
 mod moves;
+mod moves_edges;
 mod orient;
 mod pose;
 mod shape;
