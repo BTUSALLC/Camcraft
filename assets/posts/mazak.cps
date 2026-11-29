@@ -154,6 +154,7 @@ function tapPitchHolds(feed) {
 }
 var seqNum = 0;
 var seqNextForce = false;
+var usedBlockNumbers = {};
 var secStarted = 0;
 var safeRetractRefused = false;
 function optBool(k, def) {
@@ -166,8 +167,16 @@ function optStr(k, def) {
   return typeof postOptions !== "undefined" && postOptions && typeof postOptions[k] === "string" ? postOptions[k] : def;
 }
 function nextSeq() {
-  if (seqNum <= 0) seqNum = optInt("sequenceNumberStart", 10);
-  else seqNum += optInt("sequenceNumberIncrement", 10);
+  var increment = optInt("sequenceNumberIncrement", 10);
+  if (increment <= 0) throw new Error("sequence number increment must be positive");
+  var next = seqNum;
+  do {
+    var previous = next;
+    next = next <= 0 ? optInt("sequenceNumberStart", 10) : next + increment;
+    if (!isFinite(next) || next <= previous) throw new Error("cannot advance sequence number safely");
+  } while (usedBlockNumbers[next]);
+  seqNum = next;
+  usedBlockNumbers[seqNum] = true;
   return "N" + seqNum;
 }
 function isCommentOnly(a) {
@@ -250,9 +259,9 @@ function msg(s) {  // counted warning where the host offers message()
   if (typeof message === "function") message(s); else writeln("; " + s);
 }
 
-// #1359 (from #1357): a cut needs a turning spindle. spindleOn is true
-// from the preamble's spindle start (S.. M3 / M4) to the next M5 (every
-// section end, and a touch probe's stop). A touch probe's section feeds
+// #1359 (from #1357): a cut needs a turning spindle. spindleStart holds
+// the preamble's M3 or M4 until the next M5 (every section end, and a
+// touch probe's stop). A touch probe's section feeds
 // its stylus with the spindle stopped on purpose: a section is a
 // probe's only when it states 0 rpm (#574) AND its tool is a touch
 // probe (PARAM ToolKind) - a cutter whose speed reads 0 is a stopped
@@ -260,12 +269,12 @@ function msg(s) {  // counted warning where the host offers message()
 // anywhere else is refused by name and not posted: a stream that states
 // no spindle speed would otherwise drag a stopped cutter through the
 // part. Once per program.
-var spindleOn = false;
+var spindleStart = "";
 var probeSection = false;
 var kindProbe = false;    // this section's PARAM ToolKind names a touch probe
 var spindleRefused = false;
 function spindleStopped(what) {  // true: refused, nothing is posted
-  if (spindleOn || probeSection) return false;
+  if (spindleStart || probeSection) return false;
   if (!spindleRefused) {
     spindleRefused = true;
     msg(what + " with the spindle stopped - no spindle start (S.. M3) precedes it; state the operation's spindle speed");
@@ -600,7 +609,10 @@ function startPreamble() {
   // the G28 retract's G91.
   if (secStarted > 0 && !zUp) retractHome(false);
   zUp = false;
-  block(["G17", "G90", wcsWord, "G40", "G49", "G80"]);
+  // #4343: every F word is a feed per minute, so the preamble states G94.
+  // A control left in G95 (feed per revolution) by an earlier program or
+  // MDI would read F1200 as 1200 per revolution.
+  block(["G17", "G90", "G94", wcsWord, "G40", "G49", "G80"]);
   planeG = 17;              // the preamble states the plane
   if (toolWait) {
     if (secStarted > 0 && optBool("optionalStop", false)) block(["M1"]);
@@ -613,11 +625,11 @@ function startPreamble() {
   }
   secStarted += 1;
   if (spindleWait && sRpm > 0) {   // a touch probe (#173) states no spindle
-    block(["S" + ni(sRpm), spinRev ? "M4" : "M3"]);
-    spindleOn = true;
+    spindleStart = spinRev ? "M4" : "M3";
+    block(["S" + ni(sRpm), spindleStart]);
     spindleWait = false;
   }
-  if (probeStop) { block(["M5"]); spindleOn = false; }
+  if (probeStop) { block(["M5"]); spindleStart = ""; }
   probeSection = probeStop && kindProbe;
   // #995: a touch probe section starts no coolant, whatever its ask -
   // fluid on the stylus and the measured faces spoils the reading.
@@ -676,7 +688,7 @@ function endPreamble() {
   coolant = "";
   coolantAsk = "flood";      // the next section states its own ask
   block(["M5"]);
-  spindleOn = false;
+  spindleStart = "";
   probeSection = false;
   kindProbe = false;         // the next section states its own tool kind
   afterOp();
@@ -945,6 +957,12 @@ function onCycle() {
     msg("canned cycle " + p.CycleType + " is not known to this post - refused, not posted as another cycle");
     return;
   }
+  // #4529: MAZATROL MATRIX EIA/ISO MC, H740PB0041E §13-2-17 (MEP154),
+  // shows an M03 restart at the return level. It does not show an M04 restart.
+  // Fail the post so the expanded bore moves cannot reach the output either.
+  if (g === "G86" && spindleStart === "M4") {
+    throw new Error(coolantWho() + "Mazak G86 (bore) does not support a reverse spindle (M4); the Matrix manual shows an M03 restart");
+  }
   // #1357: a canned cycle feeds at its own F word. Without one the
   // control drills at whatever feed was last modal (or alarms on a zero
   // feed), so a cycle the stream gives no positive feed is refused by name.
@@ -1022,10 +1040,11 @@ function travelAxis(p) {  // where the target and the nominal trip differ most
   return d[0] >= d[1] && d[0] >= d[2] ? 0 : (d[1] >= d[2] ? 1 : 2);
 }
 function alarmUnless(cond, n, text) {  // alarm #3000=n unless cond holds
-  probeLabel += 1;
+  do { probeLabel += 1; } while (usedBlockNumbers[probeLabel]);
+  usedBlockNumbers[probeLabel] = true;
   block(["IF[" + cond + "]GOTO" + probeLabel]);
   block(["#3000=" + n + "(" + text + ")"]);
-  block(["N" + probeLabel]);
+  rawBlock(["N" + probeLabel]);
 }
 function minusU(expr, v) {  // expr - v, the sign folded into the operator
   var s = fn(v);  // macro-B text: a constant is not scaled by DPI (#1836)
