@@ -219,6 +219,8 @@ mod rapids;
 mod rapids_posed;
 mod rapids_radial;
 mod reach;
+// #4696: the points law (c) reads along a straight move.
+mod reach_points;
 #[cfg(test)]
 mod reach_reference;
 #[cfg(test)]
