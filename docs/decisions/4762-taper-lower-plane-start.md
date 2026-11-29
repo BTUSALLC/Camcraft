@@ -36,14 +36,14 @@ with the depth, a bilinear root for each pair) was dropped: it is more code
 than the defect needs. The cost is `8 x n` segment tests for a path of `n`
 moves.
 
-**Dropped, filed as a follow-up.** The path's own kerf on the lower plane is
+**Dropped, filed as the follow-up #4794.** The path's own kerf on the lower plane is
 not judged here. A punch whose 0.8 mm neck is narrowed 3 degrees over 12 mm
 has its two lower sides crossed (Y+0.064 and Y-0.064, swapped), and the cut
 is accepted when the start hole stands away from the neck. "The lower ring
 is simple" is the correct law for the mitre rule. Under the cone rule a
 narrowing corner makes a small loop that is harmless on one side and a
-gouge on the other, so that law needs its own design. The follow-up issue
-has the reproduction.
+gouge on the other, so that law needs its own design. #4794 has the
+reproduction.
 
 **Layout.** The module is `taper/planes.rs`, declared in `taper.rs`.
 `wire_edm/mod.rs` is already past 400 lines and does not grow.
