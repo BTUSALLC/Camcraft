@@ -191,3 +191,36 @@ fn a_caller_origin_with_no_g10_is_the_section_origin() {
     let p = parse_in_time("G21 G90 G56\nG0 X1.\n", &opts).expect("caller origin");
     assert_eq!(p.sections[0].work_origin, Some(Point3::new(5.0, 6.0, 7.0)));
 }
+
+/// The shared default `g53_origin` is not a known origin of one offset (#4722
+/// review): a G10 of the active offset after a move does not use it as the old
+/// value, and the section does not report it.
+#[test]
+fn the_shared_default_origin_is_not_a_known_origin() {
+    let mut opts = ParseOptions::default();
+    opts.references.g53_origin = Some(Point3::ZERO);
+    let p = parse_in_time("G21 G90 G54\nG0 X1.\n", &opts).expect("the default lets the parse complete");
+    assert_eq!(p.sections[0].work_origin, None);
+    let e = refused("G21 G90 G54\nG0 X1.\nG10 L2 P1 X100. Y0 Z0\n", &opts);
+    assert!(matches!(e, GcodeError::MissingReferencePosition { line: 3, .. }), "{e:?}");
+    assert_refused_on(&e, 3, &["G10 L2 P1 after motion in G54"]);
+}
+
+/// A G10 of the active offset after a move that leaves the origin unknown is
+/// refused: its stated axes move the frame by an amount that is not known.
+#[test]
+fn a_partial_g10_of_an_unknown_active_offset_after_a_move_is_refused() {
+    let e = refused("G21 G90\nG0 X1.\nG10 L2 P1 X5.\n", &ParseOptions::default());
+    assert!(matches!(e, GcodeError::MissingReferencePosition { line: 3, .. }), "{e:?}");
+}
+
+/// An offset that a G10 leaves unknown does not fall back to the shared default:
+/// the frame change into it after a move is refused.
+#[test]
+fn an_offset_that_a_g10_leaves_unknown_does_not_use_the_shared_default() {
+    let mut opts = ParseOptions::default();
+    opts.references.g53_origin = Some(Point3::ZERO);
+    let nc = "G21 G90 G54\nG0 X1.\nG55\nG0 X1.\nG10 L2 P1 X5.\nG54\nG0 X2.\n";
+    let e = refused(nc, &opts);
+    assert!(matches!(e, GcodeError::MissingReferencePosition { line: 6, .. }), "{e:?}");
+}

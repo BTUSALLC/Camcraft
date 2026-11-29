@@ -246,7 +246,9 @@ pub struct ParsedSection {
     /// Machine origin of `work_offset` (mm) while the section's moves ran: the
     /// caller's value, or the value of a program `G10 L2` before the section.
     /// The machine position of a move end is this origin plus the move point.
-    /// `None` when neither states it.
+    /// `None` when neither states it. The shared default
+    /// (`ReferencePositions::g53_origin`) is not given here: it is not a known
+    /// origin of one offset.
     pub work_origin: Option<Point3>,
     pub length_offset: Option<u32>,
     pub spindle_rpm: Option<f64>,

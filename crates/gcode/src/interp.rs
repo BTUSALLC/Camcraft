@@ -17,7 +17,7 @@ use crate::types::{
 pub(crate) struct Interpreter<'a> {
     pub(crate) options: &'a ParseOptions,
     /// Machine origins of `G54`..`G59`: the caller's values, then each program `G10 L2`.
-    pub(crate) wcs_table: [Option<Point3>; 6],
+    pub(crate) wcs_table: crate::offset_data::WcsTable,
     pub(crate) modal: ModalState,
     pub(crate) pos: Point3,
     pub(crate) active_cycle: Option<ActiveCycle>,
@@ -36,7 +36,7 @@ impl<'a> Interpreter<'a> {
         let pos = options.dialect.initial_position;
         let wcs_table = crate::offset_data::wcs_table(&options.references);
         let mut current = SectionBuilder::new(0, pos, &modal);
-        current.work_origin = wcs_table[modal.work_offset.index()];
+        current.work_origin = wcs_table.known(modal.work_offset);
         Self {
             options,
             wcs_table,
