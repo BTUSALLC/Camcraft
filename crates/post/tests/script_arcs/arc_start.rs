@@ -1,6 +1,7 @@
 //! #4680: a short arc must not become a full circle at an uncertain start.
 //! Provenance: the reported stream inputs and our micrometre lattice law.
-//! Gate map (M4.4): covers camcraft_post::post::cnc,
+//! Gate map (M4.4): covers camcraft_post::post::arc_start,
+//! camcraft_post::post::cnc,
 //! camcraft_post::post::cnc_arc_lattice, camcraft_post::post::engine,
 //! the post binary, assets/posts/fanuc.cps.
 
@@ -160,4 +161,102 @@ fn standalone_post_blocks_an_omitted_arc_before_writing_nc() {
     assert!(result.status.success(), "{result:?}");
     assert!(String::from_utf8_lossy(&result.stderr).contains("ordinary warning"));
     assert_eq!(std::fs::read_to_string(&output).expect("output"), "%\n");
+}
+
+fn touch() -> Record {
+    Record::Touch(TouchRec { target: [10.0, 0.0, -1.0], expect: [10.0, 0.0, 0.0], feed: 100.0, measure: None })
+}
+
+fn start_params(x: f64) -> Vec<Record> {
+    head(x).into_iter().take(3).collect()
+}
+
+/// The short arc of the #4680 baseline as a saved stream line: on the
+/// micrometre lattice its end equals the nominal touch point.
+const BASELINE_ARC: &str = "Arc CCW X 10000 Y 0 Z 0 F 300000 I 10000 J 10000\n";
+
+#[test]
+fn start_parameters_after_a_probe_do_not_authorize_an_arc() {
+    // The same section, and a later section, declare the nominal start
+    // again. No record moves the tool from the actual trip point.
+    let mut same_section = head(10.0);
+    same_section.push(touch());
+    same_section.extend(start_params(10.0));
+    let mut next_section = head(10.0);
+    next_section.push(touch());
+    next_section.push(Record::Section { begin: false });
+    next_section.extend(start_params(10.0));
+    next_section.push(Record::Section { begin: true });
+    for mut records in [same_section, next_section] {
+        records.push(arc(10.0004, 0.0, 10.0));
+        let stream = cnc::serialize(&records);
+        let warning = format!("WARN arc at record {} refused: start position is unknown", records.len());
+        assert_eq!(stream.lines().last(), Some(warning.as_str()), "{stream}");
+        assert!(!stream.lines().any(|line| line.starts_with("Arc ") || line.starts_with("Feed ")), "{stream}");
+    }
+    // An absolute positioning move establishes the start again.
+    let mut positioned = head(10.0);
+    positioned.push(touch());
+    positioned.push(Record::Move(MoveRec {
+        kind: MoveKind::Rapid,
+        x: 10.0,
+        y: 0.0,
+        z: 0.0,
+        feed: None,
+        center: None,
+        ccw: false,
+        plane: ArcPlane::Xy,
+        abc: None,
+    }));
+    positioned.push(arc(10.0004, 0.0, 10.0));
+    let stream = cnc::serialize(&positioned);
+    assert_eq!(stream.lines().last(), Some("Feed X 10000 Y 0 Z 0 F 300000"), "{stream}");
+}
+
+#[test]
+fn saved_stream_arc_without_a_known_start_is_refused_by_the_engine() {
+    let after_touch = cnc::serialize(&[head(10.0), vec![touch()]].concat()) + BASELINE_ARC;
+    let mut redeclared = cnc::serialize(&[head(10.0), vec![touch()], start_params(10.0)].concat());
+    redeclared.push_str(BASELINE_ARC);
+    // No start parameters: the tool, the section and the other parameters only.
+    let first = cnc::serialize(&head(10.0).split_off(3)) + BASELINE_ARC;
+    for stream in [after_touch, redeclared, first] {
+        let out = fanuc(&stream);
+        assert!(arc_blocks(&out.program, false).is_empty(), "{}", out.program);
+        let refused: Vec<_> = out.warnings.iter().filter(|w| cnc::is_unknown_arc_start_warning(w)).collect();
+        assert_eq!(refused.len(), 1, "{stream}\n{:?}", out.warnings);
+    }
+    // A known start keeps the stated full circle through the same path.
+    let known = cnc::serialize(&head(10.0)) + BASELINE_ARC;
+    let out = fanuc(&known);
+    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    let arcs = arc_blocks(&out.program, false);
+    assert_eq!(arcs.len(), 1, "{}", out.program);
+    assert!(arcs[0].coincident, "{}", arcs[0].line);
+}
+
+#[test]
+fn standalone_post_refuses_a_saved_baseline_arc_after_touch() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let script = dir.path().join("minimal.cps");
+    let input = dir.path().join("input.cnc");
+    let output = dir.path().join("output.nc");
+    std::fs::write(&script, "function onOpen() { writeln('%'); }\nfunction onComment() {}\n")
+        .expect("script");
+    let stream = cnc::serialize(&[head(10.0), vec![touch()]].concat()) + BASELINE_ARC;
+    std::fs::write(&input, stream).expect("saved stream");
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_post"))
+            .args([&script, &input, &output])
+            .output()
+            .expect("run post")
+    };
+    let result = run();
+    assert!(!result.status.success(), "{result:?}");
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(stderr.contains("refused: start position is unknown"), "{stderr}");
+    assert!(!output.exists(), "refusal must not create output");
+    std::fs::write(&output, "previous output\n").expect("existing output");
+    assert!(!run().status.success());
+    assert_eq!(std::fs::read_to_string(&output).expect("existing output"), "previous output\n");
 }
