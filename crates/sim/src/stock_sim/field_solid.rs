@@ -121,6 +121,11 @@ pub(crate) fn tool_kind(tool: &SdfTool) -> Result<ToolKind, StockError> {
             } else {
                 *r - *flank * *cot
             };
+            if !arc_top.is_finite() || !top.is_finite() {
+                return Err(StockError::Invalid(format!(
+                    "field subtract: a dovetail of radius {r}, slope {cot}, corner {corner} has a non-finite profile"
+                )));
+            }
             if top <= 0.0 {
                 return Err(StockError::Invalid(format!(
                     "field subtract: a dovetail of radius {r} narrows to nothing within its flank {flank} (slope {cot})"

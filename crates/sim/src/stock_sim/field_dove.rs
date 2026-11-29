@@ -161,4 +161,44 @@ mod tests {
         assert!(dove_dist(7.5, 6.0, r, cot, c, flank) < -0.5);
         assert!(dove_dist(7.5, 6.0, r, cot, 0.0, flank) > 1.0);
     }
+
+    /// The field stock API refuses each malformed `SdfTool::Dovetail`
+    /// with its own rule (#4560 pre-review). Each case breaks one rule.
+    #[test]
+    fn a_malformed_field_dovetail_is_refused_by_its_own_rule() {
+        use super::super::field_cut::SdfTool;
+        use super::super::field_solid::tool_kind;
+        let cot60 = 1.0 / 60.0_f64.to_radians().tan();
+        let why = |r: f64, cot: f64, corner: f64, flank: f64| match tool_kind(&SdfTool::Dovetail { r, cot, corner, flank }) {
+            Ok(_) => None,
+            Err(e) => Some(format!("{e:?}")),
+        };
+        // Good: a 2 mm corner ends 3 mm up a 5 mm head.
+        assert_eq!(why(10.0, cot60, 2.0, 5.0), None);
+        // Non-finite corner: the corner range rule names it.
+        for bad in [f64::NAN, f64::INFINITY] {
+            let w = why(10.0, cot60, bad, 5.0).unwrap_or_default();
+            assert!(w.contains("corner radius"), "corner {bad}: {w}");
+        }
+        // Negative corner.
+        let w = why(10.0, cot60, -0.5, 5.0).unwrap_or_default();
+        assert!(w.contains("corner radius"), "{w}");
+        // Over-radius corner; the 16 mm flank keeps the arc (15.75 mm) legal.
+        let w = why(10.0, cot60, 10.5, 16.0).unwrap_or_default();
+        assert!(w.contains("corner radius"), "{w}");
+        // Tangent height: a 3 mm arc reaches 4.5 mm, over a 4 mm flank.
+        let w = why(10.0, cot60, 3.0, 4.0).unwrap_or_default();
+        assert!(w.contains("past flank"), "{w}");
+        // A finite tiny flank angle overflows the rounded top to NaN.
+        let cot_tiny = 1.0 / 1e-306_f64.to_radians().tan();
+        assert!(cot_tiny.is_finite());
+        let w = why(9.525, cot_tiny, 3.0, 9.525).unwrap_or_default();
+        assert!(w.contains("non-finite"), "{w}");
+        // The rounded top, not the sharp cone, decides the narrow rule:
+        // 45 deg, r 10, corner 4, flank 12 -> sharp top -2, rounded top 3.657.
+        assert_eq!(why(10.0, 1.0, 4.0, 12.0), None);
+        // Flank 16 -> rounded top -0.343: refused.
+        let w = why(10.0, 1.0, 4.0, 16.0).unwrap_or_default();
+        assert!(w.contains("narrows to nothing"), "{w}");
+    }
 }

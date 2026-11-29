@@ -195,6 +195,11 @@ pub fn refusal(tool: &Tool) -> Option<String> {
                 ));
             }
             let top = if fl >= g.s_tan { g.flank_rho(fl) } else { g.rho(fl) };
+            if !g.s_tan.is_finite() || !top.is_finite() {
+                return Some(format!(
+                    "a dovetail cutter's {a} degree flank and {c} mm corner radius give a non-finite head profile"
+                ));
+            }
             if top <= 0.0 || top < sr - NECK_MEETS {
                 return Some(format!(
                     "a dovetail cutter's {a} degree flank narrows its {d} mm head to {:.3} mm at {fl} mm height, under its {sd} mm neck",

@@ -258,8 +258,20 @@ fn a_dovetail_corner_radius_refusals_name_the_rule() {
     // Direct undercut::refusal also guards negative and over-radius values.
     let neg = Tool { corner_r: -0.2, ..dovetail() };
     assert!(refusal(&neg).unwrap().contains("corner radius"));
-    let over_r = Tool { corner_r: 10.5, ..dovetail() };
-    assert!(refusal(&over_r).unwrap().contains("corner radius"));
+    // A 16 mm head keeps the 10.5 mm arc (15.75 mm high) under the height
+    // rule, so only the over-radius rule refuses it.
+    let over_r = Tool { corner_r: 10.5, flute_len: 16.0, ..dovetail() };
+    let why = refusal(&over_r).unwrap();
+    assert!(why.contains("corner radius") && why.contains("cannot exceed"), "{why}");
+
+    // A finite but tiny flank angle overflows the rounded flank to NaN.
+    // Refuse it; do not accept a NaN top radius (#4560 pre-review).
+    let tiny_angle = Tool { corner_r: 3.0, tip_angle: 1e-306, ..cutter(ToolKind::Dovetail, 19.05, 9.525, 8.0, 30.0, 60.0) };
+    let why = refusal(&tiny_angle).unwrap();
+    assert!(why.contains("non-finite"), "{why}");
+    assert!(tiny_angle.why_not_sane().is_some());
+    assert!(tiny_angle.meridian().is_err());
+    assert_eq!(Undercut::of(&tiny_angle), None);
 
     // Neck clearance checks the widened rounded flank, not the sharp cone:
     // Ø20, h=5, 60 deg -> sharp top radius 7.113, corner_r=2 -> rounded top 8.577.
