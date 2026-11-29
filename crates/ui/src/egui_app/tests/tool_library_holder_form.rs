@@ -20,7 +20,6 @@ use camcraft_app::schema::AssemblyLink;
 use camcraft_app::tool_assembly::{self as ta, Mount};
 use camcraft_app::tools::{Tool, ToolKind};
 use egui::accesskit::Role;
-use egui_kittest::kittest::NodeT;
 
 use super::tool_library_components::{A, B, INSERT, done, fly, insert, lib_dir, shell, shows, undo};
 use super::tool_library_editor::{H, click_window_button, library_window};
@@ -334,10 +333,13 @@ fn open_holder_with_peer(dir: &std::path::Path) -> H {
     h
 }
 
-fn click_rail_holder(h: &mut H, label: &str) {
-    library_window(h).get_by_role_and_label(Role::Button, label).scroll_to_me();
-    h.run_steps(2);
-    click_window_button(h, label);
+fn activate_rail_holder(h: &mut H, label: &str) {
+    let row = library_window(h).get_by_role_and_label(Role::Button, label);
+    assert!(!row.accesskit_node().is_disabled(), "{label} offers activation");
+    // The tree includes rows outside the scroll clip. Send the button's
+    // accessibility action so the draft test cannot pass on a missed click.
+    row.click_accesskit();
+    h.run_steps(3);
 }
 
 fn active_draft(h: &H) -> &ComponentDraft {
@@ -369,10 +371,18 @@ fn holder_form_rail_groups_rows_to_the_left_of_the_fields() {
 fn holder_form_rail_switches_to_editable_and_read_only_holders() {
     let mut h = open_holder_with_peer(&lib_dir("4457-rail-open"));
     let before = done(&h);
-    click_rail_holder(&mut h, "Second holder");
+    assert!(!shows(&h, holder_form::SWITCH_DIRTY), "the starting draft is clean");
+    activate_rail_holder(&mut h, "Second holder");
     assert_eq!(active_draft(&h).id, OTHER_ID, "open the document holder for editing");
     assert!(shows(&h, holder_form::NOSE));
-    click_rail_holder(&mut h, BUILTIN_ROW);
+    let row = library_window(&h).get_by_role_and_label(Role::Button, BUILTIN_ROW);
+    let bounds = row.rect();
+    assert!(
+        h.ctx.interactive_rects_last_pass().iter().any(|hit| hit.contains(bounds.center()) && hit.min.distance(bounds.min) < 1.0),
+        "{BUILTIN_ROW} has a live pointer target at {bounds:?}"
+    );
+    row.click();
+    h.run_steps(3);
     let view = h.state().state.tool_library.as_ref().expect("tool library");
     assert!(view.component_edit.is_none(), "the editable draft closes");
     assert_eq!(view.holders.open.as_deref(), Some("BT40 ER32"));
@@ -388,16 +398,18 @@ fn holder_form_rail_keeps_dirty_draft_until_applied() {
     let groups = State::holder_group_builds();
     draft(&mut h, |d| d.name = "Shrink 20 revised".to_owned());
     let dirty = active_draft(&h).clone();
+    assert!(shows(&h, holder_form::SWITCH_DIRTY), "the edit made the draft dirty");
     for target in ["Second holder", BUILTIN_ROW] {
-        click_rail_holder(&mut h, target);
+        activate_rail_holder(&mut h, target);
         assert_eq!(active_draft(&h), &dirty, "{target} cannot replace the draft");
         assert!(shows(&h, holder_form::SWITCH_DIRTY), "the form tells the user how to switch");
     }
     assert_eq!(done(&h), before, "a refused switch does not apply the draft");
     click_window_button(&mut h, frame::APPLY);
     assert_eq!(done(&h), before + 1, "only Apply changes the holder");
+    assert!(!shows(&h, holder_form::SWITCH_DIRTY), "the applied draft is clean");
     assert!(State::holder_group_builds() > groups, "the applied name updates the rail");
     assert!(library_window(&h).query_all_by_role_and_label(Role::Button, "Shrink 20 revised").next().is_some());
-    click_rail_holder(&mut h, "Second holder");
+    activate_rail_holder(&mut h, "Second holder");
     assert_eq!(active_draft(&h).id, OTHER_ID, "the same switch works once the draft is clean");
 }
