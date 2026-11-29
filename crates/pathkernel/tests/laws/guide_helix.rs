@@ -123,6 +123,31 @@ fn an_exact_circle_that_leaves_the_area_is_refused() {
     assert!(all_inside(set, center(&disc), T + 5e-3));
 }
 
+#[test]
+fn a_ring_chord_through_a_gap_between_its_samples_is_refused() {
+    // #4553 (pre-review): the centre area (tool 0.05) is a band of radii
+    // 49.99 to 50 round the circle (0, 0) r 50, open by a gap of about
+    // 0.3 mm. The gap, with its round corner tips in the grown area, lies
+    // between the ring vertex at the angle 0 and the next chord midpoint
+    // (about 1 mm apart at tol 0.01). Each sample is in the area, but the
+    // chord crosses the gap: the tool would cut the wall. An exact clip of
+    // the ring against the grown area refuses it.
+    const T: f64 = 0.01;
+    let (rt, n) = (0.05, 6000);
+    let (g, half) = (0.00994, 0.002);
+    let (a0, a1) = (g + half, g - half + std::f64::consts::TAU);
+    let arc = |r: f64| -> Vec<Point2> { (0..=n).map(|i| a0 + (a1 - a0) * i as f64 / n as f64).map(|a| p(r * a.cos(), r * a.sin())).collect() };
+    let mut outer = arc(50.0 + rt);
+    outer.extend(arc(49.99 - rt).into_iter().rev());
+    let band = pocket(outer, vec![], rt);
+    assert_eq!(center(&band).loops().len(), 1, "one band loop");
+    let c = Circle::new(p(0.0, 0.0), 50.0).unwrap();
+    let one = GuideChoice::Rings(RingsChoice::new(RingRef::Boundary, 0.0, 0.05, Some(c), Some(1)).unwrap());
+    let r = RingPlanner.guide(&band, &one, T);
+    assert!(r.is_err(), "the ring chord crosses the gap: {:?}", r.map(|v| v.postable()));
+    assert_eq!(r.unwrap_err().reason(), RING_OUTSIDE);
+}
+
 fn thread(r: f64, hand: Hand) -> GuideChoice {
     GuideChoice::Helix(HelixChoice::new(Circle::new(p(5.0, 5.0), r).unwrap(), 1.5, 6.0, hand).unwrap())
 }
