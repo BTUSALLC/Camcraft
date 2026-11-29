@@ -346,14 +346,16 @@ fn the_posted_program_hands_the_part_over_at_the_transfer() {
     let at: Vec<usize> = records.iter().enumerate().filter(|(_, r)| matches!(r, Record::Transfer { .. })).map(|(i, _)| i).collect();
     assert_eq!(at.len(), 1, "one hand-off");
     // main is the 2nd work spindle the machine lists, sub the 3rd.
-    assert!(matches!(records[at[0]], Record::Transfer { from: 2, to: 3 }), "{:?}", records[at[0]]);
+    assert!(matches!(records[at[0]], Record::Transfer { from: 2, to: 3, .. }), "{:?}", records[at[0]]);
     let last_cut = records.iter().rposition(|r| matches!(r, Record::Move(_))).expect("the parting moves");
     assert!(at[0] > last_cut, "the hand-off comes after the part-off");
-    // The posted text says it too, in the post's own words.
+    // The posted text says it too, in the post's own words. Part d changed this check by design:
+    // a hand-off is never a comment (decision 4.6), so the words are the machine file's, and
+    // `transfer_post` checks them. This machine states none, and its sub-spindle axis Z2 is no
+    // one-letter address: the post refuses the hand-off by name.
     let path = std::env::temp_dir().join(format!("camcraft-4599-b2-{}.nc", std::process::id()));
     let _ = std::fs::remove_file(&path);
-    camcraft_app::posting::post_setup(&world, &path).expect("the program posts");
-    let text = std::fs::read_to_string(&path).expect("written");
-    assert!(text.contains("(PART TRANSFER 2->3)"), "{text}");
+    let err = camcraft_app::posting::post_setup(&world, &path).err().unwrap_or_default();
+    assert!(err.contains("part transfer 2->3") && err.contains("'sub'"), "{err}");
     let _ = std::fs::remove_file(&path);
 }

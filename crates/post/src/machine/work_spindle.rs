@@ -70,6 +70,9 @@ pub struct WorkSpindle {
     /// Who mirrors Z for this spindle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub z_sense: Option<ZSense>,
+    /// The hand-off words (#4599 part d), when the file states them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transfer: Option<super::transfer_codes::TransferCodes>,
 }
 
 fn num(v: Option<&Value>) -> Option<f64> {
@@ -125,6 +128,7 @@ fn parse_one(head: &Value) -> Result<WorkSpindle, String> {
     out.z_axis = opt_word(ws, "z_axis", name)?;
     out.c_axis = opt_word(ws, "c_axis", name)?;
     out.z_sense = z_sense;
+    out.transfer = super::transfer_codes::parse(ws.get("transfer"), id)?;
     Ok(out)
 }
 

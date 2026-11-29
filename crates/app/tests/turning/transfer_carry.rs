@@ -86,7 +86,7 @@ fn cut() -> PartOffCut {
     PartOffCut::from_part(&part).expect("the Part params carry a cut")
 }
 
-fn transfer() -> TransferOp {
+pub(super) fn transfer() -> TransferOp {
     TransferOp {
         to_setup: "Sub".to_owned(),
         sync_rpm: 800.0,
@@ -112,7 +112,7 @@ fn sub_chuck() -> Accessory {
 /// The two-stage document of part c on `machine`: the bar stock in Main, the part r 6 from
 /// z -9 to 28, setup Sub on the sub-spindle holding the part turned over with its far end at
 /// Sub z `END_B`, and (when `chuck`) the three-jaw chuck bound to Sub. Main is active.
-fn carry_world(chuck: bool, machine: Machine) -> (World, History) {
+pub(super) fn carry_world(chuck: bool, machine: Machine) -> (World, History) {
     let world = camcraft_app::world::new_world();
     let mut h = History::default();
     h.execute(
@@ -149,7 +149,7 @@ fn carry_world(chuck: bool, machine: Machine) -> (World, History) {
 }
 
 /// The transfer T1 in Main, generated.
-fn hand_over(world: &World, h: &mut History, t: TransferOp) {
+pub(super) fn hand_over(world: &World, h: &mut History, t: TransferOp) {
     h.execute(world, CreateOperation::new(world, "T1", BLADE, SrcRef::Entity("part".into()), OpParams::Transfer(t)).expect("T1"));
     h.execute(world, GenerateOperation::new(world, "T1").expect("T1 generates"));
 }
@@ -168,7 +168,7 @@ fn facing() -> OpParams {
 }
 
 /// The Facing F1 in Sub: `Ok` when it generates, else the refusal.
-fn face_in_sub(world: &World, h: &mut History) -> Result<(), String> {
+pub(super) fn face_in_sub(world: &World, h: &mut History) -> Result<(), String> {
     h.execute(world, ActivateSetup::new(world, Some("Sub")).expect("activate Sub"));
     h.execute(world, CreateOperation::new(world, "F1", INSERT, SrcRef::Entity("part".into()), facing()).expect("F1"));
     let generate = GenerateOperation::new(world, "F1").map_err(|e| e.to_string())?;

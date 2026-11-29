@@ -1357,6 +1357,7 @@ pub(crate) fn op_streams_by(world: &World, by_post: bool) -> Result<Vec<(String,
         stock_shape::insert(world, setup, &mut records);
         // #4599 b2: a transfer's hand-off record.
         transfer::insert(world, name, setup, &op.params, &mut records)?;
+        transfer::work_spindle(world, setup, &mut records);
         // #988: a left-hand-cut thread mill turns M4 - and only an
         // operation that ASKS to reverse gets the ask on the records
         // (#4031: the request, not the post, decides).

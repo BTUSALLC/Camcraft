@@ -26,16 +26,31 @@ fn props_of(m: &Machine) -> Value {
                     "zAxis": w.z_axis,
                     "cAxis": w.c_axis,
                     "zSense": w.z_sense.map(|z| z.word()),
+                    "transfer": w.transfer.as_ref().map_or(Value::Null, crate::machine::TransferCodes::props),
                 })
             })
             .collect(),
     )
 }
 
-/// `machine.workSpindles` for the script: the mirror's list, or `[]` when the input states none.
+/// The work spindles in the script's shape: the mirror's list, or (#4599 part d) a raw file's
+/// own, read by the one parser of that grammar. `[]` when the input states none, or when the raw
+/// file does not parse (the engine has refused such a file before any script runs).
+pub(super) fn listed(m: &Value) -> Value {
+    if let Some(list) = m.get("workSpindles").filter(|v| v.is_array()) {
+        return list.clone();
+    }
+    if m.pointer("/kinematics/default/parts").is_some()
+        && let Ok(parsed) = crate::machine::parse_mch(&m.to_string())
+    {
+        return props_of(&parsed);
+    }
+    json!([])
+}
+
+/// `machine.workSpindles` for the script: [`listed`].
 pub(super) fn script_props(m: &Value, props: &mut Value) {
-    let list = m.get("workSpindles").filter(|v| v.is_array()).cloned().unwrap_or_else(|| json!([]));
     if let Some(o) = props.as_object_mut() {
-        o.insert("workSpindles".to_owned(), list);
+        o.insert("workSpindles".to_owned(), listed(m));
     }
 }

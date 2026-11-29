@@ -89,7 +89,7 @@ fn the_transfer_record_comes_before_the_cut() {
     let at: Vec<usize> =
         records.iter().enumerate().filter(|(_, r)| matches!(r, Record::Transfer { .. })).map(|(i, _)| i).collect();
     assert_eq!(at.len(), 1, "one hand-off");
-    assert!(matches!(records[at[0]], Record::Transfer { from: 2, to: 3 }), "{:?}", records[at[0]]);
+    assert!(matches!(records[at[0]], Record::Transfer { from: 2, to: 3, .. }), "{:?}", records[at[0]]);
     let begin = records.iter().position(|r| matches!(r, Record::Section { begin: true })).expect("a section");
     let first_move = records.iter().position(|r| matches!(r, Record::Move(_))).expect("the cut's moves");
     let first_cut = records.iter().position(|r| matches!(r, Record::Move(m) if m.feed.is_some())).expect("a feed");

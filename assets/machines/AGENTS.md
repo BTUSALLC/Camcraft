@@ -273,6 +273,21 @@ unstated capability into existence.
     or the machine states none and a C-axis live-tool section is
     refused by name. The mirror carries them as
     `head.liveTool { cAxisOn, cAxisOff, spindleOn, spindleOff }`.
+  - `work_spindle` (#4599), on a `head`: `{ "id", "z_axis"?, "c_axis"?,
+    "z_sense"?, "transfer"? }`. A second work spindle states `z_axis` and
+    `z_sense` (`"control"`: the control mirrors its Z; `"post"`: the post
+    negates it). `transfer` (part d) states the hand-off words of that
+    spindle as the builder gives them: `sync_on`, `sync_off`,
+    `phase_sync`, `phase_address` (the letter of the phase angle),
+    `clamp`, `unclamp`, `torque_skip` (the seat and sever checks) and
+    `catcher`. Each is one control word; an unknown key or a value that
+    is not one word is refused when the file is read. No public standard
+    fixes them, so a post never guesses: a transfer step that is used and
+    whose word is not stated is refused by name. Shipped files state no
+    real builder codes. The script reads them as
+    `machine.workSpindles[i].transfer { syncOn, syncOff, phaseSync,
+    phaseAddress, clamp, unclamp, torqueSkip, catcher }` (`null` when not
+    stated).
   - `coolants`: entries are `{ "name": "Flood", "mCode": "M8" }` (the
     M-code is the machine's own word — string `"M8"` or bare number
     `8`, both normalized to `M8`; `mcode` spelling reads too) or a
