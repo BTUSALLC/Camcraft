@@ -304,6 +304,36 @@ pub enum KinematicsError {
         /// Actionable explanation (for example inserting a safe retract boundary).
         hint: String,
     },
+    /// The rotary chain does not have the shape the solver needs (#4597).
+    #[error("rotary chain: {message}")]
+    ChainShape {
+        /// What is wrong with the chain.
+        message: String,
+    },
+    /// The rotary chain is degenerate: parallel axes, or a rotary that only spins the tool (#4597).
+    #[error("degenerate rotary chain: {message}")]
+    Degenerate {
+        /// Which axes make the chain degenerate.
+        message: String,
+    },
+    /// Neither the axis nor the machine states the rotary sign convention (#4597).
+    #[error("axis {axis} states no sign_convention and the machine states none")]
+    SignUnstated {
+        /// The rotary whose sign is unstated.
+        axis: String,
+    },
+    /// Every branch puts a linear axis outside its travel after compensation (#4597).
+    #[error("axis {axis} travel limit [{min}, {max}] mm exceeded (needs {needs:.3} mm)")]
+    LinearTravel {
+        /// The linear axis (`X`, `Y` or `Z`).
+        axis: String,
+        /// The needed position (mm).
+        needs: f64,
+        /// Lower bound (mm).
+        min: f64,
+        /// Upper bound (mm).
+        max: f64,
+    },
     /// Rotary travel blocked a move in the input path.
     #[error("move {source_index}: {source}")]
     PathTravelLimitExceeded {

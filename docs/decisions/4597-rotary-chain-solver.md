@@ -70,7 +70,9 @@ plus the head data:
 - **Shape refusals:** each degenerate chain is its own named refusal at build time:
   - fewer or more than two rotaries;
   - axis ∥ axis;
-  - spindle ∥ outer head axis (that rotary does nothing);
+  - spindle ∥ the head axis that carries the spindle directly (the inner head, or the only head of head/table): that
+    rotary only spins the tool. A spindle ∥ the OUTER head axis at home is the normal pole of a C/A head, not a
+    degenerate chain;
   - table axis ∥ head axis (head/table);
   - zero or non-finite vectors (NaN included).
 - `AcTrunnionConfig` stays as a constructor of a table/table `RotaryChain`. Its tests keep their results.
@@ -296,9 +298,11 @@ publishes or permits.
 
 ## 5. Stages (one topic for each PR)
 
-1. `RotaryChain`, the sign merge, orientation, position, branches (3.1-3.4, 3.7, 3.9), with tests 1-4 and 7-10. No
-   change to posted output.
-2. Interior proof and singularities (3.5, 3.6), with tests 5-6.
+1. `RotaryChain` from an explicit Rust spec, orientation, position, the pose branch filter and tie-break (3.1-3.4
+   for one pose, 3.7, 3.9), with tests 1-4 and 7-10. No change to posted output.
+1b. The `.mch` mapping: the head fields of 3.1 (`spindle_axis`, gauge point) in the schema, and the merge of the two
+   sign enums. This is a separate PR because it changes the schema and every user of the old enum.
+2. Interior proof, continuity along a move and `BranchChange`, singularities (3.4 along a move, 3.5, 3.6), with tests 5-6.
 3. The post pass for `Joint` mode with G93 (#3590), the `SolvedMove` script interface, then `mach4.cps` with its
    JavaScript solver removed (#3591).
 4. The gate on the solved coordinates (#1969), with 3.10.
