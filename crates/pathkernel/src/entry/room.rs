@@ -196,3 +196,26 @@ impl<'a> Ctx<'a> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Bounds, MaterialSide, Selection, WorkPlane, region};
+
+    #[test]
+    fn the_legal_room_keeps_the_full_radius_from_a_fixture_face() {
+        // #4554: a 40 by 30 pocket, a fixture face on x = 30, r 1. The
+        // centre ends on x = 29; the room growth must not take it nearer.
+        let p = |x, y| Point2::new(x, y);
+        let sel = Selection::face(vec![p(0.0, 0.0), p(40.0, 0.0), p(40.0, 30.0), p(0.0, 30.0)], vec![]).unwrap();
+        let fixture = Region::new(vec![crate::Loop::new(vec![p(30.0, -10.0), p(50.0, -10.0), p(50.0, 40.0), p(30.0, 40.0)]).unwrap()]).unwrap();
+        let b = Bounds::new(None, fixture, 0.0, -5.0).unwrap();
+        let tool = ToolShape::disc(1.0, 0.0, true, 30.0).unwrap();
+        let r = region(&sel, MaterialSide::Inside, &b, WorkPlane::setup_xy(0.0).unwrap(), tool, 0.0).unwrap();
+        let legal = legal_room(r.planar().unwrap()).unwrap();
+        assert!(legal.contains(p(28.99, 15.0)), "the room holds the centre");
+        assert!(!legal.contains(p(29.0 + 0.5 * ROOM_TOL, 15.0)), "the room reaches nearer than r to the fixture");
+        // The growth stays on the sides with no fixture.
+        assert!(legal.contains(p(1.0 - 0.5 * ROOM_TOL, 15.0)));
+    }
+}
