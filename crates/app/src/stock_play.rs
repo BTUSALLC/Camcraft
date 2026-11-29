@@ -13,6 +13,9 @@ pub use camcraft_sim::play::{
     MAX_CHECKPOINTS, MAX_KEYFRAMES, MIN_STRIDE, PRECALC_BUDGET,
 };
 
+#[path = "stock_play_nc.rs"] // #2218: a seed over an external NC program's plan
+mod nc;
+
 /// Everything playback reads from the world, gathered on the world's
 /// thread: plain data (`PlayInputs`), so the fields can be built (and
 /// cut) elsewhere. `FieldPlay::from_seed` and the `PlayWorker` spawns

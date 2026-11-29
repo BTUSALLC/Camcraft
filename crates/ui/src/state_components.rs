@@ -24,7 +24,7 @@ use camcraft_app::component::{ADAPTIVE_PORT, ComponentKind, CuttingItem, ToolCom
 use camcraft_app::connection_code::ConnectionCode;
 use camcraft_app::component_geometry::ComponentGeometry;
 use camcraft_app::component_library::{self, BUILTIN_PREFIX, LibraryComponent, store};
-use camcraft_app::holder_library::{self, HolderEntry};
+use camcraft_app::holder_library::{self, HolderEntry, HolderShape};
 use camcraft_app::schema::{AssemblyLink, DocumentComponent};
 use camcraft_app::tool_assembly as ta;
 
@@ -52,7 +52,6 @@ pub enum ComponentGroup {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ComponentsView {
     pub group: Option<ComponentGroup>,
-    pub filter: String,
     /// The id of the component the "Compatible" filter is set on.
     pub compatible: Option<String>,
     /// The library row the action buttons act on.
@@ -63,13 +62,15 @@ pub struct ComponentsView {
 
 /// The editor draft of one document component: what the user typed,
 /// before Apply. `gauge` is `Some` for a holder whose built-in shape is
-/// known; `code` is the ISO 1832 text of an insert.
+/// known; `code` is the ISO 1832 text of an insert. #4338: `shape` is
+/// `Some` for a spindle holder the holder form edits (`shape_of`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ComponentDraft {
     pub id: String,
     pub name: String,
     pub code: String,
     pub gauge: Option<f64>,
+    pub shape: Option<HolderShape>,
 }
 
 /// The component stack draft of the tool open in the editor. `synced` is
@@ -132,6 +133,8 @@ pub enum ComponentAction {
     /// Land (`Some`) or clear (`None`, the tool keeps its records) the
     /// component stack of `tool`.
     SetStack { tool: String, links: Option<Vec<AssemblyLink>> },
+    /// #4339: convert these standalone tools to stacks (one undo step).
+    Convert { tools: Vec<String> },
 }
 
 impl State {
@@ -187,6 +190,7 @@ impl State {
             ComponentAction::SaveToLibrary { id } => self.save_to_library(&id),
             ComponentAction::DeleteFromLibrary { id } => self.delete_from_library(&id),
             ComponentAction::SetStack { tool, links } => self.set_stack(&tool, links),
+            ComponentAction::Convert { tools } => self.convert_tools(&tools),
         };
         if self.history.done_len() != done {
             self.doc_version += 1;
@@ -398,7 +402,9 @@ pub fn draft_of(row: &DocumentComponent) -> ComponentDraft {
         ComponentKind::CuttingItem(CuttingItem::Insert(spec)) => spec.to_string(),
         _ => String::new(),
     };
-    let gauge = holder_entry(row).and_then(|_| gauge_of(row));
-    ComponentDraft { id: row.component.id().to_owned(), name: row.component.name().to_owned(), code, gauge }
+    // #4338: a holder the holder form edits keeps its gauge in its shape.
+    let shape = super::shape_of(row);
+    let gauge = if shape.is_some() { None } else { holder_entry(row).and_then(|_| gauge_of(row)) };
+    ComponentDraft { id: row.component.id().to_owned(), name: row.component.name().to_owned(), code, gauge, shape }
 }
 

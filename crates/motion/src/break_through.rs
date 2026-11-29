@@ -144,4 +144,24 @@ mod tests {
         let wild = deepest([(Point2::new(0.0, 0.0), -1.0)], 1.0).map(|b| b.with_point(f64::NAN));
         assert_eq!(wild.map(|b| b.point), Some(0.0), "a non-finite point is said as none");
     }
+
+    /// #2528 review: the point stays inside `0..=run`. A point longer than
+    /// the run would give a negative field value in the note; a negative
+    /// point would say no point at all.
+    #[test]
+    fn the_point_is_clamped_to_the_run() {
+        let b = |point: f64| deepest([(Point2::new(0.0, 0.0), -1.0)], 1.0).map(|b| b.with_point(point));
+        assert_eq!(b(2.0).map(|b| b.point), Some(1.0), "a point past the run is the whole run");
+        assert_eq!(b(-0.5).map(|b| b.point), Some(0.0), "a negative point is none");
+        let p = judge(tp(), b(2.0), None, false, Unit::Millimeters);
+        assert!(p.notes.iter().any(|n| n.contains("Break-through 0.000 mm from the full diameter")), "{:?}", p.notes);
+        assert!(!p.notes.iter().any(|n| n.contains("-1.000 mm")), "no negative field value: {:?}", p.notes);
+    }
+
+    #[test]
+    fn a_negative_run_takes_no_point_and_does_not_panic() {
+        // `f64::clamp` panics when min > max: the run floor keeps max >= 0.
+        let b = deepest([(Point2::new(0.0, 0.0), -1.0)], -0.5).map(|b| b.with_point(0.3));
+        assert_eq!(b.map(|b| b.point), Some(0.0), "a negative run has no drill point");
+    }
 }

@@ -96,9 +96,11 @@ mod setup_settings_page;
 mod machine_page;
 mod setup_user_machines;
 mod tool_list_page;
+mod op_page_names;
 mod stock_fit_sides;
 mod raw_stock_row;
 mod layout;
+mod pane_fold;
 mod panel_setups;
 mod machines_pane;
 mod machines_edit;
@@ -136,21 +138,40 @@ mod page_layout_windows;
 mod page_layout_tool_library;
 // #3893: the tool editor in the tool library window.
 mod tool_library_editor;
+// #4334: the frame (header and footer) of the tool library window.
+mod tool_library_frame;
+// #4370: the tool editor's Name field and RenameTool.
+mod tool_library_rename;
 // #3894: the 3D and side preview of the tool library window's editor.
 mod tool_library_preview;
 // #3895: the holder, gauge length and stick-out in the tool library window.
 mod tool_library_assembly;
 // #3896: the Recipes tab of the tool library window's editor.
 mod tool_library_recipes;
+// #4453: the Recipes tab's surface speed and chip load inputs.
+mod tool_library_recipe_speeds;
 // #3898: the copies, the add's undo step and the caches (review of #4271).
 mod tool_library_component_copies;
 // #3897 (U6 of #3663): the Holders page and the mock-up gaps.
 mod tool_library_holders_ui;
+// #4338 (U12 of #3663): the holder search and the holder form.
+mod tool_library_holder_form;
+// #4455: the holder form's largest diameter and an Apply with no edit.
+mod tool_library_holder_largest;
+// #4389: the Holders page's holder files.
+mod tool_library_holder_files;
+// #4496: a gauge length edit in the generic component editor.
+mod tool_library_generic_gauge;
 // #3898 (U7 of #3663): My library, the component editor and the stack.
 mod tool_library_components;
+// #4339: the "Convert to components" preview.
+mod tool_library_convert;
 mod tool_library_stack;
 mod tool_library_turning_stack;
 mod tool_library_mockup;
+mod tool_library_search;
+// #4336 (U10 of #3663): the Tool tab, the assembly check and the side drawing.
+mod tool_library_tool_tab;
 mod anchors;
 mod stock_fit;
 mod stock_source_default;
@@ -159,6 +180,8 @@ mod ribbon_cell_fill;
 mod theme_op_tabs_tree;
 mod theme_tree_hits;
 mod waterjet_recipe;
+// #4081: the Laser Profile on the ribbon and its page.
+mod laser_ribbon;
 mod catalog_filters;
 mod cycle_combo;
 mod holes_break_through;
@@ -250,6 +273,7 @@ mod recent_door;
 mod home_page;
 // #2428: startup update check, Settings dropdown toggle, and title-bar notice.
 mod update_check;
+mod settings_window;
 // #1431: the browser build's Save, Save As and Post as downloads; the rest refused by name.
 mod browser_files;
 mod browser_delete;
@@ -292,6 +316,8 @@ mod setup_post_options_bleed;
 mod import_outward;
 // #1988: painted ribbon cells, tabs, and dropdown rows expose AccessKit nodes.
 mod ribbon_accesskit;
+// #4484: the one command table, the menu bar and its layout test.
+mod command_table;
 // #1946: native AI chat dock panel, worker, Inbox::channel MCP dispatch, and offline UI tests.
 mod ai_chat;
 // #2011: EDM tool visibility matches selectable machine kinds.
@@ -794,7 +820,7 @@ fn post_cell_queues_and_the_file_arm_runs_the_gate() {
     let text = std::fs::read_to_string(&path).expect("a posted program");
     assert!(
         text.starts_with('%')
-            && text.contains("G90 G54")
+            && text.contains("G94 G54")
             && text.contains("T01 M6")
             && text.trim_end().ends_with('%'),
         "one wrapped Fanuc program for the skim: {text}"
@@ -1332,7 +1358,7 @@ fn every_field_lives_on_exactly_one_section() {
         ),
         (
             // The finish picks no geometry (the whole model is its
-            // region) and has no stepdown: tolerance authors the level
+            // region) and has no stepdown: cusp height authors the level
             // spacing itself, and - under the raster patterns - the line
             // spacing too (the cos-law, M2.2b). The Stepover row renders
             // because retype's default pattern is Parallel; its override
@@ -1357,7 +1383,7 @@ fn every_field_lives_on_exactly_one_section() {
                     "Minimum step",
                     "Ramp between lines",
                     "Steep flanks",
-                    "Tolerance",
+                    "Cusp height",
                 ]),
                 ("Feeds", vec!["Feed", "Plunge feed", "Climb milling"]),
             ],
@@ -2081,6 +2107,16 @@ fn egui_shell_snapshot_light() {
     harness.run_steps(1); // leave LIVE dark for whatever frame follows.
 }
 
+/// #4336: the tool library window's Diameter field - the spin button on
+/// the row of the "Diameter" label.
+fn diameter_spin(win: &egui_kittest::Node<'_>) -> egui::Rect {
+    let row = win.query_all_by_label("Diameter").next().expect("the window has a Diameter row").rect();
+    win.query_all_by_role(egui::accesskit::Role::SpinButton)
+        .map(|n| n.rect())
+        .min_by(|a, b| (a.center().y - row.center().y).abs().total_cmp(&(b.center().y - row.center().y).abs()))
+        .expect("the window owns DragValues")
+}
+
 /// #2397: the settings are edited live through the real drain, and the
 /// tool shape editor is its own window. #3930: the edit is in the tool
 /// library window (Properties shows a summary). A drag stages into the
@@ -2110,13 +2146,10 @@ fn tool_settings_edit_live_and_the_shape_editor_follows_its_tool() {
     let d0 = world_d(&harness).expect("the seed owns EM-0600-4FL");
     open_in_window(&mut harness, "EM-0600-4FL");
     assert!((draft(&mut harness).diameter - d0).abs() < 1e-12, "the window must open on the world's diameter");
-    // The window owns the DragValues: 30 px at speed 0.1.
-    let c = library_window(&harness)
-        .query_all_by_role(egui::accesskit::Role::SpinButton)
-        .next()
-        .expect("the window owns DragValues")
-        .rect()
-        .center();
+    // The window owns the DragValues: 30 px at speed 0.1. #4336: the
+    // Diameter's field, on the row of its label (the tool number's field
+    // now stands above it).
+    let c = diameter_spin(&library_window(&harness)).center();
     harness.drag_at(c);
     harness.run();
     harness.hover_at(c + Vec2::new(30.0, 0.0));
@@ -2143,8 +2176,8 @@ fn tool_settings_edit_live_and_the_shape_editor_follows_its_tool() {
         harness.state().state.tool_shape_editor.as_deref(),
         Some("EM-0600-4FL")
     );
-    assert!(library_window(&harness).query_by_label("Holder library").is_some(), "the tool library window holds the holder library");
-    assert!(harness.query_all_by_label("Holder library").count() == 1, "the shape window has none");
+    assert!(library_window(&harness).query_by_label("Apply holder").is_some(), "the tool library window holds the holder library");
+    assert!(harness.query_all_by_label("Apply holder").count() == 1, "the shape window has none");
     assert!(harness.query_all_by_label("Diameter").next().is_some(), "the settings stay in view");
     // Ghost law: deleting the tool from the library closes the shape window.
     let pane_top = harness
@@ -2932,6 +2965,8 @@ fn tips_match_the_imgui_table() {
             == camcraft_app::operation::Family::Sinker;
         let is_waterjet = camcraft_app::operation::KindInfo::ALL[i].family()
             == camcraft_app::operation::Family::Waterjet;
+        let is_laser = camcraft_app::operation::KindInfo::ALL[i].family()
+            == camcraft_app::operation::Family::Laser;
         let want = if is_turn {
             "The document's machine is a mill - turning operations do not drive it; mount a lathe or a mill-turn (Setup > Machine)".to_owned()
         } else if is_wire {
@@ -2946,6 +2981,9 @@ fn tips_match_the_imgui_table() {
         } else if is_waterjet {
             // #1883: nor the jet's.
             "The document's machine is a mill - waterjet operations do not drive it; mount a waterjet (Setup > Machine)".to_owned()
+        } else if is_laser {
+            // #4081: nor the beam's.
+            "The document's machine is a mill - laser cutting operations do not drive it; mount a laser cutter (Setup > Machine)".to_owned()
         } else if let Some(reason) = tool_law {
             // M10.1 B: the demo's one flat end mill cannot cut every
             // mill kind - those cells say which tool kind is missing.
@@ -3049,13 +3087,7 @@ fn inch_mode_drag_keeps_px_parity_and_types_onto_the_lattice() {
             .map(|t| t.diameter)
     };
     let d0 = world_d(&harness).expect("the seed owns EM-0600-4FL");
-    let spin = |h: &Harness<'static, ShellUi>| {
-        tool_library_editor::library_window(h)
-            .query_all_by_role(egui::accesskit::Role::SpinButton)
-            .next()
-            .expect("the window owns DragValues")
-            .rect()
-    };
+    let spin = |h: &Harness<'static, ShellUi>| diameter_spin(&tool_library_editor::library_window(h));
     let c = spin(&harness).center();
     harness.drag_at(c);
     harness.run();
@@ -3078,17 +3110,18 @@ fn inch_mode_drag_keeps_px_parity_and_types_onto_the_lattice() {
         "a drag must not touch the world"
     );
 
-    tool_library_editor::library_window(&harness)
-        .query_all_by_role(egui::accesskit::Role::SpinButton)
-        .next()
-        .expect("the window owns DragValues")
-        .click();
+    // #4336: the Diameter's field (the tool number's stands above it).
+    {
+        let win = tool_library_editor::library_window(&harness);
+        let r = diameter_spin(&win);
+        win.query_all_by_role(egui::accesskit::Role::SpinButton).find(|n| n.rect() == r).expect("the Diameter field").click();
+    }
     harness.run();
-    tool_library_editor::library_window(&harness)
-        .query_all_by_role(egui::accesskit::Role::SpinButton)
-        .next()
-        .expect("the window owns DragValues")
-        .type_text("0.5");
+    {
+        let win = tool_library_editor::library_window(&harness);
+        let r = diameter_spin(&win);
+        win.query_all_by_role(egui::accesskit::Role::SpinButton).find(|n| n.rect() == r).expect("the Diameter field").type_text("0.5");
+    }
     harness.run();
     assert_eq!(
         tool_library_editor::draft(&mut harness).diameter,
