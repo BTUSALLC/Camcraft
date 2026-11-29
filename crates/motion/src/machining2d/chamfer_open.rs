@@ -1,5 +1,8 @@
 //! Open-chain 2D Chamfer rides, including the end transition for a
 //! positive cone-band tip offset.
+//!
+//! Provenance: this endpoint join applies `chamfer`'s conical machine-tool
+//! geometry from public handbook geometry, with no vendor source.
 
 use crate::cl::{EdgeBreak, MoveKind, PathBuilder, Toolpath};
 use crate::geo2d::{Point2, Region};
@@ -20,9 +23,10 @@ const CHAMFER_WORDS: Words = Words {
 /// Chamfer joined open edge chains, one safe approach and exit per
 /// chain. At zero radius the pass stands on the selected wall. A positive
 /// radius offsets the selected run toward Side's air side. The entry and
-/// exit caps return to the zero-radius cone as separate passes, joined
-/// to the offset band by retracts in air; no feed changes Z between the
-/// two cone planes.
+/// exit caps feed the zero-radius cone on the original run, from each
+/// selected endpoint through the blend distance. The exit cap feeds back
+/// from the exit endpoint. Rapid moves in air join the cap feeds and the
+/// offset band; no lateral Feed changes Z between the two cone planes.
 pub fn chamfer_open_runs(
     runs: &[Vec<Point2>],
     p: &ChamferParams,
@@ -192,9 +196,10 @@ pub fn chamfer_open_runs(
     Ok(path)
 }
 
-/// Keep the zero-radius cone for each end cap and cut the translated cone
-/// only in the run interior. A vertical plunge at the original endpoint
-/// cuts the whole cap; a retract separates it from the different tip plane.
+/// Keep the zero-radius cone on the selected run from each endpoint through
+/// the blend distance. The translated cone cuts only the remaining interior.
+/// A vertical plunge starts each cap at its original endpoint, and a retract
+/// separates each constant-Z Feed from the different tip plane.
 fn offset_rides_for(
     original: &[Point2],
     offset: &[Point2],
@@ -210,20 +215,22 @@ fn offset_rides_for(
         )));
     }
     let middle = section(offset, blend, offset_length - blend)?;
-    let Some(first) = original.first() else {
-        return Err(GenError::Empty("open chamfer has no first point".into()));
-    };
-    let Some(last) = original.last() else {
-        return Err(GenError::Empty("open chamfer has no last point".into()));
-    };
+    let entry = section(original, 0.0, blend)?;
+    let mut exit = section(original, original_length - blend, original_length)?;
+    exit.reverse();
     let band: Vec<_> = middle
         .into_iter()
         .map(|q| Point3::new(q.x, q.y, p.tip_z()))
         .collect();
     Ok(vec![
-        vec![Point3::new(first.x, first.y, p.corner_z())],
+        entry
+            .into_iter()
+            .map(|q| Point3::new(q.x, q.y, p.corner_z()))
+            .collect(),
         band,
-        vec![Point3::new(last.x, last.y, p.corner_z())],
+        exit.into_iter()
+            .map(|q| Point3::new(q.x, q.y, p.corner_z()))
+            .collect(),
     ])
 }
 

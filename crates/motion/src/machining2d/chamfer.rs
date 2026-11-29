@@ -30,7 +30,7 @@ use crate::geometry::Point3;
 
 use super::arcs::{ARC_FIT_TOL, fit_arcs_sided};
 use super::face::GenError;
-use super::levels::{Motion, run_level_walks, run_levels};
+use super::levels::{Motion, run_level_walks};
 
 /// One chamfer ride's numbers. `top_z` is the plane the chamfer's wide
 /// end opens in (the picked edge's top); both the authored break depth

@@ -44,12 +44,42 @@ fn an_open_chain_offsets_on_its_named_air_side_and_keeps_its_break() {
             path.moves
         );
     }
-    assert!(
-        path.moves
+    let feeds: Vec<_> = path
+        .moves
+        .iter()
+        .filter(|m| m.kind == MoveKind::Feed)
+        .collect();
+    let cap_feeds: Vec<_> = feeds
+        .iter()
+        .filter(|m| (m.to.z - p.corner_z()).abs() < 1e-12)
+        .copied()
+        .collect();
+    assert_eq!(
+        cap_feeds.len(),
+        2,
+        "both endpoint caps feed along the original run: {cap_feeds:?}"
+    );
+    let blend = (p.width * (p.width + 2.0 * p.minimum_cone_radius)).sqrt() - p.width;
+    for end in [Point2::new(-20.0, 20.0), Point2::new(20.0, 20.0)] {
+        let feed = cap_feeds
             .iter()
-            .filter(|m| m.kind == MoveKind::Feed)
-            .all(|m| (m.to.z - p.tip_z()).abs() < 1e-12),
-        "all Chamfer feeds stay on the offset band"
+            .find(|feed| (feed.from.x - end.x).abs() < 1e-6 && (feed.from.y - end.y).abs() < 1e-6)
+            .unwrap_or_else(|| panic!("no cap feed starts at {end:?}: {cap_feeds:?}"));
+        assert!(
+            (feed.to.y - end.y).abs() < 1e-6,
+            "a cap feed starts at its selected endpoint and stays on the original run: {feed:?}"
+        );
+        let feed_length = (feed.to.x - feed.from.x).hypot(feed.to.y - feed.from.y);
+        assert!(
+            (feed_length - blend).abs() < 1e-9,
+            "each cap reaches through one blend: {feed:?}"
+        );
+    }
+    assert!(
+        feeds.iter().all(|m| {
+            (m.to.z - p.corner_z()).abs() < 1e-12 || (m.to.z - p.tip_z()).abs() < 1e-12
+        }),
+        "feeds stay on the corner plane or on the interior tip plane: {feeds:?}"
     );
     assert_eq!(
         path.breaks[0].edge,
@@ -116,7 +146,7 @@ fn an_open_chain_offsets_on_its_named_air_side_and_keeps_its_break() {
 
 #[test]
 fn a_small_tip_offset_keeps_the_open_run_end_caps_safe_on_a_fine_grid() {
-    let run = vec![Point2::new(-20.0, 20.0), Point2::new(20.0, 20.0)];
+    let run = vec![Point2::new(-10.0, 20.0), Point2::new(10.0, 20.0)];
     let section = |_| Ok(Some(rect(-20.0, -20.0, 20.0, 20.0)));
     let mut p = params(0.1, Side::Outside);
     p.width = 0.5;
@@ -135,7 +165,7 @@ fn a_small_tip_offset_keeps_the_open_run_end_caps_safe_on_a_fine_grid() {
         ),
     ];
     let mut stock =
-        Stock::Column(Dexel::block(-20.0, -20.0, 20.0, 20.0, 20.0, 0.05).expect("fine stock"));
+        Stock::Column(Dexel::block(-20.0, -20.0, 20.0, 20.0, 20.0, 0.02).expect("fine stock"));
     stock
         .simulate(&[SimOp {
             moves: &path.moves,
@@ -157,5 +187,56 @@ fn a_small_tip_offset_keeps_the_open_run_end_caps_safe_on_a_fine_grid() {
         0,
         "the translated cone stays on the declared end cap: {:?}",
         (deviation.max_gouge, deviation.max_gouge_at)
+    );
+}
+
+#[test]
+fn raw_stock_has_no_ridge_through_both_caps_and_the_offset_band() {
+    let run = vec![Point2::new(-10.0, 20.0), Point2::new(10.0, 20.0)];
+    let section = |_| Ok(Some(rect(-20.0, -20.0, 20.0, 20.0)));
+    let mut p = params(2.0, Side::Outside);
+    p.width = 0.5;
+    let path =
+        chamfer_open_runs(std::slice::from_ref(&run), &p, &section).expect("offset end caps");
+    let mut stock =
+        Stock::Column(Dexel::block(-11.0, 19.0, 11.0, 20.0, 20.0, 0.02).expect("fine stock"));
+    stock
+        .simulate(&[SimOp {
+            moves: &path.moves,
+            radius: 5.0,
+            ball: false,
+            cone: Some(1.0),
+            corner: None,
+        }])
+        .expect("fine cone sweep");
+
+    let expected = p.corner_z() + 0.01;
+    for (place, x) in [
+        ("entry cap", -9.51),
+        ("entry cap-band transition", -9.01),
+        ("entry band", -8.99),
+        ("interior band", 0.01),
+        ("exit band", 8.99),
+        ("exit band-cap transition", 9.01),
+        ("exit cap", 9.51),
+    ] {
+        let top = stock.top(x, 19.99);
+        assert!(
+            (top - expected).abs() < 1e-9,
+            "{place} leaves a raw-stock ridge or gouge: top {top}, expected {expected}"
+        );
+    }
+}
+
+#[test]
+fn a_short_run_refuses_before_any_partial_end_cap_path_is_emitted() {
+    let run = vec![Point2::new(-0.75, 20.0), Point2::new(0.75, 20.0)];
+    let section = |_| Ok(Some(rect(-20.0, -20.0, 20.0, 20.0)));
+    let mut p = params(2.0, Side::Outside);
+    p.width = 0.5;
+    let why = refusal(chamfer_open_runs(std::slice::from_ref(&run), &p, &section));
+    assert_eq!(
+        why,
+        "invalid machining parameters: the tip offset of 2 mm has no room to join the end caps of this chamfer run; pick a longer edge or a smaller offset"
     );
 }
