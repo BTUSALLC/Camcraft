@@ -11,8 +11,12 @@
 //! reference is not stored either; it is read from the world.
 //!
 //! A recipe profile (#3194, v85) also stores its `recipe`. On load the
-//! recipe is compiled again and must give the stored primitives bit for
-//! bit, so a stored recipe cannot describe a shape its outline is not.
+//! recipe is compiled again and must give the stored primitives within
+//! the platform tolerance (`SketchRecipe::matches_outline`: the same
+//! primitives, order and layers, each length within `OUTLINE_MATCH_MM`
+//! and each angle within `OUTLINE_MATCH_RAD`), so a stored recipe cannot
+//! describe a shape its outline is not, and a file saved on one platform
+//! opens on another.
 //!
 //! Every profile is read and chained before any world write
 //! ([`read_all`]), so a corrupt one refuses the file by name and leaves
