@@ -227,17 +227,34 @@ pub fn check_ops(world: &World, machine: &Machine, program: &[(String, flecs_ecs
         // nothing - the same floor the tilt refusal stands on, and
         // the number a `PART TRANSFER 1 2` comment would have the
         // operator reach for a hand that isn't there.
-        if let crate::operation::OpParams::Part { bar_transfer: true, .. } = &op.params
-            && let Some(n) = machine.spindles
-            && n < 2
-        {
-            say(
-                &mut out,
-                format!(
-                    "{name}: parting hands the part to a second spindle; {} states {n} spindle(s)",
-                    machine.model
-                ),
-            );
+        // #4599: when the machine states (or a lathe implies) work spindles, the handoff counts
+        // those - a milling head is not a hand that takes the part. A machine with none keeps
+        // the old law on its heads.
+        if let crate::operation::OpParams::Part { bar_transfer: true, .. } = &op.params {
+            let ws = &machine.work_spindles;
+            if !ws.is_empty() && ws.len() < 2 {
+                let ids: Vec<&str> = ws.iter().map(|w| w.id.as_str()).collect();
+                say(
+                    &mut out,
+                    format!(
+                        "{name}: parting hands the part to a second spindle; {} states {} work spindle ({})",
+                        machine.model,
+                        ws.len(),
+                        ids.join(", ")
+                    ),
+                );
+            } else if ws.is_empty()
+                && let Some(n) = machine.spindles
+                && n < 2
+            {
+                say(
+                    &mut out,
+                    format!(
+                        "{name}: parting hands the part to a second spindle; {} states {n} spindle(s)",
+                        machine.model
+                    ),
+                );
+            }
         }
 
         // #786: a tap cycle on a machine that says it cannot rigid-tap.

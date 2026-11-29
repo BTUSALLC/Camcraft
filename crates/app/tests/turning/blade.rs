@@ -602,3 +602,34 @@ fn a_negative_probe_budget_is_refused_at_the_door() {
     };
     assert!(format!("{err:?}").contains("not usable"), "the door must speak: {err:?}");
 }
+
+/// #4599: when the machine states work spindles, the handoff counts them, not heads. A
+/// mill-turn with a milling head and one work spindle states two spindle heads, but only one
+/// turns the part: the transfer is refused and names the work spindle. Two work spindles pass.
+#[test]
+fn a_handoff_counts_work_spindles_not_heads() {
+    use camcraft_post::machine::WorkSpindle;
+    let (world, mut history) = blade_world();
+    let mut p = part_params(-10.0);
+    if let OpParams::Part { bar_transfer, .. } = &mut p {
+        *bar_transfer = true;
+    }
+    create(&world, &mut history, "P1", "GT-0300", p);
+    let ws = |id: &str| WorkSpindle { id: id.to_owned(), ..WorkSpindle::default() };
+    let with = |list: Vec<WorkSpindle>| {
+        let m = Machine { spindles: Some(2), work_spindles: list, ..machine("lathe") };
+        camcraft_app::machine::check_document(&world, &m)
+            .expect("a fresh program checks")
+            .problems
+    };
+    let one = with(vec![ws("main")]);
+    assert!(
+        one.iter().any(|x| x.starts_with("P1:") && x.contains("second spindle") && x.contains("1 work spindle (main)")),
+        "the refusal counts work spindles: {one:?}"
+    );
+    assert!(
+        with(vec![ws("main"), ws("sub")]).iter().all(|x| !x.contains("second spindle")),
+        "a main and a sub-spindle: no complaint"
+    );
+}
+

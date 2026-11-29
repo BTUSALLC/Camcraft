@@ -33,6 +33,7 @@ mod tooling;
 pub mod reservations;
 mod tree;
 mod trunnion;
+mod work_spindle;
 
 pub use def::*;
 pub use direction::{inverted_axis_line, inverted_motion, inverted_phrase, untranslated_inversion, AxisDirection};
@@ -50,6 +51,7 @@ pub use post_name::{parse_post_name, post_name_refusal};
 pub use tooling::{mount_check, tooling_refusals, HolderInfo, HolderLookup, SPINDLE_MOUNTS};
 pub use tree::{parse_mch_tree, MachineTree, MovingSide, PartKind, SpindleBody, ToolStation, TreePart};
 pub use trunnion::{trunnion_refusals, RotarySignConvention};
+pub use work_spindle::{WorkSpindle, ZSense};
 
 mod check;
 mod judge;
