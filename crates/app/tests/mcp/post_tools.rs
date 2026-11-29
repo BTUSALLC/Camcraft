@@ -140,6 +140,35 @@ fn document_preview_uses_stored_options_for_the_script_path() {
     assert!(sample["program"].as_str().expect("program").lines().any(|line| line == "SAFEZ=1"), "{sample}");
 }
 
+/// S1 owns the only operation. An empty, active S2 has its own options
+/// and machine. The preview reads S1, as `post` does.
+#[test]
+fn document_preview_reads_the_setup_that_owns_the_operations() {
+    let mut c = Client::new();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let block = dir.path().join("block.stl");
+    super::write_box_stl(&block);
+    c.ok("import_model", json!({ "path": block }));
+    c.ok("add_setup", json!({ "name": "S1" }));
+    c.ok("set_stock", json!({ "box": { "dx": 50.0, "dy": 50.0, "dz": 20.0 } }));
+    c.ok("add_tool", json!({ "catalog": "EM-0400-2FL" }));
+    c.ok("add_operation", json!({ "kind": "Face", "tool": "EM-0400-2FL" }));
+    c.ok("generate", json!({}));
+    let path = dir.path().join("header.cps");
+    let script = format!("{PREVIEW_HEADER}function onClose() {{ writeln(\"MACHINE=\" + JSON.stringify(machine)); }}\n");
+    std::fs::write(&path, script).expect("post script");
+    c.ok("select_post", json!({ "post": path }));
+    c.ok("set_post_options", json!({ "setup": "S1", "script_options": { "safeZ": 25 } }));
+    let owner = c.ok("preview_post", json!({ "path": path }));
+    assert!(owner["program"].as_str().expect("program").lines().any(|l| l == "SAFEZ=25"), "{owner}");
+
+    c.ok("add_setup", json!({ "name": "S2" }));
+    c.ok("set_post_options", json!({ "setup": "S2", "script_options": { "safeZ": 75 } }));
+    c.ok("load_machine", json!({ "builtin": "Lathe", "setup": "S2" }));
+    let got = c.ok("preview_post", json!({ "path": path }));
+    assert_eq!(got["program"], owner["program"], "the empty active S2 changes nothing");
+}
+
 #[test]
 fn document_preview_uses_the_program_number_and_comment() {
     let mut c = client_with_face();

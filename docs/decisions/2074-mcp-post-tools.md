@@ -13,8 +13,7 @@
 - `select_post` runs `SelectPost` through the session History: one undo
   step, with the command's own front-door checks.
 - `preview_post` runs the engine on a built-in preview sample (on the
-  default VMC) or on the document stream (on the document's machine). It
-  writes no file. A script failure is an `ok: false` answer with `errors`,
+  default VMC) or on the document stream. It writes no file. A script failure is an `ok: false` answer with `errors`,
   not a tool error, so that an author sees the 1-based line in the script.
 - `save_post_script` writes a plain file name into the user posts folder
   with `machine::store::write_atomic`.
@@ -44,6 +43,15 @@ the tests of one binary run in parallel.
 **An empty document refuses a document preview** ("no operations to
 post"), the same refusal that `post` gives. The samples are the way to
 preview a script without a job.
+
+**A document preview reads the program's mount, not the active setup.**
+`posting::program_context` gives the machine and the setup that the
+single-file post reads: the first setup of the program's one mount, and
+that mount's machine, checked as #2319 checks it. An empty active setup
+with its own options or machine does not change the preview. A program
+over two mounts, or an Output choice that the combined file refuses, is
+refused with the post's own text. Dropped: read the active setup. That
+gave a program that `post` does not write.
 
 **Cost to change later.** The folder and the file-name rule are in one
 small file. A GUI that saves posts can move `post_files.rs` out of `mcp/`

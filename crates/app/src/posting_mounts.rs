@@ -79,6 +79,15 @@ pub(super) fn posted_machine_for(machine: &(String, Option<Machine>)) -> Result<
     }
 }
 
+/// What a preview of the document stream reads (#2074): the machine and
+/// the setup of the program's one mount, as the single-file post reads
+/// them - never the active setup when that setup owns no operation.
+pub fn program_context(world: &World) -> Result<(Value, Option<String>), String> {
+    let mount = single(world, false)?;
+    let setup = mount.setups.first().cloned().or_else(|| crate::setup::active(world));
+    Ok((posted_machine_for(&mount.machine)?, setup))
+}
+
 /// The active setup's mount - what a program with nothing to post reads
 /// (its refusal is the post's own, "no operations to post").
 pub(super) fn active(world: &World) -> Mount {

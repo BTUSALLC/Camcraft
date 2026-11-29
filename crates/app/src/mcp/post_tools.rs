@@ -22,7 +22,12 @@ use crate::schema::PostRef;
 use crate::script::Env;
 use crate::{posting, setup};
 
-pub(super) const TOOLS: &[Tool] = &[
+/// The post options rows (#1534), then these, in the order `tools/list` shows.
+pub(super) fn all() -> impl Iterator<Item = &'static Tool> {
+    super::post_options_tools::TOOLS.iter().chain(TOOLS)
+}
+
+const TOOLS: &[Tool] = &[
     Tool {
         name: "list_posts",
         description: "List the built-in posts (name, the machine kinds each serves, description, program_units, extension, declared options) and the user's own .cps files in the user posts folder (file, path, the kinds its manifest states or null, the same manifest fields). A file that does not load lists its problem. selected is the document's post.",
@@ -37,7 +42,7 @@ pub(super) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "preview_post",
-        description: "Run a post script without writing a file, and return the program text. Give the script as source (text) or path (.cps). The stream is a built-in sample (Facing, Contour, Pocket, Drilling; on the default VMC machine) or, without sample, the document's operations on the document's machine. machine names a built-in machine instead. post_options sets declared options of the script. Returns ok, program, lines, warnings and swallowed; a script that fails returns ok: false and errors, each with a message and its 1-based line in the script when the engine states one. The engine's runtime limits stop a script that loops.",
+        description: "Run a post script without writing a file, and return the program text. Give the script as source (text) or path (.cps). The stream is a built-in sample (Facing, Contour, Pocket, Drilling; on the default VMC machine) or, without sample, the document's operations with the machine and post options of the setups that own them, as post reads them. machine names a built-in machine instead. post_options sets declared options of the script. Returns ok, program, lines, warnings and swallowed; a script that fails returns ok: false and errors, each with a message and its 1-based line in the script when the engine states one. The engine's runtime limits stop a script that loops.",
         schema: s_preview_post,
         run: preview_post,
     },
@@ -67,7 +72,7 @@ fn s_preview_post() -> Value {
             "source": { "type": "string", "description": "The .cps script text." },
             "path": { "type": "string", "description": "A .cps file to read instead of source." },
             "sample": { "type": "string", "enum": samples, "description": "A built-in sample stream; omitted = the document's operations." },
-            "machine": { "type": "string", "description": "A built-in machine name; omitted = the default VMC for a sample, the document's machine for the document." },
+            "machine": { "type": "string", "description": "A built-in machine name; omitted = the default VMC for a sample, the machine of the setups that own the operations for the document." },
             "post_options": { "type": "object", "description": "Values for options that the script declares (declaredOptions)." }
         }),
         &[],
@@ -145,13 +150,13 @@ fn option_overrides(a: &Map<String, Value>) -> Result<Option<BTreeMap<String, Op
     Ok(Some(out))
 }
 
-fn machine_of(env: &Env, a: &Map<String, Value>, sample: bool) -> Result<Value, String> {
-    let text = match opt_str(a, "machine")? {
-        Some(name) => posting::builtin_machine_text(name)?,
-        None if sample => DEFAULT_VMC_JSON,
-        None => return Ok(posting::machine_value(&env.world)),
+/// The named built-in machine, or `None` when the call names none.
+fn named_machine(a: &Map<String, Value>) -> Result<Option<Value>, String> {
+    let Some(name) = opt_str(a, "machine")? else {
+        return Ok(None);
     };
-    serde_json::from_str(text).map_err(|e| format!("machine file: {e}"))
+    let text = posting::builtin_machine_text(name)?;
+    serde_json::from_str(text).map(Some).map_err(|e| format!("machine file: {e}"))
 }
 
 /// The 1-based line of the script that an engine message names, when
@@ -173,23 +178,25 @@ fn preview_post(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> 
             format!("no sample named '{n}' - samples: {}", names.join(", "))
         })?),
     };
-    let (stream, id, post) = match sample {
-        Some(s) => (
-            s.stream().map_err(|e| format!("sample {}: {e}", s.name))?,
-            Default::default(),
-            None,
-        ),
-        None => (
-            cnc::serialize(&posting::stream_records(&env.world)?),
-            posting::document_program_id(&env.world, 1)?,
-            post.as_ref(),
-        ),
+    let named = named_machine(a)?;
+    // The document stream reads the machine and the setup of the program's
+    // mount, as `post` does; a sample reads the default VMC.
+    let (stream, id, post, mch, setup) = match sample {
+        Some(s) => {
+            let vmc = || serde_json::from_str(DEFAULT_VMC_JSON).map_err(|e| format!("machine file: {e}"));
+            let mch = named.map_or_else(vmc, Ok)?;
+            (s.stream().map_err(|e| format!("sample {}: {e}", s.name))?, Default::default(), None, mch, setup::active(&env.world))
+        }
+        None => {
+            let stream = cnc::serialize(&posting::stream_records(&env.world)?);
+            let (machine, setup) = posting::program_context(&env.world)?;
+            let id = posting::document_program_id(&env.world, 1)?;
+            (stream, id, post.as_ref(), named.unwrap_or(machine), setup)
+        }
     };
-    let mch = machine_of(env, a, sample.is_some())?;
     let extra = option_overrides(a)?;
-    let active = setup::active(&env.world);
     let fail = |msg: String| json!({ "ok": false, "errors": [{ "message": msg, "line": error_line(&msg) }] });
-    let opts = match posting::program_options_for_script(&env.world, &cps, post, active.as_deref(), extra.as_ref()) {
+    let opts = match posting::program_options_for_script(&env.world, &cps, post, setup.as_deref(), extra.as_ref()) {
         Ok(o) => o,
         Err(why) => return Ok(fail(why)),
     };
