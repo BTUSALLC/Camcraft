@@ -238,6 +238,20 @@ fn document_preview_gives_no_program_with_engine_warnings() {
     assert_eq!(sample["ok"], json!(true), "{sample}");
 }
 
+/// `post` takes no machine: the gate judges the machine of the mount. A
+/// document preview with `machine` would run the engine for a machine
+/// that the gate did not judge, so it is refused. A sample keeps it.
+#[test]
+fn document_preview_refuses_a_machine_that_post_does_not_take() {
+    let mut c = client_with_face();
+    let fanuc = camcraft_app::posting::builtin_post_text("Fanuc").expect("Fanuc post");
+    let why = c.refused("preview_post", json!({ "source": fanuc, "machine": "Lathe" }));
+    assert!(why.contains("\"machine\" applies to a sample only"), "{why}");
+    let got = c.ok("preview_post", json!({ "source": fanuc, "machine": null }));
+    assert_eq!(got["ok"], json!(true), "a null machine is no machine: {got}");
+    c.ok("preview_post", json!({ "source": fanuc, "sample": "Facing", "machine": "Lathe" }));
+}
+
 #[test]
 fn document_preview_uses_the_program_number_and_comment() {
     let mut c = client_with_face();

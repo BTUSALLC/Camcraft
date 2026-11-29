@@ -347,7 +347,9 @@ default post.
 `preview_post` runs a script and returns the program text. It writes no
 file. Give the script as `source` or `path`, and a `sample` (`Facing`,
 `Contour`, `Pocket`, `Drilling`) or no sample for the document's
-operations. A script that fails returns `ok: false` and the 1-based line
+operations. A `machine` name applies to a sample only. The document
+preview uses the machine of its mount, as `post` does, and refuses a
+`machine` name. A script that fails returns `ok: false` and the 1-based line
 of the error. `save_post_script {"file":"my-post","source":"..."}` saves
 the script in the user posts folder (`CAMCRAFT_POSTS`, or the per-user
 data folder `camcraft/posts`). The file name must be a plain name. An

@@ -15,8 +15,13 @@
 - `preview_post` runs the engine on a built-in preview sample (on the
   default VMC) or on the document stream. It writes no file. A script failure is an `ok: false` answer with `errors`,
   not a tool error, so that an author sees the 1-based line in the script.
-- `save_post_script` writes a plain file name into the user posts folder
-  with `machine::store::write_atomic`.
+- `save_post_script` writes a plain file name into the user posts folder.
+  With `overwrite: true` it uses `machine::store::write_atomic` (rename).
+  Without it, it uses `machine::store::write_atomic_new`: a hard link
+  publishes the staged file, so a file that appears between the check and
+  the write is never replaced. A folder without hard links (FAT/exFAT,
+  some network shares) gives a visible I/O error for that save. Dropped:
+  a check-then-rename, which can replace a file that appears in between.
 
 **The user posts folder** is `CAMCRAFT_POSTS`, else
 `<platform data dir>/camcraft/posts`. This is the order of the user
@@ -65,6 +70,15 @@ script on the document the same treatment as `post` with that script
   program is returned.
 - Engine warnings give `ok: false` with the warnings and no program, as
   `post` writes no program with warnings.
+
+**A document preview takes no input that `post` does not take.** The
+gate judges the machine of the program's mount. A `machine` name on a
+document preview is refused ("machine applies to a sample only"), so the
+engine never runs a program for a machine that the gate did not judge.
+`post_options` stays: `post` takes the same overrides through the script
+API. Dropped: run the gate against the named machine. That gives a
+program for a machine that no setup of the document has, which `post`
+never writes.
 
 A sample preview has no gate and keeps its program with warnings: it is
 a tool for the script author, not a program for a machine. Dropped: an
