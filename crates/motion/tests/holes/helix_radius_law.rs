@@ -78,6 +78,7 @@ fn bp(entry: Entry3D, links: Links, helix_radius: f64) -> BoreParams {
         tolerance: 0.01,
         entry,
         helix_radius,
+        strategy: Default::default(),
         links,
     }
 }
