@@ -1,0 +1,21 @@
+## #4680 - Refuse an arc when its start is unknown
+
+**Decision.** Use the stated `StartX`, `StartY` and `StartZ` as the stream
+start and apply the existing micrometre lattice rule to it. A known short
+arc that collapses on the lattice becomes a feed. A stated full circle
+still has matching unrounded in-plane ends and keeps its arc record.
+With an unknown start, write a counted `WARN` and omit the arc.
+
+**Why.** The baseline in #4680 shows both a first short arc and a short
+arc after a touch becoming full circles on Fanuc. A touch stops at the
+actual trip rather than at `EXPECT`. A retreat moves relative to that
+trip. A protected move commands an endpoint, but a post's alarm check
+can accept a stop within a tolerance. None proves the exact start needed
+to choose an arc or a straight replacement.
+
+**Alternatives.** Using nominal probe coordinates or assuming a full
+circle from rounded equality can hide a wrong path. Replacing every
+unknown-start arc with a feed can also change a valid path. To permit
+such an arc later, the stream would need to establish its start before
+the arc, or carry enough information to prove and post the intended
+motion without that position.

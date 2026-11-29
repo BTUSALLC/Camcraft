@@ -1,0 +1,127 @@
+//! #4680: a short arc must not become a full circle at an uncertain start.
+//! Provenance: the reported stream inputs and our micrometre lattice law.
+//! Gate map (M4.4): covers camcraft_post::post::cnc,
+//! camcraft_post::post::cnc_arc_lattice, camcraft_post::post::engine,
+//! assets/posts/fanuc.cps.
+
+use camcraft_post::cl::{ArcPlane, MoveKind};
+use camcraft_post::post::cnc::{self, MoveRec, Record};
+use camcraft_post::post::engine::{self, PostOutput};
+use camcraft_post::post::probe_rec::{GuardRec, RetreatRec, TouchRec};
+use serde_json::json;
+
+use crate::reader::arc_blocks;
+
+fn head(x: f64) -> Vec<Record> {
+    let mut records: Vec<_> = [
+        ("StartX", x),
+        ("StartY", 0.0),
+        ("StartZ", 0.0),
+        ("SpindleSpeed", 1000.0),
+        ("ClearancePlane", 20.0),
+        ("RetractPlane", 10.0),
+    ]
+    .into_iter()
+    .map(|(name, value)| Record::Param { name: name.into(), value: json!(value) })
+    .collect();
+    records.push(Record::Tool { number: 1, name: "test tool".into() });
+    records.push(Record::Section { begin: true });
+    records
+}
+
+fn arc(x: f64, y: f64, center_x: f64) -> Record {
+    Record::Move(MoveRec {
+        kind: MoveKind::Feed,
+        x,
+        y,
+        z: 0.0,
+        feed: Some(300.0),
+        center: Some((center_x, 10.0)),
+        ccw: true,
+        plane: ArcPlane::Xy,
+        abc: None,
+    })
+}
+
+fn fanuc(stream: &str) -> PostOutput {
+    let cps = include_str!("../../../../assets/posts/fanuc.cps");
+    let machine = json!({"name": "ARC MILL", "spindleMax": 12000, "safeRetractZ": 0});
+    engine::run(cps, &machine, stream).expect("post the test stream")
+}
+
+#[test]
+fn short_arc_from_declared_program_start_becomes_a_feed() {
+    let mut records = head(0.0);
+    records.push(arc(0.0004, 0.0, 0.0));
+    let stream = cnc::serialize(&records);
+    assert_eq!(stream.lines().last(), Some("Feed X 0 Y 0 Z 0 F 300000"));
+    let out = fanuc(&stream);
+    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    assert!(arc_blocks(&out.program, false).is_empty(), "{}", out.program);
+}
+
+#[test]
+fn unknown_start_is_refused_after_touch() {
+    let mut records = head(10.0);
+    records.push(Record::Touch(TouchRec {
+        target: [10.0, 0.0, -1.0],
+        expect: [10.0, 0.0, 0.0],
+        feed: 100.0,
+        measure: None,
+    }));
+    records.push(arc(10.0004, 0.0, 10.0));
+    // The refused arc's end cannot establish a start for the next one.
+    records.push(arc(10.0004, 0.0, 10.0));
+    let stream = cnc::serialize(&records);
+    assert!(!stream.lines().any(|line| line.starts_with("Arc ")), "{stream}");
+    assert!(!stream.lines().any(|line| line.starts_with("Feed ")), "{stream}");
+    let out = fanuc(&stream);
+    assert!(out.program.split_whitespace().any(|word| word == "G31"), "{}", out.program);
+    assert!(arc_blocks(&out.program, false).is_empty(), "{}", out.program);
+    assert_eq!(
+        out.warnings,
+        [
+            "arc at record 10 refused: start position is unknown",
+            "arc at record 11 refused: start position is unknown",
+        ],
+    );
+}
+
+#[test]
+fn incomplete_start_and_other_probe_moves_do_not_authorize_arcs() {
+    let mut partial = head(10.0);
+    partial.remove(1); // no StartY
+    let mut after_retreat = head(10.0);
+    after_retreat.push(Record::Retreat(RetreatRec {
+        delta: [0.0, 0.0, 1.0],
+        expect: [10.0, 0.0, 0.0],
+        feed: 100.0,
+    }));
+    let mut after_guard = head(10.0);
+    after_guard.push(Record::Guard(GuardRec { to: [10.0, 0.0, 0.0], feed: 100.0 }));
+    for mut records in [Vec::new(), partial, after_retreat, after_guard] {
+        records.push(arc(10.0004, 0.0, 10.0));
+        let stream = cnc::serialize(&records);
+        let warning = format!("WARN arc at record {} refused: start position is unknown", records.len());
+        assert_eq!(stream.lines().last(), Some(warning.as_str()));
+        assert!(!stream.lines().any(|line| line.starts_with("Arc ")), "{stream}");
+    }
+}
+
+#[test]
+fn full_circle_and_visible_arc_from_declared_program_start_keep_their_sweep() {
+    for (end, expected, full_circle) in [
+        ([10.0, 0.0], "Arc CCW X 10000 Y 0 Z 0 F 300000 I 10000 J 10000", true),
+        ([20.0, 10.0], "Arc CCW X 20000 Y 10000 Z 0 F 300000 I 10000 J 10000", false),
+    ] {
+        let mut records = head(10.0);
+        records.push(arc(end[0], end[1], 10.0));
+        let stream = cnc::serialize(&records);
+        assert_eq!(stream.lines().last(), Some(expected));
+        let out = fanuc(&stream);
+        assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+        let arcs = arc_blocks(&out.program, false);
+        assert_eq!(arcs.len(), 1, "{}", out.program);
+        assert_eq!(arcs[0].coincident, full_circle, "{}", arcs[0].line);
+    }
+}
