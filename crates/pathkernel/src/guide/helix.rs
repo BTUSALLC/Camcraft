@@ -15,6 +15,8 @@
 
 use std::f64::consts::{PI, TAU};
 
+use camcraft_geometry::geo2d::RingClip;
+
 use super::cover::{ARC_SAG, Ask, Raw, check_step, check_tol, finish_arcs, geo, judge, planar};
 use super::mark::{Mark, MarkKind};
 use super::rings::{MAX_RINGS, NO_RING, OFFSET_BELOW_CENTER, TOO_MANY_RINGS, WALL_STRIP_UNCUT, full_width};
@@ -149,20 +151,22 @@ pub(super) fn circle_rings(p: &PlanarRegion, c: &RingsChoice, circle: Circle, to
 }
 
 /// Checks that each ring is in the cutter-centre area grown by `margin`
-/// (the tolerance and the arc sagitta): each carrier vertex and each chord
-/// midpoint. [`fits`] reads only the area's own points, and [`judge`] reads
-/// only the uncut area: an area that is a small piece near the circle passes
-/// the two, while its full ring cuts the wall (#4553).
+/// (the tolerance and the arc sagitta). The carrier polygon is clipped
+/// exactly against the grown area: each chord is split at each boundary
+/// crossing, so no stretch outside escapes between two samples. [`fits`]
+/// reads only the area's own points, and [`judge`] reads only the uncut
+/// area: an area that is a small piece near the circle passes the two,
+/// while its full ring cuts the wall (#4553).
 fn contained(p: &PlanarRegion, raws: &[Raw], margin: f64) -> Result<(), Refusal> {
     let inside = geo(p.center().offset(margin))?;
     for raw in raws {
-        let v = &raw.pts;
-        for (i, a) in v.iter().enumerate() {
-            let b = v[(i + 1) % v.len()];
-            let m = Point2::new(0.5 * (a.x + b.x), 0.5 * (a.y + b.y));
-            if let Some(q) = [*a, m].into_iter().find(|q| !in_area(&inside, *q)) {
-                return Err(Refusal::new(Stage::Guide, RING_OUTSIDE).at(q).fix("give the circle of the cutter-centre area of the hole, or a smaller first offset"));
-            }
+        // The stretches of the ring outside the grown area: none, or a refusal.
+        let first_out = match geo(inside.clip_ring(&raw.pts, false))? {
+            RingClip::Whole => raw.pts.first().copied(),
+            RingClip::Pieces(ps) => ps.into_iter().next().and_then(|s| s.get(s.len() / 2).copied()),
+        };
+        if let Some(q) = first_out {
+            return Err(Refusal::new(Stage::Guide, RING_OUTSIDE).at(q).fix("give the circle of the cutter-centre area of the hole, or a smaller first offset"));
         }
     }
     Ok(())
