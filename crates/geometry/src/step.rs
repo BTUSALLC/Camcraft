@@ -134,6 +134,16 @@ fn read(data: &[u8], budget: usize, chord_cap: f64, keep_open: bool, assume_mm: 
     };
     let mut chord = chord_cap;
     let mut loosened = false;
+    // #4200: when the file's edge gaps already rule out the fine chord,
+    // start at the looser chord those gaps allow. A face whose edges lie
+    // farther off its surface than the chord cannot be meshed to the chord
+    // (#2976); meshing the fine pass first only spends the import budget
+    // to be refused and asked for this same looser chord.
+    if let Some(loose) = import.edge_gap.loose_chord_mm(chord) {
+        tracing::debug!("STEP edge gaps rule out {chord:.4} mm; meshing at {loose:.4} mm from the first pass");
+        chord = loose;
+        loosened = true;
+    }
     let mut budget_coarsened = false;
     'tries: for _ in 0..=COARSEN_TRIES {
         let mut meshes: Vec<(String, MachiningMesh)> = Vec::new();

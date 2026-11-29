@@ -87,3 +87,32 @@ fn the_tracked_fixtures_keep_the_chord_cap() {
         assert!(!m.loosened, "{file}");
     }
 }
+
+/// #4200: the reporter's 3.7 MB rotor file, imported through the whole
+/// model path, must finish inside the import watchdog's 300 s bound with
+/// its reduced-fidelity chord. The file is not in the repository: without
+/// `CAMCRAFT_ROTOR_STEP` the test prints that it skipped. The stage lines
+/// in the log show where the import spent its time.
+#[test]
+#[ignore = "geometry release lane: #4200 rotor import profile (set CAMCRAFT_ROTOR_STEP; cargo test --release -p camcraft-geometry -- --ignored)"]
+fn rotor_import_completes_inside_the_watchdog() {
+    let Ok(path) = std::env::var("CAMCRAFT_ROTOR_STEP") else {
+        println!("rotor import: skipped (set CAMCRAFT_ROTOR_STEP)");
+        return;
+    };
+    let Ok(data) = std::fs::read(&path) else {
+        println!("rotor import: skipped (no file at {path})");
+        return;
+    };
+    let t0 = std::time::Instant::now();
+    let m = step::parse(&data, BUDGET, CHORD).expect("the rotor model must import");
+    let t = t0.elapsed();
+    println!(
+        "rotor import: {} facets, chord {} mm, loosened={}, took {t:.1?}",
+        m.mesh.facets.len(),
+        m.chord_mm,
+        m.loosened
+    );
+    assert!(m.loosened, "the file's edge gaps rule out the fine chord");
+    assert!(t.as_secs() < 300, "import took {t:.1?}, past the 300 s watchdog bound");
+}

@@ -156,6 +156,35 @@ fn machining_mesh_is_watertight_and_within_tolerance() {
     }
 }
 
+/// #4200: `planned()` probes a pass it could replan. A probe sweep that
+/// never stops must hand back the full sweep's figure exactly; a sweep
+/// that stops must hand back a lower bound of it, over its limit. The
+/// replan and refusal branches then take the full sweep's side.
+#[test]
+fn a_probe_sweep_matches_the_full_sweep_on_a_pass_and_bounds_it_on_a_stop() {
+    let s = solid("Milling-test.step");
+    let record = &s.record;
+    let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    for v in &record.vertices {
+        for (i, c) in v.point.into_iter().enumerate() {
+            lo[i] = lo[i].min(c);
+            hi[i] = hi[i].max(c);
+        }
+    }
+    let size = (0..3).map(|i| (hi[i] - lo[i]).powi(2)).sum::<f64>().sqrt();
+    let (plan, _stats) = solidcore_tess::plan(record, &MeshTolerance::chord(0.02), size)
+        .expect("Milling-test must plan at a 0.02 mm chord");
+    let stop = CancelToken::new();
+    let full = mesh_deviation::measure_within(&plan, record, 0.1, &stop).expect("the full sweep must measure every face");
+    let passed = mesh_deviation::measure_probe(&plan, record, 0.1, 0.05, &stop).expect("a probe that never stops must measure");
+    assert_eq!(passed, full, "a probe sweep that never stops must hand back the full figure");
+    let limit = full.largest() * 0.5;
+    let stopped = mesh_deviation::measure_probe(&plan, record, 0.1, limit, &stop).expect("a probe that stops must hand back its part");
+    assert!(stopped.largest() > limit, "the stop figure must be over its limit: {stopped:?}");
+    assert!(stopped.largest() <= full.largest(), "the stop figure must bound the full figure from below");
+    assert!(stopped.samples < full.samples, "the stop must spend less of the sweep: {} of {}", stopped.samples, full.samples);
+}
+
 #[test]
 fn a_bad_tolerance_or_a_spent_time_bound_is_refused_by_name() {
     let s = solid("box.step");
