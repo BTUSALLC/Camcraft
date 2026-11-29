@@ -76,9 +76,11 @@ fn strip(p: &PlanarRegion) -> Result<Region, Refusal> {
 }
 
 /// The legal room of the tool centre at the depth of the cut: the centre,
-/// the air and the band at the stock edge, less the keep-out grown by the
-/// tool radius, grown by [`ROOM_TOL`]. The link stage reads the same room
-/// for its links outside the stock (#4241).
+/// the air and the band at the stock edge, grown by [`ROOM_TOL`], less the
+/// keep-out grown by the tool radius. The keep-out is removed after the
+/// growth (#4554), so the room keeps the full tool radius from a fixture.
+/// The link stage reads the same room for its links outside the stock
+/// (#4241).
 pub(crate) fn legal_room(p: &PlanarRegion) -> Result<Region, Refusal> {
     let mut legal = p.center().clone();
     if !p.air().is_empty() {
@@ -88,10 +90,11 @@ pub(crate) fn legal_room(p: &PlanarRegion) -> Result<Region, Refusal> {
             legal = geo(legal.union(&s))?;
         }
     }
-    if !p.keep_out().is_empty() {
-        legal = geo(legal.difference(&geo(p.keep_out().offset(p.tool().radius()))?))?;
+    let legal = geo(legal.offset(ROOM_TOL))?;
+    if p.keep_out().is_empty() {
+        return Ok(legal);
     }
-    geo(legal.offset(ROOM_TOL))
+    geo(legal.difference(&geo(p.keep_out().offset(p.tool().radius()))?))
 }
 
 /// The air zone of a descent: the air of the region less the places within

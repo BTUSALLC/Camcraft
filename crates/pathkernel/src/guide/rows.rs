@@ -64,8 +64,11 @@ fn plan(p: &PlanarRegion, c: &RowsChoice, tol: f64) -> Result<Verdict<GuideSet>,
     }
     // The rows run on the boundary at the two extremes, so that a wall
     // parallel to the rows is cut; the clip area is the centre grown by a
-    // quarter of the tolerance, so that a row on the boundary is kept.
+    // quarter of the tolerance, so that a row on the boundary is kept. The
+    // keep-out grown by the tool radius is then removed again (#4554): the
+    // growth must not take a row end nearer to a fixture than the radius.
     let clip = geo(center.offset(0.25 * tol))?;
+    let clip = if p.keep_out().is_empty() { clip } else { geo(clip.difference(&geo(p.keep_out().offset(rad))?))? };
     let mut raws = Vec::new();
     let mut crumbs = 0usize;
     let count = gaps as u32;
