@@ -279,6 +279,17 @@ const CYCLE_HIT: Warning = Warning::ShankHit { at: 1, part: true };
 
 /// #4697: the plate edges are 100 mm from the cycle, outside both band radii.
 fn judge_cycle(tool: &ToolGeom, cutter: Option<Cutter>, entry_z: f64, r_z: f64, bottom_z: f64) -> Vec<Warning> {
+    judge_cycle_of(CycleKind::Drill, tool, cutter, entry_z, r_z, bottom_z)
+}
+
+fn judge_cycle_of(
+    kind: CycleKind,
+    tool: &ToolGeom,
+    cutter: Option<Cutter>,
+    entry_z: f64,
+    r_z: f64,
+    bottom_z: f64,
+) -> Vec<Warning> {
     let region = rect(100.0);
     let path = Toolpath {
         moves: vec![
@@ -286,7 +297,7 @@ fn judge_cycle(tool: &ToolGeom, cutter: Option<Cutter>, entry_z: f64, r_z: f64, 
             at(MoveKind::Feed, (0.0, 0.0, r_z), (0.0, 0.0, bottom_z)),
         ],
         cycles: vec![Cycle {
-            kind: CycleKind::Drill,
+            kind,
             xy: Point2::new(0.0, 0.0),
             r_z,
             bottom_z,
@@ -355,4 +366,38 @@ fn cycle_reach_keeps_the_total_limit_when_no_band_is_wider() {
     let no_holder = ToolGeom { holder_len: 0.0, ..DRILL };
     assert!(judge_cycle(&no_holder, None, 0.0, 0.0, -50.0).is_empty());
     assert_eq!(judge_cycle(&matched, None, f64::NAN, 0.0, -10.0), [CYCLE_HIT]);
+}
+
+/// #4697 review: a tap, bore or ream runs in a hole that an earlier
+/// operation opened. The app judges its shank against that real hole
+/// (#84), so the band limit applies only to a cycle that cuts its own
+/// bore. The shape is an M4 tap: dia. 4 cutter, flute 18, dia. 4.5 shank.
+#[test]
+fn cycle_reach_keeps_the_full_limit_for_a_tool_in_a_prior_hole() {
+    let tap = ToolGeom {
+        radius: 2.0,
+        nose_radius: 0.0,
+        flute_len: 18.0,
+        shank_radius: 2.25,
+        shank_len: 40.0,
+        holder_radius: 22.0,
+        holder_len: 35.0,
+    };
+    let in_a_prior_hole = [
+        CycleKind::Tap,
+        CycleKind::FloatingTap,
+        CycleKind::Bore,
+        CycleKind::BackBore,
+        CycleKind::Ream,
+        CycleKind::FineBore,
+    ];
+    for kind in in_a_prior_hole {
+        assert!(judge_cycle_of(kind, &tap, None, 0.0, 0.0, -25.0).is_empty(), "{kind:?}");
+        assert!(judge_cycle_of(kind, &tap, None, 0.0, 0.0, -93.0).is_empty(), "{kind:?}");
+        assert_eq!(judge_cycle_of(kind, &tap, None, 0.0, 0.0, -93.125), [CYCLE_HIT], "{kind:?}");
+    }
+    for kind in [CycleKind::Spot, CycleKind::Drill, CycleKind::Peck, CycleKind::Deep] {
+        assert!(judge_cycle_of(kind, &tap, None, 0.0, 0.0, -18.0).is_empty(), "{kind:?}");
+        assert_eq!(judge_cycle_of(kind, &tap, None, 0.0, 0.0, -25.0), [CYCLE_HIT], "{kind:?}");
+    }
 }
