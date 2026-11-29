@@ -28,9 +28,13 @@ pub fn bounds(pts: &[Point2]) -> (Point2, Point2) {
 /// the ring and more than `eps` from its boundary, a ring vertex is inside
 /// the triangle by more than `eps`, the triangle's centroid is inside the
 /// ring by more than `eps`, an edge of each crosses the other properly, or
-/// the area they share is more than `eps` times the triangle's perimeter.
-/// The area proof finds an overlap whose corners all sit on the other
-/// shape's boundary (shared vertices), which the point tests miss. A ring
+/// the patch they share is more than `eps` wide: its area is more than half
+/// of `eps` times its own perimeter (a strip of width `w` along a length
+/// `L` has area `w L` and perimeter about `2 L`). The area proof finds an
+/// overlap whose corners all sit on the other shape's boundary (shared
+/// vertices), which the point tests miss. The slack scales with the shared
+/// patch only, so the extent of the triangle outside the ring cannot hide
+/// an overlap (#4546 review: a long facet over a small recess). A ring
 /// of fewer than three points or a non-finite input overlaps nothing; the
 /// caller decides what that means.
 #[must_use]
@@ -55,18 +59,21 @@ pub fn triangle_overlaps_ring(tri: &[Point2; 3], ring: &[Point2], eps: f64) -> b
             }
         }
     }
-    let perimeter: f64 = (0..3).map(|i| (tri[(i + 1) % 3].x - tri[i].x).hypot(tri[(i + 1) % 3].y - tri[i].y)).sum();
-    shared_area(tri, ring) > eps * perimeter
+    let (area, perimeter) = shared_patch(tri, ring);
+    area > 0.5 * eps * perimeter
 }
 
-/// The area that triangle `tri` and the simple ring `ring` share: the ring
-/// clipped by each edge of the triangle in turn (Sutherland-Hodgman). The
-/// clip window is convex, so the clipped polygon's area is exact also for
-/// a ring that is not convex. 0 for a triangle with no area.
-fn shared_area(tri: &[Point2; 3], ring: &[Point2]) -> f64 {
+/// The area and the perimeter of the patch that triangle `tri` and the
+/// simple ring `ring` share: the ring clipped by each edge of the triangle
+/// in turn (Sutherland-Hodgman). The clip window is convex, so the clipped
+/// polygon's area is exact also for a ring that is not convex. For such a
+/// ring the clipped polygon can hold zero-width bridges along a clip edge;
+/// they add to the perimeter only, which makes the slack larger, not
+/// smaller. `(0, 0)` for a triangle with no area or no shared patch.
+fn shared_patch(tri: &[Point2; 3], ring: &[Point2]) -> (f64, f64) {
     let turn = orient(tri[0], tri[1], tri[2]);
     if turn == 0.0 || !turn.is_finite() {
-        return 0.0;
+        return (0.0, 0.0);
     }
     let win = if turn > 0.0 { [tri[0], tri[1], tri[2]] } else { [tri[0], tri[2], tri[1]] };
     let mut poly: Vec<Point2> = ring.to_vec();
@@ -87,12 +94,14 @@ fn shared_area(tri: &[Point2; 3], ring: &[Point2]) -> f64 {
         }
         poly = out;
         if poly.len() < 3 {
-            return 0.0;
+            return (0.0, 0.0);
         }
     }
     let n = poly.len();
-    let twice: f64 = (0..n).filter_map(|i| Some((poly.get(i)?, poly.get((i + 1) % n)?))).map(|(p, q)| p.x * q.y - q.x * p.y).sum();
-    0.5 * twice.abs()
+    let edges = || (0..n).filter_map(|i| Some((poly.get(i)?, poly.get((i + 1) % n)?)));
+    let twice: f64 = edges().map(|(p, q)| p.x * q.y - q.x * p.y).sum();
+    let perimeter: f64 = edges().map(|(p, q)| (q.x - p.x).hypot(q.y - p.y)).sum();
+    (0.5 * twice.abs(), perimeter)
 }
 
 /// Twice the signed area of `a b c`, positive counter-clockwise.
@@ -219,12 +228,34 @@ mod tests {
         // The half-plane x + y >= 5 cuts the tip off each arm: two pieces
         // of 0.5 mm² each, with the notch between them outside.
         let ell = [p(0.0, 0.0), p(4.0, 0.0), p(4.0, 2.0), p(2.0, 2.0), p(2.0, 4.0), p(0.0, 4.0)];
-        let a = shared_area(&[p(0.0, 0.0), p(6.0, 0.0), p(0.0, 6.0)], &ell);
+        let (a, _) = shared_patch(&[p(0.0, 0.0), p(6.0, 0.0), p(0.0, 6.0)], &ell);
         assert!((a - 12.0).abs() < 1e-9, "{a}");
-        let a = shared_area(&[p(-1.0, 6.0), p(6.0, -1.0), p(6.0, 6.0)], &ell);
+        let (a, _) = shared_patch(&[p(-1.0, 6.0), p(6.0, -1.0), p(6.0, 6.0)], &ell);
         assert!((a - 1.0).abs() < 1e-9, "{a}");
-        assert!(shared_area(&[p(5.0, 5.0), p(6.0, 5.0), p(5.0, 6.0)], &ell).abs() < 1e-12);
-        assert!(shared_area(&[p(1.0, 1.0), p(2.0, 2.0), p(3.0, 3.0)], &ell).abs() < 1e-12, "no area");
+        assert!(shared_patch(&[p(5.0, 5.0), p(6.0, 5.0), p(5.0, 6.0)], &ell).0.abs() < 1e-12);
+        assert!(shared_patch(&[p(1.0, 1.0), p(2.0, 2.0), p(3.0, 3.0)], &ell).0.abs() < 1e-12, "no area");
+    }
+
+    #[test]
+    fn a_long_facet_over_a_small_ring_overlaps_it_at_each_length() {
+        // The #4546 second pre-review case: a 0.1 x 0.1 recess and a facet
+        // that shares two of its vertices and half of its area (0.005 mm²).
+        // The far corner must not change the answer.
+        let small = [p(0.0, 0.0), p(0.1, 0.0), p(0.1, 0.1), p(0.0, 0.1)];
+        for far in [10.0, 300.0, 1.0e4] {
+            assert!(triangle_overlaps_ring(&[p(0.0, 0.0), p(0.1, 0.1), p(far, 0.0)], &small, 1e-5), "x {far}");
+            assert!(triangle_overlaps_ring(&[p(0.0, 0.0), p(0.1, 0.1), p(0.1 - far, 0.1)], &small, 1e-5), "x {far}");
+        }
+    }
+
+    #[test]
+    fn a_sliver_narrower_than_the_slack_does_not_overlap() {
+        // A long triangle whose top edge is 5 µm above the bottom edge of
+        // the 2 x 2 square. The shared strip is narrower than the 10 µm
+        // slack, so it is a touch, not an overlap. At 20 µm it overlaps.
+        let square = [p(0.0, 0.0), p(2.0, 0.0), p(2.0, 2.0), p(0.0, 2.0)];
+        assert!(!triangle_overlaps_ring(&[p(-10.0, 5e-6), p(1.0, -10.0), p(12.0, 5e-6)], &square, 1e-5));
+        assert!(triangle_overlaps_ring(&[p(-10.0, 2e-5), p(1.0, -10.0), p(12.0, 2e-5)], &square, 1e-5));
     }
 
     #[test]

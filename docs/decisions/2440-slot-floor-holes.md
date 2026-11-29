@@ -13,12 +13,18 @@
     with a 1e-5 mm slack on the ring's boundary).
 
   The overlap test has point and crossing tests, and an area proof: the
-  triangle overlaps the ring when the area that they share is more than
-  the slack times the triangle's perimeter. The shared area is the ring
-  clipped by the triangle (Sutherland-Hodgman). The area proof finds an
-  overlap whose corners all sit on shared vertices, which the point tests
-  miss (pre-review of PR #4546). A facet that only touches the ring shares
-  no area.
+  triangle overlaps the ring when the patch that they share is wider than
+  the slack: its area is more than half of the slack times the perimeter
+  of the patch. The shared patch is the ring clipped by the triangle
+  (Sutherland-Hodgman). The area proof finds an overlap whose corners all
+  sit on shared vertices, which the point tests miss (pre-review of PR
+  #4546). A facet that only touches the ring shares no area.
+
+  The first area proof compared the shared area with the slack times the
+  perimeter of the whole triangle. A long facet over a small recess then
+  had a threshold larger than the real overlap, and a gouging Slot was
+  offered (second pre-review of PR #4546). The threshold now uses only the
+  shared patch, so the part of a facet outside the ring has no effect.
 
   The second test finds a boss that stands in a recess below the floor.
   All facets on such a ring go down, so the first test alone does not see
@@ -62,6 +68,9 @@ cycle machines the channel the same way with or without it.
 - Test only the highest point inside the ring against the floor with a
   height probe. The facet overlap test needs no new data structure and
   also finds an overhang above the ring.
+- Scale the area threshold by the triangle's perimeter or area. Both
+  grow with the part of the facet outside the ring, so a long facet hides
+  a real overlap.
 - Use only the shared-area proof in the overlap test. A vertical facet
   has no area seen from above, so a vertical boss wall inside the ring
   needs the point tests.
