@@ -67,6 +67,8 @@ pub struct GenJob {
     pub(super) slot_bound: Option<Result<crate::machining2d::SlotBound, GenError>>,
     /// #2848: a rotary op's picked faces, read here; the rotary arms keep to them or refuse by name.
     pub(super) rotary_picks: Option<Result<super::rotary_picks::Picked, GenError>>,
+    /// #4734: a 3D Finish's picked faces, read here; its arm keeps the cut to them or says why not.
+    pub(super) finish_picks: Option<Result<super::finish_picks::Picked, GenError>>,
     /// The rest grid, once [`GenJob::settle_prior`] has cut `prior_staged`.
     pub(super) prior: Option<Result<Arc<crate::rest::PriorState>, GenError>>,
     /// #3035: the rest grid's world reads, done at collect; its stock
@@ -526,6 +528,7 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
         drive_chains,
         slot_bound,
         rotary_picks: super::rotary_picks::picks_of(world, op),
+        finish_picks: super::finish_picks::picks_of(world, op),
         prior: None,
         prior_staged,
         verify_prior,
