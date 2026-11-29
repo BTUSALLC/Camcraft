@@ -145,29 +145,43 @@ fn a_chord_cap_that_is_not_a_finite_positive_length_is_refused() {
 }
 
 /// The result of `run` and the chords (mm) that the mesher planned at, in
-/// order, from its `plan made` debug lines on this thread.
+/// order, from its `plan made` debug lines on this thread. One global
+/// subscriber writes each line into a buffer of the thread that emits it:
+/// a scoped subscriber missed the lines when the other tests of this binary
+/// ran in parallel (the callsite interest is global).
 fn planned_chords<T>(run: impl FnOnce() -> T) -> (T, Vec<f64>) {
-    use std::sync::{Arc, Mutex};
-    #[derive(Clone)]
-    struct Buf(Arc<Mutex<Vec<u8>>>);
-    impl std::io::Write for Buf {
+    use std::cell::RefCell;
+    use std::sync::OnceLock;
+    thread_local! {
+        static CAPTURE: RefCell<Option<Vec<u8>>> = const { RefCell::new(None) };
+    }
+    struct ThreadBuf;
+    impl std::io::Write for ThreadBuf {
         fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
-            self.0.lock().expect("log buffer").extend_from_slice(b);
+            CAPTURE.with(|c| {
+                if let Some(v) = c.borrow_mut().as_mut() {
+                    v.extend_from_slice(b);
+                }
+            });
             Ok(b.len())
         }
         fn flush(&mut self) -> std::io::Result<()> {
             Ok(())
         }
     }
-    let buf = Buf(Arc::new(Mutex::new(Vec::new())));
-    let sink = buf.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::DEBUG)
-        .with_ansi(false)
-        .with_writer(move || sink.clone())
-        .finish();
-    let out = tracing::subscriber::with_default(subscriber, run);
-    let text = String::from_utf8(buf.0.lock().expect("log buffer").clone()).expect("utf-8 log");
+    static INIT: OnceLock<()> = OnceLock::new();
+    INIT.get_or_init(|| {
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::DEBUG)
+            .with_ansi(false)
+            .with_writer(|| ThreadBuf)
+            .finish();
+        tracing::subscriber::set_global_default(subscriber).expect("one global subscriber in this test binary");
+    });
+    CAPTURE.with(|c| *c.borrow_mut() = Some(Vec::new()));
+    let out = run();
+    let bytes = CAPTURE.with(|c| c.borrow_mut().take()).unwrap_or_default();
+    let text = String::from_utf8(bytes).expect("utf-8 log");
     let chords = text
         .lines()
         .filter(|l| l.contains("plan made"))
