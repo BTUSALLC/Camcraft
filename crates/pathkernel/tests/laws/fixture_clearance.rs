@@ -7,10 +7,10 @@ use super::common::square_region;
 use super::guide_kit::{circle, p, rect, tool, xy, xy_of};
 use camcraft_pathkernel::guide::helix::{HELIX_OUTSIDE, RING_OUTSIDE};
 use camcraft_pathkernel::guide::{
-    Circle, Family, GuideChoice, GuidePlanner, Hand, HelixChoice, HelixPlanner, RingPlanner, RingRef, RingsChoice, RowPlanner,
-    RowsChoice,
+    Circle, Family, GuideChoice, GuidePlanner, Hand, HelixChoice, HelixPlanner, RingPlanner,
+    RingRef, RingsChoice, RowPlanner, RowsChoice,
 };
-use camcraft_pathkernel::{Bounds, KernelRegion, Loop, MaterialSide, Region, Selection, region};
+use camcraft_pathkernel::{region, Bounds, KernelRegion, Loop, MaterialSide, Region, Selection};
 
 #[test]
 fn row_ends_keep_the_tool_radius_from_a_straight_fixture_face() {
@@ -27,11 +27,20 @@ fn row_ends_keep_the_tool_radius_from_a_straight_fixture_face() {
         let g = GuideChoice::Rows(RowsChoice::new(angle, 1.5, false).unwrap());
         let v = RowPlanner.guide(&k, &g, tol).unwrap();
         let set = v.out().unwrap();
-        let rows: Vec<_> = set.curves().iter().filter(|c| c.family() == Family::Row).collect();
+        let rows: Vec<_> = set
+            .curves()
+            .iter()
+            .filter(|c| c.family() == Family::Row)
+            .collect();
         assert!(!rows.is_empty(), "{v:?}");
         for c in rows {
             for q in xy_of(c) {
-                assert!(30.0 - q.x >= r - 1e-9, "angle {angle}: a row point at x = {} is {} from the fixture", q.x, 30.0 - q.x);
+                assert!(
+                    30.0 - q.x >= r - 1e-9,
+                    "angle {angle}: a row point at x = {} is {} from the fixture",
+                    q.x,
+                    30.0 - q.x
+                );
             }
         }
     }
@@ -41,7 +50,10 @@ fn row_ends_keep_the_tool_radius_from_a_straight_fixture_face() {
 /// the origin) and a fixture face on x = 13 - `into`. The fixture band
 /// (the fixture grown by r) cuts a chord of sagitta `into` off the centre.
 fn hole_beside_a_fixture(into: f64) -> KernelRegion {
-    let fixture = Region::new(vec![Loop::new(rect(13.0 - into, -20.0, 40.0, 20.0)).unwrap()]).unwrap();
+    let fixture = Region::new(vec![
+        Loop::new(rect(13.0 - into, -20.0, 40.0, 20.0)).unwrap()
+    ])
+    .unwrap();
     let b = Bounds::new(None, fixture, 0.0, -5.0).unwrap();
     let sel = Selection::face(circle(0.0, 0.0, 13.0, 512), vec![]).unwrap();
     region(&sel, MaterialSide::Inside, &b, xy(), tool(3.0), 0.0).unwrap()
@@ -54,7 +66,9 @@ fn an_exact_circle_ring_into_the_fixture_band_is_refused() {
     let tol = 0.01;
     let k = hole_beside_a_fixture(0.5 * tol);
     let c = Circle::new(p(0.0, 0.0), 10.0).unwrap();
-    let g = GuideChoice::Rings(RingsChoice::new(RingRef::Boundary, 0.0, 3.0, Some(c), Some(1)).unwrap());
+    let g = GuideChoice::Rings(
+        RingsChoice::new(RingRef::Boundary, 0.0, 3.0, Some(c), Some(1)).unwrap(),
+    );
     let r = RingPlanner.guide(&k, &g, tol);
     assert!(r.is_err(), "the ring enters the fixture band: {r:?}");
     assert_eq!(r.unwrap_err().reason(), RING_OUTSIDE);
@@ -65,7 +79,15 @@ fn a_helix_circle_into_the_fixture_band_is_refused() {
     // The helix circle of radius 10 reaches 0.5 * tol into the band.
     let tol = 0.01;
     let k = hole_beside_a_fixture(0.5 * tol);
-    let g = GuideChoice::Helix(HelixChoice::new(Circle::new(p(0.0, 0.0), 10.0).unwrap(), 1.5, 6.0, Hand::Right).unwrap());
+    let g = GuideChoice::Helix(
+        HelixChoice::new(
+            Circle::new(p(0.0, 0.0), 10.0).unwrap(),
+            1.5,
+            6.0,
+            Hand::Right,
+        )
+        .unwrap(),
+    );
     let r = HelixPlanner.guide(&k, &g, tol);
     assert!(r.is_err(), "the helix enters the fixture band: {r:?}");
     assert_eq!(r.unwrap_err().reason(), HELIX_OUTSIDE);
@@ -82,7 +104,15 @@ fn a_stock_split_by_a_keep_out_strip_has_walls_on_its_inner_sides() {
     let sel = Selection::points(rect(-10.0, -10.0, -5.0, -5.0), true).unwrap();
     let k = region(&sel, MaterialSide::Outside, &b, xy(), tool(1.0), 0.0).unwrap();
     let o = k.planar().unwrap();
-    let inner = |l: &Loop| l.points().iter().any(|q| (q.x - 7.0).abs() < 1e-6 || (q.x - 13.0).abs() < 1e-6);
-    assert!(o.stock_edge().iter().all(|l| !inner(l)), "a loop with an inner side is a stock edge: {:?}", o.stock_edge());
+    let inner = |l: &Loop| {
+        l.points()
+            .iter()
+            .any(|q| (q.x - 7.0).abs() < 1e-6 || (q.x - 13.0).abs() < 1e-6)
+    };
+    assert!(
+        o.stock_edge().iter().all(|l| !inner(l)),
+        "a loop with an inner side is a stock edge: {:?}",
+        o.stock_edge()
+    );
     assert_eq!(o.part_walls().iter().filter(|l| inner(l)).count(), 2);
 }
