@@ -10,8 +10,8 @@ use crate::domain::{check_feed, check_len, check_options};
 use crate::lexer::tokenize;
 use crate::section::SectionBuilder;
 use crate::types::{
-    DwellEvent, GcodeError, LineMap, ModalState, MotionMode, MoveLine, ParseOptions,
-    ParsedProgram, ParsedSection, PassiveMEvent, PathControlMode, ProgramEnd, StopEvent,
+    DwellEvent, GcodeError, LineMap, ModalState, MotionMode, MoveLine,
+    ParseOptions, ParsedProgram, ParsedSection, PathControlMode, ProgramEnd, StopEvent,
 };
 
 pub(crate) struct Interpreter<'a> {
@@ -24,7 +24,7 @@ pub(crate) struct Interpreter<'a> {
     pub(crate) current: SectionBuilder,
     pub(crate) dwells: Vec<DwellEvent>,
     stops: Vec<StopEvent>,
-    passive_m: Vec<PassiveMEvent>,
+    pub(crate) passive_m: Vec<crate::types::PassiveMEvent>,
     ended: Option<ProgramEnd>,
     pub(crate) tools: Vec<u32>,
 }
@@ -78,7 +78,6 @@ impl<'a> Interpreter<'a> {
         self.apply_tool_and_aux(b)?;
         self.sync_section();
         self.execute_motion(b)?;
-        self.record_passive_m(b);
 
         if let Some(se) = b.stop_or_end {
             let after_move = self.current.builder.moves_len().checked_sub(1);
@@ -101,6 +100,7 @@ impl<'a> Interpreter<'a> {
                 }
             }
         }
+        self.record_passive_m(b);
         Ok(())
     }
 
@@ -180,19 +180,6 @@ impl<'a> Interpreter<'a> {
         Ok(())
     }
 
-    /// Keep each listed passive M code of the block as an event. It moves nothing.
-    fn record_passive_m(&mut self, b: &DecodedBlock) {
-        let after_move = self.current.builder.moves_len().checked_sub(1);
-        for &code in &b.passive_m {
-            self.passive_m.push(PassiveMEvent {
-                line: b.line,
-                code,
-                section: self.current.index,
-                after_move,
-            });
-        }
-    }
-
     pub(crate) fn require_unit(&self, line: usize) -> Result<Unit, GcodeError> {
         self.modal.units.ok_or(GcodeError::MissingUnitMode { line })
     }
@@ -257,7 +244,7 @@ pub fn interpret(program: &str, options: &ParseOptions) -> Result<ParsedProgram,
     let lines = tokenize(program)?;
     let mut interp = Interpreter::new(options);
     for parsed in &lines {
-        let block = decode_block(parsed, &options.passive_m)?;
+        let block = decode_block(parsed, options)?;
         interp.step_block(&block)?;
     }
     Ok(interp.finish())

@@ -14,9 +14,9 @@ mod interp;
 mod klartext;
 mod lexer;
 mod motion;
-mod passive_m;
 mod section;
 mod tooling;
+mod passive_m;
 pub mod types;
 
 pub use klartext::{parse_klartext, parse_klartext_with, KlartextOptions};

@@ -139,7 +139,7 @@ impl DecodedBlock {
     }
 }
 
-pub fn decode_block(parsed: &ParsedLine, passive_m: &[u16]) -> Result<DecodedBlock, GcodeError> {
+pub fn decode_block(parsed: &ParsedLine, options: &crate::types::ParseOptions) -> Result<DecodedBlock, GcodeError> {
     let line = parsed.line;
     let mut b = DecodedBlock {
         line,
@@ -151,7 +151,7 @@ pub fn decode_block(parsed: &ParsedLine, passive_m: &[u16]) -> Result<DecodedBlo
     for w in &parsed.words {
         match w.letter {
             'G' => apply_g(line, &mut b, w)?,
-            'M' => apply_m(line, &mut b, w, passive_m)?,
+            'M' => apply_m(line, &mut b, w, &options.passive_m)?,
             'X' => set_unique(line, 'X', &mut b.x, w.value)?,
             'Y' => set_unique(line, 'Y', &mut b.y, w.value)?,
             'Z' => set_unique(line, 'Z', &mut b.z, w.value)?,

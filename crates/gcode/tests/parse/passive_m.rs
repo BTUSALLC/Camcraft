@@ -1,5 +1,6 @@
 //! Passive M codes (#4723): a caller lists the machine M codes that move no axis, and each one is kept as an event at its line.
 //! Provenance: RS-274/NGC (NISTIR 6556) and ISO 6983 M-word rules; the test programs and expected values are made up and worked out by hand.
+//! Gate map: covers camcraft_gcode::passive_m.
 
 use camcraft_gcode::{Dialect, GcodeError, ParseOptions, PassiveMEvent};
 use camcraft_geometry::geometry::units::Unit;

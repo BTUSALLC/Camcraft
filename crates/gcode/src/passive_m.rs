@@ -2,8 +2,9 @@
 //! Provenance: M-word rules of RS-274/NGC (NISTIR 6556) and ISO 6983; the option and its refusals are CamCraft's own design.
 
 use crate::block::DecodedBlock;
+use crate::interp::Interpreter;
 use crate::lexer::CodeNum;
-use crate::types::{GcodeError, ParseOptions};
+use crate::types::{GcodeError, ParseOptions, PassiveMEvent};
 
 /// The M codes that `block_codes::apply_m` reads itself, with what each one does.
 const READ_M_CODES: [(u16, &str); 13] = [
@@ -70,4 +71,19 @@ pub fn apply_passive_m(
     }
     b.passive_m.push(code);
     Ok(())
+}
+
+impl Interpreter<'_> {
+    /// Keep each listed passive M code of the block as an event. It moves nothing.
+    pub(crate) fn record_passive_m(&mut self, b: &DecodedBlock) {
+        let after_move = self.current.builder.moves_len().checked_sub(1);
+        for &code in &b.passive_m {
+            self.passive_m.push(PassiveMEvent {
+                line: b.line,
+                code,
+                section: self.current.index,
+                after_move,
+            });
+        }
+    }
 }
