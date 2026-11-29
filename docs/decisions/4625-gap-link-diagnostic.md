@@ -1,7 +1,8 @@
 ## #4625 - Explain refused straight gap links
 
 The finishing raster now records one aggregated note when a requested
-`Straight` gap link fails its existing swept-ball certification. The note names
+`Straight` gap link fails its existing swept-ball certification. Each raster
+pass gets one note. The note names
 the support facet, its padded XY region, and the measured intrusion of the
 worst refusal. The existing hop remains the fallback.
 

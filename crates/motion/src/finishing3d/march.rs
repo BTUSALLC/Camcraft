@@ -423,14 +423,14 @@ pub(super) fn emit_runs(
             .values()
             .map(|(count, blocker)| {
                 format!(
-                    "support facet {} in region X[{:.3}, {:.3}] Y[{:.3}, {:.3}] ({count} refusal(s), max {:.3} mm intrusion)",
+                    "support facet {} in region X[{:.3}, {:.3}] Y[{:.3}, {:.3}] ({count} refusal(s), max {:.7} mm intrusion)",
                     blocker.facet, blocker.xmin, blocker.xmax, blocker.ymin, blocker.ymax, blocker.intrusion
                 )
             })
             .collect::<Vec<_>>()
-            .join("; ");
+            .join(", ");
         b.note(format!(
-            "finish3d: Straight gap link refused {} time(s); {blockers} - plain hop retained",
+            "finish3d: Straight gap link refused {} time(s), {blockers}, plain hop retained",
             straight_refusals.values().map(|(count, _)| count).sum::<usize>()
         ));
     }
