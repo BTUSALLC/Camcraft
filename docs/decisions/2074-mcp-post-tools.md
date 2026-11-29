@@ -47,11 +47,30 @@ preview a script without a job.
 **A document preview reads the program's mount, not the active setup.**
 `posting::program_context` gives the machine and the setup that the
 single-file post reads: the first setup of the program's one mount, and
-that mount's machine, checked as #2319 checks it. An empty active setup
-with its own options or machine does not change the preview. A program
-over two mounts, or an Output choice that the combined file refuses, is
-refused with the post's own text. Dropped: read the active setup. That
-gave a program that `post` does not write.
+that mount's machine, checked as #2319 checks it. An empty active machine
+does not change the preview. A program over two mounts, or an Output
+choice that the combined file refuses, is refused with the post's own
+text. Dropped: read the active setup. That gave a program that `post`
+does not write.
+
+**A document preview passes the gate of `post`.** The preview gives a
+script on the document the same treatment as `post` with that script
+(`posting_preview.rs`, one `gate` function that the two call):
+
+- The streams are grouped by machine, so the re-clamp stop between two
+  setups with different saved posts is in the preview too (#1532).
+- The verification report (gouge, collision, simulation), the
+  machine-kind checks (#1190, #1232) and the WCS checks (#760, #196) run
+  first. A blocked program is refused with the text of `post`, and no
+  program is returned.
+- Engine warnings give `ok: false` with the warnings and no program, as
+  `post` writes no program with warnings.
+
+A sample preview has no gate and keeps its program with warnings: it is
+a tool for the script author, not a program for a machine. Dropped: an
+ungated document preview. A live session needs no approval for a preview
+with `source`, so an agent could copy a program that `post` refuses to a
+machine.
 
 **Cost to change later.** The folder and the file-name rule are in one
 small file. A GUI that saves posts can move `post_files.rs` out of `mcp/`

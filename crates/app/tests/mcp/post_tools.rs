@@ -140,13 +140,10 @@ fn document_preview_uses_stored_options_for_the_script_path() {
     assert!(sample["program"].as_str().expect("program").lines().any(|line| line == "SAFEZ=1"), "{sample}");
 }
 
-/// S1 owns the only operation. An empty, active S2 has its own options
-/// and machine. The preview reads S1, as `post` does.
-#[test]
-fn document_preview_reads_the_setup_that_owns_the_operations() {
-    let mut c = Client::new();
-    let dir = tempfile::tempdir().expect("temp dir");
-    let block = dir.path().join("block.stl");
+/// S1 owns the only operation, follows the document's `safeZ`, and posts
+/// through a script file that writes the machine. Returns the script path.
+fn s1_face_with_script(c: &mut Client, dir: &std::path::Path) -> std::path::PathBuf {
+    let block = dir.join("block.stl");
     super::write_box_stl(&block);
     c.ok("import_model", json!({ "path": block }));
     c.ok("add_setup", json!({ "name": "S1" }));
@@ -154,19 +151,91 @@ fn document_preview_reads_the_setup_that_owns_the_operations() {
     c.ok("add_tool", json!({ "catalog": "EM-0400-2FL" }));
     c.ok("add_operation", json!({ "kind": "Face", "tool": "EM-0400-2FL" }));
     c.ok("generate", json!({}));
-    let path = dir.path().join("header.cps");
+    let path = dir.join("header.cps");
     let script = format!("{PREVIEW_HEADER}function onClose() {{ writeln(\"MACHINE=\" + JSON.stringify(machine)); }}\n");
     std::fs::write(&path, script).expect("post script");
     c.ok("select_post", json!({ "post": path }));
-    c.ok("set_post_options", json!({ "setup": "S1", "script_options": { "safeZ": 25 } }));
+    c.ok("set_post_options", json!({ "script_options": { "safeZ": 25 } }));
+    path
+}
+
+/// S1 owns the only operation. An empty, active S2 has its own machine.
+/// The preview reads the options and the machine of S1, as `post` does.
+#[test]
+fn document_preview_reads_the_setup_that_owns_the_operations() {
+    let mut c = Client::new();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = s1_face_with_script(&mut c, dir.path());
     let owner = c.ok("preview_post", json!({ "path": path }));
     assert!(owner["program"].as_str().expect("program").lines().any(|l| l == "SAFEZ=25"), "{owner}");
 
     c.ok("add_setup", json!({ "name": "S2" }));
-    c.ok("set_post_options", json!({ "setup": "S2", "script_options": { "safeZ": 75 } }));
     c.ok("load_machine", json!({ "builtin": "Lathe", "setup": "S2" }));
     let got = c.ok("preview_post", json!({ "path": path }));
     assert_eq!(got["program"], owner["program"], "the empty active S2 changes nothing");
+}
+
+/// A program that `post` blocks gives no preview program. Here the empty,
+/// active S2 has other script options than S1, which `post` blocks. The
+/// document preview refuses with the same text.
+#[test]
+fn document_preview_refuses_a_program_that_post_blocks() {
+    let mut c = Client::new();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = s1_face_with_script(&mut c, dir.path());
+    c.ok("add_setup", json!({ "name": "S2" }));
+    c.ok("set_post_options", json!({ "setup": "S2", "script_options": { "safeZ": 75 } }));
+    let out = dir.path().join("job.nc");
+    let blocked = c.refused("post", json!({ "output": out.display().to_string(), "post": path }));
+    assert!(blocked.starts_with("post: post blocked - "), "{blocked}");
+    let why = c.refused("preview_post", json!({ "path": path }));
+    assert_eq!(why.strip_prefix("preview_post: "), blocked.strip_prefix("post: "), "the same refusal as post");
+}
+
+/// S1 and S2 keep different saved posts on one machine. A document
+/// preview groups the setups by machine, as `post` with an explicit script
+/// does, so it holds the same re-clamp stop before S2 as the posted file.
+#[test]
+fn document_preview_matches_post_with_the_same_script_over_two_saved_posts() {
+    let mut c = Client::new();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let block = dir.path().join("block.stl");
+    super::write_box_stl(&block);
+    c.ok("import_model", json!({ "path": block }));
+    c.ok("add_tool", json!({ "catalog": "EM-0400-2FL" }));
+    for (setup, post) in [("S1", "Fanuc"), ("S2", "Haas")] {
+        c.ok("add_setup", json!({ "name": setup }));
+        c.ok("set_stock", json!({ "box": { "dx": 50.0, "dy": 50.0, "dz": 20.0 } }));
+        c.ok("set_setup_post", json!({ "setup": setup, "post": post }));
+        c.ok("add_operation", json!({ "kind": "Face", "tool": "EM-0400-2FL" }));
+    }
+    c.ok("generate", json!({}));
+    let fanuc = camcraft_app::posting::builtin_post_text("Fanuc").expect("Fanuc post");
+    let preview = c.ok("preview_post", json!({ "source": fanuc }));
+    let out = dir.path().join("job.nc");
+    c.ok("post", json!({ "output": out.display().to_string(), "post": "Fanuc" }));
+    let posted = std::fs::read_to_string(&out).expect("posted file");
+    let program = preview["program"].as_str().expect("program");
+    assert_eq!(program.lines().collect::<Vec<_>>(), posted.lines().collect::<Vec<_>>(), "{preview}");
+    assert!(program.lines().any(|l| l.split_whitespace().any(|w| w == "M0" || w == "M00")), "the re-clamp stop: {program}");
+}
+
+/// `post` writes no program with engine warnings. The document preview
+/// gives the warnings and no program. A sample keeps its program.
+#[test]
+fn document_preview_gives_no_program_with_engine_warnings() {
+    let mut c = client_with_face();
+    let face = c.ok("get_job", json!({}))["operations"][0]["name"].clone();
+    c.ok("set_operation_coolant", json!({ "name": face, "coolant": "air" }));
+    c.ok("generate", json!({}));
+    let got = c.ok("preview_post", json!({ "source": PREVIEW_HEADER }));
+    assert_eq!(got["ok"], json!(false), "{got}");
+    assert!(got.get("program").is_none(), "{got}");
+    let message = got["errors"][0]["message"].as_str().expect("message");
+    assert!(message.starts_with("post blocked - 1 warning(s): ") && message.contains("coolantModes"), "{got}");
+    assert_eq!(got["warnings"].as_array().map(Vec::len), Some(1), "{got}");
+    let sample = c.ok("preview_post", json!({ "source": PREVIEW_HEADER, "sample": "Facing" }));
+    assert_eq!(sample["ok"], json!(true), "{sample}");
 }
 
 #[test]

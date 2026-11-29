@@ -166,7 +166,10 @@ fn error_line(msg: &str) -> Option<u64> {
     if let Some(i) = msg.find("user.cps:") {
         return digits(&msg[i + "user.cps:".len()..]);
     }
-    msg.find("line ").and_then(|i| digits(&msg[i + "line ".len()..]))
+    // "line" as its own word: "outline 4" or "spline 3" names no line.
+    msg.match_indices("line ")
+        .find(|(i, _)| msg[..*i].chars().next_back().is_none_or(|c| !c.is_alphanumeric()))
+        .and_then(|(i, _)| digits(&msg[i + "line ".len()..]))
 }
 
 fn preview_post(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
@@ -179,8 +182,11 @@ fn preview_post(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> 
         })?),
     };
     let named = named_machine(a)?;
-    // The document stream reads the machine and the setup of the program's
-    // mount, as `post` does; a sample reads the default VMC.
+    // The document stream passes the gate of `post` with an explicit
+    // script, and reads the records, the machine and the setup that post
+    // reads: a program that `post` blocks is refused here by the same
+    // text. A sample reads the default VMC.
+    let document = sample.is_none();
     let (stream, id, post, mch, setup) = match sample {
         Some(s) => {
             let vmc = || serde_json::from_str(DEFAULT_VMC_JSON).map_err(|e| format!("machine file: {e}"));
@@ -188,8 +194,12 @@ fn preview_post(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> 
             (s.stream().map_err(|e| format!("sample {}: {e}", s.name))?, Default::default(), None, mch, setup::active(&env.world))
         }
         None => {
-            let stream = cnc::serialize(&posting::stream_records(&env.world)?);
-            let (machine, setup) = posting::program_context(&env.world)?;
+            let label = match &post {
+                Some(PostRef::File(p)) => Some(p.as_str()),
+                _ => None,
+            };
+            let (records, machine, setup) = posting::program_context(&env.world, &cps, label)?;
+            let stream = cnc::serialize(&records);
             let id = posting::document_program_id(&env.world, 1)?;
             (stream, id, post.as_ref(), named.unwrap_or(machine), setup)
         }
@@ -201,6 +211,13 @@ fn preview_post(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> 
         Err(why) => return Ok(fail(why)),
     };
     Ok(match engine::run_program_with(&cps, &mch, &stream, &opts, &id) {
+        // `post` writes no program with engine warnings; neither does a
+        // document preview. A sample keeps its program for the author.
+        Ok(out) if document && !out.warnings.is_empty() => json!({
+            "ok": false,
+            "errors": [{ "message": format!("post blocked - {} warning(s): {}", out.warnings.len(), out.warnings.join("; ")), "line": null }],
+            "warnings": out.warnings,
+        }),
         Ok(out) => json!({
             "ok": true,
             "program": out.program,
@@ -234,5 +251,7 @@ mod tests {
         assert_eq!(error_line("SyntaxError: bad token at user.cps:3:5"), Some(3));
         assert_eq!(error_line("post script: unexpected token at line 12, col 1"), Some(12));
         assert_eq!(error_line("post script: onOpen threw"), None);
+        assert_eq!(error_line("bad outline 4 at line 7"), Some(7));
+        assert_eq!(error_line("spline 3 has no knots"), None);
     }
 }
