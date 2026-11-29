@@ -60,6 +60,8 @@ mod turning_stock_approach;
 mod turning_thread;
 #[path = "turning/thread_helical.rs"]
 mod turning_thread_helical;
+#[path = "turning/transfer.rs"]
+mod turning_transfer;
 #[path = "turning/thread_infeed.rs"]
 mod turning_thread_infeed;
 

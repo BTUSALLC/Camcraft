@@ -30,6 +30,9 @@ pub use tilt_basis::CURRENT_TILT_BASIS;
 // #1444: the Slot Undercut's stored parameters.
 mod undercut;
 pub use undercut::SlotUndercutOp;
+// #4599 b2: the Transfer operation's stored parameters.
+mod transfer;
+pub use transfer::TransferOp;
 mod waterjet;
 mod wire_edm;
 

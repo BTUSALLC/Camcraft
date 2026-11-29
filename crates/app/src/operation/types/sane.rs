@@ -173,6 +173,9 @@ impl OpParams {
             OpParams::SinkerSideBurn(p) => p.is_sane(),
             // #1444: the undercut's own door.
             OpParams::SlotUndercut(p) => p.is_sane(),
+            // #4599 b2: a transfer's numbers are refused by name, with its setups and spindles,
+            // at the command door and the program gate (`operation::transfer::problems`).
+            OpParams::Transfer(_) => true,
             // The probe's door (#108): every distance and feed a real
             // number, the measure no faster than the seek, the back-off
             // inside the approach, a slot G54..G59 when one is named.

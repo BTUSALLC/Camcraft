@@ -92,6 +92,7 @@ impl KindInfo {
             OpType::SinkerBurn => PickCapability::Ring,
             OpType::SinkerSideBurn => PickCapability::Ends,
             OpType::Probe => PickCapability::NotTaken(PICK_NO_PATH),
+            OpType::Transfer => PickCapability::NotTaken("a transfer hands the part over and cuts no path"),
             // #3334: the pierce and the torch-off place on a closed contour.
             OpType::PlasmaProfile => PickCapability::Ring,
             // #3328: the first hole and the last hole of the list.
@@ -201,7 +202,7 @@ impl OpParams {
             // #2826: the flow band's picks ride the op's own chain
             // selection, the planner reads them there.
             OpParams::RotaryFlow { .. } => None,
-            OpParams::Probe { .. } => None,
+            OpParams::Probe { .. } | OpParams::Transfer(_) => None,
         }
     }
 
@@ -259,7 +260,7 @@ impl OpParams {
             // #2826: the flow band's picks ride the op's own chain
             // selection, the planner reads them there.
             OpParams::RotaryFlow { .. } => None,
-            OpParams::Probe { .. } => None,
+            OpParams::Probe { .. } | OpParams::Transfer(_) => None,
         }
     }
 

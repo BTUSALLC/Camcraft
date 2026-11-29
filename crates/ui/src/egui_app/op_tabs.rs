@@ -50,14 +50,16 @@ pub(super) const SEC_MACHINE: usize = 5;
 /// exactly these: no dead tabs.
 pub(crate) fn has_section(kind: OpType, s: usize) -> bool {
     match s {
-        SEC_GEO | SEC_HEIGHTS => true,
+        SEC_GEO => true,
+        // #4599 b2: a transfer states no height, pass or feed - its fields are on Machine.
+        SEC_HEIGHTS => kind != OpType::Transfer,
         // A wire cut states no feed (#532): the control's generator
         // sets the rate, so the kind has no Feeds tab.
-        SEC_FEEDS => kind != OpType::WireContour,
+        SEC_FEEDS => !matches!(kind, OpType::WireContour | OpType::Transfer),
         SEC_PASSES => {
             !matches!(
                 kind,
-                OpType::Trace | OpType::Engrave | OpType::Chamfer2D | OpType::Deburr
+                OpType::Trace | OpType::Engrave | OpType::Chamfer2D | OpType::Deburr | OpType::Transfer
             )
         }
         SEC_LEADS => matches!(
@@ -79,7 +81,7 @@ pub(crate) fn has_section(kind: OpType, s: usize) -> bool {
         ),
         // The probe's result action - set a work offset or stop for
         // the operator - is a machine-side act like the feeder's (#108).
-        SEC_MACHINE => matches!(kind, OpType::Part | OpType::Probe),
+        SEC_MACHINE => matches!(kind, OpType::Part | OpType::Probe | OpType::Transfer),
         _ => false,
     }
 }

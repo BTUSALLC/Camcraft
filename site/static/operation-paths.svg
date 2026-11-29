@@ -295,4 +295,10 @@
 <rect width="600" height="240" fill="white"/>
 <text x="20" y="28">Rotary Flow - oblique view</text><rect class="stock" x="80" y="85" width="330" height="85" rx="8"/><ellipse class="stock" cx="80" cy="127" rx="25" ry="42"/><ellipse class="stock" cx="410" cy="127" rx="25" ry="42"/><path class="center" d="M45 127 H455"/><path class="link" d="M120 85 L220 170 M220 85 L320 170"/><path class="cut" d="M145 85 L245 170 M170 85 L270 170 M195 85 L295 170"/>
 <text x="20" y="225">Passes blend between the picked helical edges</text></g>
+<view id="Transfer" viewBox="0 11760 600 240"/>
+<g id="Transfer-diagram" transform="translate(0 11760)" role="img" aria-labelledby="Transfer-title Transfer-desc">
+<title id="Transfer-title">Transfer - axial section</title><desc id="Transfer-desc">The sub-spindle runs along its own Z axis to the pick-off position, grips the free end of the part, and withdraws with it.</desc>
+<rect width="600" height="240" fill="white"/>
+<text x="20" y="28">Transfer - axial section</text><rect class="stock" x="60" y="70" width="40" height="120"/><rect class="stock" x="100" y="105" width="220" height="50"/><rect class="stock" x="440" y="70" width="40" height="120"/><path class="center" d="M40 130 H500"/><path class="cut" d="M430 55 H300 M300 55 L312 47 M300 55 L312 63"/>
+<text x="20" y="225">Sub-spindle to the pick-off Z, grip, withdraw</text></g>
 </svg>

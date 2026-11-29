@@ -1383,6 +1383,8 @@ pub(crate) fn height_planes(state: &State) -> Vec<HeightPlane> {
         // The probe travels at its clearance plane only (#108), and
         // so does the torch between contours (#670).
         | operation::OpParams::Probe { .. }
+        // #4599 b2: a transfer moves no tool.
+        | operation::OpParams::Transfer(_)
         | operation::OpParams::PlasmaProfile(_)
         // The jet travels at its clearance plane only too (#1883).
         | operation::OpParams::WaterjetProfile(_)
@@ -1561,6 +1563,8 @@ pub(crate) fn height_planes(state: &State) -> Vec<HeightPlane> {
         // The probe draws only its clearance plane (#108): its touches
         // are points, not a window.
         operation::OpParams::Probe { .. } => {}
+        // #4599 b2: a transfer states no height.
+        operation::OpParams::Transfer(_) => {}
         // Parting draws one plane: the parting station itself, the
         // kerf's only promise (M5.2 C). Its Top of Part bound is a
         // sanity gate on the parameter, not geometry - the column the

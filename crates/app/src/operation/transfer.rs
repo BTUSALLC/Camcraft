@@ -1,0 +1,203 @@
+//! The Transfer operation against the world (#4599 part b2): the checks that refuse a hand-off
+//! by name, and the work-spindle numbers the post writes for it.
+//!
+//! A transfer hands the part from the setup it belongs to (stage 1) to `to_setup` (stage 2). A
+//! setup runs on the work spindle it states (`SetupDef::spindle`), else on its machine's first
+//! work spindle. The same checks run when the operation is made or edited (`door`) and in the
+//! program gate after a machine change (`problems`, from `machine::check_ops`).
+//!
+//! Provenance: our own design (docs/decisions/4599-sub-spindle.md 4.2-4.3) over the work
+//! spindles of `camcraft_post::machine` (#4599 part a).
+
+use flecs_ecs::prelude::World;
+
+use super::{Carried, OpParams, TransferOp};
+use crate::machine::Machine;
+
+/// The registry seed (`KindInfo::seed`): a transfer carries no number from another kind.
+pub(super) fn seed(_carried: &Carried) -> OpParams {
+    OpParams::Transfer(TransferOp::seed())
+}
+
+/// The work spindle a setup runs on: the one it states, else the machine's first.
+fn spindle_of(world: &World, setup: &str, machine: &Machine) -> Option<String> {
+    crate::setup_spindle::of(world, Some(setup)).or_else(|| machine.work_spindles.first().map(|w| w.id.clone()))
+}
+
+/// "1 work spindle (main)", "2 work spindles (main, sub)", "no work spindle".
+fn spindle_count(machine: &Machine) -> String {
+    let ids: Vec<&str> = machine.work_spindles.iter().map(|w| w.id.as_str()).collect();
+    match ids.len() {
+        0 => "no work spindle".to_owned(),
+        1 => format!("1 work spindle ({})", ids.join(", ")),
+        n => format!("{n} work spindles ({})", ids.join(", ")),
+    }
+}
+
+/// Why a stated Z of the receiving spindle cannot be reached, or `None`. A non-finite value is
+/// always refused; a finite one is judged against the travel of the spindle's Z axis where the
+/// machine states both the axis and its travel (an unstated limit checks nothing).
+fn z_problem(name: &str, what: &str, z: f64, machine: &Machine, to_spindle: Option<&str>) -> Option<String> {
+    if !z.is_finite() {
+        return Some(format!("{name}: the transfer's {what} {z} must be a finite number"));
+    }
+    let spindle = machine.work_spindles.iter().find(|w| Some(w.id.as_str()) == to_spindle)?;
+    let axis_name = spindle.z_axis.as_deref()?;
+    let axis = machine.axes.iter().find(|a| a.name.eq_ignore_ascii_case(axis_name))?;
+    let (lo, hi) = axis.travel?;
+    (z < lo || z > hi).then(|| {
+        format!(
+            "{name}: the transfer's {what} {z} mm is outside the travel {lo}..{hi} mm of axis '{}' that work spindle '{}' stands on",
+            axis.name, spindle.id
+        )
+    })
+}
+
+/// The numbers that need no world: the sync speed, the phase angle, the grip.
+fn number_problems(name: &str, t: &TransferOp, out: &mut Vec<String>) {
+    if !(t.sync_rpm.is_finite() && t.sync_rpm > 0.0) {
+        out.push(format!("{name}: the transfer's sync speed {} rpm must be a finite number above 0", t.sync_rpm));
+    }
+    if let Some(p) = t.phase_deg
+        && !(p.is_finite() && (0.0..360.0).contains(&p))
+    {
+        out.push(format!(
+            "{name}: the transfer's C phase angle {p} deg must be from 0 up to (not including) 360, or phase sync off"
+        ));
+    }
+    if !(t.grip_length.is_finite() && t.grip_length > 0.0) {
+        out.push(format!("{name}: the transfer's grip length {} mm must be a finite number above 0", t.grip_length));
+    }
+}
+
+/// Every reason the transfer operation `name` (of setup `op_setup`, `None` = the first setup)
+/// cannot hand its part over on `machine`; empty when it can, and for every other kind.
+#[must_use]
+pub fn problems(world: &World, name: &str, op_setup: Option<&str>, params: &OpParams, machine: Option<&Machine>) -> Vec<String> {
+    let OpParams::Transfer(t) = params else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let from = crate::setup::effective(world, op_setup);
+    let to = t.to_setup.as_str();
+    let setups_ok = if to.is_empty() {
+        out.push(format!("{name}: a transfer must name the setup it hands the part to (to_setup)"));
+        false
+    } else if !crate::setup::exists(world, to) {
+        out.push(format!("{name}: transfer to setup '{to}': the document has no setup by that name"));
+        false
+    } else if from.as_deref() == Some(to) {
+        out.push(format!("{name}: transfer to setup '{to}' is its own setup - a transfer hands the part to another setup"));
+        false
+    } else {
+        true
+    };
+    let Some(machine) = machine else {
+        out.push(format!("{name}: a transfer needs a machine with two work spindles; its setup has no machine mounted"));
+        number_problems(name, t, &mut out);
+        return out;
+    };
+    let two = machine.work_spindles.len() >= 2;
+    if !two {
+        out.push(format!(
+            "{name}: a transfer needs two work spindles; the machine '{}' states {}",
+            machine.model,
+            spindle_count(machine)
+        ));
+    }
+    let from_spindle = from.as_deref().and_then(|s| spindle_of(world, s, machine));
+    let to_spindle = if setups_ok { spindle_of(world, to, machine) } else { None };
+    if two
+        && let (Some(from_name), Some(a), Some(b)) = (from.as_deref(), from_spindle.as_deref(), to_spindle.as_deref())
+        && a == b
+    {
+        out.push(format!(
+            "{name}: transfer to setup '{to}' runs on work spindle '{b}', the same spindle as setup '{from_name}'"
+        ));
+    }
+    number_problems(name, t, &mut out);
+    if t.sync_rpm.is_finite() && t.sync_rpm > 0.0 {
+        for id in [from_spindle.as_deref(), to_spindle.as_deref()].into_iter().flatten() {
+            if let Some(w) = machine.work_spindles.iter().find(|w| w.id == id)
+                && let Some(max) = w.max_speed
+                && t.sync_rpm > max
+            {
+                out.push(format!(
+                    "{name}: the transfer's sync speed {} rpm is above the {max} rpm that work spindle '{id}' states",
+                    t.sync_rpm
+                ));
+            }
+        }
+    }
+    let target = to_spindle.as_deref();
+    out.extend(z_problem(name, "pick-off Z", t.pickoff_z, machine, target));
+    out.extend(z_problem(name, "withdraw Z", t.withdraw_z, machine, target));
+    out
+}
+
+/// The command door (`CreateOperation`, `PasteOperation`, `EditOperationParams`,
+/// `ChangeOperationKind`): the first of [`problems`] on the machine of the op's setup.
+///
+/// # Errors
+/// The first problem, by name.
+pub fn door(world: &World, name: &str, op_setup: Option<&str>, params: &OpParams) -> Result<(), String> {
+    if !matches!(params, OpParams::Transfer(_)) {
+        return Ok(());
+    }
+    let machine = crate::setup_mount::machine_of(world, op_setup).1;
+    match problems(world, name, op_setup, params, machine.as_ref()).into_iter().next() {
+        Some(why) => Err(why),
+        None => Ok(()),
+    }
+}
+
+/// The 1-based places of the two setups' work spindles in `machine.work_spindles`: the
+/// stations the part-transfer record names (from, to).
+///
+/// # Errors
+/// A setup whose work spindle the machine does not list, by name.
+pub fn stations(world: &World, name: &str, op_setup: Option<&str>, t: &TransferOp, machine: &Machine) -> Result<(u32, u32), String> {
+    let place = |setup: &str| -> Result<u32, String> {
+        let id = spindle_of(world, setup, machine)
+            .ok_or_else(|| format!("{name}: setup '{setup}' runs on no work spindle of the machine '{}'", machine.model))?;
+        let at = machine
+            .work_spindles
+            .iter()
+            .position(|w| w.id == id)
+            .ok_or_else(|| format!("{name}: setup '{setup}' runs on work spindle '{id}', which the machine '{}' does not state", machine.model))?;
+        u32::try_from(at + 1).map_err(|_| format!("{name}: work spindle '{id}' is past the post's station numbers"))
+    };
+    let from = crate::setup::effective(world, op_setup).ok_or_else(|| format!("{name}: a transfer needs the setup it belongs to"))?;
+    Ok((place(&from)?, place(&t.to_setup)?))
+}
+
+/// The stamp's arm (`OpParams::stamp_with`): every field, so an edit marks the cached (empty)
+/// path stale exactly as it changes what the post writes.
+pub(super) fn stamp(t: &TransferOp, h: &mut std::hash::DefaultHasher) {
+    use std::hash::{Hash, Hasher};
+    t.to_setup.hash(h);
+    for v in [t.sync_rpm, t.pickoff_z, t.grip_length, t.withdraw_z] {
+        h.write(&v.to_bits().to_le_bytes());
+    }
+    match t.phase_deg {
+        Some(p) => {
+            h.write_u8(1);
+            h.write(&p.to_bits().to_le_bytes());
+        }
+        None => h.write_u8(0),
+    }
+    h.write_u8(u8::from(t.seat_check) | u8::from(t.sever_check) << 1 | u8::from(t.unload) << 2);
+}
+
+/// Whether the kind cuts nothing, so its generated path is empty by law: a transfer. Every
+/// other kind keeps the rule that a cache with no moves is no cache.
+#[must_use]
+pub fn cuts_nothing(params: &OpParams) -> bool {
+    matches!(params, OpParams::Transfer(_))
+}
+
+/// A transfer's generated (empty) cache counts as a cache: true when `entity` holds one.
+pub(super) fn empty_cache(world: &World, entity: &flecs_ecs::prelude::Entity, params: &OpParams) -> bool {
+    use flecs_ecs::core::EntityViewGet;
+    cuts_nothing(params) && entity.entity_view(world).try_get::<&crate::schema::Toolpath>(|_| ()).is_some()
+}

@@ -128,6 +128,8 @@ fn has_saved_geometry(params: &OpParams) -> bool {
         | OpParams::MultiPassTurning { .. }
         | OpParams::FormTurning { .. }
         | OpParams::BoringTurning { .. }
+        // #4599 b2: a transfer names setups and spindle numbers, no source coordinate.
+        | OpParams::Transfer(_)
         | OpParams::PlasmaProfile(_) => false,
     }
 }

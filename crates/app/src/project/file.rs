@@ -216,7 +216,9 @@ use super::*;
 /// writes says v85, and a v84 reader refuses the new files (see the
 /// `BREAKING CHANGE` footer of the commit that stepped the ladder). A
 /// v84 reader would drop the key and post a sub-spindle setup on the
-/// main spindle.
+/// main spindle. v85 also carries the Transfer operation (#4599 b2,
+/// `transfer`): no v84 file names it, and a v84 reader refuses the file
+/// by its version rather than drop the hand-off between the setups.
 pub const PROJECT_VERSION: u32 = 85;
 
 /// v79 (#3368), a conditional step of the release it shipped in: only

@@ -370,6 +370,7 @@ impl OpParams {
             | OpParams::SinkerSideBurn { .. }
             | OpParams::SlotUndercut { .. }
             | OpParams::PlasmaProfile { .. } | OpParams::WaterjetProfile { .. } => self.stamp_cutting(world, setup, src, h),
+            OpParams::Transfer(t) => super::transfer::stamp(t, h),
         }
         self.stamp_links(h);
         self.stamp_picks(h);

@@ -417,7 +417,7 @@ pub fn status_of(world: &World, entity: &flecs_ecs::prelude::Entity) -> OpStatus
     let Some(op) = model::operation_of(world, entity) else {
         return OpStatus::Never;
     };
-    if !model::toolpath_nonempty(world, entity) {
+    if !model::toolpath_nonempty(world, entity) && !super::transfer::empty_cache(world, entity, &op.params) {
         return OpStatus::Never; // no cache or a cache with no moves is no cache
     }
     let name = model::name_of(world, entity).unwrap_or_default();

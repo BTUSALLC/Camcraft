@@ -271,6 +271,10 @@ pub fn check_ops(world: &World, machine: &Machine, program: &[(String, flecs_ecs
             }
         }
 
+        // #4599 b2: a transfer on the checked machine - its spindles, speeds and travel.
+        for why in crate::operation::transfer::problems(world, name, op.setup.as_deref(), &op.params, Some(machine)) {
+            say(&mut out, why);
+        }
         // #786: a tap cycle on a machine that says it cannot rigid-tap.
         tap_gate(&mut out, machine, name, &cache.path);
         // #1445: a fine bore on a machine that says it cannot stop oriented.

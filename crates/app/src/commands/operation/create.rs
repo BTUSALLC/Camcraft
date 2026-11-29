@@ -185,6 +185,8 @@ impl CreateOperation {
             wire_gate(world, setup.as_deref(), tool, &params)?;
         }
         area_gate(world, setup.as_deref(), &src, &params)?;
+        // #4599 b2: a transfer's setups, spindles and numbers, by name.
+        crate::operation::transfer::door(world, name, setup.as_deref(), &params).map_err(CommandError::Invalid)?;
         let (reordered, order) = append_position(world, setup.as_deref())?;
         // #869: a new op starts on its machine's default coolant - Air on
         // a machine whose only coolant is an air blast, Flood elsewhere -
@@ -278,6 +280,7 @@ impl PasteOperation {
         tool_gate(world, &operation.params, &operation.tool)?;
         wire_gate(world, context, &operation.tool, &operation.params)?;
         area_gate(world, context, &operation.src, &operation.params)?;
+        crate::operation::transfer::door(world, name, context, &operation.params).map_err(CommandError::Invalid)?;
         operation.stamp = None;
 
         let (reordered, order) = append_position(world, context)?;

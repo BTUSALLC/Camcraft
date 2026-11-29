@@ -43,6 +43,7 @@ pub(super) fn height_fields(params: &OpParams) -> [(&'static str, &'static str, 
             ("TOP", "Top of Part Z", Some(p.top_z)),
             ("BOT", "Bottom of Part Z", Some(p.bottom_z)),
         ],
+        OpParams::Transfer(_) => [("CLR", "Clearance Z", None), ("RET", "Retract Z", None), ("TOP", "Top Z", None), ("BOT", "Bottom Z", None)],
         OpParams::Probe { clearance_z, .. } => [
             ("CLR", "Clearance Z", Some(*clearance_z)),
             ("RET", "Retract Z", None),

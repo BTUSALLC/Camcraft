@@ -276,6 +276,41 @@ when material stands above the model past it.
 end of the bar"; "nothing to part - the parting plane stands in the air
 past the bar's top"; "parting needs a positive stepdown".
 
+## Transfer
+
+<!-- catalog:examples:start -->
+**Example cases**
+
+No catalog case yet.
+<!-- catalog:examples:end -->
+
+{{ <icon name="op-transfer" /> }} ![Side view of the sub-spindle moving to the pick-off position to take the part.](../../../operation-paths.svg#Transfer)
+
+**For:** handing the part from the setup it belongs to (on one work
+spindle) to another setup on another work spindle, such as the
+sub-spindle of a sub-spindle lathe. It cuts nothing: its toolpath is
+empty, and the posted program carries a part-transfer step with the two
+spindles' numbers. Put it after the Part operation in the first setup.
+
+| Tab | Setting | Default |
+|---|---|---|
+| Machine | Hand to setup | none |
+| Machine | Sync speed | 500 rpm |
+| Machine | C phase | Off |
+| Machine | Pick-off Z / Grip length / Withdraw Z | 0 / 10 / 0 |
+| Machine | Seat check / Sever check / Unload to the part catcher | off / off / off |
+
+Each setup runs on the work spindle it states (the setup's spindle), or
+on the machine's first work spindle. **Pick-off Z** and **Withdraw Z** are
+positions of the receiving spindle's own Z axis. **C phase** syncs the two
+C axes to an angle before the clamp; Off syncs the speed only.
+
+**Common refusals:** "transfer to setup 'Sub' runs on work spindle 'main',
+the same spindle as setup 'Main'"; "a transfer needs two work spindles";
+"the transfer's sync speed ... rpm is above the ... rpm that work spindle
+'sub' states"; "the transfer's pick-off Z ... mm is outside the travel ...
+of axis 'Z2' that work spindle 'sub' stands on".
+
 ## Threading
 
 <!-- catalog:examples:start -->

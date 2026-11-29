@@ -569,8 +569,9 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
         // v83 -> v84 (#3645): the tool component table and the tool
         // stacks arrive; no v83 file holds them, so nothing moves - pure
         // step-up.
-        // v84 -> v85 (#4599): a setup may state its work spindle; no
-        // v84 file names one, so nothing moves - pure step-up.
+        // v84 -> v85 (#4599): a setup may state its work spindle, and the
+        // Transfer arm arrives (`transfer`, b2); no v84 file names either,
+        // so nothing moves - pure step-up.
         notes = super::wcs_one::settle(&mut file, from)?;
         notes.extend(super::fidelity_migrate::settle(&mut file.entities, from));
         if from < 68 {
