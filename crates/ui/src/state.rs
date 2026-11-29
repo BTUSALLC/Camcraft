@@ -564,6 +564,9 @@ pub enum CommandKind {
     /// Generate and verify the cached path. The command does the work at
     /// construction, synchronously; status arrives with the result.
     GenerateOperation(String),
+    /// Read the visible draft after rendering has committed pending numeric
+    /// text. Menu and ribbon actions can run before the properties pane.
+    GenerateOperationDraft(String),
     /// The batch fix (M3.1 C): regenerate every Stale operation in one
     /// undo unit. What it finds stale at dispatch is what it fixes.
     RegenerateAll,
@@ -4102,6 +4105,7 @@ impl State {
                 }
                 Err(err) => self.refuse(ErrorScope::Operation, format!("mark reviewed failed: {err}")),
             },
+            CommandKind::GenerateOperationDraft(name) => self.generate_operation(&name),
             CommandKind::GenerateOperation(name) => {
                 // Generation happens in the constructor (a refusal writes
                 // nothing); the status line reports what was produced.

@@ -168,3 +168,124 @@ fn inch_text_edit_keeps_the_original_submicron_value_until_commit() {
     h.run_steps(2);
     assert_eq!(*h.state(), 25.4);
 }
+
+#[test]
+fn direct_apply_and_generate_commit_pending_numeric_text() {
+    for action in ["Apply", "Generate"] {
+        let mut state = opened(face());
+        state.op_tab = super::super::op_tabs::SEC_PASSES;
+        let mut h = page(state);
+        h.run();
+        row(&h, SPACING, Role::SpinButton).click();
+        h.run();
+        row(&h, SPACING, Role::SpinButton).type_text("1.5");
+        h.run_steps(2);
+        assert_eq!(spacing(h.state()), 3.0);
+        h.get_by_label(action).click();
+        h.run();
+        h.state_mut().drain_actions();
+        assert!(
+            matches!(live(h.state()).params,
+            OpParams::Face { stepover, .. } if stepover == 1.5),
+            "{action} uses the pending text"
+        );
+        let st = h.state_mut();
+        assert!(st.history.undo(&st.world));
+        if action == "Generate" {
+            let st = h.state_mut();
+            assert!(st.history.undo(&st.world));
+        }
+        assert!(matches!(live(h.state()).params, OpParams::Face { stepover: 3.0, .. }));
+    }
+}
+
+#[test]
+fn earlier_draft_reader_sees_numeric_text_on_direct_click() {
+    earlier_reader();
+}
+
+fn earlier_reader() {
+    let mut h = Harness::builder().with_size(Vec2::new(300.0, 100.0)).build_ui_state(
+        |ui, values: &mut (f64, f64)| {
+            if ui.button("Read draft").clicked() {
+                values.1 = values.0;
+            }
+            super::super::fields::num_plain(ui, &mut values.0);
+        },
+        (3.0, 3.0),
+    );
+    h.run();
+    h.get_by_role(Role::SpinButton).click();
+    h.run();
+    h.get_by_role(Role::SpinButton).type_text("1.5");
+    h.run_steps(2);
+    assert_eq!(*h.state(), (3.0, 3.0));
+    h.get_by_label("Read draft").click();
+    h.run();
+    assert_eq!(*h.state(), (1.5, 1.5));
+}
+
+#[test]
+fn earlier_generate_reads_pending_numeric_text_with_same_pass_click() {
+    let mut state = opened(face());
+    state.op_tab = super::super::op_tabs::SEC_PASSES;
+    let mut h = Harness::builder().with_size(Vec2::new(620.0, 1400.0)).build_ui_state(
+        |ui, state: &mut State| {
+            if ui.button("Earlier Generate").clicked() {
+                crate::actions::generate_selected(state);
+            }
+            super::super::pages::properties(ui, state, &super::super::theme::current());
+        },
+        state,
+    );
+    h.run();
+    row(&h, SPACING, Role::SpinButton).click();
+    h.run();
+    row(&h, SPACING, Role::SpinButton).type_text("1.5");
+    h.run_steps(2);
+    assert_eq!(spacing(h.state()), 3.0);
+    let pos = h.get_by_label("Earlier Generate").rect().center();
+    h.input_mut().events.push(egui::Event::PointerMoved(pos));
+    for pressed in [true, false] {
+        h.input_mut().events.push(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+    }
+    h.step();
+    h.state_mut().drain_actions();
+    assert!(
+        matches!(live(h.state()).params, OpParams::Face { stepover: 1.5, .. }),
+        "earlier Generate uses the pending text"
+    );
+}
+
+#[test]
+fn direct_apply_commits_numeric_text_with_same_pass_click() {
+    let mut state = opened(face());
+    state.op_tab = super::super::op_tabs::SEC_PASSES;
+    let mut h = page(state);
+    h.run();
+    row(&h, SPACING, Role::SpinButton).click();
+    h.run();
+    row(&h, SPACING, Role::SpinButton).type_text("1.5");
+    h.run_steps(2);
+    let pos = h.get_by_label("Apply").rect().center();
+    h.input_mut().events.push(egui::Event::PointerMoved(pos));
+    for pressed in [true, false] {
+        h.input_mut().events.push(egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+    }
+    h.step();
+    h.state_mut().drain_actions();
+    assert!(
+        matches!(live(h.state()).params, OpParams::Face { stepover: 1.5, .. }),
+        "Apply uses text committed during its click"
+    );
+}
