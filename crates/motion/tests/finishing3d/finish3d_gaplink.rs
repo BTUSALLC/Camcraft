@@ -42,8 +42,19 @@ fn block(xs: &[f64], ys: &[f64], h: &dyn Fn(usize, usize) -> Option<f64>) -> Vec
         for i in 0..nx {
             let Some(z) = h(i, j) else { continue };
             let (x0, x1, y0, y1) = (xs[i], xs[i + 1], ys[j], ys[j + 1]);
-            quad(&mut f, [p3(x0, y0, z), p3(x1, y0, z), p3(x1, y1, z), p3(x0, y1, z)]);
-            quad(&mut f, [p3(x0, y0, 0.0), p3(x0, y1, 0.0), p3(x1, y1, 0.0), p3(x1, y0, 0.0)]);
+            quad(
+                &mut f,
+                [p3(x0, y0, z), p3(x1, y0, z), p3(x1, y1, z), p3(x0, y1, z)],
+            );
+            quad(
+                &mut f,
+                [
+                    p3(x0, y0, 0.0),
+                    p3(x0, y1, 0.0),
+                    p3(x1, y1, 0.0),
+                    p3(x1, y0, 0.0),
+                ],
+            );
             let (ii, jj) = (i as isize, j as isize);
             let sides = [
                 (at(ii - 1, jj), [p3(x0, y1, 0.0), p3(x0, y0, 0.0)]),
@@ -68,7 +79,9 @@ fn block(xs: &[f64], ys: &[f64], h: &dyn Fn(usize, usize) -> Option<f64>) -> Vec
 fn holed_plate() -> Vec<Triangle> {
     let xs = [0.0, 8.3, 11.7, 28.3, 31.7, 40.0];
     let ys = [0.0, 8.3, 11.7, 20.0];
-    block(&xs, &ys, &|i, j| (!(j == 1 && (i == 1 || i == 3))).then_some(TOP))
+    block(&xs, &ys, &|i, j| {
+        (!(j == 1 && (i == 1 || i == 3))).then_some(TOP)
+    })
 }
 
 fn fp(gap_link: GapLink, retract_z: Option<f64>, clearance_z: f64) -> Finish3DParams {
@@ -121,7 +134,11 @@ fn jump_chains_at_the_retract_plane() {
     let f = holed_plate();
     let t = parallel(&f, &fp(GapLink::Jump, Some(12.0), 20.0)).expect("jump path");
     let h = traverse_heights(&t);
-    assert_eq!(h, vec![12.0, 20.0], "the hop goes to retract within a level and clearance between levels");
+    assert_eq!(
+        h,
+        vec![12.0, 20.0],
+        "the hop goes to retract within a level and clearance between levels"
+    );
 }
 
 /// A two-step stair with a through slot across the step: the high
@@ -294,6 +311,17 @@ fn straight_refused_over_a_biting_slot_keeps_the_hop() {
     let (cj, cs) = (crossing_hops(&j, 12.0), crossing_hops(&st, 12.0));
     assert!(!cs.is_empty(), "no hop at 12 across the slot");
     assert_eq!(cj, cs, "a refused straight link keeps the plain hop");
+    assert!(
+        st.notes
+            .iter()
+            .any(|n| n.contains("Straight gap link refused")
+                && n.contains("support facet")
+                && n.contains("region X[")
+                && n.contains("intrusion")
+                && n.contains("plain hop retained")),
+        "missing aggregated refusal diagnostic: {:?}",
+        st.notes
+    );
 }
 
 #[test]
@@ -340,10 +368,7 @@ fn the_back_run_of_a_broken_line_crosses_its_gaps_not_the_field() {
         let t = parallel(&f, &fp(gl, Some(12.0), 30.0)).expect("path");
         let tag = format!("{gl:?}");
         for (i, m) in t.moves.iter().enumerate() {
-            if m.kind != MoveKind::Rapid
-                || (m.from.z - m.to.z).abs() > 1e-9
-                || m.from.z > 25.0
-            {
+            if m.kind != MoveKind::Rapid || (m.from.z - m.to.z).abs() > 1e-9 || m.from.z > 25.0 {
                 continue; // climbs at clearance and the first entry are not gap crossings
             }
             let s = span(m);
