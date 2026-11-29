@@ -1,7 +1,7 @@
 //! The rotary ladder arms of `OpParams::stamp_with` (#4627 line-law split):
 //! the wrap ladder, the stamped ladder and the swarf ladder kinds. These
 //! were moved verbatim from `multiaxis.rs`; the digest bytes are unchanged.
-//! Provenance: moved verbatim from `params.rs`; our own digest law.
+//! Provenance: moved verbatim from `multiaxis.rs`; our own digest law.
 
 use super::*;
 use super::digest::{self, w};

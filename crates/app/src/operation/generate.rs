@@ -1518,7 +1518,6 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 tool_diameter: d,
                 tolerance: *tolerance,
                 chord_tolerance: *chord_tolerance,
-                
                 clearance_z: hl.clearance,
                 retract_z: hl.retract,
                 top_z: req_z(hl.top, "Top of Part Z")?,
@@ -1908,7 +1907,6 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 tool_diameter: d,
                 tolerance: *tolerance,
                 chord_tolerance: *chord_tolerance,
-                
                 clearance_z: hl.clearance,
                 retract_z: hl.retract,
                 top_z: req_z(hl.top, "Top of Part Z")?,
@@ -2013,7 +2011,6 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 tool_diameter: d,
                 tolerance: *tolerance,
                 chord_tolerance: *chord_tolerance,
-                
                 clearance_z: hl.clearance,
                 retract_z: hl.retract,
                 top_z: req_z(hl.top, "Top of Part Z")?,
@@ -2109,7 +2106,6 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 tool_diameter: d,
                 tolerance: *tolerance,
                 chord_tolerance: *chord_tolerance,
-                
                 clearance_z: hl.clearance,
                 retract_z: hl.retract,
                 top_z: req_z(hl.top, "Top of Part Z")?,
@@ -2451,7 +2447,6 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 tool_diameter: d,
                 tolerance: *tolerance,
                 chord_tolerance: *chord_tolerance,
-                
                 clearance_z: hl.clearance,
                 retract_z: hl.retract,
                 top_z: req_z(hl.top, "Top of Part Z")?,

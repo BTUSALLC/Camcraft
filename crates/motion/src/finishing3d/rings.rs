@@ -339,15 +339,17 @@ pub(super) fn emit_rings_seamed(
                     poly.push(poly[0]); // close the ring for the fitter
                 }
             // The same chord law as the raster's: every XY shortcut of
-            // the plan holds to tolerance/4, not the full tolerance.
-            // The tessellated boundary already sits a chord-sag inside
-            // the true offset locus; a ring fitted at the full budget
-            // stacks its shortcut on top of that sag, and at a corner
-            // - where the vertex-sphere's radius changes fast - the
-            // Z-direction envelope sees more than the XY figure of
-            // speech promised (the tilted wedge's low corner, 0.144 mm
-            // at a full-tolerance fit).
-            let mut walk = fit_arcs(&poly, chord_budget(p));
+            // the plan holds to a quarter of the cusp height, never the
+            // full tolerance. The tessellated boundary already sits a
+            // chord-sag inside the true offset locus; a ring fitted at
+            // the full budget stacks its shortcut on top of that sag,
+            // and at a corner - where the vertex-sphere's radius changes
+            // fast - the Z-direction envelope sees more than the XY
+            // figure of speech promised (the tilted wedge's low corner,
+            // 0.144 mm at a full-tolerance fit). So the stated chord is
+            // capped: a coarse value cannot bypass the quarter-cusp
+            // envelope, while a finer value still tightens the fit.
+            let mut walk = fit_arcs(&poly, chord_budget(p).min(p.tolerance * 0.25));
             let mut entry = poly[0];
             let cur = b.at();
             // The plane the air moves park above the ring entry:
@@ -401,7 +403,7 @@ pub(super) fn emit_rings_seamed(
             // judged below and refused by name, never moved.
             if closed && seam.as_deref_mut().is_some_and(|s| s.seat(&mut poly)) {
                 entry = poly[0];
-                walk = fit_arcs(&poly, chord_budget(p));
+                walk = fit_arcs(&poly, chord_budget(p).min(p.tolerance * 0.25));
             }
             if closed && !p.entry_ramp {
                 let blocked = |q: &Point2| {
@@ -418,7 +420,7 @@ pub(super) fn emit_rings_seamed(
                             poly[..n].rotate_left(i);
                             poly[n] = poly[0];
                             entry = poly[0];
-                            walk = fit_arcs(&poly, chord_budget(p));
+                            walk = fit_arcs(&poly, chord_budget(p).min(p.tolerance * 0.25));
                             break;
                         }
                     }
@@ -557,7 +559,7 @@ pub(super) fn emit_rings_seamed(
                     if !column_clear(f.x, f.y, z_tip + r, p.clearance_z.max(z_tip) + r, r - p.tolerance, &sups) {
                         return Err(s.blocked_exit(z_tip));
                     }
-                    walk = fit_arcs(&poly, chord_budget(p));
+                    walk = fit_arcs(&poly, chord_budget(p).min(p.tolerance * 0.25));
                 }
                 push_walk(b, &walk, z_tip, p.feed);
                 *last = Some(z_tip);

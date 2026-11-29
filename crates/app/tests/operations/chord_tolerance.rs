@@ -62,18 +62,18 @@ fn ridge_facets() -> Vec<Triangle> {
     tris
 }
 
-fn finish(chord_tolerance: Option<f64>) -> OpParams {
+fn finish(chord_tolerance: Option<f64>, top: f64, bottom: f64, stepover: Option<f64>) -> OpParams {
     OpParams::Finish3D {
         pattern: FinishPattern::Parallel,
         direction_angle: 0.0,
         pass_start: Default::default(),
-        stepover: None,
+        stepover,
         tolerance: TOL,
         chord_tolerance,
         clearance_z: Height::fixed(20.0),
         retract_z: None,
-        top_z: Height::fixed(9.66),
-        bottom_z: Height::fixed(7.0),
+        top_z: Height::fixed(top),
+        bottom_z: Height::fixed(bottom),
         feed: 500.0,
         plunge_feed: 100.0,
         climb: true,
@@ -90,19 +90,19 @@ fn finish(chord_tolerance: Option<f64>) -> OpParams {
     }
 }
 
-/// The part, its slab stock, the 6 mm ball and one generated finish op.
-fn generate(chord_tolerance: Option<f64>) -> camcraft_app::schema::Toolpath {
+/// The part, its stock, the 6 mm ball and one generated finish op.
+fn generate_with(
+    facets: Vec<camcraft_app::geometry::Triangle>,
+    pos: Point3,
+    stock: StockShape,
+    params: OpParams,
+) -> camcraft_app::schema::Toolpath {
     let world: World = new_world();
     let mut h = History::default();
-    h.execute(&world, ImportModel::from_mesh("part", Mesh::from_facets(ridge_facets())));
+    h.execute(&world, ImportModel::from_mesh("part", Mesh::from_facets(facets)));
     let at = Location {
-        pos: Point3::new(-32.36, -1.6, -4.0),
+        pos,
         ..Default::default()
-    };
-    let stock = StockShape::Box {
-        dx: 64.72,
-        dy: 3.2,
-        dz: 4.0,
     };
     h.execute(&world, SetStock::new(&world, stock, at).expect("stock"));
     let tool = catalog()
@@ -114,11 +114,65 @@ fn generate(chord_tolerance: Option<f64>) -> camcraft_app::schema::Toolpath {
     h.execute(&world, CreateSetup::new(&world, None, None).expect("Setup1"));
     h.execute(
         &world,
-        CreateOperation::new(&world, "FIN", "BN-0600", SrcRef::Entity("part".into()), finish(chord_tolerance)).expect("create"),
+        CreateOperation::new(&world, "FIN", "BN-0600", SrcRef::Entity("part".into()), params).expect("create"),
     );
     h.execute(&world, GenerateOperation::new(&world, "FIN").expect("generate"));
     let e = model::find_by_name(&world, "FIN").expect("op");
     model::toolpath_of(&world, &e).expect("cached path")
+}
+
+fn generate(chord_tolerance: Option<f64>) -> camcraft_app::schema::Toolpath {
+    generate_with(
+        ridge_facets(),
+        Point3::new(-32.36, -1.6, -4.0),
+        StockShape::Box {
+            dx: 64.72,
+            dy: 3.2,
+            dz: 4.0,
+        },
+        finish(chord_tolerance, 9.66, 7.0, None),
+    )
+}
+
+/// A 24 x 14 mm solid with a shallow roof rising in both axes: the
+/// tilted-wedge probe's shape, used here because its clean verdict
+/// shows a coarse chord alone cannot add a post refusal.
+fn wedge_facets() -> Vec<Triangle> {
+    let corners = [
+        (13.0, -12.0),
+        (37.0, -12.0),
+        (37.0, 2.0),
+        (13.0, 2.0),
+    ];
+    let roof = |x: f64, y: f64| 4.0 + 0.125 * (x - 13.0) + 0.0625 * (y + 12.0);
+    let bottom = corners.map(|(x, y)| p3(x, y, 0.0));
+    let top = corners.map(|(x, y)| p3(x, y, roof(x, y)));
+    let [a, b, c, d] = bottom;
+    let [e, f, g, h] = top;
+    [
+        [a, d, c, b],
+        [e, f, g, h],
+        [a, b, f, e],
+        [b, c, g, f],
+        [c, d, h, g],
+        [d, a, e, h],
+    ]
+    .into_iter()
+    .flat_map(|[p, q, r, s]| [Triangle::new(p, q, r), Triangle::new(p, r, s)])
+    .collect()
+}
+
+fn generate_wedge(chord_tolerance: Option<f64>) -> camcraft_app::schema::Toolpath {
+    generate_with(
+        wedge_facets(),
+        Point3::new(25.0, -5.0, 0.0),
+        StockShape::Box {
+            dx: 28.0,
+            dy: 18.0,
+            dz: 8.0,
+        },
+        finish(chord_tolerance, 8.0, 0.0, Some(1.0)),
+    )
 }
 
 fn blocking(c: &camcraft_app::schema::Toolpath) -> usize {
@@ -153,4 +207,22 @@ fn a_stated_finer_chord_refits_the_lines_and_the_verdict_holds() {
         fine.path.moves.len()
     );
     assert_eq!(blocking(&fine), blocking(&auto), "finer chord changed the verdict: fine: {fine:?}");
+}
+
+#[test]
+fn a_coarse_stated_chord_cannot_bypass_the_envelope_on_the_command_path() {
+    // A stated coarse chord must not add a blocking envelope verdict:
+    // the ring and shadow fits cap it at a quarter of the cusp height.
+    // This walks the same create, generate and cached-toolpath path the
+    // operation editor uses, so a post refusal from the chord is pinned.
+    let auto = generate_wedge(None);
+    assert_eq!(blocking(&auto), 0, "the fixture must verify clean: {auto:?}");
+    for coarse in [0.4, 1.0, 10.0] {
+        let c = generate_wedge(Some(coarse));
+        assert_eq!(blocking(&c), 0, "chord {coarse} added a blocking verdict: {c:?}");
+        assert_eq!(
+            c.path, auto.path,
+            "chord {coarse} bypassed the quarter-cusp envelope and moved the program"
+        );
+    }
 }

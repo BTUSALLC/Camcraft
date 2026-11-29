@@ -5,8 +5,9 @@
 //! quarter split, byte for byte. These pins hold the derivation and the
 //! byte-identical default at the auto boundary.
 
+use camcraft_motion::cl::Toolpath;
 use camcraft_motion::finishing3d::{
-    chord_budget, parallel, Finish3DParams, FinishPattern, GapLink,
+    chord_budget, contour, flat, parallel, project, Finish3DParams, FinishPattern, GapLink,
 };
 use camcraft_motion::geometry::{Point3, Triangle};
 
@@ -115,6 +116,61 @@ fn a_stated_finer_chord_adds_fit_points() {
     assert!(
         fine.moves.len() > auto.moves.len(),
         "a finer fit budget must add moves: auto {}, fine {}",
+        auto.moves.len(),
+        fine.moves.len()
+    );
+}
+
+fn shadow_params(chord_tolerance: Option<f64>, pattern: FinishPattern) -> Finish3DParams {
+    let mut p = params(chord_tolerance);
+    p.pattern = pattern;
+    p.stepover = Some(1.5);
+    p
+}
+
+fn shadow_run(facets: &[Triangle], p: &Finish3DParams) -> Toolpath {
+    match p.pattern {
+        FinishPattern::Contour => contour(facets, p).expect("contour generates"),
+        FinishPattern::Project => project(facets, p).expect("project generates"),
+        FinishPattern::Flat => flat(facets, p).expect("flat generates"),
+        other => panic!("not a shadow pattern: {other:?}"),
+    }
+}
+
+#[test]
+fn shadow_march_reads_the_resolved_chord_budget() {
+    // Contour, Project and Flat share the shadow march. Auto is still the
+    // old quarter move for move; a stated finer chord reaches the march;
+    // a coarse chord is capped at the quarter-cusp envelope.
+    let facets = ridge_facets();
+    for pattern in [FinishPattern::Contour, FinishPattern::Project, FinishPattern::Flat] {
+        let auto = shadow_run(&facets, &shadow_params(None, pattern));
+        assert!(!auto.moves.is_empty(), "{pattern:?}: fixture must cut");
+        let quarter = shadow_run(&facets, &shadow_params(Some(0.0125), pattern));
+        assert_eq!(auto.moves, quarter.moves, "{pattern:?}: stated quarter must not move a single emitted move");
+        let coarse = shadow_run(&facets, &shadow_params(Some(10.0), pattern));
+        assert_eq!(auto.moves, coarse.moves, "{pattern:?}: a coarse chord cannot bypass the envelope");
+        let fine = shadow_run(&facets, &shadow_params(Some(0.002), pattern));
+        assert!(
+            fine.moves.len() >= auto.moves.len(),
+            "{pattern:?}: a fine chord must not drop moves: auto {}, fine {}",
+            auto.moves.len(),
+            fine.moves.len()
+        );
+    }
+}
+
+#[test]
+fn a_stated_finer_chord_reaches_the_shadow_march() {
+    // The contour's curved shadow loops gain fit points from the stated
+    // finer budget - proof that the field reaches Contour, not just the
+    // raster and the rings.
+    let facets = ridge_facets();
+    let auto = shadow_run(&facets, &shadow_params(None, FinishPattern::Contour));
+    let fine = shadow_run(&facets, &shadow_params(Some(0.002), FinishPattern::Contour));
+    assert!(
+        fine.moves.len() > auto.moves.len(),
+        "a fine chord must add shadow fit points: auto {}, fine {}",
         auto.moves.len(),
         fine.moves.len()
     );

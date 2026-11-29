@@ -219,6 +219,9 @@ use super::*;
 /// different from the ones the file's author saw, so every file this
 /// build writes says v85 and a v84 reader refuses the new files (see
 /// the `BREAKING CHANGE` footer of the commit that stepped the ladder).
+/// PR #4379 takes this same rung. This PR waits for #4379 to land; its
+/// merge-time refresh then steps this field to the following rung (v86).
+/// No hand rewrite of this rung is made in this review.
 pub const PROJECT_VERSION: u32 = 85;
 
 /// v79 (#3368), a conditional step of the release it shipped in: only
