@@ -19,8 +19,9 @@ backstop read a straight move at points along its XY length. The new module
 
 **Why.** The law read only `m.to` for a straight move. A shank that passed a
 wall in the middle of a long move got no report (a `P1`: a collision that
-passes). Points along the move give the same result as the same move in short
-pieces, which the law always judged correctly. Discs of radius `R` at the
+passes). Interior points must count only the part of the current move
+that the tip has passed. The rib pins compare a long move with short pieces
+in both directions. Discs of radius `R` at the
 spacing `s` cover the swept band, less a strip `R - sqrt(R^2 - s^2 / 4)` at
 its outer edge. The chosen spacing keeps that strip below `chord_tol / 2`.
 The arc chords of the law already use the same tolerance.
@@ -67,3 +68,17 @@ them at one line each. A cost: on a ramp in a model-driven path, each point
 has its own Z, so the overhang backstop slices one hidden plane for each
 point while a band is below the stock top. A level move uses one cached
 plane.
+
+**Review fix: material ahead of an interior point.** Count the clearing of
+the current straight move only from its start to the sampled point, at the
+Z of that point. This matches the clearing of a split move. Earlier moves
+keep their complete clearing. End points and arcs keep their existing
+reading. Apply this rule to law (c) and its overhang backstop.
+
+The full current segment cleared a rib before the tip reached it. That made
+a long move pass while short pieces reported a shank collision. A rib inside
+the kerf now pins this case in both directions.
+
+The review also allowed a partial fix with `Refs #4696`. We dropped that
+option because the current issue covers this collision class. The cost to
+change later is one partial-clearing query and its two reach callers.

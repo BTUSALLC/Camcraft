@@ -1,6 +1,7 @@
 //! Law (c) sample points along one move (#4696): a straight move is read along its whole length, not only at its end - the shop practice that a shank must clear the wall along the whole cut (machine-tool handbooks), on our own disc-spacing bound.
 
 use super::laws::law_points;
+use super::rest::Cut;
 use crate::cl::Move;
 use crate::geo2d::Point2;
 
@@ -66,6 +67,16 @@ pub(super) fn reach_points(m: &Move, chord_tol: f64, step: f64) -> Vec<(Point2, 
     }
     pts.push(end);
     pts
+}
+
+/// The completed moves and the current straight prefix at one reach sample.
+/// End points and arcs retain their existing whole-move clearing.
+pub(super) fn reach_cut(m: &Move, i: usize, p: Point2, z: f64) -> (usize, Option<Cut>) {
+    if m.arc.is_some() || (p == Point2::new(m.to.x, m.to.y) && z == m.to.z) {
+        (i + 1, None)
+    } else {
+        (i, Some((Point2::new(m.from.x, m.from.y), p, z, i)))
+    }
 }
 
 #[cfg(test)]

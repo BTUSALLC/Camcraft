@@ -60,6 +60,121 @@ fn judge_island(moves: Vec<Move>) -> Vec<Warning> {
     verify(&Toolpath { moves, ..Toolpath::default() }, &cx)
 }
 
+/// A thin stock rib lies inside the current move's future flute sweep.
+fn judge_rib(moves: Vec<Move>) -> Vec<Warning> {
+    let region = reg(vec![sq(0.0, 0.0, 200.0, 64.0)]);
+    let stock = reg(vec![sq(100.0, 29.0, 170.0, 35.0)]);
+    let tool = wide_shank();
+    let cx = VerifyContext {
+        region: &region,
+        stock: Some(&stock),
+        tool: &tool,
+        mode: Mode::Area,
+        stock_top_z: 30.0,
+        clearance_z: 40.0,
+        gouge_tol: 0.05,
+        z_tol: 0.05,
+        ..Default::default()
+    };
+    verify(
+        &Toolpath {
+            moves,
+            ..Toolpath::default()
+        },
+        &cx,
+    )
+}
+
+/// The shank reaches the standing rib before its flute cuts the rib.
+/// Both travel directions must convict, as their 1 mm pieces do.
+#[test]
+fn an_in_kerf_rib_hits_the_shank_in_both_directions() {
+    for (start, sign) in [(20.0, 1.0), (180.0, -1.0)] {
+        let pieces = (0..160)
+            .map(|k| {
+                feed(
+                    (start + sign * k as f64, 32.0, 0.0),
+                    (start + sign * (k + 1) as f64, 32.0, 0.0),
+                )
+            })
+            .collect();
+        let short = judge_rib(pieces);
+        assert!(
+            short
+                .iter()
+                .any(|w| matches!(w, Warning::ShankHit { part: false, .. })),
+            "{short:?}"
+        );
+        let long = judge_rib(vec![feed(
+            (start, 32.0, 0.0),
+            (start + sign * 160.0, 32.0, 0.0),
+        )]);
+        assert_eq!(
+            long,
+            vec![Warning::ShankHit { at: 0, part: false }],
+            "{long:?}"
+        );
+    }
+}
+
+/// Earlier passes can clear the rib. The current prefix must retain them.
+#[test]
+fn an_in_kerf_rib_cleared_by_an_earlier_move_is_clean() {
+    for (start, sign) in [(20.0, 1.0), (180.0, -1.0)] {
+        // At Z 25 the shank is above stock. This pass clears below the
+        // next pass's shank bottom (Z 16 + 10).
+        let moves = vec![
+            feed((start, 32.0, 25.0), (start + sign * 160.0, 32.0, 25.0)),
+            feed((start + sign * 160.0, 32.0, 16.0), (start, 32.0, 16.0)),
+        ];
+        let w = judge_rib(moves);
+        assert!(shank_hits(&w).is_empty(), "{w:?}");
+    }
+}
+
+/// The rib hangs above the flute. Its hidden stock has no cut-plane
+/// boundary sample, so only the overhang backstop can see this collision.
+#[test]
+fn hidden_in_kerf_stock_hits_the_shank_before_the_flute_clears_it() {
+    let region = reg(vec![sq(0.0, 0.0, 200.0, 64.0)]);
+    let facets = cube(
+        Point3::new(100.0, 29.0, 20.0),
+        Point3::new(170.0, 35.0, 30.0),
+    )
+    .facets
+    .to_vec();
+    // The shank stays below the suspended part (Z 20). It can hit only
+    // the hidden stock: its band occupies Z [10, 14].
+    let mut tool = wide_shank();
+    tool.shank_len = 4.0;
+    let cx = VerifyContext {
+        region: &region,
+        stock: Some(&region),
+        model: Some(&facets),
+        tool: &tool,
+        mode: Mode::Area,
+        stock_top_z: 30.0,
+        clearance_z: 40.0,
+        gouge_tol: 0.05,
+        z_tol: 0.05,
+        ..Default::default()
+    };
+    for (start, end) in [(20.0, 180.0), (180.0, 20.0)] {
+        let moves = vec![feed((start, 32.0, 0.0), (end, 32.0, 0.0))];
+        let w = verify(
+            &Toolpath {
+                moves,
+                ..Toolpath::default()
+            },
+            &cx,
+        );
+        assert!(
+            w.contains(&Warning::ShankHit { at: 0, part: false }),
+            "{w:?}"
+        );
+    }
+}
+
 fn shank_hits(w: &[Warning]) -> Vec<&Warning> {
     w.iter().filter(|w| matches!(w, Warning::ShankHit { .. })).collect()
 }

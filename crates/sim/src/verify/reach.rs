@@ -1,7 +1,7 @@
 //! Laws (c), (c3) and (e), shank/holder reach against rest material, the mid-turn sweep and cycle reach - the shop practice of comparing cutter reach against wall height (machine-tool handbooks) on our own conservative rest model (split from `engine.rs` by M13.7; structure only).
 
 use super::laws::{boundary_samples, dist2_seg};
-use super::reach_points::{reach_points, reach_step};
+use super::reach_points::{reach_cut, reach_points, reach_step};
 use super::rest::Rest;
 use super::sample_grid::SampleGrid;
 use super::types::{Mode, VerifyContext, Warning};
@@ -135,10 +135,6 @@ pub(super) fn band_reach_counted(
                     .is_some_and(|s| s.contains(q))
         };
         let in_stock = |q: Point2| -> bool { rest.in_stock(q) };
-        // Cut order (M13.7): a band at move i meets the stock the cuts
-        // up to and including move i left - its own flute cuts beneath
-        // it, a later move's clearing is no alibi.
-        let surface = |q: Point2, upto: usize| -> f64 { rest.surface_before(q, upto) };
         // Pose (M5.1 stage A): a leaning band is enclosed, exactly as
         // in [`super::bands_vs_fixtures`], in a vertical column that is
         // never smaller - shifted to the band's mid-height point on the
@@ -221,6 +217,7 @@ pub(super) fn band_reach_counted(
                     let mut hit = None;
                     'worst: {
                         for &(p, z) in &pts {
+                            let (upto, partial) = reach_cut(m, i, p, z);
                             let h0 = bottom(z);
                             if h0 >= cx.stock_top_z {
                                 continue; // the Z-window skip
@@ -241,7 +238,7 @@ pub(super) fn band_reach_counted(
                                 if !in_stock(*q) {
                                     continue;
                                 }
-                                if h0 < surface(*q, i + 1) {
+                                if h0 < rest.surface_before_partial(*q, upto, partial.as_ref()) {
                                     hit = Some(part_at(*q));
                                     if hit == Some(true) {
                                         break 'worst; // report the worst offender
@@ -256,9 +253,10 @@ pub(super) fn band_reach_counted(
                     // nothing, it can add a conviction, never remove one.
                     if hit.is_none()
                         && pts.iter().any(|&(p, z)| {
+                            let (upto, partial) = reach_cut(m, i, p, z);
                             let (pc, h0) = (Point2::new(p.x + offx, p.y + offy), bottom(z));
                             h0 < cx.stock_top_z
-                                && rest.hidden_in_annulus(pc, p, r + kerf_tol, r_band + grow, h0, i + 1)
+                                && rest.hidden_in_annulus(pc, p, r + kerf_tol, r_band + grow, h0, (upto, partial.as_ref()))
                         })
                     {
                         hit = Some(false);
