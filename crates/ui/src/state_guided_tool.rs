@@ -2,10 +2,16 @@
 
 use camcraft_app::commands::{AddTool, CommandError, HolderPick};
 use camcraft_app::holder_library::HolderRef;
+use camcraft_app::model::ToolAttachment;
 use camcraft_app::tools::Tool;
-use camcraft_app::{cutting, cutting_rows, model, tool_assembly, tool_body, tool_cutter};
+use camcraft_app::{cutting, cutting_rows, model};
 
 use super::{ErrorScope, State, ToolUi, UiTarget};
+
+#[path = "state_guided_tool_display.rs"]
+mod display;
+use display::GuideDisplay;
+pub(crate) use display::KindChoices;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Start {
@@ -35,6 +41,7 @@ pub(crate) struct GuidedTool {
     pub(crate) holder: HolderPick,
     pub(crate) finish_error: Option<String>,
     pub(crate) edit_cutting_data: bool,
+    pub(crate) display: GuideDisplay,
     checked: Option<(ReviewInput, Result<Review, String>)>,
     #[cfg(test)]
     pub(crate) review_checks: usize,
@@ -53,19 +60,23 @@ impl SourceSnapshot {
         let Some(entity) = model::find_by_name(world, &self.name) else {
             return Some("The source tool is no longer in the document.");
         };
-        if tool_assembly::assembly_of(world, &entity).is_some() {
-            return Some("The source tool has a linked component stack. Use Duplicate to keep it.");
-        }
-        if tool_cutter::cutter_of(world, &entity).is_some() {
-            return Some("The source tool has a drawn cutter. Use Duplicate to keep its outline.");
-        }
-        if let Some(body) = tool_body::body_of(world, &entity) {
-            return Some(if body.library.is_some() {
-                "The source tool has a library holder with stored placement. Use Duplicate to keep it."
-            } else if body.spun.is_some() {
-                "The source tool has a drawn holder body. Use Duplicate to keep it."
-            } else {
-                "The source tool has an imported or assembled body. Use Duplicate to keep it."
+        if let Some(attachment) = model::tool_attachment_of(world, &entity) {
+            return Some(match attachment {
+                ToolAttachment::LinkedStack => {
+                    "The source tool has a linked component stack. Use Duplicate to keep it."
+                }
+                ToolAttachment::DrawnCutter => {
+                    "The source tool has a drawn cutter. Use Duplicate to keep its outline."
+                }
+                ToolAttachment::LibraryHolder => {
+                    "The source tool has a library holder with stored placement. Use Duplicate to keep it."
+                }
+                ToolAttachment::DrawnHolder => {
+                    "The source tool has a drawn holder body. Use Duplicate to keep it."
+                }
+                ToolAttachment::ImportedBody => {
+                    "The source tool has an imported or assembled body. Use Duplicate to keep it."
+                }
             });
         }
         if model::tool_of(world, &entity).as_ref() != Some(&self.tool)
@@ -138,6 +149,7 @@ impl GuidedTool {
             holder: HolderPick::MachineDefault,
             finish_error: None,
             edit_cutting_data: false,
+            display: GuideDisplay::default(),
             checked: None,
             #[cfg(test)]
             review_checks: 0,
@@ -151,6 +163,7 @@ impl GuidedTool {
     }
 
     pub(crate) fn set_source(&mut self, state: &State, source: Option<(&str, &Tool)>) {
+        self.display.clear_source_refusal();
         self.draft = state.new_tool_draft();
         self.source = source.map(|(name, tool)| {
             self.draft = ToolUi::from_tool(&self.draft.name, tool, false);
@@ -168,11 +181,10 @@ impl GuidedTool {
         self.edit_cutting_data = false;
     }
 
-    pub(crate) fn copy_refusal(&self, state: &State) -> Option<&'static str> {
+    pub(crate) fn copy_refusal(&mut self, state: &State) -> Option<&'static str> {
         if self.start == Start::Document {
-            self.source
-                .as_ref()
-                .and_then(|source| source.copy_refusal(state))
+            let source = self.source.as_ref()?;
+            self.display.source_refusal(state, source)
         } else {
             None
         }

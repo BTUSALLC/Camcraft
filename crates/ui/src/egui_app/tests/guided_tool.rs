@@ -13,6 +13,8 @@ use camcraft_app::{cutting, machine, spun::SpunProfile, tool_assembly, tool_body
 use egui::accesskit::Role;
 use egui_kittest::kittest::NodeT;
 
+mod review_fixes;
+
 type H = Harness<'static, ShellUi>;
 const DOCUMENT_SOURCE: &str = "EM-0600-4FL";
 

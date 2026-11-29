@@ -1,7 +1,5 @@
 //! Guided creation over CamCraft's own tool editor and library controls (#4567).
 
-use camcraft_app::commands::HolderPick;
-use camcraft_app::{holder_library, model, tools};
 use egui::{Id, Modal, ScrollArea, Ui};
 
 use crate::state::guided_tool::{GuidedTool, Review, Start, Step};
@@ -28,7 +26,7 @@ pub(super) fn window(ctx: &egui::Context, state: &mut State) {
     let height = (ctx.viewport_rect().height() - 176.0).max(100.0);
     let response = Modal::new(Id::new("guided-new-tool")).show(ctx, |ui| {
         ui.set_width(width);
-        layout::list_row(ui, egui::RichText::new("Guided setup: New tool").strong());
+        guide::modal_title(ui, "Guided setup: New tool");
         let name = match step {
             Step::Start => "Starting point",
             Step::Cutter => "Cutter geometry",
@@ -104,7 +102,7 @@ fn start(ui: &mut Ui, state: &State, draft: &mut GuidedTool) -> Option<String> {
     if draft.start != before {
         draft.set_source(state, None);
     }
-    let (label, tools): (_, Vec<(String, tools::Tool)>) = match draft.start {
+    let label = match draft.start {
         Start::Empty => {
             note(
                 ui,
@@ -117,52 +115,38 @@ fn start(ui: &mut Ui, state: &State, draft: &mut GuidedTool) -> Option<String> {
                 ui,
                 "The catalog is read-only. Changes apply to the new document tool.",
             );
-            (
-                "Catalog tool",
-                tools::catalog()
-                    .into_iter()
-                    .map(|(n, t)| (n.to_owned(), t))
-                    .collect(),
-            )
+            "Catalog tool"
         }
         Start::Document => {
             note(
                 ui,
                 "Start from a tool with no separate body, drawn cutter or linked components. Use Duplicate in the tool library for a full copy.",
             );
-            let tools = state
-                .tool_names()
-                .into_iter()
-                .filter_map(|name| {
-                    let entity = model::find_by_name(&state.world, &name)?;
-                    Some((name, model::tool_of(&state.world, &entity)?))
-                })
-                .collect();
-            ("Document tool", tools)
+            "Document tool"
         }
     };
-    let tools: Vec<_> = tools
-        .into_iter()
-        .filter(|(_, t)| crate::machine_modes::tool_kind_offered(&state.world, t.kind))
-        .collect();
-    let mut names = vec![format!("Choose a {}", label.to_lowercase())];
-    names.extend(tools.iter().map(|(name, _)| name.clone()));
+    let choices = draft.display.sources(state, draft.start, label);
     let before = draft
         .source
         .as_ref()
-        .and_then(|source| names.iter().skip(1).position(|n| n == &source.name))
+        .and_then(|source| {
+            choices
+                .tools
+                .iter()
+                .position(|(name, _)| name == &source.name)
+        })
         .map_or(0, |i| i + 1);
     let mut selected = before;
     prop_row(ui, label, |ui| {
-        combo_owned(ui, "source_tool", &mut selected, &names)
+        combo_owned(ui, "source_tool", &mut selected, &choices.names)
     });
     if selected != before {
-        let source = selected.checked_sub(1).and_then(|i| tools.get(i));
+        let source = selected.checked_sub(1).and_then(|i| choices.tools.get(i));
         draft.set_source(state, source.map(|(name, tool)| (name.as_str(), tool)));
     }
     if draft.source.is_some() {
         draft.copy_refusal(state).map(str::to_owned)
-    } else if tools.is_empty() {
+    } else if choices.tools.is_empty() {
         Some(format!(
             "No compatible {} is available.",
             label.to_lowercase()
@@ -173,6 +157,9 @@ fn start(ui: &mut Ui, state: &State, draft: &mut GuidedTool) -> Option<String> {
 }
 
 fn cutter(ui: &mut Ui, state: &mut State, guide: &mut GuidedTool) {
+    let kinds = guide
+        .display
+        .kinds(state, || rows::type_choices(state, None));
     std::mem::swap(&mut state.tool_ui, &mut guide.draft);
     let fields = |ui: &mut Ui, state: &mut State| {
         text_row(
@@ -182,7 +169,7 @@ fn cutter(ui: &mut Ui, state: &mut State, guide: &mut GuidedTool) {
             "guided_tool_name",
             CTRL_W * 1.3,
         );
-        rows::type_row(ui, state);
+        rows::type_row_with(ui, state, &kinds);
         rows::diameter_row(ui, state);
         rows::corner_row(ui, state);
         rows::flute_row(ui, state);
@@ -192,15 +179,8 @@ fn cutter(ui: &mut Ui, state: &mut State, guide: &mut GuidedTool) {
             rows::centre_cutting_row(ui, state);
         });
     };
-    let drawing = |ui: &mut Ui, state: &State| {
-        tool_preview::draw(
-            ui,
-            &state.tool_ui.to_tool(),
-            state.units(),
-            None,
-            None,
-            false,
-        );
+    let mut drawing = |ui: &mut Ui, state: &State| {
+        tool_preview::draw_cutter(ui, guide.display.cutter(&state.tool_ui), state.units());
     };
     if ui.available_width() >= 540.0 {
         ui.columns(2, |columns| {
@@ -215,23 +195,18 @@ fn cutter(ui: &mut Ui, state: &mut State, guide: &mut GuidedTool) {
 }
 
 fn holder(ui: &mut Ui, state: &State, guide: &mut GuidedTool) {
-    let mut picks = vec![HolderPick::MachineDefault, HolderPick::Bare];
-    let mut names = vec!["Machine default".into(), "No library holder".into()];
-    if is_spun_kind(guide.draft.tool_kind()) {
-        for row in holder_library::picker_rows() {
-            let name = row.name();
-            picks.push(HolderPick::Named(name.clone()));
-            names.push(name);
-        }
-    }
-    let mut selected = picks
+    let choices = guide.display.holders(is_spun_kind(guide.draft.tool_kind()));
+    let mut selected = choices
+        .picks
         .iter()
         .position(|pick| *pick == guide.holder)
         .unwrap_or(0);
     prop_row(ui, "Holder", |ui| {
-        combo_owned(ui, "guided_holder", &mut selected, &names)
+        combo_owned(ui, "guided_holder", &mut selected, &choices.names)
     });
-    if let Some(pick) = picks.get(selected) {
+    if let Some(pick) = choices.picks.get(selected)
+        && *pick != guide.holder
+    {
         guide.holder = pick.clone();
     }
     group_open(ui, "Stand-in holder cylinder", None, false, |ui| {
