@@ -153,26 +153,49 @@ fn check_rejects_a_tab_separated_inch_word_with_an_mm_only_post() {
     assert!(out.contains("FAIL        post: the program states G20 (inch), and carvera.cps writes mm programs only"), "{out}");
 }
 
+/// A program that rapids to `z` beside the stock and then runs `crossing`.
+fn bottom_program(name: &str, z: &str, crossing: &str) -> String {
+    tmp(name, &format!("%\nO0100\nG21 G90 G54\nT1 M6\nG0 X-10. Y0. Z{z}\n{crossing}\nM30\n%\n"))
+}
+
 #[test]
-fn check_respects_the_stock_bottom_for_a_horizontal_rapid() {
-    let nc = tmp("stock-bottom.nc", "%\nO0100\nG21 G90 G54\nT1 M6\nG0 X-10. Y0. Z-5.\nG0 X10.\nM30\n%\n");
-    for (stock, code) in [("-2,-2,-1,2,2,0", 3), ("-2,-2,-8,2,2,0", 2)] {
-        let o = check(&[&nc, "--dialect", "fanuc", "--stock", stock, "--tools", "T1=1:flute=20:holder=2x5"]);
+fn check_fails_a_tool_body_through_the_stock_when_the_tip_is_under_the_bottom() {
+    // The tip is under the stock bottom. The flute or shank above it
+    // crosses the whole stock, so line 6 must fail.
+    let rapid = bottom_program("bottom-rapid.nc", "-15.", "G0 X10.");
+    let shank = bottom_program("bottom-shank.nc", "-15.", "G1 X10. F100.");
+    let sheet = bottom_program("bottom-sheet.nc", "-5.", "G0 X10.");
+    let cases = [
+        (&rapid, "-5,-5,-10,5,5,0", "T1=6:flute=25:holder=40x50", "FAIL        stock: line 6: the rapid runs T1 through material"),
+        (&shank, "-5,-5,-10,5,5,0", "T1=6:flute=3:shank=6x30:holder=40x50", "FAIL        holder law: line 6: the shank of T1 meets material"),
+        (&sheet, "-2,-2,-1,2,2,0", "T1=1:flute=20:holder=2x5", "FAIL        stock: line 6: the rapid runs T1 through material"),
+        (&sheet, "-2,-2,-8,2,2,0", "T1=1:flute=20:holder=2x5", "FAIL        stock: line 6: the rapid runs T1 through material"),
+    ];
+    for (nc, stock, tools, finding) in cases {
+        let o = check(&[nc.as_str(), "--dialect", "fanuc", "--stock", stock, "--tools", tools]);
         let out = text(&o);
-        assert_eq!(o.status.code(), Some(code), "{out}");
-        if code == 2 {
-            assert!(out.contains("FAIL        stock: line 6: the rapid runs T1 through material"), "{out}");
-        } else {
-            assert!(out.contains("PASS        stock: "), "{out}");
-            assert!(!out.contains("FAIL"), "{out}");
-        }
+        assert_eq!(o.status.code(), Some(2), "{stock} {tools}:\n{out}");
+        assert!(out.contains(finding), "{stock} {tools}:\n{out}");
     }
-    let o = check(&[
-        &nc, "--dialect", "fanuc", "--stock", "-2,-2,-1,2,2,0", "--tools", "T1=1:flute=20:holder=2x5", "--cell", "1",
-    ]);
+    let o = check(&[&sheet, "--dialect", "fanuc", "--stock", "-2,-2,-1,2,2,0", "--tools", "T1=1:flute=20:holder=2x5", "--cell", "1"]);
     let out = text(&o);
     assert_eq!(o.status.code(), Some(3), "{out}");
     assert!(out.contains("NOT JUDGED  stock: the stock thickness is too small"), "{out}");
+}
+
+#[test]
+fn check_passes_a_rapid_under_the_bottom_along_a_through_cut() {
+    // Line 7 cuts a slot through the 1 mm sheet. Line 8 rapids back in
+    // that slot with the tip under the bottom: no material is left there.
+    let nc = tmp(
+        "through-cut.nc",
+        "%\nO0100\nG21 G90 G54\nT1 M6\nG0 X-30. Y0. Z5.\nG0 Z-2.\nG1 X30. F600.\nG0 X-30.\nG0 Z5.\nM30\n%\n",
+    );
+    let o = check(&[&nc, "--dialect", "fanuc", "--stock", "-20,-20,-1,20,20,0", "--tools", "T1=6:flute=20:holder=10x5"]);
+    let out = text(&o);
+    assert!(out.contains("PASS        stock: "), "{out}");
+    assert!(out.contains("PASS        holder law: "), "{out}");
+    assert!(!out.contains("FAIL"), "{out}");
 }
 
 #[test]

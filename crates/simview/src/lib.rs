@@ -21,12 +21,13 @@ USAGE:
     camcraft-sim cl [OPTIONS] <file.cl> <x0> <y0> <z0> <x1> <y1> <z1> <tool-diameter>
     camcraft-sim check <file.nc> --stock <box> --tools <T map> (--post <file.cps> | --dialect <name>)
                        [--machine <file.mch>] [--wcs G54=x,y,z]... [--fixture <box>]... [--cell <mm>]
+                       [--start x,y,z]
 
     camcraft-sim cl --help       the CLFile stock simulation
     camcraft-sim check --help    the G-code check
 
 EXIT:
-    0  each check ran and passed
+    0  each check ran and passed (check: this needs --start)
     1  bad input
     2  a check failed
     3  one or more checks were not judged (each is named)

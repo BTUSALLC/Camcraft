@@ -55,7 +55,7 @@ fn judge(a: &Args) -> Result<Report, String> {
     let dialect = inputs::choose_dialect(a.dialect.as_deref(), post.as_ref())?;
     let dialect_name = dialect.name.clone();
     let text = std::fs::read_to_string(&a.program).map_err(|e| format!("cannot read {}: {e}", a.program))?;
-    let program = program::read(&text, dialect, &a.wcs).map_err(|e| format!("{}: {e}", a.program))?;
+    let program = program::read(&text, dialect, &a.wcs, a.start).map_err(|e| format!("{}: {e}", a.program))?;
     // An unmapped T refuses: a guessed tool gives a wrong verdict (#2213).
     for s in &program.sections {
         if let Some(n) = s.tool
@@ -69,10 +69,10 @@ fn judge(a: &Args) -> Result<Report, String> {
     let mut r = Report::default();
     r.note(&format!("program: {} ({} sections, dialect {dialect_name})", a.program, program.sections.len()));
     header(&mut r, post.as_ref(), machine.as_ref());
-    if let Some(line) = program.first_line {
+    if let Some((line, why)) = program.first_sweep {
         r.not_judged(
             "first move sweep",
-            &format!("line {line}: the starting position is unknown; only the end point can be judged"),
+            &format!("line {line}: the starting position is unknown ({why}); only the end point can be judged"),
         );
     }
     post_checks(&program, post.as_ref(), machine.as_ref(), &mut r);

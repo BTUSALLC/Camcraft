@@ -11,6 +11,7 @@ camcraft-sim check - judge a posted 3-axis G-code file (headless)
 USAGE:
     camcraft-sim check <file.nc> --stock <box> --tools <T map> (--post <file.cps> | --dialect <name>)
                        [--machine <file.mch>] [--wcs G54=x,y,z]... [--fixture <box>]... [--cell <mm>]
+                       [--start x,y,z]
 
     <box>      x0,y0,z0,x1,y1,z1 in mm, in the frame of the program's first work offset
     <T map>    T1=6,T2=10:ball,T3=8:flute=20:holder=40x50:shank=8x30
@@ -22,9 +23,12 @@ USAGE:
     --wcs      the machine position of a work offset (one for each offset)
     --fixture  a fixture box, in the frame of the stock
     --cell     the stock grid cell in mm (default: from the smallest tool)
+    --start    the tool tip before the first move, in mm, in the frame of its work offset;
+               without it (or when the first move is not a G0 or G1 in G90 that states
+               X, Y and Z) the first move sweep is not judged, and the exit is not 0
 
 EXIT:
-    0  each check ran and passed
+    0  each check ran and passed (this needs --start)
     1  bad input (a file that cannot be read, a malformed value, a word the slice refuses)
     2  a check failed (each finding names its NC line)
     3  one or more checks were not judged (each is named)
@@ -56,6 +60,8 @@ pub struct Args {
     pub wcs: BTreeMap<u8, [f64; 3]>,
     pub fixtures: Vec<[f64; 6]>,
     pub cell: Option<f64>,
+    /// The tool tip before the first move, in its work frame.
+    pub start: Option<[f64; 3]>,
 }
 
 /// What the command line asks for: a run, or the help text.
@@ -91,6 +97,12 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
             "--cell" => {
                 let v = value("--cell")?;
                 a.cell = Some(number("--cell", &v).filter(|c| *c > 0.0).ok_or("--cell must be a positive number")?);
+            }
+            "--start" => {
+                let v = numbers("--start", &value("--start")?, ',', 3)?;
+                if a.start.replace([v[0], v[1], v[2]]).is_some() {
+                    return Err("--start is given two times".into());
+                }
             }
             o if o.starts_with("--") => return Err(format!("unknown option {o:?} (try check --help)")),
             o if a.program.is_empty() => a.program = o.to_owned(),

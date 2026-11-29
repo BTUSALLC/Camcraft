@@ -34,8 +34,8 @@ pub struct Program {
     /// The unit words that the program states (`G20`, `G21`).
     pub inch: bool,
     pub mm: bool,
-    /// The NC line of the first move, whose start is not known.
-    pub first_line: Option<usize>,
+    /// The NC line of the first move whose start is not known, and why.
+    pub first_sweep: Option<(usize, &'static str)>,
 }
 
 impl Program {
@@ -52,8 +52,8 @@ impl Program {
     }
 }
 
-/// The G words of one NC line, comments removed.
-fn g_words(line: &str) -> Vec<f64> {
+/// The text of one NC line in capitals, comments removed.
+fn code(line: &str) -> String {
     let mut text = String::new();
     let mut depth = 0usize;
     for c in line.chars() {
@@ -65,6 +65,12 @@ fn g_words(line: &str) -> Vec<f64> {
             _ => {}
         }
     }
+    text
+}
+
+/// The G words of one NC line, comments removed.
+fn g_words(line: &str) -> Vec<f64> {
+    let text = code(line);
     let mut out = Vec::new();
     let mut rest = text.as_str();
     while let Some(at) = rest.find('G') {
@@ -82,7 +88,8 @@ fn g_words(line: &str) -> Vec<f64> {
 /// Parse `text` with `dialect`. `wcs` maps the offsets that the run
 /// knows to their machine positions. G28 and G30 return to machine
 /// zero, the reference point of a control that states no other.
-pub fn read(text: &str, dialect: Dialect, wcs: &BTreeMap<u8, [f64; 3]>) -> Result<Program, String> {
+/// `start` is the tool tip before the first move, in its work frame.
+pub fn read(text: &str, dialect: Dialect, wcs: &BTreeMap<u8, [f64; 3]>, start: Option<[f64; 3]>) -> Result<Program, String> {
     let mut references = ReferencePositions {
         g28: Some(Point3::ZERO),
         g30: Some(Point3::ZERO),
@@ -127,14 +134,64 @@ pub fn read(text: &str, dialect: Dialect, wcs: &BTreeMap<u8, [f64; 3]>) -> Resul
             skip,
         });
     }
-    // The first move starts where the machine stands, which the program
-    // does not say: only its end is judged (the parser's start is a guess).
-    let mut first_line = None;
-    if let Some(mv) = sections.iter_mut().find_map(|s| s.moves.first_mut().map(|m| (m, s.lines.first().copied()))) {
-        mv.0.from = mv.0.to;
-        mv.0.arc = None;
-        first_line = mv.1;
+    // The first move starts where the machine stands. Only `--start` says
+    // where; without it only the end is judged (the parser's start is a
+    // guess).
+    let mut first_sweep = None;
+    let first = sections.iter_mut().find_map(|s| {
+        let at = (s.lines.first().copied()?, s.skip.first().copied().unwrap_or(true));
+        s.moves.first_mut().map(|m| (m, at))
+    });
+    if let Some((mv, (line, skip))) = first {
+        let why = if start.is_none() { Some(NO_START) } else { start_refusal(&source, line, mv, skip) };
+        match (start, why) {
+            (Some(at), None) => mv.from = Point3::new(at[0], at[1], at[2]),
+            (_, why) => {
+                mv.from = mv.to;
+                mv.arc = None;
+                first_sweep = Some((line, why.unwrap_or(NO_START)));
+            }
+        }
     }
     let all: Vec<f64> = source.iter().flat_map(|l| g_words(l)).collect();
-    Ok(Program { sections, inch: all.contains(&20.0), mm: all.contains(&21.0), first_line })
+    Ok(Program { sections, inch: all.contains(&20.0), mm: all.contains(&21.0), first_sweep })
+}
+
+const NO_START: &str = "no --start is given";
+
+/// Whether `text` (from [`code`]) has the axis word `letter` with a value.
+fn has_axis(text: &str, letter: char) -> bool {
+    text.char_indices().any(|(i, c)| {
+        c == letter && text[i + c.len_utf8()..].trim_start().starts_with(|d: char| d.is_ascii_digit() || matches!(d, '-' | '+' | '.'))
+    })
+}
+
+/// Why `--start` cannot start the first move (NC `line`), or `None`.
+/// It can when the move is a linear G0 or G1 in G90 that states X, Y and
+/// Z: then its end does not depend on the start that the parser assumed.
+fn start_refusal(source: &[&str], line: usize, mv: &Move, skip: bool) -> Option<&'static str> {
+    const NEEDS: &str = "--start needs a first move G0 or G1 in G90 that states X, Y and Z";
+    if skip || mv.arc.is_some() {
+        return Some(NEEDS);
+    }
+    let (mut absolute, mut arc, mut cycle, mut shifted) = (false, false, false, false);
+    for l in source.iter().take(line) {
+        for g in g_words(l).into_iter().filter(|g| g.fract() == 0.0) {
+            match g as i64 {
+                90 => absolute = true,
+                91 => absolute = false,
+                0 | 1 => arc = false,
+                2 | 3 => arc = true,
+                73 | 76 | 81..=89 => cycle = true,
+                80 => cycle = false,
+                92 => shifted = true,
+                _ => {}
+            }
+        }
+    }
+    let here = source.get(line.wrapping_sub(1)).copied().unwrap_or_default();
+    let reference = g_words(here).iter().any(|g| [28.0, 30.0, 53.0].contains(g));
+    let text = code(here);
+    let axes = ['X', 'Y', 'Z'].iter().all(|a| has_axis(&text, *a));
+    (!absolute || arc || cycle || shifted || reference || !axes).then_some(NEEDS)
 }

@@ -119,18 +119,28 @@ impl Probe {
     ) -> Self {
         let cell = st.cell();
         let thr = cell.max(0.01);
+        // The lowest plane that can show more than `thr` of material over
+        // the stock bottom (the caller keeps the slab thicker than 2 thr).
+        let floor = z[0] + (1.25 * thr).min(0.5 * (z[1] - z[0]));
         let mut reads = MAX_DISC_READS;
-        let mut in_material = |p: Point3, radius: f64| {
-            if p.z < z[0] || p.z > z[1] {
+        // A body column from `p.z` up to `top`. The spanning flank of the
+        // field cut removes material from above only, so the column meets
+        // material where its lowest readable plane in the stock does. A
+        // tip under the stock bottom does not hide the body above it.
+        let mut in_material = |p: Point3, radius: f64, top: f64| {
+            if p.z > z[1] || top <= z[0] {
                 return Ok(false);
             }
-            disc_in_material(st, p, (radius - cell).max(0.0), thr, &mut reads)
+            let at = Point3::new(p.x, p.y, p.z.max(floor.min(top)));
+            disc_in_material(st, at, (radius - cell).max(0.0), thr, &mut reads)
         };
+        // The flute ends at the first band; with no stack it reaches up.
+        let flute_top = stack.and_then(|s| s.first()).map_or(f64::INFINITY, |b| b.2);
         let mut hit = Self { rapid: None, band: None, exhausted: false };
         let mut judge = || {
             if rapid {
                 for &p in pts {
-                    if in_material(p, r)? {
+                    if in_material(p, r, p.z + flute_top)? {
                         hit.rapid = Some(p);
                         break;
                     }
@@ -138,8 +148,9 @@ impl Probe {
             }
             if let Some(stack) = stack {
                 'points: for &p in pts {
-                    for &(name, radius, off) in stack {
-                        if in_material(Point3::new(p.x, p.y, p.z + off), radius)? {
+                    for (i, &(name, radius, off)) in stack.iter().enumerate() {
+                        let top = stack.get(i + 1).map_or(f64::INFINITY, |b| b.2);
+                        if in_material(Point3::new(p.x, p.y, p.z + off), radius, p.z + top)? {
                             hit.band = Some((name, p));
                             break 'points;
                         }

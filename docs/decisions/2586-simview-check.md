@@ -23,10 +23,30 @@ after it) is skipped by each check and named ("reference moves", exit 3).
 Dropped: a refusal of each program that uses G28 with no `--wcs` (most
 posted programs end with G28); a guessed home.
 
-**The first move: only its end is judged.** The program does not say where
-the machine stands at its start. The report says so in a note. Dropped:
-the parser's guess (the work origin) as the start, which can read a
-diagonal rapid through the stock; a "not judged" for each program.
+**The first move: `--start` gives its start.** The program does not say
+where the machine stands at its start. Without `--start`, only the end of
+the first move is judged, and "first move sweep" is named as not judged
+(exit 3). With `--start x,y,z` (the tip in the frame of the first move's
+work offset), the first move is judged from that point. This applies only
+when the first move is a linear G0 or G1 in G90 that states X, Y and Z:
+then its end does not depend on the start that the parser assumed.
+Otherwise the sweep stays not judged and the line says why. So exit 0 is
+possible, and only with `--start`. Dropped: the parser's guess (the work
+origin) as the start, which can read a diagonal rapid through the stock; a
+first move that is a Z retract only as a known start (its X and Y stay
+unknown for the fixture, limit and model checks); removing exit 0 from the
+contract.
+
+**A tool body under the stock bottom is read where it enters the stock.**
+The field cut has a spanning flank: it removes material from above only.
+So the material in a body column over the tip is the material in the
+lowest plane of that column that is in the stock. Each probe (the rapid
+flute disc, each shank and holder band) reads at its own plane, lifted to
+`z0 + min(1.25 cell, slab / 2)` when it is lower. That plane can show more
+than one cell of material over the stock bottom. A band whose top is under
+the stock bottom reads nothing. Dropped: the Z window that read nothing
+under `z0`; it passed a flute or a shank through the stock when the tip was
+under the bottom (a through cut in a sheet on a spoilboard).
 
 **The rapid law reads the simulated stock.** A rapid fails when its tip disc
 (the centre, and eight points at the radius less one cell) is more than one

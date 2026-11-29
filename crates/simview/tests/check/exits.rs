@@ -1,12 +1,60 @@
-//! #2586: `camcraft-sim check` exits 1 for bad input (never a panic)
-//! and 3 when a check did not
-//! run, with each such check named. Exit 2 is pinned in `findings`.
+//! #2586: `camcraft-sim check` exits 0 when each check ran and passed
+//! (with `--start`), 1 for bad input (never a panic) and 3 when a check
+//! did not run, with each such check named. Exit 2 is pinned in `findings`.
 //!
 //! Gate map: covers camcraft-simview src/check.
 //!
 //! Provenance: our own fixtures.
 
 use super::{at, check, program, text, tmp, tree_mch, STOCK, TOOLS};
+
+#[test]
+fn check_exits_0_when_each_check_ran_and_passed() {
+    // --start gives the tip before line 8: the first rapid goes straight
+    // down to Z10 in air, so each check is judged and passes.
+    let nc = tmp("all-pass.nc", &program(""));
+    let (post, mch) = (at("assets/posts/fanuc.cps"), tree_mch());
+    let o = check(&[
+        &nc, "--post", &post, "--machine", &mch, "--stock", STOCK, "--tools", TOOLS, "--wcs", "G54=0,0,50", "--start", "-30,0,100",
+    ]);
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(0), "{out}");
+    for check in ["post", "stock", "holder law", "fixture law", "machine limits", "machine model"] {
+        assert!(out.contains(&format!("PASS        {check}: ")), "{check} must pass:\n{out}");
+    }
+    assert!(!out.contains("NOT JUDGED") && !out.contains("FAIL"), "{out}");
+    assert!(out.contains("result: ok (each check ran and passed)"), "{out}");
+}
+
+#[test]
+fn check_judges_the_first_sweep_from_the_start_position() {
+    let (post, mch) = (at("assets/posts/fanuc.cps"), tree_mch());
+    let run = |nc: &str, start: &str| {
+        let o = check(&[
+            nc, "--post", &post, "--machine", &mch, "--stock", STOCK, "--tools", TOOLS, "--wcs", "G54=0,0,50", "--start", start,
+        ]);
+        (o.status.code(), text(&o))
+    };
+    // From X50 Z-5 the first rapid (line 8) to X-30 Z10 crosses the stock.
+    let (code, out) = run(&tmp("start-cross.nc", &program("")), "50,0,-5");
+    assert_eq!(code, Some(2), "{out}");
+    assert!(out.contains("FAIL        stock: line 8: the rapid runs T1 through material"), "{out}");
+    assert!(!out.contains("first move sweep"), "{out}");
+    // A first move that does not state X, Y and Z in G90 has an end that
+    // depends on the unknown start: --start does not apply to it.
+    let refused = [
+        program("").replace("G0 X-30. Y0. Z10.", "G0 Z10.\nG0 X-30. Y0."),
+        program("").replace("G0 X-30. Y0. Z10.", "G91 G0 X1. Y1. Z5.\nG90 G0 X-30. Y0. Z10."),
+    ];
+    for (i, body) in refused.iter().enumerate() {
+        let (code, out) = run(&tmp(&format!("start-refused-{i}.nc"), body), "-30,0,100");
+        assert_eq!(code, Some(3), "{out}");
+        assert!(
+            out.contains("NOT JUDGED  first move sweep: line 8: the starting position is unknown (--start needs a first move G0 or G1 in G90"),
+            "{out}"
+        );
+    }
+}
 
 #[test]
 fn check_exits_3_for_the_first_rapid_sweep_with_an_unknown_start() {
@@ -79,6 +127,7 @@ fn check_refuses_bad_input_with_exit_1() {
         (with(&good, &["--machine", &lathe]), "3-axis milling programs only"),
         (with(&good, &["--machine", "no-such.mch"]), "cannot read machine"),
         (with(&good, &["--wcs", "G60=0,0,0"]), "--wcs names"),
+        (with(&good, &["--start", "1,2"]), "--start needs 3 finite numbers"),
         (with(&good, &["--dialect", "nosuch"]), "--dialect"),
         (vec![good.clone(), "--post".into(), post.clone(), "--stock".into(), STOCK.into(), "--tools".into(), "T2=6".into()], "the program uses T1, and --tools does not state it"),
         (vec![good.clone(), "--stock".into(), STOCK.into(), "--tools".into(), TOOLS.into()], "name the post"),
