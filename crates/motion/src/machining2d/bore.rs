@@ -30,7 +30,7 @@
 use std::f64::consts::PI;
 
 use crate::cl::{MoveKind, PathBuilder, Toolpath};
-use crate::entry::Entry3D;
+use crate::entry::{Entry3D, helix_radius_refusal};
 use crate::geo2d::{Loop, Point2, Region};
 use crate::geometry::Point3;
 use crate::links::Links;
@@ -159,10 +159,13 @@ impl BoreParams {
             return Err(GenError::Invalid("retract plane sits inside the material".into()));
         }
         self.links.validate().map_err(|e| GenError::Invalid(e.into()))?;
+        // #4704: the one helix law, for the entry too (it read only the
+        // transition, so a Helix entry of radius 0 plunged). The fit is
+        // the ladder's, per hole, against the room.
+        if let Some(why) = helix_radius_refusal(self.entry, &self.links, self.helix_radius, None) {
+            return Err(GenError::Invalid(why));
+        }
         for h in &self.holes {
-            if self.links.transition == Some(Entry3D::Helix) && self.helix_radius <= 0.0 {
-                return Err(GenError::Invalid("helix radius must be positive".into()));
-            }
             if h.radius <= 0.0 {
                 return Err(GenError::Invalid("hole radius must be positive".into()));
             }
