@@ -164,11 +164,16 @@ impl RasterGrid {
         if i >= self.width || j >= self.height {
             return None;
         }
-        // `new` proved the far corner fits in i64.
-        let x0 = self.origin_x + i64::from(i) * self.cell;
-        let y0 = self.origin_y + i64::from(j) * self.cell;
-        Some((x0, y0, x0 + self.cell, y0 + self.cell))
+        let x0 = checked_cell_corner(self.origin_x, i, self.cell)?;
+        let y0 = checked_cell_corner(self.origin_y, j, self.cell)?;
+        let x1 = checked_cell_corner(x0, 1, self.cell)?;
+        let y1 = checked_cell_corner(y0, 1, self.cell)?;
+        Some((x0, y0, x1, y1))
     }
+}
+
+fn checked_cell_corner(origin: i64, index: u32, cell: i64) -> Option<i64> {
+    (i128::from(origin) + i128::from(index) * i128::from(cell)).try_into().ok()
 }
 
 fn check_size(w: u64, h: u64) -> Result<(), RasterError> {
@@ -258,4 +263,22 @@ pub fn rasterize_free(region: &Region, grid: &RasterGrid) -> Result<BitRaster, R
         *o &= !*t;
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{RasterGrid, RasterError};
+
+    #[test]
+    fn cell_rect_checks_i128_corner_arithmetic_at_limits() {
+        let cell = 4_000_000_000_000_000_000;
+        let grid = RasterGrid::new(i64::MIN, 0, cell, 4, 1).expect("grid");
+
+        assert_eq!(
+            grid.cell_rect(3, 0),
+            Some((2_776_627_963_145_224_192, 0, 6_776_627_963_145_224_192, cell))
+        );
+        assert_eq!(grid.cell_rect(4, 0), None);
+        assert_eq!(RasterGrid::new(i64::MAX - 10, 0, 1_000, 1, 1), Err(RasterError::OutOfRange));
+    }
 }
