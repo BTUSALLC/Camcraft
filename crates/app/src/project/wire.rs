@@ -96,6 +96,7 @@ pub fn collect(world: &World) -> ProjectFile {
                         workholding_max_rpm: d.workholding_max_rpm,
                         sheet_job: d.sheet_job,
                         order: d.order,
+                        spindle: d.spindle.clone(),
                     })
             } else {
                 None

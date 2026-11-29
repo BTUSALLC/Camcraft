@@ -163,6 +163,20 @@ pub fn check_ops(world: &World, machine: &Machine, program: &[(String, flecs_ecs
         .collect();
     out.check_tool_count(machine, &names.iter().map(String::as_str).collect::<Vec<_>>());
 
+    // #4599: each setup the program runs, once: a stated work spindle the machine lacks.
+    let mut setups_seen: Vec<String> = Vec::new();
+    for (_, e) in &ops {
+        let declared = model::operation_of(world, e).and_then(|op| op.setup);
+        if let Some(setup) = crate::setup::effective(world, declared.as_deref())
+            && !setups_seen.contains(&setup)
+        {
+            for why in crate::setup_spindle::problems(world, &setup, machine) {
+                say(&mut out, why);
+            }
+            setups_seen.push(setup);
+        }
+    }
+
     for (name, e) in &ops {
         let op = model::operation_of(world, e).ok_or_else(|| format!("{name}: lost its operation"))?;
         let tool_entity = model::find_by_name(world, &op.tool)

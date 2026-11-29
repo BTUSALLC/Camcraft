@@ -569,6 +569,8 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
         // v83 -> v84 (#3645): the tool component table and the tool
         // stacks arrive; no v83 file holds them, so nothing moves - pure
         // step-up.
+        // v84 -> v85 (#4599): a setup may state its work spindle; no
+        // v84 file names one, so nothing moves - pure step-up.
         notes = super::wcs_one::settle(&mut file, from)?;
         notes.extend(super::fidelity_migrate::settle(&mut file.entities, from));
         if from < 68 {
@@ -990,6 +992,12 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
                 if let Some(why) = sdto.workholding_max_rpm.and_then(crate::setup_workholding::invalid) {
                     return Err(corrupt(format!("setup '{}': {why}", dto.name)));
                 }
+                // #4599: an empty or malformed spindle id is a corrupt file.
+                if let Some(id) = sdto.spindle.as_deref()
+                    && let Some(why) = crate::setup_spindle::invalid_id(id)
+                {
+                    return Err(corrupt(format!("setup '{}': spindle {why}", dto.name)));
+                }
                 // #3070: likewise a sheet job no command would accept.
                 if let Some(why) = sdto.sheet_job.as_ref().and_then(crate::sheet_job::invalid) {
                     return Err(corrupt(format!("setup '{}': {why}", dto.name)));
@@ -1018,6 +1026,8 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
                     sheet_job: sdto.sheet_job,
                     // #3447: absent in every earlier file - name order.
                     order: sdto.order,
+                    // #4599: absent in every earlier file - the first work spindle.
+                    spindle: sdto.spindle.clone(),
                 });
             }
         }

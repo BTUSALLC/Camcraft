@@ -487,6 +487,11 @@ pub struct ToolAssembly(pub Vec<AssemblyLink>);
 /// its name. `None`, every earlier file, sorts first and by name
 /// ([`crate::setup::setups`]). Written only by `CreateSetup` and the
 /// project loader.
+/// `spindle` (#4599) is the id of the machine's work spindle the setup
+/// runs on (a sub-spindle setup names `sub`). `None`, the default and
+/// every earlier file, runs on the machine's first work spindle. Read
+/// through [`crate::setup_spindle`]; written only by `SetSetupSpindle`
+/// and the project loader.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct SetupDef {
     pub stock: String,
@@ -504,6 +509,7 @@ pub struct SetupDef {
     pub workholding_max_rpm: Option<f64>,
     pub sheet_job: Option<crate::sheet_job::SheetJob>,
     pub order: Option<u32>,
+    pub spindle: Option<String>,
 }
 
 /// The M3.2 stage B marker turning a model entity into a FIXTURE: the

@@ -28,6 +28,8 @@ mod common;
 mod turning_axial_rapids;
 #[path = "turning/blade.rs"]
 mod turning_blade;
+#[path = "turning/setup_spindle.rs"]
+mod turning_setup_spindle;
 #[path = "turning/bore.rs"]
 mod turning_bore;
 #[path = "turning/bore_feeds.rs"]

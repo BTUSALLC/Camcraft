@@ -147,6 +147,7 @@ impl CreateSetup {
                 sheet_job: None,
                 // #3447: the program order is the creation order.
                 order: Some(order),
+                spindle: None,
             }
         } else {
             SetupDef {
@@ -184,6 +185,8 @@ impl CreateSetup {
                 sheet_job: None,
                 // #3447: a setup added later posts later, whatever its name.
                 order: Some(order),
+                // #4599: a new setup runs on the machine's first work spindle.
+                spindle: None,
             }
         };
         let mut stock = None;

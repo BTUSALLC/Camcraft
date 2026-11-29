@@ -633,3 +633,23 @@ fn a_handoff_counts_work_spindles_not_heads() {
     );
 }
 
+/// #4599 b1: the program gate refuses an operation whose setup runs on a work spindle that the
+/// checked machine does not state (a machine changed after the spindle was chosen).
+#[test]
+fn the_gate_refuses_a_setup_on_a_spindle_the_machine_lacks() {
+    use camcraft_app::commands::{CreateSetup, SetSetupSpindle};
+    use camcraft_post::machine::WorkSpindle;
+    let (world, mut history) = blade_world();
+    create(&world, &mut history, "P1", "GT-0300", part_params(-10.0));
+    let ws = |id: &str| WorkSpindle { id: id.to_owned(), ..WorkSpindle::default() };
+    let two = Machine { work_spindles: vec![ws("main"), ws("sub")], ..machine("lathe") };
+    history.execute(&world, LoadMachine::new(&world, "two.mch".into(), Some(two.clone())).expect("machine"));
+    history.execute(&world, CreateSetup::new(&world, Some("Main"), None).expect("setup"));
+    history.execute(&world, SetSetupSpindle::new(&world, "Main", Some("sub".into())).expect("spindle"));
+    let problems = |m: &Machine| camcraft_app::machine::check_document(&world, m).expect("checks").problems;
+    assert!(problems(&two).iter().all(|x| !x.contains("spindle its machine lacks")), "{:?}", problems(&two));
+    let one = Machine { work_spindles: vec![ws("main")], ..machine("lathe") };
+    let got = problems(&one);
+    assert_eq!(got.iter().filter(|x| x.contains("spindle its machine lacks")).count(), 1, "one line per setup: {got:?}");
+}
+

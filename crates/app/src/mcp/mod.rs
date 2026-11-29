@@ -105,6 +105,7 @@ mod model_link_tools;
 mod vouch_tools;
 mod rotary_tools;
 mod thread_infeed_tools;
+mod spindle_tools;
 mod workholding_tools;
 // #3070: the guided sheet job.
 mod sheet_job_tools;

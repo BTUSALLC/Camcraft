@@ -59,7 +59,7 @@ pub fn requires_approval(tool: &str, args: &Value) -> Option<GateKind> {
     match tool {
         "post" | "export_agie_inspection" => Some(GateKind::Posting),
         "load_machine" | "edit_machine" => Some(GateKind::MachineEdit),
-        "set_setup_post" | "set_workholding_max_rpm" | "set_setup_nose_to_axis" | "set_sheet_job" => {
+        "set_setup_post" | "set_workholding_max_rpm" | "set_setup_nose_to_axis" | "set_sheet_job" | "set_setup_spindle" => {
             Some(GateKind::LimitEdit)
         }
         "save_project" | "export_tool_library" | "export_holders" | "save_library_component" | "delete_library_component" => Some(GateKind::FileWrite),
