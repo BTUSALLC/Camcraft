@@ -1,12 +1,14 @@
 //! Split from `finishing3d.rs` by M5.0.1; structure only.
 
+use std::collections::BTreeMap;
+
 use crate::cl::{lattice, MoveKind, PathBuilder};
 use crate::geo2d::Point2;
 use crate::geometry::Point3;
 
-use super::grid::SupSet;
 use super::params::{Finish3DParams, GapLink};
-use super::support::support_at;
+use super::grid::SupSet;
+use super::support::{support_at};
 /// Append a sample to the piece being marched. Runs are walked once;
 /// only the zero-length duplicate a finished bisection can leave
 /// behind is refused. The stored point rides the micron lattice
@@ -54,9 +56,7 @@ pub(super) fn march_curve(
     eps_chord: f64,
     floor_mm: f64,
 ) -> Vec<Vec<(Point2, f64)>> {
-    march_curve_seek(
-        t0, t1, pos, dist, unit, sup, delta0, tol, eps_chord, floor_mm, tol,
-    )
+    march_curve_seek(t0, t1, pos, dist, unit, sup, delta0, tol, eps_chord, floor_mm, tol)
 }
 
 /// [`march_curve`] with the skip phase's first stride at the cruise
@@ -80,19 +80,7 @@ pub(super) fn march_curve_blind(
     eps_chord: f64,
     floor_mm: f64,
 ) -> Vec<Vec<(Point2, f64)>> {
-    march_curve_seek(
-        t0,
-        t1,
-        pos,
-        dist,
-        unit,
-        sup,
-        delta0,
-        tol,
-        eps_chord,
-        floor_mm,
-        4.0 * delta0,
-    )
+    march_curve_seek(t0, t1, pos, dist, unit, sup, delta0, tol, eps_chord, floor_mm, 4.0 * delta0)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -319,13 +307,7 @@ pub(super) const RAMP_PROBE_MAX: i64 = 4096;
 /// legal centers - linear z between them can only ride ABOVE a
 /// constant support, so the loop proves it and no special case is
 /// needed. Too long to certify within the probe cap: refused, hop.
-pub(super) fn diagonal_ok(
-    from: Point3,
-    to: Point3,
-    r: f64,
-    p: &Finish3DParams,
-    sups: &SupSet,
-) -> bool {
+pub(super) fn diagonal_ok(from: Point3, to: Point3, r: f64, p: &Finish3DParams, sups: &SupSet) -> bool {
     let d = (to.x - from.x).hypot(to.y - from.y);
     if !(d.is_finite() && to.x.is_finite() && to.y.is_finite() && to.z.is_finite()) {
         return false;
@@ -373,12 +355,8 @@ pub(super) fn emit_runs(
     continuing: bool,
 ) {
     let hop = p.retract_z.unwrap_or(p.clearance_z).min(p.clearance_z);
-    let model_top = sups
-        .iter()
-        .flat_map(|s| s.tri.iter().map(|v| v.z))
-        .fold(f64::NEG_INFINITY, f64::max);
-    let mut straight_refusals = 0usize;
-    let mut worst_straight_refusal = None;
+    let model_top = sups.iter().flat_map(|s| s.tri.iter().map(|v| v.z)).fold(f64::NEG_INFINITY, f64::max);
+    let mut straight_refusals: BTreeMap<usize, (usize, super::gaplink::StraightRefusal)> = BTreeMap::new();
     for (i, run) in runs.iter().enumerate() {
         let (x0, y0) = (run[0].0.x, run[0].0.y);
         let z0 = run[0].1 - r;
@@ -402,12 +380,15 @@ pub(super) fn emit_runs(
             let next = Point3::new(x0, y0, z0);
             match super::gaplink::straight_verdict(cur, next, r, sups) {
                 super::gaplink::StraightVerdict::Refused(Some(refusal)) => {
-                    straight_refusals += 1;
-                    if worst_straight_refusal.is_none_or(|w: super::gaplink::StraightRefusal| {
-                        refusal.intrusion > w.intrusion
-                    }) {
-                        worst_straight_refusal = Some(refusal);
-                    }
+                    straight_refusals
+                        .entry(refusal.facet)
+                        .and_modify(|(count, worst)| {
+                            *count += 1;
+                            if refusal.intrusion > worst.intrusion {
+                                *worst = refusal;
+                            }
+                        })
+                        .or_insert((1, refusal));
                     // The smoothest link is certified or refused. On refusal,
                     // the plain hop below stands, byte for byte as before.
                 }
@@ -429,26 +410,28 @@ pub(super) fn emit_runs(
             let (a, c) = (Point3::new(cur.x, cur.y, trav), Point3::new(x0, y0, trav));
             let clear = trav >= model_top || super::gaplink::straight_ok(a, c, r, sups);
             let trav = if clear { trav } else { p.clearance_z.max(trav) };
-            b.push(
-                MoveKind::Feed,
-                Point3::new(cur.x, cur.y, trav),
-                Some(p.feed),
-            );
+            b.push(MoveKind::Feed, Point3::new(cur.x, cur.y, trav), Some(p.feed));
             b.push(MoveKind::Rapid, Point3::new(x0, y0, trav), None);
         }
-        b.push(
-            MoveKind::Plunge,
-            Point3::new(x0, y0, z0),
-            Some(p.plunge_feed),
-        );
+        b.push(MoveKind::Plunge, Point3::new(x0, y0, z0), Some(p.plunge_feed));
         for (q, czz) in run {
             b.push(MoveKind::Feed, Point3::new(q.x, q.y, czz - r), Some(p.feed));
         }
     }
-    if let Some(worst) = worst_straight_refusal {
+    if !straight_refusals.is_empty() {
+        let blockers = straight_refusals
+            .values()
+            .map(|(count, blocker)| {
+                format!(
+                    "support facet {} in region X[{:.3}, {:.3}] Y[{:.3}, {:.3}] ({count} refusal(s), max {:.3} mm intrusion)",
+                    blocker.facet, blocker.xmin, blocker.xmax, blocker.ymin, blocker.ymax, blocker.intrusion
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("; ");
         b.note(format!(
-            "finish3d: Straight gap link refused {straight_refusals} time(s); support facet {} in region X[{:.3}, {:.3}] Y[{:.3}, {:.3}] measured {:.3} mm intrusion - plain hop retained",
-            worst.facet, worst.xmin, worst.xmax, worst.ymin, worst.ymax, worst.intrusion
+            "finish3d: Straight gap link refused {} time(s); {blockers} - plain hop retained",
+            straight_refusals.values().map(|(count, _)| count).sum::<usize>()
         ));
     }
 }
