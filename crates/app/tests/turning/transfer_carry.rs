@@ -1,7 +1,8 @@
 //! #4599 part c: the carry of the kept piece. When setup Sub receives the part from setup Main
 //! through a Transfer operation, Sub's stock is the piece the part-off keeps: the stage-1 field
-//! cut at the kerf plane, turned over X into Sub and moved so that the gripped end stands at the
-//! pick-off Z minus the grip length from the face of the chuck bound to Sub. The bar remnant
+//! cut at the kerf plane, turned over X into Sub and moved so that the gripped end stands the
+//! grip length below the top of the jaws of the chuck bound to Sub. The pick-off Z is the
+//! sub-spindle's machine Z (judged against its travel, b2); it does not place the piece. The bar remnant
 //! stays in Main. Each case the carry cannot hold is refused by name, and a stage-2 operation
 //! generates against the kept piece.
 //!
@@ -10,9 +11,9 @@
 //! - the stock is a 32-side bar of radius 6 from z -16 to 28 (Main);
 //! - the 3 mm blade parts at the plane z -10 with no back stock, so the kerf is z -13..-10 and
 //!   the flank on the kept side is z -10; the kept piece is z -10..28, 38 mm long;
-//! - the chuck face of Sub is at z 0; pick-off Z 25 and grip 20 put the gripped end (Main z 28)
-//!   at Sub z 25 - 20 = 5, so the turn over X is z' = 33 - z, y' = -y, and the kept piece is
-//!   Sub z 5..43;
+//! - the chuck face of Sub is at z 0 and the generic three-jaw chuck's jaws stand 30 mm high;
+//!   a grip of 20 puts the gripped end (Main z 28) at Sub z 30 - 20 = 10, so the turn over X is
+//!   z' = 38 - z, y' = -y, and the kept piece is Sub z 10..48;
 //! - the volume of the kept piece is the 32-gon area (32 / 2) * 6^2 * sin(2 pi / 32) =
 //!   112.372 mm^2 times 38 mm = 4270.1 mm^3. The field is read on a 0.5 mm sample grid, and the
 //!   cut layer can take up to one cell at the kerf face, so the stated tolerance is 3 %.
@@ -46,10 +47,13 @@ const MILL: &str = "EM-0600-4FL";
 const PLANE: f64 = -10.0;
 /// The far end of the Main stock: z -16 + 44.
 const FAR_END: f64 = 28.0;
+/// The sub-spindle's machine Z at the pick-off (inside its travel; it does not place the piece).
 const PICKOFF: f64 = 25.0;
 const GRIP: f64 = 20.0;
-/// The gripped end in Sub, from the chuck face at z 0.
-const END_B: f64 = PICKOFF - GRIP;
+/// The jaw height of the generic three-jaw chuck (`accessory::chuck::generic`), from its face.
+const JAW_TOP: f64 = 30.0;
+/// The gripped end in Sub, from the chuck face at z 0: the grip length below the jaws' top.
+const END_B: f64 = JAW_TOP - GRIP;
 /// The kept length: the plane to the far end.
 const KEPT: f64 = FAR_END - PLANE;
 /// The Sub z of the kept piece's parted face.
@@ -189,7 +193,7 @@ fn refused(make: impl FnOnce() -> (World, History)) -> String {
 }
 
 #[test]
-fn the_kept_piece_is_turned_over_with_its_end_at_the_pick_off_minus_the_grip() {
+fn the_kept_piece_is_turned_over_with_its_end_the_grip_below_the_jaw_top() {
     let (world, _h) = handed();
     let got = camcraft_app::transfer_carry::carried_stock(&world, "Sub").expect("Sub receives the kept piece");
     let (lo, hi) = got.handover.kept_box();
@@ -203,7 +207,7 @@ fn the_kept_piece_is_turned_over_with_its_end_at_the_pick_off_minus_the_grip() {
         assert!(d(x, y, z) < 0.0, "material at ({x}, {y}, {z}): {}", d(x, y, z));
     }
     // Outside: below the gripped end, above the parted face, past the bar's radius.
-    for (x, y, z) in [(0.0, 0.0, END_B - 0.5), (0.0, 0.0, TOP_B + 1.0), (6.5, 0.0, 24.0), (0.0, 0.0, 47.5)] {
+    for (x, y, z) in [(0.0, 0.0, END_B - 0.5), (0.0, 0.0, TOP_B + 1.0), (6.5, 0.0, 24.0), (0.0, 0.0, TOP_B + 4.5)] {
         assert!(d(x, y, z) > 0.0, "air at ({x}, {y}, {z}): {}", d(x, y, z));
     }
     // The volume, by hand: the 32-gon prism, 38 mm long.
@@ -238,8 +242,8 @@ fn only_the_kept_piece_moves_the_remnant_stays_in_the_main_spindle() {
     for z in [0.0, 20.0, 27.0] {
         assert!(d(z) > 0.0, "the kept piece left Main at z {z}: {}", d(z));
     }
-    // And the remnant did not go to Sub: Main z -14.5 would stand at Sub z 33 + 14.5.
-    assert!(got.kept.distance(Point3::new(0.0, 0.0, 33.0 + 14.5)) > 0.0);
+    // And the remnant did not go to Sub: Main z -14.5 would stand at Sub z (END_B + FAR_END) + 14.5.
+    assert!(got.kept.distance(Point3::new(0.0, 0.0, END_B + FAR_END + 14.5)) > 0.0);
 }
 
 #[test]
@@ -258,7 +262,7 @@ fn a_stage_2_face_generates_against_the_carried_piece() {
         .collect();
     assert!(!passes.is_empty(), "the face cuts");
     // The nose centre stands one nose radius over the station it faces. Every station is inside
-    // the kept piece: from the part's top (z 42) up to the parted face (z 43), never up at the
+    // the kept piece: from the part's top (z 47) up to the parted face (z 48), never up at the
     // stated Top Z 50.
     for m in &passes {
         let station = m.to.z - NOSE;
@@ -330,6 +334,19 @@ fn no_chuck_on_the_stage_2_setup_is_refused_by_name() {
     assert!(err.contains("T1") && err.contains("no chuck") && err.contains("'Sub'"), "{err}");
 }
 
+/// A grip deeper than the jaws hold (35 mm into 30 mm jaws; the piece is 38 mm, so the length
+/// check passes) is refused by name, with the jaw span.
+#[test]
+fn a_grip_deeper_than_the_jaws_is_refused_by_name() {
+    let err = refused(|| {
+        let (world, mut h) = carry_world(true, sub_lathe());
+        h.execute(&world, AlignPartToSetup::new(&world, "Sub", Some(flip_at(JAW_TOP - 35.0))).expect("turned over"));
+        hand_over(&world, &mut h, TransferOp { grip_length: 35.0, ..transfer() });
+        (world, h)
+    });
+    assert!(err.contains("T1") && err.contains("grip length 35") && err.contains("30.000"), "{err}");
+}
+
 #[test]
 fn a_stage_2_part_placed_off_the_grip_is_refused_by_name() {
     let err = refused(|| {
@@ -338,7 +355,8 @@ fn a_stage_2_part_placed_off_the_grip_is_refused_by_name() {
         hand_over(&world, &mut h, transfer());
         (world, h)
     });
-    assert!(err.contains("T1") && err.contains("z 7") && err.contains("z 5"), "{err}");
+    let (off, at) = (format!("z {:.3}", END_B + 2.0), format!("z {END_B:.3}"));
+    assert!(err.contains("T1") && err.contains(&off) && err.contains(&at), "{err}");
 }
 
 #[test]

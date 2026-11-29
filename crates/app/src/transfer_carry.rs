@@ -12,9 +12,10 @@
 //!   stands above the kerf flank, up to the far end of A's stock.
 //! - Frame B is setup B's frame. The chuck bound to B stands face up on B's spindle line; its
 //!   face is z = 0 of the chuck (`sim::chuck`).
-//! - The transfer reads the pick-off Z on the chuck's axis, from its face: the grip ends at the
-//!   pick-off Z and covers the grip length below it. So the gripped end (A's far end) stands at
-//!   `face + pickoff_z - grip_length` in frame B.
+//! - The chuck grips the piece the grip length deep, from the top of its jaws (a jaw chuck) or
+//!   its nose (a collet chuck, at the face). So the gripped end (A's far end) stands at
+//!   `face + jaw top - grip_length` in frame B. The pick-off Z is the sub-spindle's machine Z
+//!   (judged against its travel in `operation::transfer`); it does not place the piece.
 //! - The turn from A to B is the one that B's part alignment states (`transform_between`, the
 //!   same turn every other carry reads). It must turn the part over, put A's spindle line on
 //!   the chuck's axis, and put the gripped end where the transfer grips it. Else the stage-2
@@ -255,13 +256,13 @@ fn build(world: &World, from: &str, to: &str, tr: (&str, Entity, &TransferOp), a
     if (up.z - 1.0).abs() > FRAME_TOL {
         return Err(format!("{name}: chuck '{chuck}' of setup '{to}' does not stand face up on the spindle line"));
     }
-    let (lo, hi) = (t.pickoff_z - t.grip_length, t.pickoff_z);
-    if let Some((j0, j1)) = jaw_span(&figures)
-        && (lo < j0 - FRAME_TOL || hi > j1 + FRAME_TOL)
-    {
+    let (j0, j1) = jaw_span(&figures)
+        .ok_or_else(|| format!("{name}: chuck '{chuck}' of setup '{to}' states no jaws or nose to grip the part"))?;
+    if j1 - t.grip_length < j0 - FRAME_TOL {
         return Err(format!(
-            "{name}: the grip covers z {lo:.3}..{hi:.3} from the face of chuck '{chuck}' (pick-off Z {} minus grip length {}), but the chuck holds the part only over z {j0:.3}..{j1:.3}",
-            t.pickoff_z, t.grip_length
+            "{name}: the grip length {} mm is deeper than chuck '{chuck}' holds the part: z {j0:.3}..{j1:.3} from its face, {:.3} mm",
+            t.grip_length,
+            j1 - j0
         ));
     }
     let turn = frame_turn(world, name, from, to)?;
@@ -272,12 +273,13 @@ fn build(world: &World, from: &str, to: &str, tr: (&str, Entity, &TransferOp), a
             line.x, line.y, at.pos.x, at.pos.y
         ));
     }
-    let want = at.pos.z + t.pickoff_z - t.grip_length;
+    let want = at.pos.z + j1 - t.grip_length;
     let got = turn.apply(Point3::new(origin.x, origin.y, stock.max.z)).z;
     if (got - want).abs() > FRAME_TOL {
         return Err(format!(
-            "{name}: setup '{to}' holds the part with its gripped end at z {got:.3}, but the transfer grips it at z {want:.3} (pick-off Z {} minus grip length {}, from the face of chuck '{chuck}' at z {:.3}) - set the part alignment of '{to}' to match",
-            t.pickoff_z, t.grip_length, at.pos.z
+            "{name}: setup '{to}' holds the part with its gripped end at z {got:.3}, but the transfer grips it at z {want:.3} (grip length {} below the jaw top at z {:.3} of chuck '{chuck}') - set the part alignment of '{to}' to match",
+            t.grip_length,
+            at.pos.z + j1
         ));
     }
     let handover = Handover { turn, stock: (stock.min, stock.max), flank };

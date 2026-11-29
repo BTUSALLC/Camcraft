@@ -258,13 +258,15 @@ through `rest::carry_refusal`, and the stock source command refused "previous" t
   flank up to the far end of A's stock.
 - Frame B is the stage-2 setup frame. The chuck bound to B stands face up on B's spindle line. Its face is z = 0 of
   the chuck (`sim::chuck`), and the work stands above it.
-- The carry reads the pick-off Z on the chuck's axis, from its face: the grip ends at the pick-off Z and covers the
-  grip length below it. So the gripped end of the piece (A's far end) stands at
-  `z = face + pickoff_z - grip_length` in frame B.
+- The chuck grips the piece the grip length deep, from the top of its jaws (a jaw chuck) or its nose (a collet
+  chuck, at the face). So the gripped end of the piece (A's far end) stands at `z = face + jaw top - grip_length` in
+  frame B. The pick-off Z is the sub-spindle's machine Z, judged against its travel (b2). It does not place the
+  piece. Why: a sub-spindle is programmed by its machine Z, and the place of the piece in the chuck is set by how
+  deep the jaws grip it, not by where the axis stands.
 - The turn from A to B is the one that B's part alignment states (`transform_between`). It must be a lattice turn
   that turns the part over, it must put A's spindle line on the chuck's axis, and it must put A's far end at the z
-  above. Example (the test): stock z -16..28, kerf flank z -10, chuck face z 0, pick-off Z 25, grip 20. The gripped
-  end is at z 5, the turn is `x' = x, y' = -y, z' = 33 - z`, and the kept piece is z 5..43 (38 mm).
+  above. Example (the test): stock z -16..28, kerf flank z -10, chuck face z 0, jaws 30 high, grip 20. The gripped
+  end is at z 10, the turn is `x' = x, y' = -y, z' = 38 - z`, and the kept piece is z 10..48 (38 mm).
 
 **Decided:**
 - The carry replaces the #321 refusal only for a setup that a transfer of the setup before it names (its
@@ -284,8 +286,8 @@ through `rest::carry_refusal`, and the stock source command refused "previous" t
 - Refused by name: a grip that is not a length (b2's rule, reused); no part-off ahead of the transfer; a part-off that
   keeps the piece in the main chuck; a cut whose deepest point is off the axis ("stops at diameter ..."); a grip
   longer than the kept piece; a stage 1 that may leave the piece not round, without a stated C phase; no chuck bound
-  to B that turns with the part; a grip outside the jaws (jaw chuck: from the step or face up to the jaw height;
-  collet: the nose); a part alignment of B that does not agree with the grip.
+  to B that turns with the part; a grip deeper than the jaws hold (jaw chuck: from the step or face up to the jaw
+  height; collet: the nose); a part alignment of B that does not agree with the grip.
 - A stage-1 operation is round when its cached path posts on the work spindle (`lathe_voice`: the Turn family, an
   on-centre drill), or, with no path yet, when it is of the Turn family. A probe removes nothing.
 - The program walk (the column verdict) refuses by name across a transfer: the kept piece is a field, not a column
@@ -298,7 +300,5 @@ through `rest::carry_refusal`, and the stock source command refused "previous" t
 - a sever check that samples the field (the deepest cut point is exact).
 
 **Not in c:**
-- The pick-off Z is also checked against the sub-spindle's Z travel as a machine coordinate (b2). The carry reads it
-  from the chuck face. These agree only when the sub-spindle's Z reads from its chuck face. To confirm.
 - The radial fit of the jaws to the turned diameter; the C phase angle against B's alignment.
 - The stage-2 stock in the stock view and the program sim verdict; posting of the stage-2 program (part d).
