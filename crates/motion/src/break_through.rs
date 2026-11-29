@@ -157,4 +157,11 @@ mod tests {
         assert!(p.notes.iter().any(|n| n.contains("Break-through 0.000 mm from the full diameter")), "{:?}", p.notes);
         assert!(!p.notes.iter().any(|n| n.contains("-1.000 mm")), "no negative field value: {:?}", p.notes);
     }
+
+    #[test]
+    fn a_negative_run_takes_no_point_and_does_not_panic() {
+        // `f64::clamp` panics when min > max: the run floor keeps max >= 0.
+        let b = deepest([(Point2::new(0.0, 0.0), -1.0)], -0.5).map(|b| b.with_point(0.3));
+        assert_eq!(b.map(|b| b.point), Some(0.0), "a negative run has no drill point");
+    }
 }
