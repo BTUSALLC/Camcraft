@@ -303,3 +303,53 @@ fn layout_window_guided_setup() {
         }
     }
 }
+
+/// Every painted shape of the last frame, flattened.
+fn painted<S>(h: &Harness<'_, S>) -> Vec<egui::Shape> {
+    fn walk(s: &egui::Shape, out: &mut Vec<egui::Shape>) {
+        match s {
+            egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+            s => out.push(s.clone()),
+        }
+    }
+    let mut out = Vec::new();
+    for c in &h.output().shapes {
+        walk(&c.shape, &mut out);
+    }
+    out
+}
+
+/// The ink of the painted text that contains `text`.
+pub(super) fn text_ink<S>(h: &Harness<'_, S>, text: &str) -> Option<egui::Color32> {
+    painted(h).into_iter().find_map(|s| match s {
+        egui::Shape::Text(t) if t.galley.text().contains(text) => t.galley.job.sections.first().map(|s| s.format.color),
+        _ => None,
+    })
+}
+
+/// Whether a rectangle filled with `fill` lies under the centre of `r`.
+pub(super) fn filled_under<S>(h: &Harness<'_, S>, r: egui::Rect, fill: egui::Color32) -> bool {
+    painted(h).into_iter().any(|s| matches!(s, egui::Shape::Rect(x) if x.fill == fill && x.rect.contains(r.center())))
+}
+
+/// #4835: the "not yet" reason is a hint in the theme's dim text, not the
+/// error ink, and Next / Finish is the action bar's primary (accent fill).
+#[test]
+fn the_not_yet_reason_is_a_hint_and_next_is_the_primary_action() {
+    let mut h = blank();
+    open(&mut h, "Create first setup");
+    let t = crate::egui_app::theme::current();
+    let next = h.get_by_role_and_label(Role::Button, "Next").rect();
+    assert!(filled_under(&h, next, t.accent), "Next wears the accent fill");
+    let back = h.get_by_role_and_label(Role::Button, "Back").rect();
+    assert!(!filled_under(&h, back, t.accent), "Back stays a plain button");
+    click(&mut h, "Next");
+    check(&mut h, "Replace stock with a block");
+    draft(&mut h).block_size[0] = 0.0;
+    h.run_steps(3);
+    assert!(disabled(&h, "Next"));
+    let why = "stock parameters must be finite and positive";
+    let ink = text_ink(&h, why).expect("the reason shows");
+    assert_ne!(ink, h.ctx.global_style().visuals.error_fg_color, "a hint, not an error");
+    assert_eq!(ink, t.text_dim, "the theme's dim text");
+}
