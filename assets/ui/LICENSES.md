@@ -135,22 +135,19 @@ SOFTWARE.
 ### Patched egui 0.37 family and winit (#658)
 
 Since #658 the egui crates (`egui`, `egui-winit`, `egui-wgpu`, `eframe`,
-`egui_glow`, `epaint`, `epaint_default_fonts`, `emath`, `ecolor`) and the
-dev-only `egui_kittest` are 0.37.0 from SolidCraft's patched `vendor/egui`
-tree, and `winit` is 0.30.13 from its patched `vendor/winit` tree. Cargo
-takes them as git dependencies from https://github.com/qsmits/solidcraft,
-rev ca7e3ef05fd1962676f236646aea712679d48f25 (`[patch.crates-io]` in the
-root Cargo.toml). That rev is SolidCraft
-(https://github.com/tangency-labs/solidcraft) rev
-76270f287431560d5d62555e933b4ca63493c4a4 plus two changes: the `DragValue`
-focus-loss fix and the `egui_kittest` wgpu test adapter selector. Each
-change is marked in the source and listed in that tree's
+`egui_glow`, `epaint`, `epaint_default_fonts`, `emath`, `ecolor`) are
+0.37.0 from SolidCraft's patched `vendor/egui` tree, and `winit` is 0.30.13
+from its patched `vendor/winit` tree. Cargo takes them as git dependencies
+from SolidCraft (https://github.com/tangency-labs/solidcraft), rev
+93b055fe32389f43c3dcffe5593ed1097a174eed (`[patch.crates-io]` in the root
+Cargo.toml), unchanged: no CamCraft commit is on that rev. SolidCraft marks
+each of its changes in the source and lists it in that tree's
 `vendor/README.md`. No source is copied into this repository. Decision:
 `docs/decisions/658-egui-037.md`.
 
 The patched egui crates keep egui's licence: MIT OR Apache-2.0, and the egui
-notice above applies. `egui_kittest` is a dev dependency only; it is not in
-the shipped binary. The patched winit is Apache-2.0, copyright the winit
+notice above applies. The dev-only `egui_kittest` is the unchanged
+crates.io 0.37.0 (MIT OR Apache-2.0); it is not in the shipped binary. The patched winit is Apache-2.0, copyright the winit
 contributors; the Apache License 2.0 text is in the solidcore section below.
 `egui_dock` stays the unchanged crates.io 0.22.0 (MIT, notice above).
 
