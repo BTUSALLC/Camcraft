@@ -399,16 +399,16 @@ function tilt(p, cutting) {  // words to append, [] if none, null if refused
   // (prelude chainAngles), which the machine check judges - on a chain
   // whose outer rotary is A they differ from the pose letters. The
   // record takes them, so the feed cap and the held angles read them too.
+  // The joints follow the held ones; a word outside the travel and a cut
+  // with no continuous branch throw, by name (the prelude).
   if (!p.jointAngles) {
-    var j = chainAngles(p);
+    var j = chainAngles(p, cutting === true);
     if (j === null) {
       if (!tiltRefused) { tiltRefused = true; msg(tiltChainWhy); }
       return null;
     }
     p.A = j.A; p.B = j.B; p.C = j.C; p.jointAngles = true;
   }
-  checkTiltTravel(p);
-  if (cutting) checkTiltCut(p, rotAt);
   if (!tcpmOn) {
     block(["G43.4", "H" + pad2(tNo)]);
     tcpmOn = true;
@@ -823,9 +823,6 @@ function heldRotaries() {
 // One block that turns each held rotary to zero; no X/Y/Z word.
 function rotariesToZero() {
   var held = heldRotaries(), words = [];
-  var target = {};
-  for (var i = 0; i < held.length; i++) target[held[i]] = 0;
-  checkTiltTravel(target);
   for (var i = 0; i < held.length; i++) { words.push(angleWord(held[i], 0)); rotAt[held[i]] = 0; }
   if (words.length) block(["G00"].concat(words));
 }

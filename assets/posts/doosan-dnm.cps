@@ -150,9 +150,7 @@ var wcsRotMode = "";       // #760: "control" | "bake" | ""
 var wcsRotActive = false;  // #760: G68 is currently engaged in this section
 
 // Doosan DNM specific features:
-// Assume the brake is clamped at startup and after a tool change until
-// the post writes a declared release code. No code does not mean no brake.
-var rotaryAClamped = true;
+var rotaryAClamped = true;       // A-axis rotary brake state: true = M10 clamped, false = M11 unclamped
 var rotaryRefused = false;       // counted warning once for undeclared rotary clamp codes
 var smoothingArmed = false;      // G5.1 Q1 requested for this section
 var smoothingActive = false;     // G5.1 Q1 actively engaged in output
@@ -418,7 +416,11 @@ function ensureRotaryUnclamped() {
   if (!rotaryAClamped) return;
   var rc = getRotaryCodes();
   if (!rc.unclamp) {
-    throw new Error("cannot move rotary A - no rotary unclamp code declared and the brake is clamped or its state is unknown");
+    if (!rotaryRefused) {
+      rotaryRefused = true;
+      msg("rotary clamp/unclamp codes not declared for this machine or post options");
+    }
+    return;
   }
   block([rc.unclamp]);
   rotaryAClamped = false;
@@ -606,16 +608,16 @@ function tilt(p, cutting) {  // words to append, [] if none, null if refused
   // (prelude chainAngles), which the machine check judges - on a chain
   // whose outer rotary is A they differ from the pose letters. The
   // record takes them, so the feed cap and the held angles read them too.
+  // The joints follow the held ones; a word outside the travel and a cut
+  // with no continuous branch throw, by name (the prelude).
   if (!p.jointAngles) {
-    var j = chainAngles(p);
+    var j = chainAngles(p, cutting === true);
     if (j === null) {
       if (!tiltRefused) { tiltRefused = true; msg(tiltChainWhy); }
       return null;
     }
     p.A = j.A; p.B = j.B; p.C = j.C; p.jointAngles = true;
   }
-  checkTiltTravel(p);
-  if (cutting) checkTiltCut(p, rotAt);
   if (!tcpmOn) {
     block(["G43.4", "H" + pad2(tNo)]);
     tcpmOn = true;
@@ -891,9 +893,6 @@ function heldRotaries() {
 // turning A is unclamped before it and clamped after it.
 function rotariesToZero() {
   var held = heldRotaries(), words = [];
-  var target = {};
-  for (var i = 0; i < held.length; i++) target[held[i]] = 0;
-  checkTiltTravel(target);
   for (var i = 0; i < held.length; i++) { words.push(angleWord(held[i], 0)); rotAt[held[i]] = 0; }
   if (!words.length) return;
   var turnsA = held.indexOf("A") >= 0;

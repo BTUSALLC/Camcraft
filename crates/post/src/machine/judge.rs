@@ -83,7 +83,13 @@ pub fn say(out: &mut MachineCheck, s: String) {
 /// canonical letters, except on an A-and-B chain whose outer rotary is
 /// A, each by its own name - a machine whose tilt lives under another
 /// letter (an A trunnion asked for a B turn) is refused by name too.
-pub(super) fn pose_problems(machine: &Machine, i: usize, axis: [f64; 3]) -> Vec<String> {
+pub(super) fn pose_problems(
+    machine: &Machine,
+    i: usize,
+    axis: [f64; 3],
+    track: &mut super::tilt_chain::JointTrack,
+    mv: &crate::cl::Move,
+) -> Vec<String> {
     let mut out = Vec::new();
     if !super::can_tilt(machine) {
         out.push(format!("move {i} tilts the tool; {} states no tilting rotary", machine.model));
@@ -93,12 +99,19 @@ pub(super) fn pose_problems(machine: &Machine, i: usize, axis: [f64; 3]) -> Vec<
         out.extend(x_rotary_problem(machine, ax, i, [da, db, dc]));
         return out;
     }
-    // #4417: the angles the rotaries hold for the machine's own nest -
-    // the words a G43.4 post writes (`post::tilt_chain`), not the letters.
-    let tilt_pair = super::tilt_chain::tilt_pair(machine).is_some();
-    let [da, db, dc] = match super::tilt_chain::joint_angles(machine, [da, db, dc]) {
-        Ok(j) => j,
-        Err(why) => {
+    // #4417: the angles the rotaries hold for the machine's own nest,
+    // chosen from the held angles - the words a G43.4 post writes
+    // (`post::tilt_chain`), not the letters.
+    let tilt_pair = track.has_pair();
+    let [da, db, dc] = match track.step(mv) {
+        None => [da, db, dc],
+        Some(Ok(step)) => {
+            if let Some(why) = step.broken {
+                out.push(format!("move {i}: {why}"));
+            }
+            step.joints
+        }
+        Some(Err(why)) => {
             out.push(format!("move {i}: {why}"));
             return out;
         }

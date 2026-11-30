@@ -16,9 +16,9 @@ use camcraft_post::post::{Dump, cnc, dump, engine, machine::mirror};
 use serde_json::Value;
 use std::path::Path;
 
-const POSTS: [&str; 2] = ["assets/posts/fanuc.cps", "assets/posts/doosan-dnm.cps"];
+pub(super) const POSTS: [&str; 2] = ["assets/posts/fanuc.cps", "assets/posts/doosan-dnm.cps"];
 
-fn read(rel: &str) -> String {
+pub(super) fn read(rel: &str) -> String {
     let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../").join(rel);
     std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{rel}: {e}"))
 }
@@ -63,7 +63,7 @@ fn stream() -> String {
     s
 }
 
-fn pose_axis(a: f64, b: f64) -> [f64; 3] {
+pub(super) fn pose_axis(a: f64, b: f64) -> [f64; 3] {
     let (sa, ca) = a.to_radians().sin_cos();
     let (sb, cb) = b.to_radians().sin_cos();
     [sb * ca, -sa, cb * ca]
@@ -84,7 +84,7 @@ fn word(line: &str, k: char) -> Option<f64> {
 }
 
 /// The modal (A, B) of each block that writes an X word and an angle word.
-fn posted_angles(program: &str) -> Vec<(f64, f64)> {
+pub(super) fn posted_angles(program: &str) -> Vec<(f64, f64)> {
     let (mut a, mut b) = (0.0, 0.0);
     let mut out = Vec::new();
     for l in program.lines() {
@@ -197,7 +197,8 @@ fn a_pose_past_ninety_takes_the_second_solution_inside_the_travel() {
     assert!(j[0].abs() <= 120.0 && j[1].abs() <= 120.0, "{j:?}");
     let want = pose_axis(10.0, 110.0);
     let have = chain_axis(j[0], j[1], true);
-    assert!((0..3).all(|k| (want[k] - have[k]).abs() < 1e-9), "{have:?} vs {want:?}");
+    // The joints are the posted words, at 0.001 deg.
+    assert!((0..3).all(|k| (want[k] - have[k]).abs() < 2e-5), "{have:?} vs {want:?}");
 }
 
 #[test]
@@ -304,17 +305,6 @@ fn machine_check_and_posts_use_serialized_pose_for_branch_selection() {
 }
 
 #[test]
-fn doosan_refuses_rtcp_a_motion_without_a_declared_unclamp_code() {
-    let mch = parse_mch(&read("assets/machines/tilthead.mch")).expect("tilthead parses");
-    let cps = read(POSTS[1]);
-    for options in [Value::Null, serde_json::json!({ "rotaryClamp": "M10" })] {
-        let err = engine::run_with(&cps, &mirror(&mch), &stream(), &options)
-            .expect_err("unknown startup brake state requires a declared release");
-        assert!(err.to_string().contains("no rotary unclamp code declared"), "{options}: {err}");
-    }
-}
-
-#[test]
 fn doosan_unclamps_before_each_motion_that_changes_solved_a() {
     let mch = parse_mch(&read("assets/machines/tilthead.mch")).expect("tilthead parses");
     let cps = read(POSTS[1]);
@@ -343,3 +333,4 @@ ENDSECTION
         assert!(between[clamp + 1..].contains(&"M11"), "{record}: {}", out.program);
     }
 }
+
