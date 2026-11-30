@@ -114,6 +114,7 @@ mod agie_post;
 mod program_units;
 mod gcode_viewer;
 mod first_setup;
+mod guided_setup;
 mod work_envelope;
 // #2632: the operator-side arrow and text of the work envelope.
 mod operator_side;
