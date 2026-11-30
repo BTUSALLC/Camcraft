@@ -83,7 +83,7 @@ pub(crate) mod tool_tab;
 use egui::{Id, Ui, Window};
 
 use crate::actions;
-use crate::state::{LibraryPage, State, ToolEditorTab, UiTarget};
+use crate::state::{ErrorScope, LibraryPage, State, ToolEditorTab, ToolSource, UiTarget};
 
 /// The window's title, and its AccessKit name.
 pub(crate) const TITLE: &str = "Tool library";
@@ -305,7 +305,19 @@ fn tools_page(ui: &mut Ui, state: &mut State) {
         .inner;
     match pick {
         Some(rail::Pick::List) => state.close_tool_in_library(),
+        // #4457: a draft with unapplied edits stays until Apply or Cancel.
+        Some(rail::Pick::Tool(_) | rail::Pick::Library(_)) if state.library_draft_changed() => {
+            state.refuse(ErrorScope::Tool, "this tool has unapplied edits: Apply or Cancel before you open another tool".to_owned());
+        }
         Some(rail::Pick::Tool(name)) => state.open_tool_in_library(&name),
+        Some(rail::Pick::Library(id)) => {
+            state.close_tool_in_library();
+            if let Some(v) = state.tool_library.as_mut() {
+                v.source = ToolSource::Library;
+                v.components.group = None;
+                v.components.selected = Some(id);
+            }
+        }
         None => {}
     }
 }

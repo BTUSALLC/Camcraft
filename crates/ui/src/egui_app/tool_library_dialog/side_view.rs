@@ -104,7 +104,7 @@ pub(super) fn draw(ui: &mut Ui, m: &ToolModel, u: Unit, size: Vec2, show: Show) 
     }
     if show.dims {
         painter.text(rect.min + Vec2::new(6.0, 6.0), Align2::LEFT_TOP, format!("dimensions in {}", u.suffix()), font(), note_ink());
-        dims(&painter, &s, m, u, show.holder);
+        dims(&painter, &s, m, u, show.holder, rect);
     }
 }
 
@@ -159,15 +159,52 @@ fn font() -> FontId {
     FontId::proportional(11.0)
 }
 
-fn dims(p: &Painter, s: &Scale, m: &ToolModel, u: Unit, holder: bool) {
+/// #4456: the dimension values. Each one is placed inside `bounds` (the
+/// whole drawing area) and below any value placed before it that it
+/// would cover, so no value is clipped or drawn over another.
+struct Labels {
+    bounds: egui::Rect,
+    placed: Vec<egui::Rect>,
+}
+
+impl Labels {
+    fn put(&mut self, p: &Painter, pos: Pos2, align: Align2, text: String) {
+        if !(pos.x.is_finite() && pos.y.is_finite()) {
+            return;
+        }
+        let galley = p.layout_no_wrap(text, font(), note_ink());
+        let mut r = align.anchor_size(pos, galley.size());
+        let b = self.bounds;
+        if r.left() < b.left() + 2.0 {
+            r = r.translate(Vec2::new(b.left() + 2.0 - r.left(), 0.0));
+        }
+        if r.right() > b.right() - 2.0 {
+            r = r.translate(Vec2::new(b.right() - 2.0 - r.right(), 0.0));
+        }
+        for _ in 0..8 {
+            let Some(o) = self.placed.iter().find(|o| o.intersects(r)) else {
+                break;
+            };
+            r = r.translate(Vec2::new(0.0, o.bottom() - r.top() + 1.0));
+        }
+        if r.bottom() > b.bottom() - 1.0 {
+            r = r.translate(Vec2::new(0.0, b.bottom() - 1.0 - r.bottom()));
+        }
+        self.placed.push(r);
+        p.galley(r.min, galley, note_ink());
+    }
+}
+
+fn dims(p: &Painter, s: &Scale, m: &ToolModel, u: Unit, holder: bool, bounds: egui::Rect) {
     let d = &m.dims;
-    let len = |v: f64| units::len(v, u, 2);
+    let len = |v: f64| super::assembly_group::short(v, u);
+    let mut labels = Labels { bounds, placed: Vec::new() };
     let bands: &[(f64, f64, f64)] = if holder { &m.bands } else { &[] };
     let r_max = m.steel.iter().map(|q| q.1).chain(bands.iter().map(|b| b.2)).filter(|r| r.is_finite()).fold(0.0, f64::max);
     // The diameter under the tip.
     let r = d.diameter.max(0.0) * 0.5;
     let y = s.base_y + GAP;
-    horizontal(p, s.at(0.0, -r), s.at(0.0, r), y, &format!("Ø {}", len(d.diameter)), Align2::CENTER_TOP);
+    horizontal(p, &mut labels, s.at(0.0, -r), s.at(0.0, r), y, format!("Ø {}", len(d.diameter)), Align2::CENTER_TOP);
     // Right: the flute length, then the shank above it; values right.
     let xr = s.at(0.0, r_max).x + GAP;
     let zs = d.flute_len + d.shank_len;
@@ -176,7 +213,7 @@ fn dims(p: &Painter, s: &Scale, m: &ToolModel, u: Unit, holder: bool) {
         (d.flute_len, zs, format!("shank Ø {} × {}", len(d.shank_d), len(d.shank_len))),
     ] {
         if let Some(mid) = vertical(p, s, xr, z0, z1, true) {
-            p.text(Pos2::new(xr + 4.0, mid), Align2::LEFT_CENTER, text, font(), note_ink());
+            labels.put(p, Pos2::new(xr + 4.0, mid), Align2::LEFT_CENTER, text);
         }
     }
     // Left: the stick-out (tip to holder face) and, outside it, the gauge
@@ -184,23 +221,23 @@ fn dims(p: &Painter, s: &Scale, m: &ToolModel, u: Unit, holder: bool) {
     let xl = s.at(0.0, -r_max).x - GAP;
     let xt = xl - GAP - 4.0;
     if let Some(mid) = vertical(p, s, xl, 0.0, d.stick_out, false) {
-        p.text(Pos2::new(xt, mid), Align2::RIGHT_CENTER, format!("stick-out {}", len(d.stick_out)), font(), note_ink());
+        labels.put(p, Pos2::new(xt, mid), Align2::RIGHT_CENTER, format!("stick-out {}", len(d.stick_out)));
     }
     if let Some((hd, hl)) = d.holder.filter(|_| holder) {
         if vertical(p, s, xl - GAP, 0.0, d.gauge, false).is_some() {
-            let y = s.at(d.gauge, 0.0).y + 8.0;
-            p.text(Pos2::new(xt, y), Align2::RIGHT_CENTER, format!("gauge length {}", super::assembly_group::short(d.gauge, u)), font(), note_ink());
+            let y = s.at(d.gauge, 0.0).y - 8.0;
+            labels.put(p, Pos2::new(xt, y), Align2::RIGHT_CENTER, format!("gauge {}", len(d.gauge)));
         }
         let hr = hd.max(0.0) * 0.5;
         let y = s.at(d.gauge, 0.0).y - GAP * 0.5;
         let text = format!("holder Ø {} × {}", len(hd), len(hl));
-        horizontal(p, s.at(d.gauge, -hr), s.at(d.gauge, hr), y, &text, Align2::CENTER_BOTTOM);
+        horizontal(p, &mut labels, s.at(d.gauge, -hr), s.at(d.gauge, hr), y, text, Align2::CENTER_BOTTOM);
     }
 }
 
 /// A horizontal dimension between the x of `a` and `b` at height `y`,
 /// with extension lines from the two points.
-fn horizontal(p: &Painter, a: Pos2, b: Pos2, y: f32, text: &str, align: Align2) {
+fn horizontal(p: &Painter, labels: &mut Labels, a: Pos2, b: Pos2, y: f32, text: String, align: Align2) {
     if !(a.x.is_finite() && b.x.is_finite() && y.is_finite()) || (b.x - a.x).abs() < 1.0 {
         return;
     }
@@ -209,7 +246,7 @@ fn horizontal(p: &Painter, a: Pos2, b: Pos2, y: f32, text: &str, align: Align2) 
     p.line_segment([b, Pos2::new(b.x, y)], thin);
     line_with_ticks(p, Pos2::new(a.x, y), Pos2::new(b.x, y));
     let dy = if align == Align2::CENTER_TOP { 2.0 } else { -2.0 };
-    p.text(Pos2::new((a.x + b.x) * 0.5, y + dy), align, text, font(), note_ink());
+    labels.put(p, Pos2::new((a.x + b.x) * 0.5, y + dy), align, text);
 }
 
 /// A vertical dimension line from height `z0` to `z1` at screen `x`, with

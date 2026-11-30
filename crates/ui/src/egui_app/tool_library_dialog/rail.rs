@@ -7,7 +7,7 @@
 
 use egui::Ui;
 
-use crate::state::State;
+use crate::state::{ComponentGroup, State, group_of};
 use camcraft_app::tool_numbers;
 
 /// What the user picked in the rail this frame.
@@ -16,11 +16,18 @@ pub(super) enum Pick {
     List,
     /// Open this tool in the editor.
     Tool(String),
+    /// Show this "My library" tool (a library component id) in the My
+    /// library list, where Add to document is.
+    Library(String),
 }
+
+/// #4457: the two group headings of the rail.
+pub(crate) const DOCUMENT: &str = "Document";
+pub(crate) const LIBRARY: &str = "My library";
 
 /// The "All tools" button, then one row for each document tool, by tool
 /// number and name. The open tool is the selected row.
-pub(super) fn draw(ui: &mut Ui, state: &State) -> Option<Pick> {
+pub(super) fn draw(ui: &mut Ui, state: &mut State) -> Option<Pick> {
     let open = state.tool_library.as_ref().and_then(|v| v.open_tool()).unwrap_or_default().to_owned();
     let mut pick = None;
     if ui.button("All tools").on_hover_text("close the editor and show the full list").clicked() {
@@ -28,10 +35,18 @@ pub(super) fn draw(ui: &mut Ui, state: &State) -> Option<Pick> {
     }
     ui.separator();
     let numbers = tool_numbers::numbers(&state.world).unwrap_or_default();
+    let lib = state.component_library();
+    let solid: Vec<_> = lib
+        .all
+        .iter()
+        .filter(|c| !c.is_builtin() && group_of(&c.component) == ComponentGroup::SolidTools)
+        .map(|c| (c.component.id().to_owned(), c.component.name().to_owned()))
+        .collect();
     egui::ScrollArea::vertical()
         .id_salt("tool_library_rail")
         .auto_shrink([false, false])
         .show(ui, |ui| {
+            ui.strong(DOCUMENT);
             for (name, tool) in super::list::document_tools(state) {
                 let number = numbers.iter().find(|(n, _)| *n == name).map(|(_, t)| *t);
                 ui.horizontal(|ui| {
@@ -41,6 +56,20 @@ pub(super) fn draw(ui: &mut Ui, state: &State) -> Option<Pick> {
                         pick = Some(Pick::Tool(name.clone()));
                     }
                 });
+            }
+            ui.add_space(6.0);
+            ui.strong(LIBRARY);
+            if solid.is_empty() {
+                ui.weak("no tools in the library");
+            }
+            for (id, name) in &solid {
+                if ui
+                    .selectable_label(false, name.as_str())
+                    .on_hover_text("show this library tool in My library, where Add to document is")
+                    .clicked()
+                {
+                    pick = Some(Pick::Library(id.clone()));
+                }
             }
         });
     pick

@@ -262,6 +262,7 @@ mod tool_holder;
 mod tool_holder_reference;
 // #889: the Tool library page's "Import tool holders" toggle.
 mod tool_library_import;
+mod tool_library_layout_4456;
 // #93 slice 2: the Profile tab's drawn cutter.
 mod tool_cutter;
 // #93 slice 3: the drawn cutter edited by its parameters.

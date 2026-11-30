@@ -74,9 +74,16 @@ fn rows(ui: &mut Ui, state: &mut State) {
             ui.label("");
         }
     };
-    cutting_rows_with(ui, &mut state.tool_ui, u, false, Some(&Extra { lead: &lead }));
     let lines = derived(state, u);
-    super::recipes_speeds::draw(ui, &mut state.tool_ui, u, &lines);
+    let (diameter, flutes) = (state.tool_ui.diameter, state.tool_ui.flutes);
+    let under = |ui: &mut Ui, n: usize, row: &mut CuttingRow| {
+        let line = lines.get(n).map_or("", String::as_str);
+        super::recipes_speeds::cells(ui, row, diameter, flutes, u, line);
+    };
+    // #4456: the Unknown row stays out of the table while the stock
+    // material has its own row; each row has its Vc and fz line under it.
+    let extra = Extra { lead: &lead, under: &under, hide_unknown: named };
+    cutting_rows_with(ui, &mut state.tool_ui, u, false, Some(&extra));
     super::recipes_actions::buttons(ui, state, stock);
     note(ui, &units_note(u));
     edge_rows(ui, &mut state.tool_ui);

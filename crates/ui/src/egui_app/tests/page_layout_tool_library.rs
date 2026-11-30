@@ -220,6 +220,10 @@ fn layout_window_tool_editor() {
         .max_by(|a, b| a.top().total_cmp(&b.top()))
         .unwrap_or_else(|| panic!("the rail has no row {name}"));
     assert!(rail.right() < rect("Diameter").left() && row.top() > rect(&heading).bottom(), "the rail {rail:?} stands left of the editor, under the header");
+    // #4457: the rail's groups - Document with the tools, then My library.
+    let (doc, lib) = (rect(crate::egui_app::tool_library_dialog::rail::DOCUMENT), rect(crate::egui_app::tool_library_dialog::rail::LIBRARY));
+    assert!(doc.top() > rail.bottom() && doc.bottom() <= row.top() + 1.0 && row.bottom() <= lib.top() + 1.0, "Document {doc:?} heads the tools {row:?}, then My library {lib:?}");
+    assert!(doc.right() < rect("Diameter").left() && lib.right() < rect("Diameter").left(), "the groups stand in the rail");
     assert!(node.query_all_by_label(crate::egui_app::tool_library_dialog::list_header::IMPORT).next().is_none(), "the header row folds away with the list");
     let Some(props) = super::layout::leaf_rect(&h.state().dock, &Tab::Properties) else {
         panic!("the Properties leaf is not laid out");
@@ -254,8 +258,9 @@ fn layout_window_tool_editor() {
     assert!(tab.top() < explain.top() && explain.bottom() <= material.top() + 1.0, "the explanation {explain:?} heads the table {material:?}");
     assert!(material.left() < rpm.left() && rpm.left() < stepdown.left(), "Material, Spindle rpm, Stepdown read left to right");
     assert!(add.top() > material.bottom(), "the buttons {add:?} follow the table");
-    // #4453: the surface speed and chip load inputs stand between the
-    // table and the buttons, the surface speed left of the chip load.
+    // #4453, #4456: the surface speed and chip load inputs stand under
+    // their table row (above the buttons), the surface speed left of the
+    // chip load.
     let vc_fz = |what: &str| {
         node.query_all_by_label_contains(what)
             .find(|n| n.accesskit_node().role() == egui::accesskit::Role::SpinButton)
@@ -263,7 +268,7 @@ fn layout_window_tool_editor() {
             .rect()
     };
     let (vc, fz) = (vc_fz(crate::egui_app::tool_library_dialog::recipes_speeds::VC), vc_fz(crate::egui_app::tool_library_dialog::recipes_speeds::FZ));
-    assert!(vc.top() > rpm.bottom() && vc.bottom() <= add.top() + 1.0, "the surface speed {vc:?} stands under the table, above the buttons");
+    assert!(vc.top() > rpm.bottom() && vc.bottom() <= add.top() + 1.0, "the surface speed {vc:?} stands under the table head, above the buttons");
     assert!((vc.top() - fz.top()).abs() < 2.0 && vc.right() <= fz.left(), "the surface speed {vc:?} then the chip load {fz:?} on one row");
     assert!((add.top() - suggest.top()).abs() < 2.0 && add.right() <= suggest.left() + 1.0, "Add {add:?} then Suggest {suggest:?} on one row");
     assert!(copy.top() >= suggest.top() - 2.0, "Copy {copy:?} follows Suggest, on its row or under it");
