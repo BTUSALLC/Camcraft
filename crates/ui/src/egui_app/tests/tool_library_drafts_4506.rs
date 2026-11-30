@@ -12,7 +12,7 @@ use egui::accesskit::Role;
 use egui_kittest::kittest::NodeT;
 
 use super::tool_library_assembly::{apply_holder, body, holder, open_body, pick, tall_window, window};
-use super::tool_library_components::{A, done, lib_dir, shell, shop};
+use super::tool_library_components::{A, INSERT, done, lib_dir, shell, shop};
 use super::tool_library_editor::{H, click_window_button, library_window, open_in_window};
 use super::*;
 use crate::egui_app::tool_library_dialog::frame::DUPLICATE;
@@ -110,7 +110,7 @@ fn an_unapplied_stack_draft_disables_duplicate() {
     assert!(duplicate_enabled(&h), "a clean stack allows Duplicate");
     let table = ta::components(&h.state().state.world);
     let mut links: Vec<AssemblyLink> = Vec::new();
-    for want in ["bt40-cyl20", "fly-25"] {
+    for want in ["bt40-cyl20", "fly-25", INSERT] {
         let offer = stack::candidates(&links, &table);
         let Some((_, link)) = offer.iter().find(|(_, l)| l.component == want) else {
             panic!("{want} is offered: {offer:?}");
@@ -128,12 +128,6 @@ fn an_unapplied_stack_draft_disables_duplicate() {
     let kept = h.state().state.tool_library.as_ref().and_then(|v| v.stack.as_ref()).map(|s| s.links.clone());
     assert_eq!(kept.as_ref(), Some(&links), "the stack draft is kept");
     click_window_button(&mut h, stack::APPLY);
-    {
-        let st = &h.state().state;
-        let stored = model::find_by_name(&st.world, A).and_then(|e| ta::assembly_of(&st.world, &e)).map(|a| a.0);
-        let d = st.tool_library.as_ref().and_then(|v| v.stack.clone());
-        eprintln!("DBG doc={} stored={stored:?} draft={d:?}", st.doc_version);
-    }
     assert!(drafts(&h).is_empty(), "after Apply stack the draft is the tool: {:?}", drafts(&h));
     assert!(duplicate_enabled(&h), "after Apply stack Duplicate is enabled");
 }
