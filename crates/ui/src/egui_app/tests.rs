@@ -227,6 +227,8 @@ mod setup_post_options;
 mod machine_named_post;
 // #821: the raised-rotary rows of a setup's Machine page.
 mod setup_rotary;
+// #3592: the trunnion-mount rows of a setup's Machine page.
+mod setup_trunnion;
 // #1494: the setup eye (display only).
 mod setup_eye;
 // #155: Pause / Home entries in the operation list.

@@ -336,6 +336,13 @@ pub enum CommandKind {
         setup: String,
         value: Option<f64>,
     },
+    /// #3592: a setup states (or clears) where its trunnion A pivot stands
+    /// and the point its work offset is set on (`SetSetupTrunnion`).
+    SetupTrunnion {
+        setup: String,
+        pivot: Option<[f64; 3]>,
+        datum: Option<camcraft_app::setup_trunnion::WorkDatum>,
+    },
     /// #1031: state (`Some`) or clear a setup's workholding maximum rpm
     /// (`SetSetupWorkholdingRpm`).
     SetSetupWorkholdingRpm { setup: String, max_rpm: Option<f64> },
@@ -3711,6 +3718,7 @@ impl State {
             CommandKind::SetupOwnPost { setup, own } => self.own_post(&setup, own),
             CommandKind::SetupOwnPostOptions { setup, own } => self.own_post_options(&setup, own),
             CommandKind::SetupNoseToAxis { setup, value } => self.set_setup_nose(&setup, value),
+            CommandKind::SetupTrunnion { setup, pivot, datum } => self.set_setup_trunnion(&setup, pivot, datum),
             CommandKind::SetSetupWorkholdingRpm { setup, max_rpm } => self.set_workholding_rpm(&setup, max_rpm),
             CommandKind::SetSheetJob { setup, job } => self.set_sheet_job(&setup, job),
             CommandKind::FaceToSize(spec) => self.face_to_size(&spec),

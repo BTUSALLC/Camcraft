@@ -85,6 +85,7 @@ pub(super) fn all() -> impl Iterator<Item = &'static Tool> {
         .chain(super::stock_fit_tools::TOOLS)
         .chain(super::box_pick::TOOLS)
         .chain(super::rotary_tools::TOOLS)
+        .chain(super::trunnion_tools::TOOLS)
         .chain(super::thread_infeed_tools::TOOLS)
         .chain(super::workholding_tools::TOOLS)
         .chain(super::sheet_job_tools::TOOLS)

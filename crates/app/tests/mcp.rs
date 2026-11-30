@@ -76,6 +76,9 @@ mod part_in_spindle;
 // #4608: the New setup guide's Finish as one undo step.
 #[path = "mcp/setup_guide.rs"]
 mod setup_guide;
+// #3592: a setup's trunnion pivot and work datum.
+#[path = "mcp/setup_trunnion.rs"]
+mod setup_trunnion;
 
 use camcraft_app::mcp::{self, Server};
 
