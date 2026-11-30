@@ -4,7 +4,7 @@
 
 - The rule set lives in `motion::sheet::rules` (shared by the 2D sheet
   kinds). This PR wires it into the plasma profile only. Laser and
-  waterjet keep their paths unchanged (follow-up issue).
+  waterjet keep their paths unchanged (#5052).
 - Four rules: corner, small-hole THC lock, cut end and lead-in. Each
   rule has a feed factor in (0, 1] and an optional THC lock. A manual
   action point is an XY point, a length, a feed factor, a THC lock and
@@ -55,15 +55,15 @@ rule set (behaviour only).
 
 **Dropped (follow-up issues).**
 
-- The corner dwell. The CL has no dwell move inside a cut, and a dwell
+- The corner dwell (#5053). The CL has no dwell move inside a cut, and a dwell
   needs its own record and post hook.
-- Laser and waterjet rules (feed factor; no THC).
+- Laser and waterjet rules (feed factor; no THC) (#5052).
 - An action point given as a distance along a contour. A contour id is
   its cut-order position, which changes when the geometry changes. An XY
   point is stable.
 - The rules under control compensation (the programmed path would need
-  the same split).
-- The plasma property page in the UI. MCP and the project file carry the
+  the same split) (#5054).
+- The plasma property page in the UI (#5055). MCP and the project file carry the
   rules now. The UI shows nothing new and changes nothing.
 
 **Cost to change later.** The record words and the DTO keys are new and

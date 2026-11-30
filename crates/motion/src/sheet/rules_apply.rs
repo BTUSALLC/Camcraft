@@ -276,10 +276,10 @@ pub fn signal_spans(laid: &[(usize, usize, &Marked)]) -> Vec<SignalSpan> {
         for &(first, end, m) in laid {
             if has(m) && end > first {
                 run = Some(run.map_or((first, end - 1), |(f, _)| (f, end - 1)));
-            } else if !has(m) {
-                if let Some((f, l)) = run.take() {
-                    out.push(SignalSpan { first: f, last: l, signal: k.clone() });
-                }
+            } else if !has(m)
+                && let Some((f, l)) = run.take()
+            {
+                out.push(SignalSpan { first: f, last: l, signal: k.clone() });
             }
         }
         if let Some((f, l)) = run {

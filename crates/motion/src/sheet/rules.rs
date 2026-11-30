@@ -132,13 +132,11 @@ impl PathRules {
             if !(a.length.is_finite() && a.length > 0.0) {
                 return bad(format!("action point A{n} needs a positive length (it is {})", a.length));
             }
-            if let Some(s) = &a.signal {
-                if !Signal::name_ok(s) {
-                    return bad(format!(
-                        "action point A{n}: the signal name {s:?} must be 1-{} of A-Z, 0-9 and _ (a letter first, not THC)",
-                        crate::cl::SIGNAL_NAME_MAX
-                    ));
-                }
+            if let Some(s) = a.signal.as_ref().filter(|s| !Signal::name_ok(s)) {
+                return bad(format!(
+                    "action point A{n}: the signal name {s:?} must be 1-{} of A-Z, 0-9 and _ (a letter first, not THC)",
+                    crate::cl::SIGNAL_NAME_MAX
+                ));
             }
             if a.feed >= 1.0 && !a.thc_lock && a.signal.is_none() {
                 return bad(format!("action point A{n} does nothing - give it a feed factor under 1, a THC lock or a signal"));
