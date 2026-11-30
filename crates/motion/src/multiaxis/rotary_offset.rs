@@ -56,8 +56,9 @@
 //! is neutral to which way the axis points - a bar may stand or lie
 //! and the rough ladder runs the same. The caller's world
 //! `top_z`/`bottom_z` window the STATIONS (the contour kind's own
-//! `(h - o.z)/u.z` law) and are silently inert on a bar lying flat,
-//! where no world plane names a station.
+//! `(h - o.z)/u.z` law); on a bar lying flat, where no world plane
+//! names a station, they are the axial stations themselves, as
+//! Rotary Contour reads them (#4687).
 //!
 //! Provenance: cylindrical/unwrapped toolpath generation and radial
 //! infeed roughing from public CAM literature and turning practice;
@@ -246,18 +247,37 @@ fn develop_about(
     });
     let rho_ref = rho_max.max(rho_stock);
 
-    // The world stations window, on standing axes only (doc header).
+    // The stations window. A standing axis reads the fields as world
+    // heights (the contour kind's `(h - o.z)/u.z` law); a bar lying
+    // flat has no world plane that names a station, so the fields ARE
+    // the stations along the axis from its origin, as Rotary Contour's
+    // laid path reads them (`rotary/flat.rs`). Never ignored (#4687).
+    if !(p.top_z.is_finite() && p.bottom_z.is_finite()) {
+        return Err(GenError::Invalid(
+            "the height window needs finite top and bottom values".into(),
+        ));
+    }
     let uz = u.dot(UP);
-    if uz.abs() >= LEAN_MIN {
-        let s_top = (p.top_z - ax.origin.z) / uz;
-        let s_bot = (p.bottom_z - ax.origin.z) / uz;
-        v_lo = v_lo.max(s_bot.min(s_top));
-        v_hi = v_hi.min(s_top.max(s_bot));
-        if v_lo >= v_hi {
-            return Err(GenError::Empty(
-                "the height window leaves no station of the work to rough".into(),
-            ));
-        }
+    let (s_top, s_bot) = if uz.abs() >= LEAN_MIN {
+        (
+            (p.top_z - ax.origin.z) / uz,
+            (p.bottom_z - ax.origin.z) / uz,
+        )
+    } else {
+        (p.top_z, p.bottom_z)
+    };
+    let (work_lo, work_hi) = (v_lo, v_hi);
+    v_lo = v_lo.max(s_bot.min(s_top));
+    v_hi = v_hi.min(s_top.max(s_bot));
+    // A laid bar's window is new law (#4687): say when it cut the work.
+    let laid_clip = (uz.abs() < LEAN_MIN && (v_lo > work_lo || v_hi < work_hi))
+        .then(|| format!(
+            "the height window roughs stations {v_lo:.3} to {v_hi:.3} mm of the work's {work_lo:.3} to {work_hi:.3} mm along the axis; the rest stays uncut"
+        ));
+    if v_lo >= v_hi {
+        return Err(GenError::Empty(
+            "the height window leaves no station of the work to rough".into(),
+        ));
     }
 
     // The wrap mesh and its developed extent (`rotary_sheet`), split
@@ -324,8 +344,9 @@ fn develop_about(
     // a whole lap is refused Adaptive by name (`machining3d::hsm::Seam`).
     // #261 part 3: a ghost built in the development is not where the
     // part is - the refusal keeps its words and drops the moves.
-    let base = machining3d::pocket3d_air_split(&wrap, &one_lap, &rect, air_above, Some((period, 2.0 * pad)), &q)
+    let mut base = machining3d::pocket3d_air_split(&wrap, &one_lap, &rect, air_above, Some((period, 2.0 * pad)), &q)
         .map_err(GenError::without_ghost)?;
+    base.notes.extend(laid_clip);
     Ok((base, Developed { ax, e1, e2, rho_ref, r }))
 }
 
