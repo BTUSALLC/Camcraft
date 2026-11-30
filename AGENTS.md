@@ -426,6 +426,15 @@ with `gh`. `ROADMAP.md` and `DONE.md` are retired; read them only for history
   - A `feat` or breaking PR merges at the minor/major cut.
   - Nothing merges while a cut is between its step 1 and its tag.
   - The review is always by an agent that did not write the change.
+  - **Merge queue.** With the queue ("Review slots"), one merger for each base
+    branch holds the merge lease. It enters the PRs in the order of `cargo
+    xtask merge-plan` and merges only the entry that `next` selects. It runs
+    the merge `check` immediately before each merge. A changed head voids the
+    entry: enter the new head when its review counts. While an issue `main is
+    red` is open, only a fix of it merges to `main`. An entry is not an
+    approval. Each rule of this section stays, and a merge that waits for the
+    maintainer stays his. If the broker or its GitHub reader fails, merge as
+    without the queue, and keep the red-main hold.
 - **When a PR merges**, remove `in-review` from its issue. GitHub closes the
   issue from `Fixes #N`. A sub-PR of a side branch is the exception
   (**Side branch**).
@@ -530,8 +539,18 @@ with `gh`. `ROADMAP.md` and `DONE.md` are retired; read them only for history
     a collaborator's session through `/merge-ready`. Cuts and tags stay with
     the maintainer.
   - Our own issue PRs are reviewed here too when they are ready.
-  - Never two PR reviews at once: one PR for each `/review-prs` run. The
-    lock `.claude/pr-review.lock` guards this (`review-prs` skill).
+  - **Review slots.** The queue is available when `coor --help` lists `queue`
+    and `coor queue review list` answers for the channel (`coor` skill,
+    "Review and merge queues").
+    - With the queue, reviews can run at the same time: one for each review
+      slot, bound to one PR and its full head. The default limits are two for
+      the channel and one for each host. Only a broker admin changes them. A
+      reviewer checks its slot immediately before it posts. Without a live
+      slot, it does not post.
+    - Without the queue, never two PR reviews at once: one PR for each
+      `/review-prs` run. The lock `.claude/pr-review.lock` guards this
+      (`review-prs` skill), with the `coor` lease `review` where `coor` runs.
+    - The limit on local builds applies in the two cases.
 - **Review labels**, one colour for each state:
 
   | Label | Colour | Means |
