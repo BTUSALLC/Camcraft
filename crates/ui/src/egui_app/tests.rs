@@ -158,6 +158,7 @@ mod tool_library_component_copies;
 mod tool_library_holders_ui;
 // #4338 (U12 of #3663): the holder search and the holder form.
 mod tool_library_holder_form;
+mod tool_library_holder_rail;
 // #4455: the holder form's largest diameter and an Apply with no edit.
 mod tool_library_holder_largest;
 // #4389: the Holders page's holder files.
@@ -263,6 +264,7 @@ mod tool_holder;
 mod tool_holder_reference;
 // #889: the Tool library page's "Import tool holders" toggle.
 mod tool_library_import;
+mod tool_library_layout_4456;
 // #93 slice 2: the Profile tab's drawn cutter.
 mod tool_cutter;
 // #93 slice 3: the drawn cutter edited by its parameters.
