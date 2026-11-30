@@ -180,6 +180,37 @@ fn the_slot_lead_tab_has_both_point_groups_and_takes_a_start() {
 }
 
 #[test]
+fn the_trochoidal_slot_lead_tab_seeds_both_authored_ends_and_applies() {
+    let prm = crate::operations::retype(&face(), kind("Trochoidal slot"));
+    let OpParams::TrochoidalSlot { a, b, .. } = &prm else {
+        panic!("expected a Trochoidal Slot");
+    };
+    let ends = (Some(*a), Some(*b));
+    let mut state = opened(prm);
+    state.op_tab = SEC_LEADS;
+    let mut harness = page(state);
+    harness.run();
+    assert_eq!(draft(&harness), (None, None));
+    for (group, pick) in [(START_GROUP, "Pick start"), (EXIT_GROUP, "Pick exit")] {
+        assert_eq!(harness.query_all_by_label(group).count(), 1);
+        assert!(harness.query_by_label(pick).is_some());
+        let switch = on_row(&harness, group, Role::CheckBox);
+        assert_eq!(switch.accesskit_node().toggled(), Some(Toggled::False));
+        switch.click();
+        harness.run();
+    }
+    for row in ["Start X", "Start Y", "Exit X", "Exit Y"] {
+        assert!(harness.query_by_label(row).is_some(), "{row}");
+    }
+    assert_eq!(draft(&harness), ends);
+    assert_eq!(live(harness.state()), (None, None));
+    harness.get_by_label("Apply").click();
+    harness.run();
+    harness.state_mut().drain_actions();
+    assert_eq!(live(harness.state()), ends);
+}
+
+#[test]
 fn kinds_without_a_picked_start_say_so_by_name() {
     // #3324: the maintainer's 2D Offset, a lead-tab kind (2D Pocket) and
     // a Geometry-only kind (Engrave; the Face takes its picks since
