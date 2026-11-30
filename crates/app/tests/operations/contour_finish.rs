@@ -242,3 +242,6 @@ fn the_command_door_refuses_bad_values_and_the_digest_moves() {
     }
     assert_eq!(stamp(contour(None, None, 0)), base, "the digest is stable");
 }
+
+#[path = "contour_finish/review_pins.rs"]
+mod review_pins;

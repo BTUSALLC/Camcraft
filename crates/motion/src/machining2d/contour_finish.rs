@@ -55,6 +55,15 @@ impl ContourFinish {
         }
         None
     }
+
+    /// Why the depth ladder times all radial bands exceeds the shared
+    /// pass budget. Commands and generation use the same work limit.
+    #[must_use]
+    pub fn work_refusal(&self, levels: usize) -> Option<String> {
+        let bands = 1 + u64::from(self.passes) + u64::from(self.spring_passes);
+        let work = u64::try_from(levels).ok().and_then(|n| n.checked_mul(bands));
+        work.is_none_or(|n| n as f64 > MAX_PASSES).then(|| too_much(levels, bands))
+    }
 }
 
 /// Why a finish feed override cannot be used; `None` when it can.
@@ -122,9 +131,8 @@ pub fn contour_finish_bands(
     }
     let bands = finish_schedule(p.stock_to_leave, finish)?;
     let levels = p.ring_levels()?.len();
-    let work = levels.checked_mul(bands.len()).ok_or_else(|| GenError::Invalid(too_much(levels, bands.len())))?;
-    if work as f64 > MAX_PASSES {
-        return Err(GenError::Invalid(too_much(levels, bands.len())));
+    if let Some(why) = finish.work_refusal(levels) {
+        return Err(GenError::Invalid(why));
     }
     contour_comp::door(p)?;
     let count = bands.len();
@@ -158,7 +166,7 @@ pub fn contour_finish_bands(
     Ok(path)
 }
 
-fn too_much(levels: usize, bands: usize) -> String {
+fn too_much(levels: usize, bands: u64) -> String {
     format!("the finish sequence asks for {bands} radial bands of {levels} levels each, over the {MAX_PASSES} pass bound")
 }
 

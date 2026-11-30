@@ -32,18 +32,26 @@ The first slice of the research in #4204. Taken unattended.
 - The rough band cuts at `feed`. Finishing and spring bands cut at
   `finish_feed`, else at `feed`. The band's `ContourParams::feed` is set
   before generation, so lead feeds and automatic entry feeds follow it.
-  The plunge feed and the spindle speed do not change.
+  The plunge feed and the spindle speed do not change. The second dive
+  also uses the explicit entry plunge feed through `Approach::plunge`.
 - A band that fails refuses the operation. The message names the band
   (`finishing band 2 of 4 at 0.1500 mm from the wall: ...`) and carries
   the moves before it as a ghost. Nothing partial is posted.
 - Work bound: levels times bands must stay within `face::MAX_PASSES`.
+  The command height door checks this bound before create or edit. It uses
+  the motion ladder with the resolved heights and the stock cap, including
+  a top level when material stands above it. `ContourFinish::work_refusal`
+  owns the count check for commands and generation.
 - Command door (`named_refusal` and `is_sane`): finite `A >= 0`, finite
   `S + A`, passes 1 to 64, spring passes 0 to 4, a positive finite
   `finish_feed`. The message names the field and the value.
 - Supported form: picked closed rings (a selection source), Computer
   compensation, no tabs, no 3+2 tilt, no 'Do not touch' items, no DXF
   sketch, no open boundary, no open runs. Every other form with a finish
-  record is refused at generate by name. #4308 and #4309 open them.
+  record is refused at generate by name. The finish tilt refusal runs in
+  `collect_job` before the general tilted-selection refusal. Both generation
+  entry points therefore give the finish diagnostic, and its pin reaches
+  the restriction. #4308 and #4309 open them.
 - Project file: optional `finish` and `finish_feed` keys on the Contour
   row. `"finish": {}` reads as the defaults (0.25 mm, 1, 0). A file that
   holds either key says v87, a conditional step above the v86
@@ -71,6 +79,10 @@ The first slice of the research in #4204. Taken unattended.
   forbids it, and the fence makes the leads legal instead.
 - A keep-down link between radial bands. A clearance rise is safe and
   needs no new proof.
+- A generation-only work bound. It allowed an excessive finish sequence
+  to enter the document before generation refused it.
+- A separate estimated depth count at the command door. It could differ
+  from the motion ladder when equal steps or a top level applies.
 
 **Cost to change later.** The motion API takes the finish record as a
 parameter, so #4308 can call it from the other sources. The v87 step can

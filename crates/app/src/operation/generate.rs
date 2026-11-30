@@ -653,8 +653,6 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     Some("a whole-model source - pick the closed rings".into())
                 } else if control_comp {
                     Some(format!("{comp_name} compensation - choose In computer"))
-                } else if matches!(params, OpParams::Contour { tilt: Some(_), .. }) {
-                    Some("a 3+2 tilt".into())
                 } else if *tab_count > 0 {
                     Some("tabs - set the tab count to 0".into())
                 } else if avoid_spec.as_ref().is_some_and(|s| !s.is_empty()) {
