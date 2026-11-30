@@ -1,5 +1,5 @@
 {
-  "version": 83,
+  "version": 84,
   "units": "in",
   "machine": {
     "path": "built-in: Tormach 770MX + microARC 4",
@@ -60842,11 +60842,7 @@
           ]
         ]
       ],
-      "rev": 1,
-      "source": {
-        "path": "C:\\Users\\tbras\\RustProjects\\Camcraft\\.claude\\worktrees\\issue-3704\\crates\\app\\../../examples/models/first-4axis-part.obj",
-        "sha256": "3e9e87c60290a590105b1169dcaedd801a6c5b7ff1c27b78ef5af074860e3103"
-      }
+      "rev": 1
     }
   ]
 }
