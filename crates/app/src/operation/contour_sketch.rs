@@ -179,7 +179,7 @@ fn uniform_inside(plan: &SketchContourPlan) -> Option<bool> {
 /// comes from each profile's own nesting, and an even-odd region of the union would turn a
 /// loop that lies inside another profile's loop into a hole (#1864 review). The grouped and
 /// the per-chain paths must give the same side, so a Reverse-only change never moves it.
-fn can_group_natural(closed: &[&ResolvedSketchChain], op_climb: bool) -> bool {
+pub(super) fn can_group_natural(closed: &[&ResolvedSketchChain], op_climb: bool) -> bool {
     let Some(first) = closed.first() else {
         return false;
     };

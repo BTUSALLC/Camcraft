@@ -20,9 +20,7 @@ use super::*;
 /// 2 (#2443): Auto chose a drill cycle from the depth below the R plane,
 /// not the depth in material, so a shallow hole under a tall R plane got
 /// a peck cycle; a cache with the old cycle reads Stale.
-/// 3 (#4649): closed sketch chains can generate 2D Chamfer paths; old
-/// stored paths and verdicts must be regenerated under the current rules.
-pub const GENERATOR_OUTPUT_VERSION: u64 = 3;
+pub const GENERATOR_OUTPUT_VERSION: u64 = 2;
 
 #[must_use]
 /// `setup` is the operation's declared setup (M3.2 A): the stock entity,

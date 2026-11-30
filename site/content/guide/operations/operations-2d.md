@@ -758,13 +758,17 @@ chains. Select only closed chains to machine them separately.
 The existing cone, reach, tip-offset, clearance and post checks still
 apply. A sketch grants no permission to cut a kept part. Circular sketch
 chains use tolerance-bounded XY arc fitting and can post G2/G3 moves;
-straight-sided chains stay linear.
+straight-sided chains stay linear. An offset that overlaps a neighboring
+selected chain's offset ride is refused by chain name. Keep **Boundary**
+settings at their defaults: a chamfer's cone lies on the picked wall, so
+its ride cannot be offset or clipped. This existing refusal applies to
+model and sketch sources alike; select other chains instead.
 
 Through MCP, name the profile as the `add_operation` source, or use
 `list_features` and `set_operation_geometry` to select its chain or layer
 IDs. Side and direction remain operation parameters. Generate and verify
-before posting. Existing cached paths read Stale after the generator
-version changes and require regeneration.
+before posting. Save and reopen preserve the selected chains and path;
+changing an input makes its cached path Stale through the existing rules.
 
 To chamfer only part of an edge loop, pick one or more open chains.
 Connected picks make one run. Separate chains get separate runs.

@@ -7,7 +7,7 @@ use crate::cl::Toolpath;
 use crate::geo2d::{Loop, Region};
 use crate::machining2d::{self, ChamferParams, GenError, Side};
 
-use super::contour_sketch::SketchContourPlan;
+use super::contour_sketch::{SketchContourPlan, can_group_natural};
 use super::contour_sketch_pick::collect_chains;
 use super::{AreaCtx, OpParams, SrcRef, apply_area_controls, stitch};
 
@@ -80,20 +80,35 @@ pub(super) fn generate_plan(
 ) -> Result<(Region, Toolpath), GenError> {
     let raw = plan.region()?.ok_or_else(|| GenError::Empty("no closed sketch chains to chamfer".into()))?;
     let region = apply_area_controls(raw, area.as_ref())?;
-    let mut chains = plan.items.into_iter().map(|item| {
-        Ok((Loop::new(item.pts)?, item.eff_side == Some(Side::Inside), item.eff_climb))
-    }).collect::<Result<Vec<_>, GenError>>()?;
-    // Match the closed planner's deterministic largest-loop-first order.
-    chains.sort_by(|a, b| b.0.area().abs().total_cmp(&a.0.area().abs()));
-    let mut path = Toolpath::new(Vec::new());
-    for (boundary, inside, climb) in chains {
+    let closed = plan.items.iter().collect::<Vec<_>>();
+    if can_group_natural(&closed, cp.climb) {
+        // Preserve the region's hole winding and the kernel's checks
+        // against offset rides merging with neighboring selected loops.
+        let mut path = machining2d::chamfer_with_tolerance(
+            &region, &ChamferParams { inside: false, ..*cp }, tolerance,
+        )?;
+        path.notes.extend(plan.notes);
+        return Ok((region, path));
+    }
+
+    let notes = plan.notes;
+    let mut chains = Vec::with_capacity(plan.items.len());
+    for item in plan.items {
+        let raw = Region::new(vec![Loop::new(item.pts)?])?;
+        let inside = item.eff_side == Some(Side::Inside);
         let mut local_area = area.clone();
         if let Some(ctx) = &mut local_area {
             ctx.contour_side(inside);
         }
-        let local = apply_area_controls(Region::new(vec![boundary])?, local_area.as_ref())?;
-        let p = ChamferParams { inside, climb, ..*cp };
-        let mut next = machining2d::chamfer_with_tolerance(&local, &p, tolerance)
+        let region = apply_area_controls(raw, local_area.as_ref())?;
+        chains.push(ChainRide { label: item.label, region, inside, climb: item.eff_climb });
+    }
+    check_neighbor_rides(&chains, cp.minimum_cone_radius)?;
+    chains.sort_by(|a, b| b.region.area().abs().total_cmp(&a.region.area().abs()));
+    let mut path = Toolpath::new(Vec::new());
+    for chain in chains {
+        let p = ChamferParams { inside: chain.inside, climb: chain.climb, ..*cp };
+        let mut next = machining2d::chamfer_with_tolerance(&chain.region, &p, tolerance)
             .map_err(|error| error.after_moves(&path.moves))?;
         // stitch owns moves/cycles/compensation, not this planner's notes
         // or existing edge-break metadata. Preserve both for every loop.
@@ -103,6 +118,43 @@ pub(super) fn generate_plan(
         path.breaks.extend(breaks);
         path.notes.extend(notes);
     }
-    path.notes.extend(plan.notes);
+    path.notes.extend(notes);
     Ok((region, path))
+}
+
+struct ChainRide {
+    label: String,
+    region: Region,
+    inside: bool,
+    climb: bool,
+}
+
+// Explicit sides and separate profiles cannot share an even-odd region:
+// that would reinterpret an independently selected boss as a hole. Use
+// the same offset geometry to retain their identities and reject rides
+// whose swept offset bands overlap. The kernel still checks each ride's
+// own loop count and surviving boundary spans.
+fn check_neighbor_rides(chains: &[ChainRide], radius: f64) -> Result<(), GenError> {
+    if radius == 0.0 || chains.len() < 2 {
+        return Ok(());
+    }
+    let mut bands: Vec<Region> = Vec::with_capacity(chains.len());
+    for (index, chain) in chains.iter().enumerate() {
+        let shifted = chain.region.offset(if chain.inside { -radius } else { radius })?;
+        let band = if chain.inside {
+            chain.region.difference(&shifted)?
+        } else {
+            shifted.difference(&chain.region)?
+        };
+        for (other, previous) in bands.iter().enumerate() {
+            if !band.intersect(previous)?.is_empty() {
+                return Err(GenError::Invalid(format!(
+                    "the tip offset of {radius} mm makes neighboring rides of {} and {} overlap; pick a smaller offset or select chains with more clearance",
+                    chains[other].label, chains[index].label
+                )));
+            }
+        }
+        bands.push(band);
+    }
+    Ok(())
 }

@@ -3,41 +3,57 @@
 **Decision:** A placed DXF profile, or closed chains selected from it, can
 drive an upright 2D Chamfer on stock without a part model. Reuse the
 existing sketch chain collector and resolved sketch plan, including the
-placement and work-offset transforms. The operation's Inside or Outside
-side applies to each selected chain; Auto reads nesting within each
-profile, treating an outer loop as a boss and a hole as a bore.
+placement and work-offset transforms. Inside and Outside apply to each
+selected chain. Auto reads nesting within each profile: an outer loop is
+a boss and a hole is a bore.
 
 The entire input is checked before any ride is generated. An open chain
 refuses the operation by chain name, including a profile that also contains
 closed chains. There is no partial generation of the closed subset.
 
-**Why:** The existing sketch picker already owns chain identity,
-placement and nesting. The existing closed chamfer generator already owns
-the cone ride, tip offset, clearance checks and tolerance-bounded XY arc
-fitting. Reusing those helpers keeps a straight-sided chain linear and
-uses the same circular moves that model-edge chamfers verify and post.
+**Why:** The existing sketch picker owns chain identity, placement and
+nesting. The existing closed chamfer generator owns the cone ride, tip
+offset, clearance checks and tolerance-bounded XY arc fitting. Reusing
+those helpers keeps straight-sided chains linear and uses the same
+circular moves that model-edge chamfers verify and post.
+
+Natural Auto chains use the existing whole-region generation when they
+belong to one profile, every nesting parent is selected, and their climb
+directions agree. Reuse the existing natural-group helper so the
+whole-region offset checks can see interactions between neighboring loops.
+
+Explicit sides and selections that cannot group keep their per-chain
+meaning. Existing region offset, difference and intersection operations
+identify overlapping neighboring offset ride bands and refuse them by
+chain name. The existing per-chain offset topology checks still apply.
+This source-planning refusal does not change a motion kernel or any
+collision, keep, gouge or stock check.
+
+**Boundary compatibility:** Keep the existing 2D Chamfer refusal of
+edited Boundary settings. Its cone lies on the picked wall, so the ride
+cannot be offset or clipped. The same command door applies to model and
+sketch sources before planning; Boundary-based omission or clipping is
+not added. Select the intended closed chains instead.
 
 The source door, selection memo and boundary preview use the same sketch
-eligibility as generation. The new source does not add operation fields,
-serialized project keys or crate dependencies.
+eligibility as generation. No operation fields, serialized project keys
+or crate dependencies are added.
 
-**Safety boundary:** No collision, keep, gouge or stock check changes.
-A drawn chain carries no permission to cut a kept part. A setup containing
-a part or kept body continues through the existing verification and post
-checks in full. Model-edge chamfers and open model-edge runs keep their
-existing generation paths.
+**Safety boundary:** A drawn chain carries no permission to cut a kept
+part. A setup containing a part or kept body continues through the
+existing verification and post checks in full. Model-edge chamfers and
+open model-edge runs retain their existing generation paths.
 
-**Cache compatibility:** Advance the existing generator-output version
-from 2 to 3. A profile chamfer had no successful generation under the old
-rules, but the conservative existing version mechanism also prevents an
-older stored path and verdict from being treated as current after this
-change. Such caches read Stale and require regeneration; the project
-schema remains unchanged.
+**Cache compatibility:** Keep the generator-output version and stamp
+terms unchanged. The base cannot generate a successful sketch chamfer,
+so it cannot hold an older valid path for this new source. Save and
+reopen retain the new path and geometry. The existing input-based stale
+mechanism continues to invalidate a cache when its inputs change; there
+is no project schema change or unrelated cache churn.
 
-**Dropped:** Open sketch chains, per-chain side or direction overrides,
-new motion kernels and drawing-based part-cut allowances are outside this
-change. Adding them here would enlarge the geometry and safety contract
-beyond closed profiles on stock.
+**Dropped:** Open sketch chains, per-chain side or direction controls,
+new motion kernels and drawing-based part-cut allowances are outside
+this change.
 
 **Cost to change later:** Open sketch support must establish its material
 side and preserve named refusals. Any change to kept-part checks needs

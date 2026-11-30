@@ -7,6 +7,15 @@ use super::*;
 use camcraft_app::commands::ImportModel;
 use camcraft_app::geometry::{Point3, cube};
 
+#[path = "closed_chamfer_topology.rs"]
+mod topology;
+
+#[path = "closed_chamfer_kept.rs"]
+mod kept;
+
+#[path = "closed_chamfer_boundary.rs"]
+mod boundary;
+
 fn circle_dxf() -> &'static str {
     "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n\
      0\nCIRCLE\n8\nrim\n10\n0\n20\n0\n40\n12\n0\nENDSEC\n0\nEOF\n"
@@ -194,23 +203,8 @@ fn sketch_chamfer_keeps_existing_cone_and_clearance_refusals() {
 }
 
 #[test]
-fn sketch_chamfer_into_kept_part_has_no_drawn_edge_credit() {
-    for side in [Side::Inside, Side::Outside] {
-        let mut params = chamfer_params();
-        if let OpParams::Chamfer2D { side: s, .. } = &mut params { *s = side; }
-        let (dir, world, mut history) = fixture(&format!("closed-chamfer-kept-{side:?}"), rectangle_dxf(), params);
-        history.execute(&world, ImportModel::from_mesh("kept", cube(Point3::new(-25.0, -20.0, 0.0), Point3::new(25.0, 20.0, 10.0))));
-        let error = match GenerateOperation::new(&world, "Break") {
-            Err(error) => error.to_string(),
-            Ok(command) => {
-                history.execute(&world, command);
-                posting::post_set(&world, &camcraft_app::schema::PostRef::Named("Haas".into()));
-                posting::post_setup_unwritten(&world).err().expect("kept-part gouge must block post").to_string()
-            }
-        };
-        assert!(error.contains("kept") || error.to_lowercase().contains("gouge"), "{error}");
-        std::fs::remove_dir_all(dir).expect("remove fixture");
-    }
+fn sketch_chamfer_into_retained_part_blocks_normal_post() {
+    kept::assert_kept_part_blocks_both_sides();
 }
 
 #[test]
