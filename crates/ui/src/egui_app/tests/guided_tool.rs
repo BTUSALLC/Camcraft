@@ -14,6 +14,7 @@ use egui::accesskit::Role;
 use egui_kittest::kittest::NodeT;
 
 mod review_fixes;
+mod type_availability;
 
 type H = Harness<'static, ShellUi>;
 const DOCUMENT_SOURCE: &str = "EM-0600-4FL";

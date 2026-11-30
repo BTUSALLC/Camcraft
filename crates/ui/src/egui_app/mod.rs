@@ -126,6 +126,8 @@ mod vouch_row;
 // #1094: the stock page's raw-stock-only checkbox.
 mod raw_stock_row;
 mod stock_material_row;
+// #3196: face a block to height from numbers.
+mod stock_face_to_size;
 // #371: the tool editor's Body section and its picking preview.
 mod tool_body_assembly_page;
 mod tool_body_lathe_page;
@@ -154,6 +156,7 @@ mod tool_summary;
 mod tool_settings_grid;
 // #3892: the tool library window (U1 of #3663).
 mod tool_library_dialog;
+pub(crate) use tool_library_dialog::assembly_group::{clamp_result, clamp_text};
 pub(crate) mod tool_preview;
 // #890: the tool editor's per-material cutting data.
 mod tool_cutting_rows;

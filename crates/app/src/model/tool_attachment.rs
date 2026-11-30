@@ -6,7 +6,7 @@ use flecs_ecs::prelude::{Entity, World};
 use crate::schema::{ToolAssembly, ToolBody, ToolCutter};
 
 /// The first separate record that a definition-only copy would omit.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum ToolAttachment {
     LinkedStack,
     DrawnCutter,

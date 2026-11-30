@@ -3,7 +3,7 @@
 use camcraft_app::commands::{AddTool, CommandError, HolderPick};
 use camcraft_app::holder_library::HolderRef;
 use camcraft_app::model::ToolAttachment;
-use camcraft_app::tools::Tool;
+use camcraft_app::tools::{Tool, WorkMaterial};
 use camcraft_app::{cutting, cutting_rows, model};
 
 use super::{ErrorScope, State, ToolUi, UiTarget};
@@ -12,6 +12,10 @@ use super::{ErrorScope, State, ToolUi, UiTarget};
 mod display;
 use display::GuideDisplay;
 pub(crate) use display::KindChoices;
+
+const SOURCE_MISSING: &str = "The source tool is no longer in the document.";
+pub(crate) const UNAVAILABLE_TYPE: &str =
+    "This tool type is not available for the mounted machines. Choose a supported type in Cutter or restore a compatible machine.";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Start {
@@ -58,9 +62,25 @@ impl SourceSnapshot {
     fn copy_refusal(&self, state: &State) -> Option<&'static str> {
         let world = &state.world;
         let Some(entity) = model::find_by_name(world, &self.name) else {
-            return Some("The source tool is no longer in the document.");
+            return Some(SOURCE_MISSING);
         };
-        if let Some(attachment) = model::tool_attachment_of(world, &entity) {
+        let attachment = model::tool_attachment_of(world, &entity);
+        self.refusal_for(
+            attachment,
+            || model::tool_of(world, &entity).as_ref() == Some(&self.tool),
+            || crate::machine_modes::tool_kind_offered(world, self.tool.kind),
+            cutting::material_of(world),
+        )
+    }
+
+    fn refusal_for(
+        &self,
+        attachment: Option<ToolAttachment>,
+        definition_matches: impl FnOnce() -> bool,
+        kind_offered: impl FnOnce() -> bool,
+        material: Option<WorkMaterial>,
+    ) -> Option<&'static str> {
+        if let Some(attachment) = attachment {
             return Some(match attachment {
                 ToolAttachment::LinkedStack => {
                     "The source tool has a linked component stack. Use Duplicate to keep it."
@@ -79,9 +99,7 @@ impl SourceSnapshot {
                 }
             });
         }
-        if model::tool_of(world, &entity).as_ref() != Some(&self.tool)
-            || !crate::machine_modes::tool_kind_offered(world, self.tool.kind)
-        {
+        if !definition_matches() || !kind_offered() {
             return Some("The source tool or machine changed. Select the source again.");
         }
         if !self.exact_draft {
@@ -89,7 +107,7 @@ impl SourceSnapshot {
                 "The guide would change the stored tool definition. Use Duplicate to keep it.",
             );
         }
-        if cutting_rows::seeded_for(&self.tool, cutting::material_of(world)).is_some() {
+        if cutting_rows::seeded_for(&self.tool, material).is_some() {
             return Some(
                 "The document material would change the copy’s running speeds or feeds. Use Duplicate to keep them.",
             );
@@ -108,6 +126,9 @@ struct ReviewInput {
 
 impl ReviewInput {
     fn command(&self, state: &State) -> Result<AddTool, CommandError> {
+        if !crate::machine_modes::tool_kind_offered(&state.world, self.draft.tool_kind()) {
+            return Err(CommandError::Needs(UNAVAILABLE_TYPE.into()));
+        }
         if let Some(reason) = self
             .copy_source
             .as_ref()
@@ -149,7 +170,7 @@ impl GuidedTool {
             holder: HolderPick::MachineDefault,
             finish_error: None,
             edit_cutting_data: false,
-            display: GuideDisplay::default(),
+            display: GuideDisplay::new(state),
             checked: None,
             #[cfg(test)]
             review_checks: 0,
@@ -203,7 +224,7 @@ impl GuidedTool {
         }
     }
 
-    pub(crate) fn review(&mut self, state: &State) -> Result<&Review, &str> {
+    pub(crate) fn review(&mut self, state: &State) -> Result<(&Review, Option<&str>), &str> {
         let input = self.input(state);
         if self
             .checked
@@ -229,7 +250,12 @@ impl GuidedTool {
                 .map_err(|error| error.to_string());
             (input, checked)
         });
-        checked.as_ref().map_err(String::as_str)
+        let review = checked.as_ref().map_err(String::as_str)?;
+        let clamp = review
+            .holder
+            .as_ref()
+            .map(|holder| self.display.holder_clamp(holder, self.draft.shank_d, state.units()));
+        Ok((review, clamp))
     }
 }
 

@@ -2,12 +2,12 @@
 
 use egui::{Id, Modal, ScrollArea, Ui};
 
-use crate::state::guided_tool::{GuidedTool, Review, Start, Step};
+use crate::state::guided_tool::{GuidedTool, Review, Start, Step, UNAVAILABLE_TYPE};
 use crate::state::{CommandKind, State, is_spun_kind};
 
 use super::fields::combo_owned;
 use super::layout::{self, CTRL_W, group_open, guide, note, prop_row, text_row};
-use super::tool_library_dialog::assembly_group::{clamp_check, short};
+use super::tool_library_dialog::assembly_group::short;
 use super::{tool_preview, tool_settings_grid as rows};
 
 pub(super) fn window(ctx: &egui::Context, state: &mut State) {
@@ -157,9 +157,11 @@ fn start(ui: &mut Ui, state: &State, draft: &mut GuidedTool) -> Option<String> {
 }
 
 fn cutter(ui: &mut Ui, state: &mut State, guide: &mut GuidedTool) {
-    let kinds = guide
-        .display
-        .kinds(state, || rows::type_choices(state, None));
+    use crate::machine_modes::{MACHINE_MODES, tool_kind_offered_for};
+
+    let kinds = guide.display.kinds(state, |mounted| {
+        rows::type_choices(None, |kind| tool_kind_offered_for(kind, &MACHINE_MODES, mounted))
+    });
     std::mem::swap(&mut state.tool_ui, &mut guide.draft);
     let fields = |ui: &mut Ui, state: &mut State| {
         text_row(
@@ -169,7 +171,10 @@ fn cutter(ui: &mut Ui, state: &mut State, guide: &mut GuidedTool) {
             "guided_tool_name",
             CTRL_W * 1.3,
         );
-        rows::type_row_with(ui, state, &kinds);
+        let current = rows::kind_name(state.tool_ui.kind);
+        if !rows::type_row_with(ui, state, &kinds, Some(current)) {
+            note(ui, UNAVAILABLE_TYPE);
+        }
         rows::diameter_row(ui, state);
         rows::corner_row(ui, state);
         rows::flute_row(ui, state);
@@ -213,9 +218,8 @@ fn holder(ui: &mut Ui, state: &State, guide: &mut GuidedTool) {
         rows::holder_cylinder(ui, state.units(), &mut guide.draft);
     });
 
-    let shank = guide.draft.shank_d;
     match guide.review(state) {
-        Ok(review) => assembly(ui, state, review, shank),
+        Ok((review, clamp)) => assembly(ui, state, review, clamp),
         Err(error) => {
             note(ui, error);
         }
@@ -255,11 +259,10 @@ fn review(ui: &mut Ui, state: &mut State, guide: &mut GuidedTool) -> Option<Stri
         rows::cutting(ui, state);
         std::mem::swap(&mut state.tool_ui, &mut guide.draft);
     }
-    let shank = guide.draft.shank_d;
     match guide.review(state) {
-        Ok(review) => {
+        Ok((review, clamp)) => {
             value(ui, "Tool number", format!("T{}", review.number));
-            assembly(ui, state, review, shank);
+            assembly(ui, state, review, clamp);
             if let Some(warning) = &review.warning {
                 note(ui, warning);
             }
@@ -269,7 +272,7 @@ fn review(ui: &mut Ui, state: &mut State, guide: &mut GuidedTool) -> Option<Stri
     }
 }
 
-fn assembly(ui: &mut Ui, state: &State, review: &Review, shank: f64) {
+fn assembly(ui: &mut Ui, state: &State, review: &Review, clamp: Option<&str>) {
     let units = state.units();
     if let Some(holder) = &review.holder {
         let length = |v| format!("{} {}", short(v, units), units.suffix());
@@ -281,16 +284,9 @@ fn assembly(ui: &mut Ui, state: &State, review: &Review, shank: f64) {
             "Gauge length",
             length(holder.gauge_len + holder.projection),
         );
-        let resolved = holder.resolve();
-        let check = clamp_check(
-            &holder.entry,
-            resolved.as_ref().map_err(ToString::to_string),
-            shank,
-            units,
-        );
-        match check {
-            Ok(text) | Err(text) => note(ui, text),
-        };
+        if let Some(text) = clamp {
+            note(ui, text);
+        }
     } else {
         value(ui, "Holder to add", "No library holder");
         note(
