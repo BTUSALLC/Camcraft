@@ -65,7 +65,7 @@ pub(crate) mod list_header;
 mod list_rows;
 pub(crate) mod model;
 pub(crate) mod preview;
-mod rail;
+pub(crate) mod rail;
 pub(crate) mod recipes_actions;
 mod recipes_derived;
 mod recipes_fill;
