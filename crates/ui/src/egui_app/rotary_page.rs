@@ -184,7 +184,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
                     bottom_z,
                     "rotary_offset.bottom",
                 );
-                hint(ui, "the world planes map onto stations along the fitted axis - the ladder roughs the bar only between them (inert on a bar lying flat)");
+                hint(ui, "the world planes map onto stations along the fitted axis - the ladder roughs the bar only between them; on a bar lying flat only a Fixed height is a station (from the axis origin, limiting the tool edge) - a model or stock height leaves that side open");
                 radial_row(ui, world, op_ctx.as_deref(), stated, "Clearance", clearance_r, camcraft_app::operation::RadialSource::StockOd, 5.0);
                 radial_row(ui, world, op_ctx.as_deref(), stated, "Top", top_r, camcraft_app::operation::RadialSource::StockOd, 0.0);
                 hint(ui, "no retract radius anywhere: the kernel's rapids ride the skin by law");

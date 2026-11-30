@@ -30,6 +30,7 @@ mod avoid;
 #[cfg(test)]
 mod avoid_tests;
 mod curv;
+mod curve_links;
 mod curve_walk;
 pub mod deburr_axis;
 #[cfg(test)]

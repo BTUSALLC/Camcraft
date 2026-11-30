@@ -1,5 +1,6 @@
 //! The Settings window (#4493, design on #3025): one in-app window for the
-//! per-user application settings, in four sections - Appearance, Graphics,
+//! per-user application settings, in four sections - Appearance (with the
+//! UI scale of #4563), Graphics,
 //! Graphics device (read-only) and Updates. Each choice applies at once and
 //! goes to the per-user file (`prefs.json`, `view.json`), outside the
 //! project file and the undo history (#877). Each section that holds a
@@ -12,7 +13,7 @@
 
 use camcraft_app::commands::{color_vision_of, theme_of};
 use camcraft_app::schema::ColorVision;
-use camcraft_app::view::{Antialias, LineWidth};
+use camcraft_app::view::{Antialias, LineWidth, UiScale};
 use egui::{ComboBox, Ui};
 
 use super::layout;
@@ -25,6 +26,8 @@ pub(crate) const RESET: &str = "Reset to defaults";
 /// The Appearance rows.
 pub(crate) const THEME: &str = "Colour theme";
 pub(crate) const COLOR_VISION: &str = "Colour vision";
+/// #4563: the zoom of the whole UI.
+pub(crate) const UI_SCALE: &str = "UI scale";
 /// The Graphics rows (#2958; they were in the Display menu, #2818).
 pub(crate) const LINE_WIDTH: &str = "Line width";
 pub(crate) const ANTIALIAS: &str = "Anti-aliasing";
@@ -109,7 +112,7 @@ pub(crate) fn window(ctx: &egui::Context, state: &mut State) {
         return;
     }
     let mut open = true;
-    egui::Window::new(TITLE)
+    super::window_chrome::window(ctx, TITLE)
         .id(egui::Id::new("settings-window"))
         .open(&mut open)
         .collapsible(false)
@@ -185,13 +188,14 @@ fn appearance(ui: &mut Ui, state: &mut State) {
         });
         layout::name_by_row(ui, r.response);
     });
+    ui_scale_row(ui, state);
     if let Some((_, cmd)) = chose_theme.and_then(|k| options.into_iter().nth(k)) {
         state.pending.push_back(cmd);
     }
     if let Some(cmd) = chose {
         state.pending.push_back(cmd);
     }
-    if reset_button(ui, "Use the Dark theme and no colour-vision remap.") {
+    if reset_button(ui, "Use the Dark theme, no colour-vision remap and a 100 % UI scale.") {
         let d = camcraft_app::prefs::ViewPrefs::default();
         if theme != d.theme {
             state.pending.push_back(CommandKind::SelectTheme(d.theme));
@@ -199,6 +203,29 @@ fn appearance(ui: &mut Ui, state: &mut State) {
         if vision != d.color_vision {
             state.pending.push_back(CommandKind::SelectColorVision(d.color_vision));
         }
+        if state.ui_scale != UiScale::default() {
+            state.select_ui_scale(UiScale::default());
+        }
+    }
+}
+
+/// #4563: the UI scale. A pick is a per-user view setting, kept at once
+/// (never a command); the shell zooms egui to it (`ui_scale.rs`).
+fn ui_scale_row(ui: &mut Ui, state: &mut State) {
+    let mut chose = None;
+    let hint = "The size of the whole application: text, icons and spacing. Ctrl+Plus, Ctrl+Minus and Ctrl+0 change it too.";
+    layout::prop_row_hint(ui, UI_SCALE, hint, |ui| {
+        let r = ComboBox::from_id_salt("settings-ui-scale").selected_text(state.ui_scale.word()).show_ui(ui, |ui| {
+            for s in UiScale::ALL {
+                if ui.selectable_label(s == state.ui_scale, s.word()).clicked() && s != state.ui_scale {
+                    chose = Some(s);
+                }
+            }
+        });
+        layout::name_by_row(ui, r.response);
+    });
+    if let Some(s) = chose {
+        state.select_ui_scale(s);
     }
 }
 

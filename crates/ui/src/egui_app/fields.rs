@@ -71,6 +71,12 @@ pub(crate) fn num(ui: &mut Ui, u: Unit, v: &mut f64) {
     num_prec(ui, u, v, 4, u.suffix());
 }
 
+/// Like `num`, with the field's text validity for explicit submit buttons.
+pub(super) fn num_valid(ui: &mut Ui, u: Unit, v: &mut f64) -> bool {
+    let response = num_prec(ui, u, v, 4, u.suffix());
+    !numeric::refused(ui, response.id)
+}
+
 /// The unit-lens widget law (M1.1): in mm mode the historical
 /// `DragValue` (speed 0.1, default format), now with the unit as its
 /// suffix. In inch mode the widget works on a display copy -
@@ -81,8 +87,8 @@ pub(crate) fn num(ui: &mut Ui, u: Unit, v: &mut f64) {
 /// rounds a drag toward the nicest number of the SHOWN unit within a
 /// one-pixel radius; because of that speed law the radius is the same
 /// ±0.1 mm in both modes, so the assist is unit-fair.
-fn num_prec(ui: &mut Ui, u: Unit, v: &mut f64, prec: usize, unit: &str) {
-    num_sized(ui, u, v, prec, &format!(" {unit}"), CTRL_W);
+fn num_prec(ui: &mut Ui, u: Unit, v: &mut f64, prec: usize, unit: &str) -> egui::Response {
+    num_sized(ui, u, v, prec, &format!(" {unit}"), CTRL_W)
 }
 
 /// A narrow length field without a unit suffix, for a row of several

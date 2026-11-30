@@ -185,8 +185,15 @@ fn layout_shell_light() {
 #[test]
 fn layout_page_stock() {
     let _g = snapshot_guard();
-    let h = page(UiTarget::Stock);
-    assert_page_layout(&h, "Stock", &["Shape", "Size", "Position and rotation", "Stock axis", "Fit to models", "Apply"]);
+    let tall = Harness::builder()
+        .with_size(Vec2::new(1280.0, 1100.0))
+        .build_ui_state(frame, ShellUi::seeded());
+    let h = page_in(tall, UiTarget::Stock);
+    assert_page_layout(
+        &h,
+        "Stock",
+        &["Shape", "Size", "Position and rotation", "Stock axis", "Fit to models", "Apply", "DXF profiles", "Quick op", "Add quick op"],
+    );
 }
 
 #[test]
@@ -255,7 +262,7 @@ fn layout_page_operation() {
 fn layout_page_setups() {
     let _g = snapshot_guard();
     let h = page(UiTarget::Setups);
-    assert_page_layout(&h, "Setups", &["Setup1", "Carry stock and WCS over", "Export setup sheets…"]);
+    assert_page_layout(&h, "Setups", &["Setup1", "Carry stock and WCS over", "Guided setup…", "Export setup sheets…"]);
 }
 
 #[test]

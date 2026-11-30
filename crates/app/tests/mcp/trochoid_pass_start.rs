@@ -61,3 +61,59 @@ fn trochoidal_slot_refuses_pass_start_on_add_and_edit_without_mutation() {
         "no rejected patch entered the history"
     );
 }
+
+#[test]
+fn trochoidal_adaptive_refuses_pass_start_on_mcp_edit_without_mutation() {
+    let mut c = Client::new();
+    c.ok(
+        "set_stock",
+        json!({ "box": { "dx": 60.0, "dy": 50.0, "dz": 10.0 } }),
+    );
+    c.ok("add_tool", json!({ "catalog": "EM-0600-4FL" }));
+    c.ok(
+        "add_operation",
+        json!({ "kind": "2D Adaptive", "tool": "EM-0600-4FL", "name": "A1", "params": { "method": "trochoidal" } }),
+    );
+    let before = c.ok("get_job", json!({}));
+
+    for value in ["inside", "outside"] {
+        let message = c.refused(
+            "edit_operation",
+            json!({ "name": "A1", "params": { "pass_start": value } }),
+        );
+        assert!(
+            message.contains("Pass starts at") && message.contains("Trochoidal"),
+            "{value}: {message}"
+        );
+        assert_eq!(
+            c.ok("get_job", json!({})),
+            before,
+            "rejected {value} changed the job"
+        );
+    }
+
+    let mut reverse = Client::new();
+    reverse.ok(
+        "set_stock",
+        json!({ "box": { "dx": 60.0, "dy": 50.0, "dz": 10.0 } }),
+    );
+    reverse.ok("add_tool", json!({ "catalog": "EM-0600-4FL" }));
+    reverse.ok(
+        "add_operation",
+        json!({ "kind": "2D Adaptive", "tool": "EM-0600-4FL", "name": "A1", "params": { "pass_start": "inside" } }),
+    );
+    let before_method = reverse.ok("get_job", json!({}));
+    let message = reverse.refused(
+        "edit_operation",
+        json!({ "name": "A1", "params": { "method": "trochoidal" } }),
+    );
+    assert!(
+        message.contains("Pass starts at") && message.contains("Trochoidal"),
+        "{message}"
+    );
+    assert_eq!(
+        reverse.ok("get_job", json!({})),
+        before_method,
+        "rejected method change altered the job"
+    );
+}
