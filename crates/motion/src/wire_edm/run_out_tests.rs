@@ -256,6 +256,44 @@ fn a_wall_face_on_the_wire_centre_line_is_refused_by_name() {
     }
 }
 
+/// The signed depth inside `stock` (positive inside), as the run-out
+/// judges it.
+fn signed_depth(stock: &Region, q: Point2) -> f64 {
+    let d = stock.loops().iter().map(|l| super::ring::pt_ring(q, l.points())).fold(f64::INFINITY, f64::min);
+    if stock.contains(q) {
+        d
+    } else {
+        -d
+    }
+}
+
+/// Judge the run-out `from`-`to` with the 0.165 mm kerf offset directly.
+fn judge(stock: &Region, from: Point2, to: Point2) -> Option<super::run_out::RunOutCut> {
+    super::run_out::run_out_cut(stock, from, to, 0.165, |q| signed_depth(stock, q))
+}
+
+/// #4996 review: a run-out shorter than the edge tolerance shows no exit
+/// crossing on its band line, so the band line has no exit edge. The lead
+/// piece is judged, and the wall on the centre line is refused.
+#[test]
+fn a_band_line_with_no_exit_crossing_is_judged() {
+    let cut = judge(&wall(60.0, true), Point2::new(60.0, 50.0), Point2::new(60.0, 50.0005));
+    assert!(matches!(cut, Some(super::run_out::RunOutCut::Beside(_, d)) if d > 0.1), "a wall in the kerf band passed");
+}
+
+/// #4996 review: a wall face that slants 0.15 mm in X for each 1 mm in Y
+/// from the run's end. The outer band rim never leaves the wall over the
+/// 1 mm run-out, and its end is only 0.015 mm deep, so the chord to that
+/// end is shallow. A band line that never leaves the stock has no exit
+/// edge: its lead piece is judged and the burnt wall is refused.
+#[test]
+fn a_band_line_that_never_leaves_the_stock_is_judged() {
+    let p = |x: f64, y: f64| Point2::new(x, y);
+    let slant = Region::new(vec![Loop::new(vec![p(0.0, 0.0), p(100.0, 0.0), p(100.0, 55.0), p(60.75, 55.0), p(60.0, 50.0), p(0.0, 50.0)]).unwrap()]).unwrap();
+    let cut = judge(&slant, p(60.0, 50.0), p(60.0, 51.0));
+    assert!(matches!(cut, Some(super::run_out::RunOutCut::Beside(_, d)) if d > 0.1), "a wall in the kerf band passed");
+}
+
 /// #4996: a sliver 0.02 mm wide, 0.01 to 0.03 mm from the Centre wire, that
 /// misses the band rims and the fixed lines at half the kerf offset. Only
 /// the lines through its own outline points and the midline between them
