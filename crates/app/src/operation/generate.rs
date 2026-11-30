@@ -100,6 +100,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         mut drive_chains,
         mut slot_bound,
         mut rotary_picks,
+        mut finish_picks,
         mut prior,
         prior_staged: _,
         verify_prior,
@@ -1556,6 +1557,11 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 Some((forbidden, _)) => Some(super::finish_clip::centre_area(&region, &forbidden, d * 0.5)?),
                 None => None,
             };
+            // #4734: picked faces limit the cut - the centre keeps within
+            // a tool radius of their footprint, inside the area controls'
+            // own area; a pick that cannot limit it is named in a note.
+            let picked = super::finish_picks::limit(finish_picks.take(), &m_gen.facets)?;
+            let clip = super::finish_clip::within_picks(clip, picked.footprint.as_ref(), d * 0.5)?;
             let clip = super::avoid::finish_centre_area(
                 clip, &region, avoid_spec.as_ref(), &fp, yaw_ctx.as_ref().map(|(yaw, _)| *yaw),
             )?;
@@ -1725,6 +1731,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     spec.names_list()
                 ));
             }
+            path.notes.extend(picked.note);
             if let Some((f, w)) = &land {
                 path.notes.push(f.note(*w));
             }
@@ -3161,10 +3168,12 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 };
                 // Spot stops at the entry dimple, regardless of a through floor.
                 if hl.bottom.is_none() && !lathe_axial && *cycle != drilling::CycleChoice::Spot {
+                    // #2528: the note names the field's run and the drill point apart.
                     broke = super::break_through::deepest(
                         holes.iter().filter(|h| h.through).map(|h| (h.xy, h.floor_z - tip_run)),
                         tip_run,
-                    );
+                    )
+                    .map(|b| b.with_point(tip_run - run));
                 }
                 // #2443 review: Auto counts uncut stock over a mouth as
                 // depth (the part, the raw stock, the program ahead).
@@ -3232,6 +3241,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             tolerance,
             holes,
             break_through,
+            strategy,
             pass_start,
             entry: bore_entry,
             ..
@@ -3286,6 +3296,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 tolerance: *tolerance,
                 entry: *bore_entry,
                 helix_radius: 1.0,
+                // #2830: rings or one helix per hole.
+                strategy: *strategy,
             }, *pass_start)?;
             (region, path)
         }
