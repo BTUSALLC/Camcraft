@@ -20,10 +20,12 @@ setCodePage = "utf-8";
 capabilities = 1;          // reference contract: integer feature mask
 coolantModes = true;       // reads PARAM Coolant - to refuse every ask but Off
 workOffsetIndex = true; // reads PARAM WorkOffset as the 1-based offset number (#931)
-workOffsetMax = 6;      // G54..G59; the plasma manuals read for this post state no more (#931)
+workOffsetMax = 500;    // #4230: G54-G59.3 (1-9) and G54.1 P10..P500, per the 1300PL manuals (UM10720, UM10770) and the LinuxCNC G-code reference
+endUnits = "G20 G21";      // #4230: switches end units before M30 when asked
 programUnits = "mm inch";  // #902: writes the document's unit (postOptions.Units), G21 / G20
 explains = "paren"; // #1389: PathPilot comments; torch meanings from UM10720 sections 7.1-7.2
 explainWords = {
+  "G59.1": "WORK OFFSET 7", "G59.2": "WORK OFFSET 8", "G59.3": "WORK OFFSET 9", // #4230: LinuxCNC G-code reference, G54-G59.3
   G15: "PROBE PLATE", G16: "TORCH ON", M200: "LOAD PLASMA SETTINGS", M205: "TORCH OFF",
   M207: { said: "PIERCE HEIGHT", takes: "P" },
   M208: { said: "CUT HEIGHT", takes: "P" },
@@ -140,7 +142,10 @@ function onOpen() {
 // #931: PARAM WorkOffset arrives as the 1-based offset number (the engine
 // refuses one above workOffsetMax by setup name); the word is ours to write.
 function workOffsetName(n) {  // offset n -> this control's word; "" when it has none
-  return n >= 1 && n <= 6 && n === Math.floor(n) ? "G" + (53 + n) : "";
+  if (!(n >= 1 && n <= workOffsetMax && n === Math.floor(n))) return "";
+  if (n <= 6) return "G" + (53 + n);
+  if (n <= 9) return "G59." + (n - 6);  // #4230: G59.1..G59.3 are systems 7-9
+  return "G54.1 P" + n;                 // #4230: PathPilot / LinuxCNC G54.1 P<n>
 }
 function offsetWord(value) {
   var n = Number(value), w = workOffsetName(n);
@@ -370,7 +375,19 @@ function onCycle() {
 // ------------------------------------------------------------ footer
 // UM10720 §6.2.1 ends on G30 (the G30 height and position); M30 ends the
 // program (no % fence, per the guidelines).
+// #4230: M30 does not reset the length unit (LinuxCNC G-code reference,
+// "M2, M30 Program End"). Option EndUnits ("inch" / "mm") names the unit
+// to leave the control in; when it differs from the program's, its word
+// goes after the last G30, right before M30 - no move reads the new unit.
+function endUnitsWord() {
+  var want = typeof postOptions !== "undefined" && postOptions ? postOptions.EndUnits : undefined;
+  if (want === "inch" && !inch) return "G20";
+  if (want === "mm" && inch) return "G21";
+  return "";
+}
 function onClose() {
   if (!atG30) block(["G30"]);
+  var u = endUnitsWord();
+  if (u) block([u]);
   block(["M30"]);
 }

@@ -123,7 +123,8 @@ pub(super) fn run_out_cut(stock: &Region, from: Point2, to: Point2, k: f64, dept
 /// seen. On each line the piece that holds the line's start is the stock
 /// the run leaves (the kerf at the run's end, as on a slanted edge) and
 /// is not judged here, but only when the sideways step from the run's end
-/// to that start crosses no stock edge; every other piece may not enter
+/// to that start crosses no stock edge and the piece ends on the edge the
+/// run leaves by (`exit_chord`, #4996); every other piece may not enter
 /// the stock. Stock
 /// whose face stands exactly `k` off the centre is touched, not cut.
 fn band_cut(stock: &Region, from: Point2, to: Point2, k: f64, depth: &impl Fn(Point2) -> f64) -> Option<RunOutCut> {
@@ -158,7 +159,8 @@ fn band_cut(stock: &Region, from: Point2, to: Point2, k: f64, depth: &impl Fn(Po
         // to the line's start crosses no stock edge. Else the line starts
         // in other stock (a second body or a wall past a slanted edge), and
         // its lead piece is judged like every other piece.
-        let leaves = cuts(stock, from, shift(from)).iter().all(|&t| t * s.abs() <= EDGE_TOL || t >= 1.0);
+        let leaves = cuts(stock, from, shift(from)).iter().all(|&t| t * s.abs() <= EDGE_TOL || t >= 1.0)
+            && exit_chord(stock, from, shift(from), shift(to), s, depth);
         let cut = pieces(stock, shift(from), shift(to), |lead, q| {
             let d = depth(q);
             ((!lead || !leaves) && d > EDGE_TOL).then_some(RunOutCut::Beside(q, d))
@@ -168,4 +170,31 @@ fn band_cut(stock: &Region, from: Point2, to: Point2, k: f64, depth: &impl Fn(Po
         }
     }
     None
+}
+
+/// Whether the lead piece of the band line `p`-`q` (offset `s` from the
+/// centre) is the edge the run leaves by (#4996). The point `e` where the
+/// band line leaves the stock stands on the outline; the run's end `from`
+/// stands on it too, or up to the kerf offset inside. On a straight exit
+/// edge the depth along the chord `from`-`e` falls linearly from `from`'s
+/// depth to zero; a quarter of the offset more admits a faceted or curved
+/// exit edge. A wall face on or near the wire centre line puts the chord
+/// about `s / 2` deep inside the wall, so its lead piece is judged. A band
+/// line that never leaves the stock has no exit edge at all.
+fn exit_chord(stock: &Region, from: Point2, p: Point2, q: Point2, s: f64, depth: &impl Fn(Point2) -> f64) -> bool {
+    let len = dist(p, q);
+    let lerp = |a: Point2, b: Point2, t: f64| Point2::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+    let Some(&b) = cuts(stock, p, q).iter().find(|&&t| t * len > EDGE_TOL) else {
+        return false;
+    };
+    if b >= 1.0 {
+        return false;
+    }
+    let e = lerp(p, q, b);
+    let d0 = depth(from).max(0.0);
+    let tol = EDGE_TOL + 0.25 * s.abs();
+    (1..PIECE_SAMPLES).all(|j| {
+        let t = f64::from(j) / f64::from(PIECE_SAMPLES);
+        depth(lerp(from, e, t)) <= (1.0 - t) * d0 + tol
+    })
 }

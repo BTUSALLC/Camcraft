@@ -58,7 +58,7 @@ use crate::geometry::{Point3, Triangle};
 use crate::machining2d::GenError;
 
 use super::crease::{add3, chain, cmp_pt, scale3, sub3, vkey, vkey_scale, Seg};
-use super::params::{scallop_stepover, validate, Finish3DParams};
+use super::params::{above_ceiling, below_floor, scallop_stepover, validate, Finish3DParams};
 use super::raster::placement_guard;
 use super::rings::leg_clears;
 use super::grid::SupSet;
@@ -162,7 +162,10 @@ fn resting(c: Point3, p: &Finish3DParams, r: f64, sups: &SupSet) -> bool {
         return false;
     }
     let tip = c.z - r;
-    if tip < p.bottom_z - p.tolerance || tip > p.top_z + p.tolerance || c.z > p.clearance_z + r {
+    // The floor is exact (#4755): the tolerance below is the facet
+    // currency, never slack on the programmed floor. Top keeps the
+    // crease pair's rule (#4973).
+    if below_floor(tip, p) || above_ceiling(tip, p) || c.z > p.clearance_z + r {
         return false;
     }
     let lim = r - p.tolerance;
