@@ -27,6 +27,7 @@
 //! as an undersize part.
 
 mod after_op;
+pub mod arc_start;
 pub mod cnc;
 pub mod cnc_arc_lattice;
 pub mod cnc_thread;
@@ -39,6 +40,8 @@ pub mod engine;
 pub mod explain;
 mod fine_bore;
 pub mod g93;
+pub mod heidenhain_dialect;
+mod heidenhain_profiles;
 pub mod invert;
 pub mod js;
 mod js_host;
@@ -57,6 +60,7 @@ mod program_bounds;
 mod program;
 mod tool_change;
 pub mod rotary_cap;
+pub mod arc_fit;
 pub mod arc_guard;
 pub mod section_mode;
 mod upright_after_tilt;

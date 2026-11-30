@@ -19,10 +19,12 @@ mod chain_memo;
 mod patch_memo;
 mod geometry;
 mod toolpath;
+mod tool_attachment;
 
 pub use chain_memo::{chain_walks, resolve_chain};
 pub use patch_memo::{patch_builds, patch_rings, patches};
 pub use toolpath::toolpath_nonempty;
+pub use tool_attachment::{ToolAttachment, tool_attachment_of};
 pub use geometry::{feature_digests, features_of, features_of_local, features_of_shared, geometry_signature};
 use crate::tools::Tool;
 
@@ -168,6 +170,7 @@ pub fn is_model(world: &World, entity: &Entity) -> bool {
         && !is_setup(world, entity)
         && !crate::program_entry::is_entry(world, entity) // #155
         && !crate::sketch::is_sketch(world, entity) // #1862: a DXF profile is not a model
+        && !crate::pattern_folder::is_pattern(world, entity) // #3012: a folder is a list row
 }
 
 /// The model's geometry revision counter (M3.1): `0` for an entity that
@@ -209,6 +212,15 @@ pub fn stock_def_of(world: &World, entity: &Entity) -> Option<StockShape> {
 #[must_use]
 pub fn is_tool(world: &World, entity: &Entity) -> bool {
     entity.entity_view(world).try_get::<&ToolDef>(|_| ()).is_some()
+}
+
+/// The current name of a tool that may have been renamed or deleted.
+#[must_use]
+pub fn live_tool_name(world: &World, entity: &Entity) -> Option<String> {
+    if !world.is_alive(*entity) || !is_tool(world, entity) {
+        return None;
+    }
+    name_of(world, entity)
 }
 
 #[must_use]

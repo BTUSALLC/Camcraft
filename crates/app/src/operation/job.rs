@@ -67,7 +67,13 @@ pub struct GenJob {
     pub(super) slot_bound: Option<Result<crate::machining2d::SlotBound, GenError>>,
     /// #2848: a rotary op's picked faces, read here; the rotary arms keep to them or refuse by name.
     pub(super) rotary_picks: Option<Result<super::rotary_picks::Picked, GenError>>,
+    /// #4734: a 3D Finish's picked faces, read here; its arm keeps the cut to them or says why not.
+    pub(super) finish_picks: Option<Result<super::finish_picks::Picked, GenError>>,
+    /// The rest grid, once [`GenJob::settle_prior`] has cut `prior_staged`.
     pub(super) prior: Option<Result<Arc<crate::rest::PriorState>, GenError>>,
+    /// #3035: the rest grid's world reads, done at collect; its stock
+    /// simulation runs in the job, off the collecting thread.
+    pub(super) prior_staged: Option<Result<crate::rest::StagedPrior, GenError>>,
     /// The program ahead of this op in its setup, uncut (issue #96
     /// review): verify's vertical-dive convictions are re-read against
     /// the stock it leaves standing. `None` is nothing ahead cut, a
@@ -279,6 +285,8 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
     }
     let picked_region = if sketch_mark.is_some() || super::contour_sketch::is_sketch_contour(world, &op.src, &op.params) {
         None
+    } else if super::area_sketch::is_sketch_area(world, &op.src, &op.params) {
+        Some(super::area_sketch::resolve_region(world, &op.src, &op.params))
     } else if sketch_slot {
         // #1868: sketch picks bound the slot (`slot_bound`); the region
         // is the authored stadium, as for a typed slot on the stock.
@@ -295,7 +303,7 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
                         params,
                         OpParams::Contour { .. }
                             | OpParams::PlasmaProfile(_)
-                            | OpParams::WaterjetProfile(_)
+                            | OpParams::WaterjetProfile(_) | OpParams::LaserProfile(_)
                             | OpParams::WireContour(_)
                             | OpParams::Chamfer2D { .. }
                     ) =>
@@ -325,7 +333,7 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
         (
             OpParams::Contour { .. }
                 | OpParams::PlasmaProfile(_)
-                | OpParams::WaterjetProfile(_)
+                | OpParams::WaterjetProfile(_) | OpParams::LaserProfile(_)
                 | OpParams::WireContour(_)
                 | OpParams::Chamfer2D { .. },
             SrcRef::Selection(items),
@@ -367,17 +375,15 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
         analytic_stock = true;
     }
     let carried_overhang = carried.overhang;
-    let prior = match &op.params {
+    let prior_staged = match &op.params {
         OpParams::Pocket3D { .. } | OpParams::MultiAxisRough { .. } => {
-            // The mask the rest laws stand on, resolved NOW on the
-            // caller's thread; the Arc is so a run never clones a
-            // height field (Dexel is big, and borrowed anyway).
+            // The mask the rest laws stand on: its world reads NOW, on
+            // the caller's thread; its simulation in the job (#3035).
             Some(
-                crate::rest::prior_state(world, op_name, setup, tool.diameter * 0.5)
+                crate::rest::stage_prior(world, op_name, setup, tool.diameter * 0.5)
                     // #319: declared material past the carried grid is
                     // present - no mask, the declared stock is cut.
-                    .map(|p| if carried.distrust_prior { crate::rest::PriorState { grid: None, ..p } } else { p })
-                    .map(Arc::new),
+                    .map(|p| if carried.distrust_prior { p.without_grid() } else { p }),
             )
         }
         // #2033: a 2D Pocket whose rest area is read from the previous
@@ -393,9 +399,8 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
                 return Err(GenError::Invalid(format!("{op_name}: {why}")));
             }
             Some(
-                crate::rest::prior_state(world, op_name, setup, tool.diameter * 0.5)
-                    .map(|p| if carried.distrust_prior { crate::rest::PriorState { grid: None, ..p } } else { p })
-                    .map(Arc::new),
+                crate::rest::stage_prior(world, op_name, setup, tool.diameter * 0.5)
+                    .map(|p| if carried.distrust_prior { p.without_grid() } else { p }),
             )
         }
         _ => None,
@@ -443,7 +448,8 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
         )
     };
     // #388: the op's own setup's machine, active or not.
-    let machine_kind = crate::machine::kind_of_setup(world, setup);
+    // #3406: a part-in-spindle setup's work is a lathe's (the part turns).
+    let machine_kind = crate::part_in_spindle::work_kind(world, setup);
     // The lathe spindle law (issue #62): every kind that turns about the
     // fitted axis - the turning family, and the lathe's axial Drill -
     // must have that axis ON the spindle the post programs (world Z
@@ -524,7 +530,9 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
         drive_chains,
         slot_bound,
         rotary_picks: super::rotary_picks::picks_of(world, op),
-        prior,
+        finish_picks: super::finish_picks::picks_of(world, op),
+        prior: None,
+        prior_staged,
         verify_prior,
         drills_ahead,
         turned_ahead,
@@ -560,6 +568,17 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
         unit: crate::units::of(world),
         wcs_yaw,
     })
+}
+
+impl GenJob {
+    /// #3035: cut the staged rest grid into `prior`. `run_job` calls it
+    /// first, so the stock simulation runs on the job's own thread; an
+    /// error stays stored for the arm that reads the grid.
+    pub(super) fn settle_prior(&mut self) {
+        if let Some(staged) = self.prior_staged.take() {
+            self.prior = Some(staged.and_then(crate::rest::StagedPrior::simulate).map(Arc::new));
+        }
+    }
 }
 
 /// The old `region_for_src`'s law told without a world: the picks' answer when

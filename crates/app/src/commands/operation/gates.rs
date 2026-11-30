@@ -112,6 +112,10 @@ pub(super) fn wire_gate(world: &World, setup: Option<&str>, tool: &str, params: 
             if let Some(why) = operation::wire_sketch_arcs::lead_arc_refusal(w) {
                 return Err(CommandError::Invalid(why));
             }
+            // #4134: what the control's wire offset cannot engage on.
+            if let Some(why) = operation::wire_comp::refusal(w) {
+                return Err(CommandError::Invalid(why));
+            }
             let cond = operation::wire_op::condition_of(world, setup, tool, w).map_err(CommandError::Invalid)?;
             // #3991: the arc lead radius against the resolved kerf offset.
             if let Some(why) = operation::wire_sketch_arcs::lead_arc_radius_refusal(w, &cond) {
@@ -147,6 +151,10 @@ pub(super) fn check_tool(world: &World, tool: &str) -> Result<(), CommandError> 
 /// and the refusal names both sides by name.
 pub(super) fn family_gate(world: &World, context: Option<&str>, params: &OpParams) -> Result<(), CommandError> {
     use crate::operation::Family;
+    // #3406: a part-in-spindle setup on a mill has its own door.
+    if let Some(verdict) = crate::part_in_spindle::door(world, context, params) {
+        return verdict.map_err(CommandError::Invalid);
+    }
     let info = params.kind().info();
     let family = info.family();
     // #388: the machine of the setup the op lives in - the active one
@@ -162,6 +170,14 @@ pub(super) fn family_gate(world: &World, context: Option<&str>, params: &OpParam
     if machine == crate::machine::Kind::Plasma {
         return Err(CommandError::Invalid(format!(
             "a {} operation is {} work; the setup's machine is a plasma table, which cuts only plasma operations (a Plasma Profile)",
+            params.kind(),
+            family.work(),
+        )));
+    }
+    // #4081: a laser cutter cuts only laser work (a Laser Profile).
+    if machine == crate::machine::Kind::Laser {
+        return Err(CommandError::Invalid(format!(
+            "a {} operation is {} work; the setup's machine is a laser cutter, which cuts only laser operations (a Laser Profile)",
             params.kind(),
             family.work(),
         )));
@@ -196,6 +212,14 @@ pub(super) fn family_gate(world: &World, context: Option<&str>, params: &OpParam
     if family == Family::Waterjet {
         return Err(CommandError::Invalid(format!(
             "a {} operation is waterjet work; {clause} - mount a waterjet first",
+            params.kind(),
+        )));
+    }
+    // #4081: laser work needs a laser cutter - no mill-turn carries a
+    // beam.
+    if family == Family::Laser {
+        return Err(CommandError::Invalid(format!(
+            "a {} operation is laser cutting work; {clause} - mount a laser cutter first",
             params.kind(),
         )));
     }

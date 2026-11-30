@@ -80,7 +80,7 @@ pub(super) fn window(ctx: &egui::Context, state: &mut State) {
     }
     let _span = crate::frame_cost::span("ui/tips");
     let mut open = state.tips_open;
-    egui::Window::new("Tips")
+    super::window_chrome::window(ctx, "Tips")
         .open(&mut open)
         .default_width(500.0)
         .vscroll(true)

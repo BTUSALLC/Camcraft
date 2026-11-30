@@ -103,6 +103,8 @@ pub fn post_serves(name: &str, kind: crate::machine::Kind) -> bool {
         Kind::SinkerEdm => sinker_post,
         // No waterjet post ships in this data-model slice.
         Kind::Waterjet => false,
+        // #4081: no laser post ships in the kind slice; the laser post slice adds it.
+        Kind::Laser => false,
     }
 }
 
@@ -129,7 +131,8 @@ pub fn default_post_for(kind: crate::machine::Kind) -> PostRef {
         crate::machine::Kind::SinkerEdm => SINKER_POSTS
             .first()
             .map_or(PostRef::Builtin, |n| PostRef::Named((*n).to_owned())),
-        crate::machine::Kind::Mill | crate::machine::Kind::MillTurn | crate::machine::Kind::Waterjet => PostRef::Builtin,
+        crate::machine::Kind::Mill | crate::machine::Kind::MillTurn | crate::machine::Kind::Waterjet
+        | crate::machine::Kind::Laser => PostRef::Builtin,
     }
 }
 
@@ -375,6 +378,8 @@ mod wcs_slot;
 mod mounts;
 #[path = "posting_setup_change.rs"]
 mod setup_change;
+#[path = "posting_pattern.rs"]
+mod pattern;
 #[path = "posting_program.rs"]
 mod program;
 pub use program::{
@@ -545,6 +550,9 @@ pub use mounts::{
     post_mounts_for_post_with_options, post_mounts_script, post_mounts_script_with_options,
     post_mounts_with_script_options, post_of_setup, PostedMount,
 };
+#[path = "posting_preview.rs"]
+mod preview;
+pub use preview::program_context;
 pub use per_op::{
     file_stem, post_per_op, post_per_op_for_post_with_options, post_per_op_script, post_per_op_script_with_options,
     post_per_op_with_script_options, PostedFile,
@@ -681,52 +689,22 @@ fn post_script_body_with(
     post: Option<&PostRef>,
     extra: Option<&BTreeMap<String, OptionValue>>,
 ) -> Result<Posted, String> {
-    // #388: the program's one machine (a program over several refuses).
-    let mount = mounts::single(world, false)?;
-    let streams = op_streams_by(world, false)?;
-    // #1190: a turning dialect opens only what a lathe may run.
-    crate::lathe_voice::at_post(world, streams.iter().map(|(n, _)| n.as_str()), cps, label)?;
-    // #1232: and a post writes only for a machine kind it serves.
-    let names: Vec<&str> = streams.iter().map(|(n, _)| n.as_str()).collect();
-    let unserved = serves::refusal(world, &mount.setups, &names, &mount.machine, cps, label)?;
+    // The one mount, its records and the blocking checks (#2074: shared
+    // with the MCP document preview, so the two cannot disagree).
+    let preview::Gated { mount, records, not_judged, setup: mount_setup } = preview::gate(world, cps, label)?;
     let machine = mount.machine;
-    let records = join_streams(streams);
-    // The verification gate (M2.3 D): the same two program-level
-    // judgments the Deviate cell shows, made binding. Evidence is
-    // computed here and now - never a cached verdict carried in from
-    // the viewer (the PostView law: a verdict about an older world
-    // must not release this one's metal).
-    // #1174: the workholding clause reads the dialect of THIS script.
-    let voice = post::dialect::work_voice(cps).map_err(|e| format!("post engine: {e}"))?;
-    let mut report = verification_report_by(world, &|_| voice);
-    report.problems.splice(0..0, unserved);
-    // #760: Control mode checks against the explicit script when invoked directly.
-    for msg in wcs_rotation::explicit_script_problems(world, cps) {
-        if !report.problems.contains(&msg) {
-            report.problems.push(msg);
-        }
-    }
-    // One file, one register per word (#196): two setups posting the same
-    // word from different placements refuse here - per-op files are exempt.
-    report.problems.extend(wcs_slot::shared_word_problems(world));
-    if !report.problems.is_empty() {
-        return Err(format!("post blocked - {}", report.problems.join("; ")));
-    }
     let stream = cnc::serialize(&records);
     let id = document_program_id(world, 1)?;
-    let mount_setup = mount
-        .setups
-        .first()
-        .cloned()
-        .or_else(|| crate::setup::active(world));
     let opts = program_options_for_script(world, cps, post, mount_setup.as_deref(), extra)?;
     // #2319: no mounted machine and a bad default file refuses by name.
     let mch = mounts::posted_machine_for(&machine)?;
     let out = engine::run_program_with(cps, &mch, &stream, &opts, &id)
         .map_err(|e| format!("post engine: {e}"))?;
     if !out.warnings.is_empty() {
+        let hint = offer::document_rotary_hint(world, post, mount_setup.as_deref(), &out.warnings)
+            .unwrap_or_default();
         return Err(format!(
-            "post blocked - {} warning(s): {}",
+            "post blocked - {} warning(s): {}{hint}",
             out.warnings.len(),
             out.warnings.join("; ")
         ));
@@ -745,7 +723,7 @@ fn post_script_body_with(
         program: out.program,
         line_pos,
         blocks: out.blocks,
-        not_judged: report.not_judged,
+        not_judged,
     })
 }
 
@@ -965,6 +943,9 @@ pub fn verification_report_by(world: &World, voice: &dyn Fn(Option<&str>) -> pos
     problems.extend(crate::setup_workholding::program_problems_by(world, voice));
     // #3070: a sheet job's allowance floor and clamp plane, by name.
     problems.extend(crate::sheet_job::program_problems(world));
+    // #3406: a part-in-spindle setup - its collet's rating, and no post
+    // section for its table stations yet - by name.
+    problems.extend(crate::part_in_spindle::program_problems(world));
     // The carried-stock clause (#319): a feed move into carried material
     // outside a setup's declared stock is engagement nothing verified.
     problems.extend(crate::operation::carried_problems(world));
@@ -1004,6 +985,9 @@ pub fn verification_report_by(world: &World, voice: &dyn Fn(Option<&str>) -> pos
     // `operation::probe_problems`.
     problems.extend(crate::operation::probe_problems(world));
     problems.extend(crate::operation::avoid::live_avoid_problems(world));
+    // #3012: each shifted copy of a pattern folder, against the machine
+    // travel and the fixtures - the copy-1 clauses above do not see it.
+    problems.extend(pattern::pattern_problems(world));
     let plasma_line = match (plasma.line, wire.line) {
         (Some(p), Some(w)) => Some(format!("{p}; {w}")),
         (p, w) => p.or(w),
@@ -1019,6 +1003,10 @@ pub fn verification_report_by(world: &World, voice: &dyn Fn(Option<&str>) -> pos
     let not_judged = match (not_judged, swing) {
         (Some(s), Some(w)) => Some(format!("{s}; {w}")),
         (s, w) => s.or(w),
+    };
+    let not_judged = match (not_judged, pattern::not_judged(world)) {
+        (Some(s), Some(p)) => Some(format!("{s}; {p}")),
+        (s, p) => s.or(p),
     };
     GateReport { problems, not_judged, warnings: plasma.warnings }
 }
@@ -1182,8 +1170,12 @@ pub(crate) fn op_streams_by(world: &World, by_post: bool) -> Result<Vec<(String,
     })?;
     // #1532: a setup change stops for the re-clamp (by default).
     let changes = setup_change::fold(world, &ops, &mut afters, by_post)?;
-    let mut streams = Vec::with_capacity(ops.len());
-    for (name, e) in &ops {
+    // #3012: a pattern folder's members post once per copy (by tool: one
+    // section each; by part: one section per copy and member).
+    let plan = pattern::plan(world, &ops)?;
+    let mut streams = Vec::with_capacity(plan.len());
+    for unit in &plan {
+        let (name, e) = (&unit.name, &unit.entity);
         let op = model::operation_of(world, e)
             .ok_or_else(|| format!("{name}: lost its operation"))?;
         let cache = model::toolpath_of(world, e)
@@ -1271,7 +1263,8 @@ pub(crate) fn op_streams_by(world: &World, by_post: bool) -> Result<Vec<(String,
         // #630: a nose-centre turning path posts as the tool's control
         // point for its orientation (or is refused by name when the
         // orientation cannot cut it); the cache stays the nose truth.
-        let (posted, tool_orientation) = nose::posted_path(&op.params, &op.tool, &tool, &cache.path, origin)
+        let path = pattern::path_for(unit, &cache.path, hs.clearance).map_err(|e| format!("{display_name}: {e}"))?;
+        let (posted, tool_orientation) = nose::posted_path(&op.params, &op.tool, &tool, &path, origin)
             .map_err(|e| format!("{display_name}: {e}"))?;
         let d = Dump {
             op_kind: &op_kind,
@@ -1301,7 +1294,7 @@ pub(crate) fn op_streams_by(world: &World, by_post: bool) -> Result<Vec<(String,
             coolant: op.coolant,
             // "Skip pauses and homes" (#110) mutes every after-action
             // at post; the ops keep their choices. Entries ride it (#155).
-            after: afters.get(name).copied().unwrap_or_default(),
+            after: if unit.last { afters.get(name).copied().unwrap_or_default() } else { Default::default() },
             tool_number,
             tool_name: &op.tool,
             tool_diameter: tool.diameter,
@@ -1341,7 +1334,9 @@ pub(crate) fn op_streams_by(world: &World, by_post: bool) -> Result<Vec<(String,
         if operation::tool_gate::requests_reverse(&op.params) {
             post::ask_reverse_spindle(&mut records);
         }
-        setup_change::ask(&changes, name, &mut records);
+        if unit.last {
+            setup_change::ask(&changes, name, &mut records);
+        }
         section_mode::insert(&op.params, &posted, &mut records);
         streams.push((name.clone(), records));
     }
@@ -1391,6 +1386,7 @@ impl HeightRefs for OpParams {
             OpParams::Probe { clearance_z, .. } => vec![clearance_z],
             OpParams::PlasmaProfile(p) => vec![&p.clearance_z, &p.top_z, &p.bottom_z],
             OpParams::WaterjetProfile(p) => vec![&p.clearance_z, &p.top_z, &p.bottom_z],
+            OpParams::LaserProfile(p) => vec![&p.clearance_z, &p.top_z, &p.bottom_z],
             OpParams::WireContour(p) => vec![&p.top_z, &p.bottom_z],
             OpParams::SinkerBurn(p) | OpParams::SinkerSideBurn(crate::operation::SinkerSideBurnOp { burn: p, .. }) => vec![&p.clearance_z, &p.top_z, &p.floor_z],
             OpParams::SlotUndercut(p) => {

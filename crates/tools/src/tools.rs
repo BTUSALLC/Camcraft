@@ -95,6 +95,11 @@ pub enum ToolKind {
     Torch,
     /// Abrasive waterjet nozzle: diameter is the stream kerf, rpm is zero.
     Waterjet,
+    /// Laser cutting head (#4081): `diameter` is the beam kerf, rpm is
+    /// zero, and it has no corner radius and no cutting data rows (the
+    /// laser operation states the power and the feed). Only the laser
+    /// operations mount it.
+    Laser,
     /// Sinker EDM electrode (#541): a rectangular solid burned straight
     /// down Z. `diameter` is its X size and `width` its Y size (both
     /// across the burning face), `flute_len` its length below the
@@ -129,10 +134,12 @@ pub enum ToolKind {
     /// Keyseat (Woodruff) cutter (#1444): the same disc-on-a-neck solid
     /// as the T-slot cutter, thinner, read the same way.
     Keyseat,
-    /// Dovetail cutter (#1444): a head widest at the tip that narrows
-    /// upward. `tip_angle` is the angle between the bottom face and the
-    /// flank in degrees (60 for a 60 degree dovetail), `diameter` the
-    /// head's at the tip, `flute_len` the head's height.
+    /// Dovetail cutter (#1444): a head widest at its corner radius
+    /// equator (at the tip when `corner_r` is 0) that narrows upward.
+    /// `tip_angle` is the angle between the bottom face and the flank
+    /// in degrees (60 for a 60 degree dovetail), `diameter` the widest
+    /// head diameter, `corner_r` the bottom corner radius, and
+    /// `flute_len` the head's height.
     Dovetail,
     /// Lollipop (undercut ball) cutter (#1444): a ball of `diameter` on
     /// a narrower neck. `flute_len` is the height above the tip where
@@ -162,6 +169,7 @@ impl core::fmt::Display for ToolKind {
             ToolKind::Probe => "touch probe",
             ToolKind::Torch => "plasma torch",
             ToolKind::Waterjet => "waterjet nozzle",
+            ToolKind::Laser => "laser head",
             ToolKind::Electrode => "sinker electrode",
             ToolKind::ThreadMill => "thread mill",
             ToolKind::ThreadMillSingle => "single-form thread mill",
@@ -334,6 +342,9 @@ impl Tool {
         if self.kind == ToolKind::Waterjet {
             return crate::waterjet::refusal(self);
         }
+        if self.kind == ToolKind::Laser {
+            return crate::laser::refusal(self);
+        }
         if self.kind == ToolKind::Wire {
             return crate::wire::refusal(self);
         }
@@ -447,7 +458,7 @@ impl Tool {
             // not off this cylinder.
             ToolKind::EndMill | ToolKind::Tap | ToolKind::Bore | ToolKind::Turning
             | ToolKind::Groove | ToolKind::Thread | ToolKind::Form | ToolKind::Torch
-            | ToolKind::Electrode | ToolKind::Waterjet | ToolKind::Wire
+            | ToolKind::Electrode | ToolKind::Waterjet | ToolKind::Laser | ToolKind::Wire
             // A thread mill draws as the cylinder its tooth crests
             // sweep (#894) - the envelope the reach laws read.
             | ToolKind::ThreadMill | ToolKind::ThreadMillSingle

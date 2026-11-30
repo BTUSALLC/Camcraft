@@ -9,6 +9,17 @@
 
 use std::path::{Path, PathBuf};
 
+#[path = "contour_dxf_sketch/start_point.rs"]
+mod start_point;
+#[path = "contour_dxf_sketch/sketch_area.rs"]
+mod sketch_area;
+#[path = "contour_dxf_sketch/sketch_area_rules.rs"]
+mod sketch_area_rules;
+#[path = "contour_dxf_sketch/sketch_area_kept.rs"]
+mod sketch_area_kept;
+#[path = "contour_dxf_sketch/sketch_area_mcp.rs"]
+mod sketch_area_mcp;
+
 use flecs_ecs::prelude::World;
 use serde_json::{Value, json};
 

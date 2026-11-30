@@ -27,7 +27,10 @@
 //! law; written from those sources and our own design notes only.
 
 mod avoid;
+#[cfg(test)]
+mod avoid_tests;
 mod curv;
+mod curve_links;
 mod curve_walk;
 pub mod deburr_axis;
 #[cfg(test)]
@@ -35,10 +38,12 @@ mod deburr_axis_tests;
 mod deburr_pose;
 mod deburr_clear;
 mod entry_ramp;
+mod facet_clip;
 mod linalg;
 mod stamp;
 mod stamp_pose;
 mod stamp_rise;
+mod stamp_sweep;
 #[cfg(test)]
 mod stamp_tests;
 pub mod axis;
@@ -56,6 +61,9 @@ pub mod parallel5d;
 pub mod rough;
 pub mod rotary;
 pub mod rotary_offset;
+pub mod radial_drop;
+#[cfg(test)]
+mod radial_drop_tests;
 mod rotary_seam;
 mod rotary_seam_angle;
 mod rotary_sheet;
