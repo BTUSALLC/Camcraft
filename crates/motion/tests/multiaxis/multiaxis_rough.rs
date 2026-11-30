@@ -185,11 +185,7 @@ fn rapids_hold_inherited_pose_and_flanks_lean() {
     // upright Z column as before. The flank count below proves the
     // lean. The exception is the zero-travel rotary index (#3414) -
     // the standstill swing in air, which the sweep below skips.
-    let opening = rough
-        .moves
-        .iter()
-        .find(|m| m.axis.is_some())
-        .expect("the leaning path must state an opening pose");
+    let opening = rough.moves.first().expect("the leaning path must have an opening move");
     assert_eq!(opening.kind, MoveKind::Rapid, "the opening pose must be a rapid");
     assert_eq!(opening.from.z, params().clearance_z, "the opening rapid must start at clearance");
     assert_eq!(opening.to.z, params().clearance_z, "the opening rapid must end at clearance");

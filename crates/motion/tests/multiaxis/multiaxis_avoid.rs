@@ -201,11 +201,7 @@ fn dodging_never_moves_the_ball() {
     // The exception is the zero-travel rotary index (#3414) - the
     // standstill swing, which the sweep below skips.
     assert!(on.moves.iter().any(|m| m.axis.is_some_and(|a| !camcraft_motion::cl::is_vertical(&a))), "the rough must lean");
-    let opening = on
-        .moves
-        .iter()
-        .find(|m| m.axis.is_some())
-        .expect("the leaning path must state an opening pose");
+    let opening = on.moves.first().expect("the leaning path must have an opening move");
     assert_eq!(opening.kind, MoveKind::Rapid, "the opening pose must be a rapid");
     assert_eq!(opening.from.z, pocket.clearance_z, "the opening rapid must start at clearance");
     assert_eq!(opening.to.z, pocket.clearance_z, "the opening rapid must end at clearance");
