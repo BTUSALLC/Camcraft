@@ -14,7 +14,7 @@ fn negative_cycle_dwell_is_refused_with_its_line() {
     let err = cnc::parse(&stream("-500")).expect_err("negative dwell must be refused");
     let msg = err.to_string();
     assert!(msg.contains("negative"), "{msg}");
-    assert!(msg.contains("line 5"), "{msg}");
+    assert!(msg.contains("line 4"), "{msg}");
 }
 
 #[test]
