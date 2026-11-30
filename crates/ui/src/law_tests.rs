@@ -701,6 +701,8 @@ mod path_tests {
                     blend_turns: false, blend_radius: None,
                     links: camcraft_app::links::Links::PLANAR,
                     chain_overrides: Vec::new(),
+                    finish: None,
+                    finish_feed: None,
                     picks: Default::default(),
                 },
             )
@@ -1452,6 +1454,8 @@ mod height_plane_tests {
             blend_turns: false, blend_radius: None,
             links: camcraft_app::links::Links::PLANAR,
             chain_overrides: Vec::new(),
+            finish: None,
+            finish_feed: None,
             picks: Default::default(),
         }
     }
@@ -1808,6 +1812,8 @@ mod height_plane_tests {
             blend_turns: false, blend_radius: None,
             links: camcraft_app::links::Links::PLANAR,
             chain_overrides: Vec::new(),
+            finish: None,
+            finish_feed: None,
             picks: Default::default(),
         };
         let mut state = state_with("C1", params);
@@ -1875,6 +1881,8 @@ mod height_plane_tests {
             blend_turns: false, blend_radius: None,
             links: camcraft_app::links::Links::PLANAR,
             chain_overrides: Vec::new(),
+            finish: None,
+            finish_feed: None,
             picks: Default::default(),
         };
         let state = state_with("C1", params);

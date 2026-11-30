@@ -124,6 +124,10 @@ impl OpParams {
             } if !(minimum_cone_radius.is_finite() && *minimum_cone_radius >= 0.0) => {
                 Some("tip offset must be finite and non-negative".into())
             }
+            // #4303: the finish sequence and the finish feed, by field and value.
+            OpParams::Contour { stock_to_leave, finish, finish_feed, .. } => finish
+                .and_then(|f| f.refusal(*stock_to_leave))
+                .or_else(|| crate::machining2d::finish_feed_refusal(*finish_feed)),
             _ => None,
         }
     }
@@ -244,6 +248,8 @@ impl OpParams {
                 tab_height,
                 helix_radius,
                 chain_overrides,
+                finish,
+                finish_feed,
                 ..
             } => {
                 // Structural only, the pocket doors' word (M8.2 A): a
@@ -271,6 +277,8 @@ impl OpParams {
                     && nneg(*tab_height)
                     && pos(*helix_radius)
                     && lead_sane(lead)
+                    && finish.is_none_or(|f| f.refusal(*stock_to_leave).is_none())
+                    && crate::machining2d::finish_feed_refusal(*finish_feed).is_none()
             }
             OpParams::Pocket {
                 stepover,

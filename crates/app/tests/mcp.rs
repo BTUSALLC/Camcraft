@@ -76,6 +76,9 @@ mod part_in_spindle;
 // #4608: the New setup guide's Finish as one undo step.
 #[path = "mcp/setup_guide.rs"]
 mod setup_guide;
+// #4303: the 2D Contour finish sequence and finish feed.
+#[path = "mcp/contour_finish.rs"]
+mod contour_finish;
 
 use camcraft_app::mcp::{self, Server};
 

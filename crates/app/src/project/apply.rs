@@ -7,6 +7,13 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
     // file passes through v2's effects before v3's are applied.
     // #3368: a tip-form file reads as the v78 file it is (file.rs).
     file.version = super::tip_form_read_version(file.version);
+    // #4303: v87 adds the Contour finish records to the v86 shape; they
+    // read natively, and the v86 step below reads the rest.
+    if file.version == super::file::CONTOUR_FINISH_PROJECT_VERSION
+        && super::file::CONTOUR_FINISH_PROJECT_VERSION > PROJECT_VERSION
+    {
+        file.version = super::file::PART_IN_SPINDLE_PROJECT_VERSION;
+    }
     // #3406: v86 adds spindle mode to the v85 shape; read the mode
     // natively while retaining the existing migrations for older files.
     if file.version == super::file::PART_IN_SPINDLE_PROJECT_VERSION
