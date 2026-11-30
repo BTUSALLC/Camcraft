@@ -60842,11 +60842,7 @@
           ]
         ]
       ],
-      "rev": 1,
-      "source": {
-        "path": "/home/darek/Claude_stuff/Camcraft_development/.claude/worktrees/issue-2443/crates/app/../../examples/models/first-4axis-part.obj",
-        "sha256": "3e9e87c60290a590105b1169dcaedd801a6c5b7ff1c27b78ef5af074860e3103"
-      }
+      "rev": 1
     }
   ]
 }
