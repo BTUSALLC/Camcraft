@@ -170,9 +170,10 @@ impl PlasmaParams {
 
 /// Cut `loops` (closed contours) and `chains` (open runs, cut on their
 /// centre line) with the torch. `part` is the material the kerf must
-/// never reach - the model's through-silhouette; an empty region skips
-/// that law and the classification falls back to nesting parity (both
-/// said in the notes).
+/// never reach - the model's through-silhouette. With an empty region the
+/// roles and the part itself are read from the closed contours by
+/// nesting parity (#4767, said in the notes): each lead and each lit
+/// move is judged against that part, never skipped.
 pub fn plasma_profile(
     loops: &[Loop],
     chains: &[Vec<Point2>],
@@ -223,6 +224,10 @@ pub fn header(p: &PlasmaParams) -> PlasmaCut {
 }
 
 #[cfg(test)]
+mod nest_part_tests;
+#[cfg(test)]
 mod picks_tests;
+#[cfg(test)]
+mod refusal_tests;
 #[cfg(test)]
 mod tests;

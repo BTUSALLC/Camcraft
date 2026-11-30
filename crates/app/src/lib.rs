@@ -89,6 +89,8 @@ pub mod pattern_folder;
 pub use camcraft_motion::plasma;
 // #1883: the waterjet profile and the 2D sheet kernel it shares.
 pub use camcraft_motion::{sheet, waterjet};
+// #4081: the laser profile generator (the waterjet's laws, its own voice).
+pub use camcraft_motion::laser;
 pub use camcraft_motion::wire_edm;
 pub use camcraft_motion::probing;
 // #541: sinker EDM burn to depth.
@@ -126,6 +128,8 @@ pub mod schema;
 pub mod script;
 // #1862: DXF profiles placed on a setup's stock, and the virtual model reference.
 pub use camcraft_geometry::sketch_data;
+// #3194: shapes stated by their dimensions, compiled to sketch outlines.
+pub use camcraft_geometry::sketch_recipe;
 // #1863: the DXF primitives a sketch's data holds, for the viewport's drawing.
 pub use camcraft_geometry::dxf;
 pub mod sketch;
@@ -151,6 +155,8 @@ pub mod setup_post_options;
 pub mod setup_workholding;
 // #3070: the guided sheet job - stock, Z zero, allowance, clamp plane.
 pub mod sheet_job;
+// #3406: part-in-spindle mode on a mill - lathe tools on the table.
+pub mod part_in_spindle;
 pub mod setup_sheet;
 // #320: a setup's stock source - its own, or what the setup before leaves.
 pub mod setup_stock;
@@ -180,6 +186,7 @@ pub mod stock_play_worker;
 pub mod stock_turn;
 pub mod stock_view;
 pub mod tool_library;
+pub mod tool_picker_inputs;
 pub mod tool_table;
 pub mod tool_list;
 pub mod tool_list_export;
@@ -195,7 +202,10 @@ pub use camcraft_tools::undercut;
 pub use camcraft_tools::orientation;
 pub use camcraft_tools::catalog_fields;
 pub use camcraft_tools::cutting_rows as tool_cutting_rows;
+pub use camcraft_tools::turning_data;
 pub use camcraft_tools::waterjet as waterjet_tools;
+// #4081: the laser head's constructor and door.
+pub use camcraft_tools::laser as laser_tools;
 // #1521: a torch's cut-data recipe per material and plate thickness.
 pub use camcraft_tools::plasma_cut as plasma_cut_tools;
 pub use camcraft_tools::wire as wire_tools;
@@ -214,6 +224,8 @@ pub use camcraft_tools::holder_library;
 pub mod tool_body;
 // #3644: the document component table and each tool's component stack.
 pub mod tool_assembly;
+// #4339: the plan that converts standalone tools to component stacks.
+pub mod tool_convert;
 // #3644: the records the table holds, for the callers outside this crate.
 pub use camcraft_tools::{component, component_geometry, connection_code};
 // #3898: the fit queries and the records a component is built from, for the
