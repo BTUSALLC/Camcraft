@@ -16,6 +16,7 @@ use crate::cl::{Move, MoveKind, Toolpath};
 use crate::geometry::{Point3, Triangle};
 use crate::machining2d::ARC_FIT_TOL;
 
+use super::contact::Contact;
 use super::gaps::{self, Cover};
 
 /// Half A (`a`, planned in the laid frame over `local`) and half B
@@ -42,10 +43,11 @@ pub(super) fn both(a: &Toolpath, b: &Toolpath, local: &[Triangle], r: f64, d: f6
         |(l, h, rho), p| (l.min(p.x), h.max(p.x), rho.max((p.y * p.y + p.z * p.z).sqrt())),
     );
     let seat = Seat { reach: 0.5 * rho, x0: x0 + r, x1: x1 - r };
+    let touch = Contact::of(local, r, tol);
     let (_, lo) = upper(a, r, [-0.5 * r; 2], false, &seat);
     // B's side y >= 0 is A's y <= 0: the half turn swaps them.
     let (b_seam, _) = upper(b, r, [-lo[1], -lo[0]], true, &seat);
-    let b_seam = over_bottom(&turned(&b_seam, r), r, bottom, tol);
+    let b_seam = over_bottom(&turned(&b_seam, r), &touch, r, bottom, tol);
     // "The same place": a centre within half a pass spacing.
     let near_b = Cover::of(&b_seam, r, 0.5 * d);
     let centre = move |t: Point3| Point3::new(t.x, t.y, t.z + r);
@@ -55,7 +57,7 @@ pub(super) fn both(a: &Toolpath, b: &Toolpath, local: &[Triangle], r: f64, d: f6
     // B's cuts the seam set aside (in A's frame: centres at or over A's
     // lowest on their side), kept where A cuts nothing near.
     let b_extra = kept(&turned(b, r), &|t| t.z + r >= lo[side(t)] && !near_a.near(centre(t)), d);
-    let b_extra = over_bottom(&b_extra, r, bottom, tol);
+    let b_extra = over_bottom(&b_extra, &touch, r, bottom, tol);
     let under = [&b_seam, &b_extra].iter().any(|p| p.moves.iter().any(|m| m.kind == MoveKind::Feed));
     let mut path = joined(joined(a, b_seam), b_extra);
     finish_notes(&mut path, local, r, d, bottom, tol, under);
@@ -65,7 +67,7 @@ pub(super) fn both(a: &Toolpath, b: &Toolpath, local: &[Triangle], r: f64, d: f6
 /// Half B alone (half A found no surface): turned into A's frame and
 /// held to the Bottom, with the reach notes.
 pub(super) fn only_b(b: &Toolpath, local: &[Triangle], r: f64, d: f64, bottom: f64, tol: f64) -> Toolpath {
-    let mut path = over_bottom(&turned(b, r), r, bottom, tol);
+    let mut path = over_bottom(&turned(b, r), &Contact::of(local, r, tol), r, bottom, tol);
     let under = path.moves.iter().any(|m| m.kind == MoveKind::Feed);
     finish_notes(&mut path, local, r, d, bottom, tol, under);
     path
@@ -251,19 +253,35 @@ fn part(a: Point3, b: Point3, keeps: &dyn Fn(Point3) -> bool) -> Option<(Point3,
     (p != e).then_some((p, e))
 }
 
-/// `base` (in A's frame, vertical-ball tips) kept where a radially
-/// posed ball touches a round bar at world height `bottom - tol` or
-/// above: the contact stands `r` in from the center along the radial.
+/// `base` (in A's frame, vertical-ball tips) kept where the ball
+/// touches the model at world height `bottom - tol` or above (#4686).
 /// Half B is held to the operation's Bottom this way - its own frame's
 /// ladder law reads the Bottom upside down - so a Bottom over the
 /// axis keeps the cut to the upper arc, and a Bottom at the bar's
 /// underside lets the passes go all the way round.
-fn over_bottom(base: &Toolpath, r: f64, bottom: f64, tol: f64) -> Toolpath {
+///
+/// The contact is the model point nearest the ball center
+/// ([`Contact::height`]): on a round bar it stands `r` in along the
+/// radial, on a flat that faces down it stands `r` over the center, on
+/// a wall at the center's own height. A ball wholly over the Bottom is
+/// kept and one wholly under it is dropped without that reading. Where
+/// the model states no point near the center, the contact is read as
+/// on a round bar.
+fn over_bottom(base: &Toolpath, touch: &Contact, r: f64, bottom: f64, tol: f64) -> Toolpath {
+    let lim = bottom - tol;
     let keeps = move |t: Point3| {
         let (cy, cz) = (t.y, t.z + r);
-        let rho = (cy * cy + cz * cz).sqrt();
-        let contact = if rho > 1e-12 { cz - r * cz / rho } else { cz };
-        contact >= bottom - tol
+        if cz - r >= lim {
+            return true;
+        }
+        if cz + r < lim {
+            return false;
+        }
+        let contact = touch.height(Point3::new(t.x, cy, cz)).unwrap_or_else(|| {
+            let rho = (cy * cy + cz * cz).sqrt();
+            if rho > 1e-12 { cz - r * cz / rho } else { cz }
+        });
+        contact >= lim
     };
     kept(base, &keeps, f64::INFINITY)
 }
@@ -328,3 +346,7 @@ fn joined(a: Toolpath, b: Toolpath) -> Toolpath {
     path.notes = notes;
     path
 }
+
+#[cfg(test)]
+#[path = "halves_tests.rs"]
+mod tests;
