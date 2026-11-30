@@ -5,8 +5,8 @@
 // D2, D5 and D10. Every EDM-specific word - condition select,
 // compensation cancel, automatic wire threading and cutting, wire-tip
 // disposal - is the machine's own text from its `.mch` `edm.codes`
-// (D5): no vendor dialect, manual table or post was read or copied,
-// and nothing here invents an EDM code. Skim passes (#538) select
+// (D5). The M-code block limit follows the public ROBOFIL programming
+// manual (#4352). Skim passes (#538) select
 // their own condition mid-section, the wire left threaded; an open
 // run's skims (#3216 over #538) rethread: the wire is cut at each
 // pass's run-out, the travel between passes carries no wire, and each
@@ -50,9 +50,10 @@ explains = "paren"; // #1389: explain ISO words only; machine EDM codes keep the
 // machine's left/right compensation codes are not read.
 var REQUIRED = ["condition", "comp_off"];
 // With automatic wire threading (`edm.awt: true`): thread at the start
-// hole, cut the wire after the cut, and dispose of the cut tip. Without
-// it the operator threads and cuts at an M00 the program states.
-var AWT_REQUIRED = ["thread", "cut", "tip_disposal"];
+// hole and cut the wire after machining. The post writes tip disposal
+// when the machine supplies it. Without AWT, the operator threads and
+// cuts at an M00 the program states.
+var AWT_REQUIRED = ["thread", "cut"];
 // A tapered section (#536) also needs the taper's switch and its U V
 // words; `uv` is a template holding {u} and {v}.
 var TAPER_REQUIRED = ["taper_on", "taper_off", "uv"];
@@ -67,6 +68,7 @@ var opName = "", opKind = "", setupName = "";
 var condition = "", side = "", afterOp = "";
 var inSection = false;     // between onSection and onSectionEnd
 var threaded = false;      // the wire is threaded through the work
+var mOnlyBlocks = 0;
 var cutZ = null;           // the section's one programmed plane (2-axis)
 var skim = 0;             // skim passes begun in this section (#538)
 var skimPending = false;   // a skim's condition arrived; select it at its first move
@@ -110,11 +112,21 @@ function block(words, machineCode) {
   for (var i = 0; i < words.length; i++) {
     if (words[i] !== "" && words[i] !== null && words[i] !== undefined) a.push(words[i]);
   }
-  if (a.length > 0) {
-    var line = a.join(" "), c = machineCode ? "" : explain(a);
-    if (c && line.length + 1 + c.length <= 80) line += " " + c;
-    writeln(line);
+  if (a.length === 0) return;
+  var line = a.join(" ");
+  var executable = line.replace(/\([^)]*\)|;.*/g, " ").trim();
+  // Address values can begin with a digit, a macro variable, or a formula.
+  if (/(^|[^A-Z])M\s*[+-]?\s*[\d#\[]/i.test(executable) &&
+      !/(^|[^A-Z])G\s*[+-]?\s*[\d#\[]/i.test(executable)) {
+    // #4352: repeat absolute mode without axis words before a fourth M block.
+    if (mOnlyBlocks === 3) block(["G90"]);
+    mOnlyBlocks++;
+  } else if (!/^(?:\/\s*\d?\s*)?(?:N\s*\+?\d+)?$/i.test(executable)) {
+    mOnlyBlocks = 0;
   }
+  var c = machineCode ? "" : explain(a);
+  if (c && line.length + 1 + c.length <= 80) line += " " + c;
+  writeln(line);
 }
 function msg(s) { if (typeof message === "function") message(s); else writeln("(" + s + ")"); }
 function refuse(key, s) {
@@ -451,8 +463,8 @@ function onCycle() {
   refuse("cycle" + opName, who() + "a canned cycle - a wire EDM has no drilling cycle");
 }
 
-// The section's end: cut the wire (and dispose of its tip), then the
-// operator's stop if the op asks one.
+// The section's end: cut the wire, dispose of the tip if configured,
+// then write the operator's stop if the op asks for one.
 function onSectionEnd() {
   // The wire stands upright again (the lead-out's U0 V0) before the
   // taper is switched off.
