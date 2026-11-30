@@ -153,7 +153,7 @@ fn stock(ui: &mut Ui, unit: Unit, draft: &mut GuidedSetup) {
         coordinates(
             ui,
             unit,
-            ["Stock X", "Stock Y", "Stock Z"],
+            ["Centre X", "Centre Y", "Bottom Z"],
             &mut draft.block_position,
         );
     }
@@ -172,7 +172,7 @@ fn origin(ui: &mut Ui, unit: Unit, draft: &mut GuidedSetup) {
             "The work origin belongs to this setup. If left unset, it defaults to XYZ zero."
         },
     );
-    layout::checkbox(ui, &mut draft.set_origin, "Enter XYZ");
+    layout::checkbox(ui, &mut draft.set_origin, "Place the origin at XYZ");
     if draft.set_origin {
         coordinates(
             ui,
@@ -221,7 +221,8 @@ fn review(ui: &mut Ui, unit: Unit, draft: &mut GuidedSetup) {
             format!("Block: {}", lengths(draft.block_size, unit)),
         );
         let p = draft.block_position;
-        value(ui, "Stock position", lengths([p.x, p.y, p.z], unit));
+        value(ui, "Block centre X, Y", lengths([p.x, p.y], unit));
+        value(ui, "Block bottom Z", lengths([p.z], unit));
     } else {
         value(
             ui,
@@ -261,9 +262,9 @@ fn review(ui: &mut Ui, unit: Unit, draft: &mut GuidedSetup) {
     );
 }
 
-fn lengths(coords: [f64; 3], unit: Unit) -> String {
-    let [x, y, z] = coords.map(|n| units::len(n, unit, 4));
-    format!("{x}, {y}, {z} {}", unit.suffix())
+fn lengths<const N: usize>(coords: [f64; N], unit: Unit) -> String {
+    let parts = coords.map(|n| units::len(n, unit, 3));
+    format!("{} {}", parts.join(", "), unit.suffix())
 }
 
 fn value(ui: &mut Ui, label: &str, text: impl Into<String>) {

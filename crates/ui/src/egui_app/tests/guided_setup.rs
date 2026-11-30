@@ -120,7 +120,7 @@ fn guided_setup_finishes_on_a_later_setup_and_undoes_as_one_step() {
     check(&mut h, "Define a block");
     click(&mut h, "Next");
     assert!(h.get_by_label("Step 3 of 4: Work origin").is_focused());
-    check(&mut h, "Enter XYZ");
+    check(&mut h, "Place the origin at XYZ");
     h.get_by_role_and_label(Role::SpinButton, "Origin Z")
         .click();
     h.run();
@@ -276,7 +276,7 @@ fn layout_window_guided_setup() {
         (
             "Step 3 of 4: Work origin",
             Role::CheckBox,
-            "Enter XYZ",
+            "Place the origin at XYZ",
             "Next",
         ),
         ("Step 4 of 4: Review", Role::Label, "New setup", "Finish"),
