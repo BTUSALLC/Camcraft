@@ -36,7 +36,7 @@ fn a_cross_drill_op_runs_clean_in_the_document() {
     // inward -X plunge), the chain is closed, no Z cycles (the
     // chain IS the radial truth), and the tips reach the promised
     // depths: blind floor x = 5, through bottom x = -16 (floor
-    // -15 minus the exit allowance). The raw stock is the bar's own
+    // -15 minus the exit allowance), less the drill point. The raw stock is the bar's own
     // envelope: on the 44 mm box the kernel's part-measured approach
     // stands inside the raw stock (#77), which the rapid law now
     // convicts (#79) - see drilling_cross_rapids.
@@ -58,7 +58,10 @@ fn a_cross_drill_op_runs_clean_in_the_document() {
         .filter(|m| m.kind != MoveKind::Rapid && m.to.z < 0.0)
         .map(|m| m.to.x)
         .fold(f64::MAX, f64::min);
-    assert!((deepest_through - -16.0).abs() < 1e-9, "through tip at x = {deepest_through}");
+    // #4757: the full diameter exits - the 1 mm allowance and the point of
+    // the 4 mm, 118 degree drill (the mill kernel's `through_tip_run`).
+    let point = 2.0 / 59.0_f64.to_radians().tan();
+    assert!((deepest_through - (-16.0 - point)).abs() < 1e-6, "through tip at x = {deepest_through}");
     let blind_floor = t
         .moves
         .iter()
