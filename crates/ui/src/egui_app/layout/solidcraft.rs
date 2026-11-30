@@ -1,9 +1,10 @@
-//! The form seam's SolidCraft adapter (#655, decision
-//! 655-solidcraft-full-look): the seam's checkbox, buttons and dropdowns
-//! draw with SolidCraft's kit components. The theme is
-//! installed once for the whole shell (`theme::apply_to` publishes it to the
-//! kit), so the controls draw with the kit's own tokens as they are. Names
-//! stay CamCraft's: a kit control outside a kit row reports an empty label,
+//! The form seam's SolidCraft adapter (#655, decisions
+//! 655-solidcraft-full-look and 4603): the seam's checkbox, buttons,
+//! dropdowns and number fields draw with SolidCraft's kit components. The
+//! theme is installed once for the whole shell (`theme::apply_to` publishes
+//! it to the kit), so the controls draw with the kit's own tokens as they
+//! are. Names stay CamCraft's: a kit control outside a kit row reports an
+//! empty label,
 //! which is cleared here so the row's `labelled_by` name holds.
 //! Provenance: our own adapter over SolidCraft's public kit and theme APIs
 //! (used with the maintainers' permission, LICENSE-BRAND 3a, decision 655).
@@ -45,8 +46,24 @@ pub(crate) fn kit_dropdown(ui: &mut Ui, id: &str, selected: &mut usize, names: &
     r
 }
 
-/// Paint the kit's input bevel on a native field (inch lens fields keep
-/// egui's `DragValue` with their own formatter).
+/// The kit's number field (#4603). The kit draws its own bevel and keeps
+/// an untouched value exact (SolidCraft #24233); the seam's commit policy
+/// is `fields::numeric`. The kit's empty row label is cleared so the
+/// seam's name holds.
+pub(crate) fn kit_number_field<T: egui::emath::Numeric>(
+    ui: &mut Ui,
+    value: &mut T,
+    range: std::ops::RangeInclusive<T>,
+    speed: f64,
+    suffix: &str,
+) -> Response {
+    let r = solidcraft_ui_kit::number_field(ui, value, range, speed, suffix);
+    clear_empty_name(&r);
+    r
+}
+
+/// Paint the kit's input bevel on a native field (text rows and the
+/// configured `drag_row` fields, which stay egui's `DragValue`).
 pub(crate) fn kit_bevel(ui: &Ui, r: &Response) {
     solidcraft_theme::Tokens::get().input_bevel(ui, r);
 }
