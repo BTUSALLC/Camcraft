@@ -14,6 +14,8 @@
 //! -- --ignored`).
 
 mod common;
+#[path = "common/rotary_contact.rs"]
+mod rotary_contact;
 
 use flecs_ecs::prelude::World;
 
@@ -5978,8 +5980,7 @@ fn rotary_parallel_generates_radial_axes_and_verifies_clean() {
     // bar is planned in two halves, the laid frame (A) and that frame
     // turned half a turn about the axis (B); each half's ladder never
     // sinks below its Bottom in its OWN frame, and its last line IS
-    // the Bottom. B's tips are also held to the Bottom where they touch
-    // the bar: a posed tip on the wall is the contact. The links are
+    // the Bottom. B reads the model contact nearest the ball centre. Links are
     // not the raster (M13.8): a pass retracts along ITS radius onto the
     // 25 mm clearance cylinder, in air - those retract ends are judged
     // by the verdict above, not by the Bottom law.
@@ -5996,12 +5997,9 @@ fn rotary_parallel_generates_radial_axes_and_verifies_clean() {
         .filter(|m| !on_clearance(m))
         .collect();
     // Check both halves in world z, including A's cuts under the axis plane.
-    // Per-half bounds cannot fail: over that plane `low` >= -3; under it B's
-    // `-cz - 3` > -3. Use this bound, the counts and the sector check below.
-    // #4984: half B reads Bottom at the model point nearest the ball (#4686).
-    // The posed axis is radial, not the facet normal. On this 16-sided bar
-    // (radius 6), the tip can stand one facet sag, r * (1 - cos(pi / 16)),
-    // under that contact. Allow this sag and the 0.1 tolerance.
+    // Use the model contact, the half counts and the sector check below.
+    // #4984: check the model contact, not the posed tip or a facet-sag proxy.
+    let mesh = laid_mesh();
     let (mut over, mut under) = (0usize, 0usize);
     for m in &cuts {
         if center(m).1 >= 0.0 {
@@ -6009,8 +6007,10 @@ fn rotary_parallel_generates_radial_axes_and_verifies_clean() {
         } else {
             under += 1;
         }
-        let sag = 6.0 * (1.0 - (std::f64::consts::PI / 16.0).cos());
-        assert!(m.to.z >= -4.0 - 0.1 - sag - 1e-9, "a cut touches under the Bottom: {m:?}");
+        let a = m.axis.unwrap_or([0.0, 0.0, 1.0]);
+        let ball = camcraft_app::geometry::Point3::new(m.to.x + 3.0 * a[0], m.to.y + 3.0 * a[1], m.to.z + 3.0 * a[2]);
+        let touch = rotary_contact::nearest_point(&mesh, ball);
+        assert!(touch.z >= -4.1, "a cut touches under the Bottom: {touch:?}, {m:?}");
     }
     assert!(over > 20 && under > 20, "both halves cut: {over} over the axis plane, {under} under it");
     // #2970: the passes go all the way round - every 30-degree sector
