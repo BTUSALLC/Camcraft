@@ -5995,14 +5995,13 @@ fn rotary_parallel_generates_radial_axes_and_verifies_clean() {
         .filter(|m| matches!(m.kind, MoveKind::Feed | MoveKind::Plunge))
         .filter(|m| !on_clearance(m))
         .collect();
-    // The Bottom bound of both halves: every feed and plunge touches the
-    // bar at or over the Bottom in world z (a posed tip on the bar is
-    // where the ball touches; tolerance 0.1). It reads half A's cuts
-    // under the axis plane that the two-half filter keeps as well as
-    // half B's. A per-half reading in each half's own frame cannot fail
-    // here (over the axis plane `low` >= -3, under it B's `-cz - 3` >
-    // -3), so it is not asserted; this bound, the counts and the sector
-    // check below are the bounds.
+    // Check both halves in world z, including A's cuts under the axis plane.
+    // Per-half bounds cannot fail: over that plane `low` >= -3; under it B's
+    // `-cz - 3` > -3. Use this bound, the counts and the sector check below.
+    // #4984: half B reads Bottom at the model point nearest the ball (#4686).
+    // The posed axis is radial, not the facet normal. On this 16-sided bar
+    // (radius 6), the tip can stand one facet sag, r * (1 - cos(pi / 16)),
+    // under that contact. Allow this sag and the 0.1 tolerance.
     let (mut over, mut under) = (0usize, 0usize);
     for m in &cuts {
         if center(m).1 >= 0.0 {
@@ -6010,10 +6009,6 @@ fn rotary_parallel_generates_radial_axes_and_verifies_clean() {
         } else {
             under += 1;
         }
-        // #4984: half B reads the Bottom at the model point nearest the
-        // ball (#4686), and the posed axis is radial, not the facet's
-        // normal. On the 16-sided bar (radius 6) the posed tip so stands
-        // up to one facet sag, r * (1 - cos(pi / 16)), under that contact.
         let sag = 6.0 * (1.0 - (std::f64::consts::PI / 16.0).cos());
         assert!(m.to.z >= -4.0 - 0.1 - sag - 1e-9, "a cut touches under the Bottom: {m:?}");
     }
