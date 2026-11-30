@@ -20,6 +20,7 @@ pub mod provider;
 pub mod catalog;
 mod provider_calls;
 mod fallback;
+mod nested_keys;
 mod schema_validation;
 
 mod align_tools;

@@ -1348,8 +1348,10 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             let air = matches!(strategy, PocketStrategy::Adaptive) && !*shell && !*rest_rough && !troch;
             let region = super::open_side::open_footprint(region, source_built, frame.is_some(), &src, &neighbour_parts, stock_region.as_ref(), d * 0.5, air)?;
             let air_stock = if air && source_built && matches!(src, SrcRef::Entity(_)) { stock_region.as_ref() } else { None };
+            // #4739: each level's fit is judged by the tip the verify trusts.
+            let tip = crate::links::Approach { tool_corner: verify::Cutter::judged(&geom, Some(cutter)).corner_r, ..lk.approach };
             let pp = Pocket3DParams {
-                links: lk,
+                links: crate::links::Links { approach: tip, ..lk },
                 tool_diameter: d,
                 stepover: *stepover,
                 stock_to_leave: *stock_to_leave,
@@ -1451,17 +1453,11 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 Ok(path) => path,
                 // The ladder's words are "the model fills the pocket"
                 // - true of an unmasked nothing-to-cut. With a mask
-                // the truer sentence is this one: the program already
+                // the truer sentence names the program: it already
                 // machined here, and the mask law only ever removes
-                // cuts, so the whole path is air.
-                Err(GenError::Empty(_)) if mask.is_some() => {
-                    return Err(GenError::Empty(
-                        "nothing left to cut - the operations ahead in the program already \
-                         machined this area"
-                            .into(),
-                    ));
-                }
-                Err(e) => return Err(e),
+                // cuts, so the whole path is air. A tool that does not
+                // fit keeps the ladder's own reason (#4738).
+                Err(e) => return Err(machining3d::masked_empty(e, mask.is_some())),
             };
             // The feed modulation is a re-read of the finished path
             // against the sim (M2.1d): same moves, new F words - it
@@ -2383,14 +2379,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 Ok(path) => path,
                 // The pocket arm's Empty remap, verbatim: with a mask
                 // the truer sentence names the program, not the model.
-                Err(GenError::Empty(_)) if mask.is_some() => {
-                    return Err(GenError::Empty(
-                        "nothing left to cut - the operations ahead in the program already \
-                         machined this area"
-                            .into(),
-                    ));
-                }
-                Err(e) => return Err(e),
+                Err(e) => return Err(machining3d::masked_empty(e, mask.is_some())),
             };
             // M11.3 owed (2): the pocket's own entry guard judged the
             // ladder before the stamp posed it; the law judges the
@@ -2708,14 +2697,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         }
         // #1444: the undercut's Z moves stand at its entry station only.
         OpParams::SlotUndercut(op) => {
-            let path = super::slot_undercut_op::generate(
-                op,
-                &tool_name,
-                &tool,
-                hl.clearance,
-                hl.retract,
-                req_z(hl.bottom, "Bottom of Part Z")?,
-            )?;
+            let path = super::slot_undercut_op::generate(op, &tool_name, &tool, &hl, &cutter)?;
             let region = region_for_job(
                 &mut picked_region,
                 &mut section_z,
@@ -4081,6 +4063,14 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                         | OpParams::RotaryContour { .. }
                         | OpParams::RotaryParallel { .. }
                         | OpParams::RotaryOffset { .. }
+                        // #4820: the flow band rides these same posed
+                        // facets - its depth law is None, so without
+                        // this arm law (f) has no model and reports a
+                        // proves-not Gouge at the first cut on every
+                        // program. The scan lifts each center along
+                        // the move's own axis (`scan::center_segments_tagged`),
+                        // so it measures the band the radial guard proved.
+                        | OpParams::RotaryFlow { .. }
                         | OpParams::MultiAxisRough { .. }
                         | OpParams::Flow5D { .. }
                         // The chain rides the model: the scan

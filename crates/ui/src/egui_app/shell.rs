@@ -213,6 +213,7 @@ pub(crate) fn shell_layout(
     super::fixture_library_dialog::window(ui.ctx(), state);
     // #2339: the Panel setups window - same window law, closed by default.
     super::panel_setups::window(ui.ctx(), state);
+    super::guided_setup::window(ui.ctx(), state);
     // #1874: the length unit of a STEP file that states none.
     super::step_units_prompt::window(ui.ctx(), state);
     // #1863: the DXF units prompt (None on a fresh State).
