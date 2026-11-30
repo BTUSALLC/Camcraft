@@ -124,6 +124,22 @@ fn geodesic_above_top_z() {
     }
 }
 
+/// What a pass cuts keeps the ceiling.
+fn assert_keeps_top(what: &str, got: Result<Toolpath, impl std::fmt::Debug>) {
+    let Ok(t) = got else { return };
+    if let Some((_, hi)) = tip_span(&t) {
+        assert!(hi <= TOP + 1e-9, "{what}: highest tip at z {hi}, above the programmed top {TOP}");
+    }
+}
+
+#[test]
+fn corner_and_pencil_above_top_z() {
+    // The ceiling half for the crease pair: a crease 0.15 mm over Top.
+    let f = crease(TOP + 0.15);
+    assert_keeps_top("corner", corner(&f, &params(FinishPattern::Corner, None)));
+    assert_keeps_top("pencil", pencil(&f, &params(FinishPattern::Pencil, None)));
+}
+
 #[test]
 fn a_crease_on_bottom_still_cuts() {
     // The control: a crease exactly on Bottom is inside the window and

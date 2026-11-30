@@ -17,8 +17,8 @@ Before the fix, a crease or a pad up to `tolerance` under Bottom was cut.
 - Clamp the tip up to `bottom_z`. The clamped center no longer touches the
   surface, so the point is not a resting reading. The raster also refuses
   such a point; it does not clamp it.
-- A new `top_z` check in `crease::rests`. The crease pair has no ceiling
-  check today. A new one changes Corner and Pencil output on models that
-  respect Bottom. It is filed as its own issue.
+- Fix only the floor. The crease pair had no ceiling check at all, which
+  is the same defect class (the window is broken). The fix adds the
+  ceiling to `crease::rests` too, and the PR also closes #4973.
 
 **Cost to change later.** One constant in two helpers.
