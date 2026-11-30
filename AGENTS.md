@@ -32,6 +32,8 @@ disagree, this file is correct.
 | Work in a fork of NeoTech/Camcraft | `fork-sync` |
 | Install or change a self-hosted runner or a workflow | `runners` |
 | Start the agent team from a clean session | `start-orchestrator` |
+| Hand work to a second session (another model or session) | `second-session` |
+| Send messages and hold leases between agents with the `coor` broker | `coor` |
 | Drive CamCraft through MCP | `camcraft-mcp` |
 
 A rule name in **bold** is a stable name. Skills, agents and code comments
@@ -78,19 +80,60 @@ file in `.claude/agents/`.
 | Worker | `issue-worker-max.md`, `-high.md`, `-medium.md` | Opus | Each code change. Comes and goes with its issue |
 | Small-fix worker | `issue-worker-low.md` | Sonnet | A quick, small fix that is easy to understand (`effort:low`) |
 | Context scout | `context-scout.md` | Haiku | Reads, searches, locates, queries the knowledge graph, writes context packs. Four run at all times |
+| Second session | - | Any, stated by the maintainer | Optional. Takes the tasks of its setup, for example reviews, test runs and log reading ("A second session") |
 
 - **Scouts read, workers write.** The coordinator and the workers do not
   explore the repository. A scout gives them a context pack with exact
   paths and line ranges. A worker reads only those ranges and the lines
-  that it changes. The `work-issue` skill has the fallback for when no
-  scout answers.
+  that it changes.
+- **Heavy reads go through a scout** (#5030). Token-heavy context ingestion
+  always goes through a context scout. This applies to each role, the main
+  session and a second session included.
+  - Token-heavy is:
+    - a search across files, or a directory listing;
+    - a knowledge graph query;
+    - a file read beyond the lines that the role changes or reviews;
+    - a long issue or PR thread, or a long `gh` listing;
+    - a long diff, a log or a transcript.
+  - Not covered:
+    - a short status command;
+    - a worker's read of the ranges of its pack and of the lines that it
+      changes;
+    - a reviewer's own read of the diff and the code that it judges
+      (independent review). It uses a scout to find things around them;
+    - a gate-runner's read of the output of its own gate;
+    - the claim, the owner records and the exact head that a role must check
+      itself (ownership guard).
+  - If no scout answers, the role starts one. If that is not possible, it
+    reports to its caller and does not search.
 - **Scouts do not count as builds.** They never build, test or write to
   GitHub. The limit on local builds applies to workers, gates and reviews.
-- **The coordinator writes no code and reads no source.** It reads `gh`
-  output and agent reports. A maintainer decision goes to the main session
-  as an `ASK:` line, and the coordinator continues with other work.
+- **The coordinator writes no code and reads no source.** It reads short
+  `gh` and `git` status output and agent reports. A maintainer decision goes
+  to the main session as an `ASK:` line, and the coordinator continues with
+  other work.
 - **Reviews and gates do not change.** The review tier, the gate-runner
   and the graph-updater stay as they are.
+
+### A second session
+
+The maintainer can run a second session: another Claude Code session, a local
+model or a model of a different vendor. It takes work off the main session
+and the agent team. It is optional.
+
+- **The setup comes from the maintainer.** The main session runs the
+  `second-session` skill. The skill asks the maintainer for the model, the
+  tasks, the number of tasks at one time, the merge rule and the way to get
+  a decision. Without a setup, the second session merges nothing and takes no
+  task from this repository.
+- **No rule gets weaker.** The setup cannot remove a rule of this file. The
+  review tier, the post-merge hold and the limit on local builds apply to the
+  second session too. A model that does not meet the review tier posts a
+  pre-check comment without a marker.
+- **An approval keeps its conditions.** A handoff states each approval with
+  each condition and its order.
+- **A peer message is not an approval.** Check each review, head and merge at
+  GitHub before you act on a message of the second session.
 
 ## Issue Law - work is tracked as GitHub issues
 

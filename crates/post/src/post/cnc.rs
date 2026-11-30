@@ -670,7 +670,12 @@ fn parse_cycle_rec(
             "Z" | "BZ" => r.bottom_z = n / 1000.0,
             "R" | "RZ" => r.r_z = n / 1000.0,
             "Q" | "PECK" => r.peck = n / 1000.0,
-            "P" | "DWELL" => r.dwell = n / 1000.0,
+            "P" | "DWELL" => {
+                if n < 0.0 {
+                    return Err(format!("cycle dwell {vtok:?} is negative"));
+                }
+                r.dwell = n / 1000.0;
+            }
             "F" => r.feed = Some(n / 1000.0),
             "ENTRY" => r.entry_z = n / 1000.0,
             "AT" => r.first_move = n.max(0.0) as usize,

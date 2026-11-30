@@ -60,6 +60,7 @@ mod program_bounds;
 mod program;
 mod tool_change;
 pub mod rotary_cap;
+pub mod arc_fit;
 pub mod arc_guard;
 pub mod section_mode;
 pub mod tilt_chain;

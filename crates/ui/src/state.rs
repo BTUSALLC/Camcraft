@@ -32,6 +32,7 @@ use camcraft_app::operation::{
     self, AreaControls, FeatureSel, GeoSel, Height, HeightReference, OpParams, SrcRef,
 };
 use camcraft_app::schema::{ColorVision, Location, Operation as OperationDef, PostRef, ThemeRef};
+use camcraft_app::sketch_recipe::SketchRecipe;
 use camcraft_app::geometry::stock_axis::{StockAxis, stock_axis_of};
 use camcraft_app::stock::StockShape;
 use camcraft_app::stock_fit::FitKind as StockFitKind;
@@ -101,6 +102,8 @@ pub use tool_list::{ListBuilds, ToolHits, ToolListCache, ToolRow};
 pub(crate) mod guided_tool;
 #[path = "state_setup_mount.rs"]
 mod setup_mount;
+#[path = "state_guided_setup.rs"]
+pub(crate) mod guided_setup;
 #[path = "state_pockets.rs"]
 mod pockets;
 pub use pockets::PocketScan;
@@ -583,6 +586,7 @@ pub enum CommandKind {
         name: Option<String>,
         datum_from: Option<String>,
     },
+    FinishGuidedSetup,
     DeleteSetup(String),
     /// Move the active-setup cursor. Inert for every stamp - it decides
     /// where NEW things join, never what already cuts.
@@ -843,6 +847,10 @@ pub enum CommandKind {
     ResolveDxfUnits(Option<camcraft_app::units::Unit>),
     /// #1863: move and turn a DXF profile on its stock top - one `MoveSketch`.
     MoveSketch { name: String, x: f64, y: f64, angle_deg: f64 },
+    /// #4464: place a recipe profile and a 2D Contour in one undo step. Depth is in mm below stock top.
+    AddQuickOp { recipe: Result<SketchRecipe, CommandError>, tool: String, depth: f64 },
+    /// #4464: give an existing recipe profile new dimensions.
+    EditSketchRecipe { name: String, recipe: Result<SketchRecipe, CommandError> },
     /// Part orientation (M5.2 G): a model's full rigid placement -
     /// position plus yaw-pitch-roll degrees (R = Rz ⊗ Ry ⊗ Rx, the
     /// `SetWcs` voice). The world stores a unit quaternion; the
@@ -1007,6 +1015,7 @@ pub struct WcsUi {
 pub struct SetupsUi {
     pub pick: usize,
     pub datum: bool,
+    pub(crate) guide: Option<guided_setup::GuidedSetup>,
 }
 
 /// The fixtures section's placement draft (M3.2 stage B): one fixture's
@@ -1514,54 +1523,9 @@ pub fn quat_yaw_deg(q: [f64; 4]) -> f64 {
     (2.0 * q[2].atan2(q[3])).to_degrees()
 }
 
-/// Which viewport drag is live; ephemeral UI state, deliberately not
-/// undoable (AGENTS.md). The shell's pointer layer owns it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DragMode {
-    Orbit,
-    Pan,
-    Zoom,
-}
-
-/// Where a Face/Edge viewport pick lands while the Boundary group is
-/// collecting (M11.5): an include or exclude boundary, or the open
-/// boundary - into the page's draft, committed by Apply like every
-/// other draft field. `None` on [`State::boundary_pick`] is the plain
-/// selection pick. Ephemeral view state, never a command.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BoundaryPick {
-    /// A new include boundary: the first pick creates it, and the target
-    /// becomes [`BoundaryPick::Extra`] of it (`boundary_draft::take_pick`).
-    Include,
-    /// A new exclude boundary, likewise.
-    Exclude,
-    /// The open boundary (created by the first pick if there is none).
-    Open,
-    /// An existing entry of `AreaControls::extra` (M11.5 UX re-pick).
-    Extra(usize),
-    /// Protected faces and edges for "Do not touch" (#2055).
-    DoNotTouch,
-}
-
-/// What a viewport click selects. Transient view state - the mode
-/// itself is not undoable; what the click does with it is (a pick in
-/// Face/Edge mode queues `CommandKind::SetOperationGeometry`). The
-/// same rule `wcs_ui.pick_anchor` follows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GeoPick {
-    /// Whole entities: click raycasts to a facet and selects the model.
-    Model,
-    /// One planar face of a feature: click raycasts, then maps the facet
-    /// to its feature face id.
-    Face,
-    /// One tangent-continuous edge chain: click finds the nearest visible
-    /// feature edge in screen space (Alt narrows it to that single
-    /// segment). Falls back to Face behavior when nothing is close.
-    Edge,
-    /// One feature corner (M13.4): the nearest visible vertex in screen
-    /// space, depth-tested against the part. Nothing else falls through.
-    Vertex,
-}
+#[path = "state_viewport_pick.rs"]
+mod viewport_pick;
+pub use viewport_pick::{BoundaryPick, DragMode, GeoPick};
 
 /// How the viewport paints solid geometry. View state - like the camera
 /// and [`GeoPick`], never a command; a kept preference since #2818, never
@@ -1906,6 +1870,8 @@ pub struct State {
     /// anti-aliasing, kept in the same per-user view file.
     pub line_width: camcraft_app::view::LineWidth,
     pub antialias: camcraft_app::view::Antialias,
+    /// #4563: the zoom of the whole UI, kept in the same per-user view file.
+    pub ui_scale: camcraft_app::view::UiScale,
     /// #2958: the sample counts the graphics device offers for the 3D
     /// targets, set by the windowed shell at bring-up. Headless and the
     /// browser keep WebGPU's guaranteed pair, 1 and 4.
@@ -2522,6 +2488,7 @@ impl State {
             show_gizmo_names: true,
             line_width: camcraft_app::view::LineWidth::default(),
             antialias: camcraft_app::view::Antialias::default(),
+            ui_scale: camcraft_app::view::UiScale::default(),
             samples_offered: crate::viewport::GUARANTEED_SAMPLES.to_vec(),
             show_all_paths: false,
             display: DisplayMode::default(),
@@ -3566,6 +3533,7 @@ impl State {
                 self.guided_tool = None;
                 self.reset_ai_document();
                 self.abandon_imports();
+                self.setups_ui.guide = None;
                 self.project_path = None;
                 self.project_read_only = false;
                 self.hidden_stocks.clear();
@@ -4167,6 +4135,7 @@ impl State {
                     }
                 }
             }
+            CommandKind::FinishGuidedSetup => self.finish_guided_setup(),
             CommandKind::DeleteSetup(name) => match DeleteSetup::new(&self.world, &name) {
                 Ok(command) => {
                     self.history.execute(&self.world, command);
@@ -4438,6 +4407,8 @@ impl State {
             CommandKind::ImportDxf { source, units } => self.import_dxf(source, units),
             CommandKind::ResolveDxfUnits(units) => self.resolve_dxf_units(units),
             CommandKind::MoveSketch { name, x, y, angle_deg } => self.move_sketch(&name, x, y, angle_deg),
+            CommandKind::AddQuickOp { recipe, tool, depth } => self.add_quick_op(recipe, &tool, depth),
+            CommandKind::EditSketchRecipe { name, recipe } => self.edit_sketch_recipe(&name, recipe),
             CommandKind::InsertBuiltinVise { setup, params, fit_stock, pos, yaw_deg } => {
                 self.insert_builtin_vise(setup, &params, fit_stock, pos, yaw_deg);
             }
@@ -4910,6 +4881,7 @@ impl State {
         color_vision_set(&loaded, color_vision_of(&self.world));
         self.reset_ai_document();
         self.abandon_imports();
+        self.setups_ui.guide = None;
         self.project_path = None;
         self.project_read_only = false;
         self.hidden_stocks.clear();

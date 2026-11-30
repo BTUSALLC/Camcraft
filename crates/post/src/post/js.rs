@@ -105,6 +105,7 @@ impl Script {
             super::rotary_cap::ROTARY_CAP,
             super::tilt_chain::TILT_CHAIN_JS,
             super::arc_guard::ARC_GUARD_JS,
+            super::arc_fit::ARC_FIT_JS,
             super::wire_offset::WIRE_OFFSET_JS,
             super::explain::EXPLAIN_JS
         );
