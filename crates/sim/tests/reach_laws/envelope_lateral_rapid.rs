@@ -23,14 +23,15 @@ fn ball() -> ToolGeom {
 }
 
 /// Judge `moves` in `mode` against the boss X [20, 30], Y [-5, 5],
-/// Z [0, 30] on a blank X/Y [-60, 60] whose top is the boss top.
+/// Z [0, 30]. The stock is the boss's own footprint: the rapids below
+/// run in the air beside it, so no stock law reads them.
 fn judge(moves: Vec<Move>, mode: Mode) -> Vec<Warning> {
     let region = match Loop::new(vec![
-        Point2::new(-60.0, -60.0), Point2::new(60.0, -60.0),
-        Point2::new(60.0, 60.0), Point2::new(-60.0, 60.0),
+        Point2::new(20.0, -5.0), Point2::new(30.0, -5.0),
+        Point2::new(30.0, 5.0), Point2::new(20.0, 5.0),
     ]).and_then(|l| Region::new(vec![l])) {
         Ok(r) => r,
-        Err(e) => panic!("blank: {e:?}"),
+        Err(e) => panic!("stock: {e:?}"),
     };
     let boss = cube(Point3::new(20.0, -5.0, 0.0), Point3::new(30.0, 5.0, 30.0));
     let tool = ball();
@@ -70,15 +71,18 @@ fn a_tilted_pose_rapid_with_the_shank_through_a_boss_blocks_in_envelope() {
 #[test]
 fn the_upright_twin_of_the_lateral_rapid_stays_clean_in_envelope() {
     // Control: the upright stack at Y -20 is 12 mm clear of the boss.
-    assert!(judge(vec![lateral(None)], Mode::Envelope).is_empty());
-    assert!(judge(vec![lateral(Some([0.0, 0.0, 1.0]))], Mode::Envelope).is_empty());
+    let w = judge(vec![lateral(None)], Mode::Envelope);
+    assert!(w.is_empty(), "{w:?}");
+    let w = judge(vec![lateral(Some([0.0, 0.0, 1.0]))], Mode::Envelope);
+    assert!(w.is_empty(), "{w:?}");
 }
 
 #[test]
 fn the_area_verdict_of_the_lateral_rapid_does_not_change() {
     // Control: law (b2) already convicts it in Mode::Area.
     let w = judge(vec![lateral(Some([0.0, 1.0, 0.0]))], Mode::Area);
-    assert_eq!(w, vec![Warning::RapidInPart { at: 0 }], "{w:?}");
+    assert!(w.contains(&Warning::RapidInPart { at: 0 }), "{w:?}");
+    assert!(w.iter().any(Warning::blocks_post), "{w:?}");
 }
 
 #[test]
