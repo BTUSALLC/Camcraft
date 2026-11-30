@@ -1349,7 +1349,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             let region = super::open_side::open_footprint(region, source_built, frame.is_some(), &src, &neighbour_parts, stock_region.as_ref(), d * 0.5, air)?;
             let air_stock = if air && source_built && matches!(src, SrcRef::Entity(_)) { stock_region.as_ref() } else { None };
             // #4739: each level's fit is judged by the tip the verify trusts.
-            let tip = crate::links::Approach { tool_corner: verify::Cutter::judged(&geom, Some(cutter)).corner_r, ..lk.approach };
+            // #4976: and by its flute length, where the tip's arc ends.
+            let judged = verify::Cutter::judged(&geom, Some(cutter));
+            let tip = crate::links::Approach { tool_corner: judged.corner_r, tool_flute: judged.flute_len, ..lk.approach };
             let pp = Pocket3DParams {
                 links: crate::links::Links { approach: tip, ..lk },
                 tool_diameter: d,
