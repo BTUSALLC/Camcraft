@@ -147,14 +147,13 @@ pub fn catalog_suggestion(catalog: &[(&str, Tool)], kinds: &[ToolKind]) -> Optio
 /// can run a left-hand cutter on them: the ask would reach a post that
 /// cannot answer it with M4. The posts that state the
 /// `millSpindleReverse` manifest flag (Fanuc, Mazak, Mach4, Siemens
-/// 810M, Haas since #1977, Tormach since #4228) are NOT here, and neither is a post of the user's own
+/// 810M, Haas since #1977, Tormach since #4228, grblHAL and Grbl 1.1
+/// since #4292) are NOT here, and neither is a post of the user's own
 /// (`PostRef::File`) - the post engine refuses a reverse ask its script
 /// cannot voice, so for those only the REQUEST below is checked.
 const M3_ONLY_POSTS: &[&str] = &[
     "Doosan DNM",
-    "Grbl 1.1",
     "FluidNC",
-    "grblHAL",
     "Makera Carvera",
     "Heidenhain",
     "Heidenhain Klartext",
@@ -195,6 +194,17 @@ fn left_cutter_refusal(
     {
         return Some(format!(
             "'{tool}' is a left-hand cutter: the {name} post starts its spindle M3 and never reverses it (no M4) - a {} operation with it would cut backwards; use a right-hand cutter, or post with a spindle that reverses",
+            info.label
+        ));
+    }
+    // #4292: the Grbl 1.1 post writes M4 only for a machine that states
+    // a spindle direction output; the post refuses the same case by name.
+    if asks_reverse
+        && crate::posting::post_name(&post) == Some("Grbl 1.1")
+        && crate::setup_mount::machine_of(world, setup).1.and_then(|m| m.spindle_direction_output) != Some(true)
+    {
+        return Some(format!(
+            "'{tool}' is a left-hand cutter: the Grbl 1.1 post reverses the spindle (M4) only when the machine file states a spindle direction output (spindle.direction_output: true) - a {} operation with it would cut backwards on a board without that output; state the output in the machine file, or use a right-hand cutter",
             info.label
         ));
     }

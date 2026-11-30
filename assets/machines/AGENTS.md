@@ -257,7 +257,11 @@ unstated capability into existence.
     `rigid_tapping: false` - its published HAL does not connect the
     spindle index to the encoder's index-enable pin, which G33.1 needs -
     with manual tool change and flood-only coolant for the LinuxCNC
-    post, #3244); and
+    post, #3244); `direction_output` (#4292: `true` | `false`, anything
+    else refuses the file by name; the control has a spindle direction
+    output - only a stated `true` lets the Grbl 1.1 post write `M4` for
+    a reverse section, and unstated or `false` keeps its refusal by
+    name; no shipped file states it); and
     `tool_station { max_tool_length, max_tool_diameter, coolants }`.
     Separately from first-match, the checker also COUNTS (M5.3 C):
     `Machine.spindles` is how many head parts anywhere in the tree
