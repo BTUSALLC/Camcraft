@@ -83,10 +83,21 @@ fn create_pocket(world: &World, history: &mut History, name: &str, picks: Vec<Ge
     run(world, history, CreateOperation::new(world, name, TOOL, SrcRef::Selection(picks), pocket_params(OpType::Pocket)), "create");
 }
 
-/// Creates the operation and generates it. Returns the first refusal, by name.
-fn refusal_of(world: &World, history: &mut History, name: &str, src: SrcRef, params: OpParams) -> String {
+/// The create door refuses `src` for `name`. Returns the refusal text, and
+/// panics when the create door accepts the pick.
+fn door_refusal_of(world: &World, name: &str, src: SrcRef, params: OpParams) -> String {
     match CreateOperation::new(world, name, TOOL, src, params) {
-        Err(e) => return e.to_string(),
+        Err(e) => e.to_string(),
+        Ok(_) => panic!("{name}: the create door did not refuse"),
+    }
+}
+
+/// The create door accepts `src` for `name`, and then only Generate refuses
+/// it. Returns the Generate refusal text. Panics when either door goes the
+/// other way.
+fn generate_refusal_of(world: &World, history: &mut History, name: &str, src: SrcRef, params: OpParams) -> String {
+    match CreateOperation::new(world, name, TOOL, src, params) {
+        Err(e) => panic!("{name}: the create door refused, so generation was not reached: {e}"),
         Ok(cmd) => {
             history.execute(world, cmd);
         }
@@ -174,12 +185,13 @@ fn assert_floor(cut: &[(f64, f64, f64)]) {
 }
 
 #[test]
-fn an_open_chain_is_refused_by_name() {
-    let (world, mut history) = world_with(&[("plate", vec![rect_entity("outer", (20.0, 20.0, 80.0, 60.0)), OPEN_PATH.to_owned()])]);
+/// An open chain is refused at the create door, by the chain's label, before any generation.
+fn an_open_chain_is_refused_by_name_at_the_pick() {
+    let (world, _) = world_with(&[("plate", vec![rect_entity("outer", (20.0, 20.0, 80.0, 60.0)), OPEN_PATH.to_owned()])]);
     let open = chain_ids(&world, "plate", "open")[0];
     let open_pick = pick("plate", FeatureSel::SketchChain(open));
     let label = camcraft_app::pick::geo_label(&world, &open_pick);
-    let why = refusal_of(&world, &mut history, "Pocket", SrcRef::Selection(vec![open_pick]), pocket_params(OpType::Pocket));
+    let why = door_refusal_of(&world, "Pocket", SrcRef::Selection(vec![open_pick]), pocket_params(OpType::Pocket));
     let expected = format!("{label} is an open chain, and a pocket needs closed chains");
     assert!(why.contains(&expected), "{why}");
     assert!(no_toolpath(&world, "Pocket"), "no toolpath lands for an open chain");
@@ -188,23 +200,24 @@ fn an_open_chain_is_refused_by_name() {
 #[test]
 fn a_whole_profile_pocket_is_refused_with_a_pick_hint() {
     let (world, mut history) = world_with(&[("plate", vec![rect_entity("outer", (20.0, 20.0, 80.0, 60.0))])]);
-    let why = refusal_of(&world, &mut history, "Pocket", SrcRef::Entity("plate".into()), pocket_params(OpType::Pocket));
+    let why = generate_refusal_of(&world, &mut history, "Pocket", SrcRef::Entity("plate".into()), pocket_params(OpType::Pocket));
     assert!(why.contains("is not generated yet"), "{why}");
     assert!(why.contains(". Pick closed chains or a layer to pocket"), "{why}");
     assert!(no_toolpath(&world, "Pocket"), "no toolpath lands for a whole profile");
 }
 
 #[test]
+/// Partly overlapping chains are refused at the create door, before any generation.
 fn partly_overlapping_chains_are_refused_by_name_before_generation() {
     // Two rectangles that share an area of 10 x 10 mm and do not nest.
-    let (world, mut history) = world_with(&[(
+    let (world, _) = world_with(&[(
         "plate",
         vec![rect_entity("left", (-15.0, -5.0, 5.0, 5.0)), rect_entity("right", (-5.0, -5.0, 15.0, 5.0))],
     )]);
     let left = pick("plate", FeatureSel::SketchChain(chain_ids(&world, "plate", "left")[0]));
     let right = pick("plate", FeatureSel::SketchChain(chain_ids(&world, "plate", "right")[0]));
     let labels = [camcraft_app::pick::geo_label(&world, &left), camcraft_app::pick::geo_label(&world, &right)];
-    let why = refusal_of(&world, &mut history, "Pocket", SrcRef::Selection(vec![left, right]), pocket_params(OpType::Pocket));
+    let why = door_refusal_of(&world, "Pocket", SrcRef::Selection(vec![left, right]), pocket_params(OpType::Pocket));
     assert!(why.contains("overlap in part"), "{why}");
     for label in &labels {
         assert!(why.contains(label.as_str()), "{why}");

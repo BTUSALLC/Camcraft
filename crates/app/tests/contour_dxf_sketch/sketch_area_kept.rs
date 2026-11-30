@@ -163,8 +163,9 @@ fn a_kept_part_under_a_sketch_pocket_blocks_the_post() {
     let out = nc("kept-under");
     let _ = std::fs::remove_file(&out);
     let err = posting::post_setup(&world, &out).expect_err("a cut into a kept part never posts");
+    // The program simulation is the first judge that blocks this post.
     assert!(err.contains("post blocked"), "{err}");
-    assert!(err.contains("P: move") && err.contains("cuts past the finish surface"), "refused by name: {err}");
+    assert!(err.contains("gouge: program cuts below the model"), "refused by the program sim: {err}");
     assert!(!out.exists(), "blocked output is never written");
 }
 

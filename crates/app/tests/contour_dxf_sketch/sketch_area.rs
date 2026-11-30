@@ -79,6 +79,10 @@ fn pocket_params(kind: OpType) -> OpParams {
         }
         _ => {}
     }
+    // The 4 mm tool reaches at most 2 mm of band for Offset2D: 1.5 mm stays inside it.
+    if let OpParams::Offset2D { stepover, .. } = &mut params {
+        *stepover = 1.5;
+    }
     params
 }
 

@@ -2,11 +2,11 @@
 
 **What was decided.** The closed chains and layers that a user picks on a DXF profile become the region of a 2D Pocket, Adaptive2D or Offset2D. One resolver, `operation/area_sketch.rs`, builds this region. The resolver puts the region into the same slot that face picks use.
 
-Nesting is measured by shared area. A chain inside another picked chain of the same profile is an island. Chains of different profiles get no depth. They join by union.
+Nesting is measured by shared area. A chain inside another picked chain of the same profile is an island. Chains of different profiles get no depth. They join by union. A picked loop of one profile around an island of another profile clears that island. This is by design: a profile's islands come only from its own picked chains.
 
 Partly overlapping chains are refused by name. Open chains are refused by name. A pocket on DXF chains takes no tilt.
 
-These refusals come at the pick. The area door (`area_gate`) reads the same resolver when an operation is created, edited or given picks. Generate refuses again as a backstop. A whole profile as the source can be created, and Generate refuses it with a pick hint.
+These refusals come at the pick. The area door (`area_gate`, through `selection_refusal`) reads the same resolver when an operation is created, edited or given picks. Generate refuses again as a backstop. A whole profile as the source can be created, and Generate refuses it with a pick hint.
 
 The region is built by depth. Outer areas are added. Islands are removed. Areas inside an island are added back.
 

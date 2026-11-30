@@ -219,11 +219,13 @@ and creates one per row.
 for an include or exclude boundary.
 
 On a DXF profile, pick closed chains or a layer of the profile. A chain
-inside another picked chain of the same profile is an island. Open
-chains and partly overlapping chains are refused by name. A pocket on
-DXF chains takes no tilt. Clear the tilt. Set the heights from the
-stock, because a DXF profile has no model heights. 2D Adaptive and 2D
-Offset take the same picks.
+inside another picked chain of the same profile is an island. Chains of
+different profiles never make islands in each other. A picked loop of one
+profile that lies around an island of another profile clears that island
+too. Open chains and partly overlapping chains are refused by name when
+you pick them. A pocket on DXF chains takes no tilt. Clear the tilt. Set
+the heights from the stock, because a DXF profile has no model heights.
+2D Adaptive and 2D Offset take the same picks.
 
 | Tab | Setting | Default |
 |---|---|---|
