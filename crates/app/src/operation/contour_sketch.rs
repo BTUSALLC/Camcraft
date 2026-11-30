@@ -26,6 +26,8 @@ pub(super) struct ResolvedSketchChain {
     pub(super) label: String,
     pub(super) closed: bool,
     pub(super) pts: Vec<Point2>,
+    /// Sampling sagitta plus placement arithmetic allowance, before the grid.
+    pub(super) sample_error: f64,
     pub(super) parent: Option<ChainId>,
     pub(super) eff_side: Option<Side>,
     pub(super) eff_climb: bool,

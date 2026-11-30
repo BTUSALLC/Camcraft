@@ -52,11 +52,24 @@ Blue shows the operation travel; dashed orange shows approach and retract; gray 
 
 A DXF profile belongs to a setup's stock; it is not a solid model. See
 [Place a DXF profile](@/guide/set-up/setups.md#place-a-dxf-profile).
-For 2D Chamfer, generation from the whole profile or selected closed
-chains is supported on an upright stock-only setup. See
-[2D Chamfer](#2d-chamfer) for side,
-closure and verification requirements. A profile has no model top or
-bottom: use stock or fixed height references.
+2D Contour, 2D Chamfer, Trace and Engrave generate from a whole profile or
+selected chains or layers. Chamfer requires closed chains; Contour,
+Trace and Engrave also support open chains with their own restrictions.
+Slot and Trochoidal slot require one picked slot outline or centerline,
+not the whole profile. Wire Contour, outside the milling group, supports
+one picked closed chain subject to its wire and stock checks. Other
+kinds refuse generation from profile chains by name, including Face and
+Pocket. A profile has no model top or bottom: use stock or fixed height
+references. Tilted 3+2 operations on profiles are refused.
+
+For [2D Chamfer](#2d-chamfer), a drawn chain gives no permission to bevel
+a kept part. The selection-wide overlap check uses the sampled regions,
+with the curve and grid allowance described below. It is not an exact
+intersection test for the original curves. Identical chains and nested
+chains sharing a boundary are also refused. These checks apply before
+generation at every tip offset and material side, including Auto.
+Separate, strictly nested, edge-touching and point-touching chains remain
+eligible, subject to the side, tool and offset-clearance checks below.
 
 ## Face
 
@@ -775,7 +788,7 @@ stated width on 2D edges.
 **Picks:** the edges or faces whose top edge gets the chamfer. Needs a
 taper (chamfer) tool whose cone matches the angle.
 
-On an upright stock-only setup, a placed DXF profile or selected closed
+On an upright setup with stock, a placed DXF profile or selected closed
 sketch chains can drive the operation. **Auto** reads nesting within
 each profile: outer loops are boss edges and holes are bore edges.
 **Inside** and **Outside** use the specified material side. Every
@@ -786,8 +799,43 @@ chains. Select only closed chains to machine them separately.
 The existing cone, reach, tip-offset, clearance and post checks still
 apply. A sketch grants no permission to cut a kept part. Circular sketch
 chains use tolerance-bounded XY arc fitting and can post G2/G3 moves;
-straight-sided chains stay linear. An offset that overlaps a neighboring
-selected chain's offset ride is refused by chain name. Keep **Boundary**
+straight-sided chains stay linear. Before generation, the whole selection
+is checked for sampled-region overlap deeper than its pair allowance,
+identical chains and nested chains that share a boundary. A refusal names
+both chains, even at zero tip offset; choosing another material side does
+not bypass it. Separate chains, strict nesting, and chains that only touch
+at an edge or point can generate if the remaining checks pass.
+Generation does not guarantee a post: turned T-junctions and shared curved
+edges can still receive the existing "cross in XY at shared depth"
+finding on the combined rides. That finding continues to block posting;
+the overlap allowance does not grant an exception to it.
+
+The overlap rule has a sampling limit. For a circular segment of radius
+`R`, sweep `a` radians and its actual `n` sampling steps, its chord error
+is `2 R sin²(a / (4 n))`. A chain uses the largest error of its segments;
+straight segments contribute zero. The requested sampling sagitta is
+`(Tolerance × 0.05)` clamped to 0.0001–0.0005 mm, but each arc or circle
+stops at 1,024 steps. The actual error can therefore exceed 0.0005 mm on
+a large radius; it must be computed from `n`, not from that requested
+value. Moving or turning a profile does not change the error. The pair
+allowance is the sum of both chain errors, a coordinate-scaled floating
+arithmetic pad for each placement, and a 0.000016 mm fixed-point grid
+budget. For two R4 circles at tolerance 0.01, the actual count is
+199 steps per circle and the pair allowance is about 0.001012884 mm.
+For R200 circles the 1,024-step cap raises it to about 0.001898476 mm.
+Overlap depth here means twice the largest inscribed radius
+of the sampled intersection, not its area. A round inward offset by half
+the pair allowance must leave an area before a partial overlap is refused.
+Its 0.000001 mm arc flattening error is included in the grid budget;
+ordinary path offsets keep their existing tolerance.
+This does not find every overlap of the original curves. For example,
+R4 circles overlapping by 0.0001 mm can generate and post, just as a
+tangent pair can, because their samples can be separate. Inspect the
+drawing and generated path when chains meet within this allowance.
+
+At a nonzero tip offset, an offset ride that overlaps a neighboring
+selected ride is also refused by chain name; the existing clearance
+check is not relaxed by the sampling allowance. Keep **Boundary**
 settings at their defaults: a chamfer's cone lies on the picked wall, so
 its ride cannot be offset or clipped. This existing refusal applies to
 model and sketch sources alike; select other chains instead.
@@ -798,8 +846,8 @@ IDs. Side and direction remain operation parameters. Generate and verify
 before posting. Save and reopen preserve the selected chains and path;
 changing an input makes its cached path Stale through the existing rules.
 
-To chamfer only part of an edge loop, pick one or more open chains.
-Connected picks make one run. Separate chains get separate runs.
+To chamfer only part of a solid model's edge loop, pick one or more open
+chains. Connected picks make one run. Separate chains get separate runs.
 The cutter enters and leaves each run on the air side. Each run needs
 a model wall at the chamfer depth. Leave area-shaping **Boundary**
 settings off for open chains.

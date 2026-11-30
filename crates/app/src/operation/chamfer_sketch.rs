@@ -11,6 +11,9 @@ use super::contour_sketch::{SketchContourPlan, can_group_natural};
 use super::contour_sketch_pick::collect_chains;
 use super::{AreaCtx, FeatureSel, OpParams, SrcRef, apply_area_controls, stitch};
 
+// Depth budget in mm; geo2d's lattice unit is 1e-6 mm. See the #4649 decision.
+const PAIR_GRID_DEPTH: f64 = 16e-6;
+
 pub(crate) fn is_sketch_chamfer(world: &World, src: &SrcRef, params: &OpParams) -> bool {
     matches!(params, OpParams::Chamfer2D { .. })
         && (!crate::sketch_model::source_profiles(world, src).is_empty()
@@ -30,7 +33,6 @@ pub(super) fn resolve_plan(
     };
     let items = collect_chains(world, src, *tolerance, *side, *climb, &[])?;
     let mut region_loops = Vec::with_capacity(items.len());
-    let mut inside = 0usize;
     // Validate the entire selection before making any path: an open chain
     // must not disappear from a mixed profile's generated result.
     for item in &items {
@@ -40,16 +42,75 @@ pub(super) fn resolve_plan(
                 item.label
             )));
         }
+        region_loops.push(Loop::new(item.pts.clone())?);
+    }
+    // Inspect singleton regions before their union can hide an internal edge,
+    // and before Auto's per-profile nesting error can suggest a side change.
+    // The planner cuts sampled regions, not the original analytic curves.
+    // Partial overlap depth is twice the intersection's inradius. Ignore
+    // depth within the two actual chord errors plus the numeric grid pad;
+    // otherwise even a shared arc with different samples could be refused.
+    // Lines have no curve sagitta, so this still catches straight slivers.
+    let regions = region_loops.iter().map(|ring| Region::new(vec![ring.clone()]))
+        .collect::<Result<Vec<_>, _>>()?;
+    for (index, region) in regions.iter().enumerate() {
+        for (other, previous) in regions[..index].iter().enumerate() {
+            let intersection = region.intersect(previous)?;
+            if intersection.area() <= 0.0 {
+                continue; // disjoint regions and boundary-only touches
+            }
+            let ours = region.difference(previous)?;
+            let theirs = previous.difference(region)?;
+            let reason = match (ours.area() > 0.0, theirs.area() > 0.0) {
+                (true, true) => {
+                    // Input rounds, Boolean/offset cleanup, endpoint
+                    // suppression and 1-grid-unit round flattening fit in
+                    // 16 grid units of depth (grid unit = 1e-6 mm).
+                    let allowance = items[index].sample_error + items[other].sample_error + PAIR_GRID_DEPTH;
+                    if !allowance.is_finite() {
+                        return Err(GenError::Invalid(format!(
+                            "{} and {}: cannot bound sketch sampling error",
+                            items[other].label, items[index].label,
+                        )));
+                    }
+                    // Half the depth: eroding by the full allowance would
+                    // silently double the promised strip/lens threshold.
+                    // Round joins retain Euclidean erosion at re-entrant
+                    // corners. Default machining flattening (0.005 mm) is
+                    // too coarse here; use one existing lattice unit.
+                    (!intersection.offset_with_arc_tolerance(-allowance / 2.0, 1e-6)?.is_empty())
+                        .then_some("partly overlap beyond their sampling allowance")
+                }
+                (false, false) => Some("are identical and would repeat an edge"),
+                _ => {
+                    let remainder = if ours.area() > 0.0 { &ours } else { &theirs };
+                    // Strict containment leaves one shell and one hole. A
+                    // contained strip that shares two sides can leave two
+                    // shells, so loop count alone is not sufficient.
+                    let holes = remainder.loops().iter().filter(|ring| !ring.is_ccw()).count();
+                    (remainder.loops().len() != 2 || holes != 1)
+                        .then_some("are nested but share a boundary")
+                }
+            };
+            if let Some(reason) = reason {
+                return Err(GenError::Invalid(format!(
+                    "{} and {} {reason} - 2D Chamfer needs separate or strictly nested closed chains; change the drawing or selection",
+                    items[other].label, items[index].label,
+                )));
+            }
+        }
+    }
+    let mut inside = 0usize;
+    for item in &items {
         let Some(side) = item.eff_side else {
             let why = item.auto_role_err.as_deref().unwrap_or("the chain has no unambiguous material side");
             return Err(GenError::Invalid(format!(
                 "{}: {}",
                 item.label,
-                why.replace("set a per-chain side override", "set the operation's material side")
+                why.replace("set a per-chain side override", "correct the drawing or select unambiguous closed chains")
             )));
         };
         inside += usize::from(side == Side::Inside);
-        region_loops.push(Loop::new(item.pts.clone())?);
     }
     let notes = vec![format!(
         "DXF sketch chamfer: {} outside, {inside} inside closed chains",

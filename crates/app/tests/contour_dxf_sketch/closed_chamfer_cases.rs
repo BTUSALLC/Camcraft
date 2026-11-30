@@ -19,6 +19,11 @@ mod boundary;
 #[path = "closed_chamfer_review.rs"]
 mod review;
 
+#[path = "closed_chamfer_overlap.rs"]
+mod overlap;
+
+#[path = "closed_chamfer_curves.rs"]
+mod curves;
 
 fn circle_dxf() -> &'static str {
     "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n\

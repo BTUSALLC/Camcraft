@@ -387,10 +387,20 @@ impl Region {
     /// region, not an error: the generator decides what that means).
     /// Round joins keep corners circular within [`ARC_TOL_UNITS`].
     pub fn offset(&self, d: f64) -> Result<Region, GeoError> {
+        self.offset_with_arc_tolerance(d, ARC_TOL_UNITS / SCALE)
+    }
+
+    /// The same round buffer with a caller-selected arc flattening error in
+    /// mm. Small classification insets need a finer tolerance than machining
+    /// offsets; the default [`Self::offset`] geometry remains unchanged.
+    pub fn offset_with_arc_tolerance(&self, d: f64, arc_tolerance: f64) -> Result<Region, GeoError> {
         if !d.is_finite() {
             return Err(GeoError::Invalid("non-finite offset distance".into()));
         }
-        if d.abs() >= COORD_LIMIT {
+        if !(arc_tolerance.is_finite() && arc_tolerance > 0.0) {
+            return Err(GeoError::Invalid("arc flattening tolerance must be positive and finite".into()));
+        }
+        if d.abs() >= COORD_LIMIT || arc_tolerance >= COORD_LIMIT {
             return Err(GeoError::OutOfRange);
         }
         Ok(Self::from_paths(inflate_paths_64(
@@ -399,7 +409,7 @@ impl Region {
             JoinType::Round,
             EndType::Polygon,
             MITER_LIMIT,
-            ARC_TOL_UNITS,
+            arc_tolerance * SCALE,
         )))
     }
 
