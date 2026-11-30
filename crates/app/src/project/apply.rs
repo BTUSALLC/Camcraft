@@ -581,11 +581,14 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
         // v85 -> v86 is the conditional part-in-spindle step (#3406):
         // the mode rides in the same shape, so the ladder steps a v86
         // file through here to the current version.
-        // v86 -> v87 (#4627): the 3D and rotary finish kinds may state
+        // v86 -> v88 (#4627): the 3D and rotary finish kinds may state
         // their chord tolerance (`chord_tolerance`); absent stays absent
         // and rides the cusp height's quarter split, byte for byte, as
         // every v84 file fit its lines and arcs. No rung between v86 and
-        // v87 rewrites an entity, so the step-up is the stamp itself.
+        // v88 rewrites an entity, so the step-up is the stamp itself.
+        // The rung stands above #4379's v87 (radial heights), whose
+        // fields an old reader would drop the same way; #3406's
+        // conditional v86 door below would read them away silently.
         notes = super::wcs_one::settle(&mut file, from)?;
         notes.extend(super::fidelity_migrate::settle(&mut file.entities, from));
         if from < 68 {

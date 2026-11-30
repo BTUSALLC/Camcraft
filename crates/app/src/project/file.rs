@@ -222,28 +222,30 @@ use super::*;
 /// and post an axial Drill with milling offsets and spindle direction.
 /// A v86 file is the v85 shape plus the mode; this build steps it to
 /// the current version, and a v85 reader refuses it.
-/// v87 (#4627): the 3D and rotary finish kinds may state their chord
+/// v88 (#4627): the 3D and rotary finish kinds may state their chord
 /// tolerance (`chord_tolerance`); absent is Auto - the quarter of the
 /// cusp height every v84 file already fit its lines and arcs with,
-/// byte for byte. No file below v87 states a chord, so nothing moves:
+/// byte for byte. No file below v88 states a chord, so nothing moves:
 /// pure step-up, #2772's rung. The step is still a compatibility break:
-/// a v86 reader would silently drop a stated chord and post moves
+/// an old reader would silently drop a stated chord and post moves
 /// different from the ones the file's author saw, so every file this
-/// build writes says v87 and a v86 reader refuses the new files (see
+/// build writes says v88 and a v87 reader refuses the new files (see
 /// the `BREAKING CHANGE` footer of the commit that stepped the ladder).
 /// The earlier draft of this PR took the v85 rung; main then took v85
-/// (#3194) and the conditional v86 (#3406), so the merge-time refresh
-/// steps this field to v87, the next rung above main.
-pub const PROJECT_VERSION: u32 = 87;
+/// (#3194) and the conditional v86 (#3406), and #4379's radial heights
+/// take v87 - all three would read a stated chord away on resave, so
+/// the merge-time refresh steps this field to v88, the next rung above
+/// all of them.
+pub const PROJECT_VERSION: u32 = 88;
 
 /// The part-in-spindle step now stands below the unconditional ladder:
 /// main wrote it as a conditional v86 above v85, and #4627 stepped the
-/// unconditional ladder past it to v87. A file that holds the mode is
+/// unconditional ladder past it to v88. A file that holds the mode is
 /// still written at this version or above by `part_in_spindle_wire`.
 pub const PART_IN_SPINDLE_PROJECT_VERSION: u32 = 86;
 const _: () = assert!(
     PART_IN_SPINDLE_PROJECT_VERSION < PROJECT_VERSION,
-    "v86 is the part-in-spindle step of #3406: the merged v87 ladder must stand above it"
+    "v86 is the part-in-spindle step of #3406: the merged v88 ladder must stand above it"
 );
 
 /// v79 (#3368), a conditional step of the release it shipped in: only

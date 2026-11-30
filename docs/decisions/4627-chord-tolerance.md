@@ -26,11 +26,13 @@ otherwise leave at a corner.
 **Why the project version advances on save.** A stated chord changes
 the posted moves. A reader below this rung would drop the field and post
 moves different from the ones the author saw. So every file this build
-saves says v87, and a v86 reader refuses it. The first draft took v85;
+saves says v88, and a v87 reader refuses it. The first draft took v85;
 main then took v85 for DXF recipes (#3194) and the conditional v86 for
-part-in-spindle mode (#3406). The merge-time refresh steps this field to
-v87, the next rung above main, and steps the example project with it.
-The posted program stays byte-identical.
+part-in-spindle mode (#3406). #4379's radial heights then took v87, and
+its door there maps a v86 file down and drops unknown keys - the same
+silent loss this rung must not repeat. The merge-time refresh steps this
+field to v88, the next rung above all of them, and steps the example
+project with it. The posted program stays byte-identical.
 
 **What was considered and dropped.** Letting a coarse chord ride the
 stated value exactly was dropped after the tilted-wedge probe measured
