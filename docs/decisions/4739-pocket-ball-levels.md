@@ -95,6 +95,17 @@ has its centre at `z + 3`.
   equator (6.4 mm) does not fit the 6.2 mm slot. It fits only while the
   equator is over the block top Z20: at a tip `z >= 17` its half width at
   Z20 is `sqrt(3.2^2 - (z - 17)^2) <= 3.1`, so `z >= 17.79`.
+- A bull nose of 8 mm with corner radius 1, in a slot of half width
+  4.1 (floor axis Z18.1), stepdown 1.3 from Z21. The guard is the flat
+  3 mm plus the corner circle about the point 1 over the tip. At Z17.1
+  the corner centres are on the axis plane and fit while
+  `|x| + 3 + 1 <= 4.1`, so Z17.1 cuts with the centre within 0.1 of the
+  axis (the flat law refuses it: the tip plane is 7.95 mm wide). At
+  Z15.8 and lower the corner centres are 1.3 or more under the axis and
+  need `|x| + 3 <= sqrt(3.1^2 - 1.3^2) = 2.81`, so no centre fits. A
+  guard without the flat term `r - c` reads the tip as a ball of radius
+  1, and cuts these levels into the floor. The test
+  `a_bull_nose_fits_by_its_flat_and_its_corner_together` pins this.
 
 Dropped: the rule "the section at the widest height holds the full
 radius and the tip-plane section holds the tip's own radius". It is

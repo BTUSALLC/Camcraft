@@ -209,3 +209,51 @@ fn a_slot_narrower_than_the_ball_keeps_the_all_levels_refusal() {
         other => panic!("expected the all-levels refusal, got {other:?}"),
     }
 }
+
+/// The half width of an 8 mm bull nose with corner radius 1 at Z20 (the block top), with its tip
+/// at `z`: the flat 3 mm, then the quarter circle of radius 1 about the point 1 over the tip. Above
+/// the point it is the full radius 4.
+fn bull_half_width_at_top(z: f64) -> f64 {
+    let over = (z + 1.0 - TOP).max(0.0);
+    3.0 + (1.0 - over * over).max(0.0).sqrt()
+}
+
+#[test]
+fn a_bull_nose_fits_by_its_flat_and_its_corner_together() {
+    // An 8 mm bull nose, corner radius 1, in a slot of half width 4.1: the round floor has radius
+    // 4.1 about the axis Z18.1, the walls stand from Z18.1 up to the block top Z20. In section the
+    // tool is the flat 3 mm either side of the centre and a quarter circle of radius 1 about the
+    // point (x +- 3, z + 1), and the full radius 4 above that point. Top Z21 and stepdown 1.3 give
+    // the levels Z19.7, Z18.4, Z17.1, Z15.8, Z14.5 and the bottom Z14.1, and the block top Z20.
+    // - Z20, Z19.7, Z18.4: the open area is 8.2 mm wide at the tip plane. Z18.4 and Z19.7 hold the
+    //   tool with the centre within 4.1 - 4 = 0.1 and 4.1 - (3 + sqrt(1 - 0.7^2)) = 0.386 of the axis.
+    // - Z17.1: the tip plane is 2 x sqrt(4.1^2 - 1^2) = 2 x 3.976 wide, under 8 mm, so the flat law
+    //   refuses it. The corner centres are on the axis plane Z18.1: they are inside the floor while
+    //   |x| + 3 + 1 <= 4.1. So the true tip cuts Z17.1 with the centre within 0.1 of the axis.
+    // - Z15.8 and lower: the corner centres are 1.3 (or more) under the axis, so they need
+    //   (|x| + 3)^2 + 1.3^2 <= (4.1 - 1)^2, that is |x| + 3 <= 2.81. No centre fits.
+    // A guard that drops the flat `r - c` reads the tip as a ball of radius 1: it cuts Z15.8, Z14.5
+    // and Z14.1, and at Z17.1 it moves the centre out to about 3 from the axis.
+    let facets = slot_block(4.1, 180);
+    let mut p = params(1.0, 0.0, 21.0);
+    p.tool_diameter = 8.0;
+    p.stepdown = 1.3;
+    let t = pocket3d(&facets, &footprint(), &p).expect("the upper levels cut");
+    let zs = cut_levels(&t);
+    for z in [20.0, 19.7, 18.4, 17.1] {
+        assert!(zs.iter().any(|q| (q - z).abs() < 1e-6), "level Z{z} cut: {zs:?} / {:?}", t.notes);
+    }
+    assert!(zs.iter().all(|q| *q > 17.1 - 1e-6), "nothing under Z17.1: {zs:?}");
+    // The section check: at each tip Z under the block top the centre keeps the whole tool inside
+    // the slot. From Z17.1 to Z19 that is 4.1 - 4 = 0.1; over Z19 the corner reaches the block top.
+    for m in t.moves.iter().filter(|m| m.kind != MoveKind::Rapid && m.to.z < TOP - EPS) {
+        assert!(m.to.z > 17.1 - 1e-6, "no move under Z17.1: {:?}", m.to);
+        let room = 4.1 - bull_half_width_at_top(m.to.z);
+        assert!(m.to.x.abs() <= room + 1e-6, "centre {:?} keeps the tool inside the slot ({room})", m.to);
+    }
+    let notes = skip_notes(&t);
+    assert_eq!(notes.len(), 1, "one note names the skipped levels: {:?}", t.notes);
+    let note = notes[0];
+    assert_eq!(named(note), ["Z15.8", "Z14.5", "Z14.1"], "the note names each skipped level: {note}");
+    assert!(note.contains("8 mm tool") && note.contains("0 mm stock to leave"), "the reason: {note}");
+}
