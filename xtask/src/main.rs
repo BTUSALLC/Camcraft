@@ -105,6 +105,10 @@ mod seed;
 #[cfg(test)]
 mod seed_tests;
 mod select;
+mod shard;
+mod shard_run;
+#[cfg(test)]
+mod shard_tests;
 #[cfg(test)]
 mod select_tests;
 mod single;
