@@ -133,6 +133,43 @@ fn a_tool_with_no_table_station_is_refused_by_name() {
 }
 
 #[test]
+fn a_station_work_offset_that_another_setup_posts_at_is_refused_by_name() {
+    use camcraft_app::commands::SetSetupWorkOffset;
+    let (world, mut h) = bench();
+    h.execute(&world, SetTableStation::put(&world, "Setup1", station(LEFT, 2)).expect("-X station"));
+    face(&world, &mut h, "F1", LEFT);
+    // An ordinary milling setup of the same program, with one operation.
+    h.execute(&world, CreateSetup::new(&world, Some("Setup2"), None).expect("mill setup"));
+    let mill = "EM-0400-2FL";
+    let tool = catalog().into_iter().find(|(n, _)| *n == mill).map(|(_, t)| t).expect("end mill");
+    h.execute(&world, AddTool::new(&world, mill, tool).expect("add end mill"));
+    let params = OpParams::Face {
+        holes: Default::default(),
+        tilt: None,
+        blend_turns: false,
+        blend_radius: None,
+        stepover: 3.0,
+        clearance_z: Height::fixed(25.0),
+        cut_z: Height::fixed(15.5),
+        top_z: None,
+        stepdown: None,
+        feed: 150.0,
+        plunge_feed: 80.0,
+        climb: true,
+        picks: Default::default(),
+    };
+    h.execute(&world, create(&world, "P1", mill, params).expect("mill face in Setup2"));
+    let shared = |lines: &[String]| {
+        lines.iter().any(|l| l.contains("Setup1") && l.contains(LEFT) && l.contains("work offset 2") && l.contains("Setup2"))
+    };
+    assert!(!shared(&gate(&world)), "Setup2 posts at work offset 1: no clash");
+    // Setup2 at the station's work offset 2 (slot 1): one G55 for two zeros.
+    h.execute(&world, SetSetupWorkOffset::new(&world, "Setup2", Some(1)).expect("Setup2 at work offset 2"));
+    let lines = gate(&world);
+    assert!(shared(&lines), "the gate names the station's tool, the offset and the two setups: {lines:?}");
+}
+
+#[test]
 fn a_mill_post_that_does_not_voice_the_mode_is_refused_by_name() {
     let (world, mut h) = bench();
     h.execute(&world, SetTableStation::put(&world, "Setup1", station(LEFT, 2)).expect("-X station"));
