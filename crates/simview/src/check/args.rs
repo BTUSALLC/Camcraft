@@ -11,7 +11,7 @@ camcraft-sim check - judge a posted 3-axis G-code file (headless)
 USAGE:
     camcraft-sim check <file.nc> --stock <box> --tools <T map> (--post <file.cps> | --dialect <name>)
                        [--machine <file.mch>] [--wcs G54=x,y,z]... [--fixture <box>]... [--cell <mm>]
-                       [--start x,y,z]
+                       [--start x,y,z] [--passive-m <M codes>]
 
     <box>      x0,y0,z0,x1,y1,z1 in mm, in the frame of the program's first work offset
     <T map>    T1=6,T2=10:ball,T3=8:flute=20:holder=40x50:shank=8x30
@@ -26,6 +26,9 @@ USAGE:
     --start    the tool tip before the first move, in mm, in the frame of its work offset;
                without it (or when the first move is not a G0 or G1 in G90 that states
                X, Y and Z) the first move sweep is not judged, and the exit is not 0
+    --passive-m  machine M codes that move no axis, such as 10,11 or M10,M11 (a clamp,
+               a door); each one is kept and moves nothing. A code that the parser
+               reads (M0 to M9, M30, M88, M89) or M98/M99 is refused
 
 EXIT:
     0  each check ran and passed (this needs --start)
@@ -62,6 +65,8 @@ pub struct Args {
     pub cell: Option<f64>,
     /// The tool tip before the first move, in its work frame.
     pub start: Option<[f64; 3]>,
+    /// Machine M codes that move no axis (`--passive-m`, #4723).
+    pub passive_m: Vec<u16>,
 }
 
 /// What the command line asks for: a run, or the help text.
@@ -104,6 +109,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
                     return Err("--start is given two times".into());
                 }
             }
+            "--passive-m" => passive_m(&value("--passive-m")?, &mut a.passive_m)?,
             o if o.starts_with("--") => return Err(format!("unknown option {o:?} (try check --help)")),
             o if a.program.is_empty() => a.program = o.to_owned(),
             o => return Err(format!("one G-code file only: {o:?} is a second one (try check --help)")),
@@ -160,6 +166,21 @@ fn wcs(s: &str) -> Result<(u8, [f64; 3]), String> {
     };
     let v = numbers("--wcs", at, ',', 3)?;
     Ok((n, [v[0], v[1], v[2]]))
+}
+
+/// `10,11` or `M10,M11` into `out`: each item is a whole M code 0..65535.
+/// The parser refuses a code that it reads itself (#4723).
+fn passive_m(s: &str, out: &mut Vec<u16>) -> Result<(), String> {
+    for item in s.split(',').map(str::trim) {
+        let digits = item.strip_prefix(['M', 'm']).unwrap_or(item);
+        let code = digits
+            .parse::<u16>()
+            .ok()
+            .filter(|_| !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()))
+            .ok_or_else(|| format!("--passive-m needs M codes such as 10,11 or M10,M11 (0 to 65535), not {item:?}"))?;
+        out.push(code);
+    }
+    Ok(())
 }
 
 /// A positive length, by the name of its word.

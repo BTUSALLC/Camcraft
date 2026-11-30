@@ -74,6 +74,8 @@ pub struct DecodedBlock {
     pub flood_on: bool,
     pub coolant_off: bool,
     pub tsc: Option<bool>,
+    /// Listed passive M codes on the block, in written order.
+    pub passive_m: Vec<u16>,
     pub x: Option<f64>,
     pub y: Option<f64>,
     pub z: Option<f64>,
@@ -116,6 +118,7 @@ impl DecodedBlock {
             || self.flood_on
             || self.coolant_off
             || self.tsc.is_some()
+            || !self.passive_m.is_empty()
             || self.has_any_param_or_axis()
     }
 
@@ -138,7 +141,7 @@ impl DecodedBlock {
     }
 }
 
-pub fn decode_block(parsed: &ParsedLine) -> Result<DecodedBlock, GcodeError> {
+pub fn decode_block(parsed: &ParsedLine, options: &crate::types::ParseOptions) -> Result<DecodedBlock, GcodeError> {
     let line = parsed.line;
     let mut b = DecodedBlock {
         line,
@@ -150,7 +153,7 @@ pub fn decode_block(parsed: &ParsedLine) -> Result<DecodedBlock, GcodeError> {
     for w in &parsed.words {
         match w.letter {
             'G' => apply_g(line, &mut b, w)?,
-            'M' => apply_m(line, &mut b, w)?,
+            'M' => apply_m(line, &mut b, w, &options.passive_m)?,
             'X' => set_unique(line, 'X', &mut b.x, w.value)?,
             'Y' => set_unique(line, 'Y', &mut b.y, w.value)?,
             'Z' => set_unique(line, 'Z', &mut b.z, w.value)?,

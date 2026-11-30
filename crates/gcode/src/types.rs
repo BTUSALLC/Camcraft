@@ -183,6 +183,16 @@ pub struct StopEvent {
     pub after_move: Option<usize>,
 }
 
+/// One listed passive M code (`ParseOptions::passive_m`) recorded in the program.
+/// It moves nothing. `after_move` is the last move emitted before it, its own block included.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PassiveMEvent {
+    pub line: usize,
+    pub code: u16,
+    pub section: usize,
+    pub after_move: Option<usize>,
+}
+
 /// `M2` or `M30` program end marker.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProgramEnd {
@@ -267,6 +277,8 @@ pub struct ParsedProgram {
     pub line_map: LineMap,
     pub dwells: Vec<DwellEvent>,
     pub stops: Vec<StopEvent>,
+    /// Listed passive M codes in program order (several on one block keep written order).
+    pub passive_m: Vec<PassiveMEvent>,
     pub ended: Option<ProgramEnd>,
     pub tools: Vec<u32>,
     pub final_modal: ModalState,

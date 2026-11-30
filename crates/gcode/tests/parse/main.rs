@@ -9,6 +9,7 @@ mod degenerate_input;
 mod dialects_and_planes;
 mod frames;
 mod numeric_domain;
+mod passive_m;
 mod sections;
 mod three_axis;
 mod work_offset_data;
