@@ -101,10 +101,11 @@ pub(in crate::egui_app) fn add_formatted<'a>(
     if response.has_focus() {
         ui.data_mut(|d| d.insert_temp(Id::unique("active_numeric_edit"), response.id));
     }
-    let pass = ui.ctx().cumulative_pass_nr();
+    // Read the focus before the data lock: Response::has_focus locks the context too.
+    let (pass, focus) = (ui.ctx().cumulative_pass_nr(), response.has_focus());
     ui.data_mut(|d| {
         let Some(s) = d.get_temp::<Shown>(shown_key) else { return };
-        if response.has_focus() {
+        if focus {
             d.insert_temp(shown_key, Shown { focused: pass, ..s });
         } else if pass > s.focused + 2 {
             d.remove::<Shown>(shown_key);
