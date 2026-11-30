@@ -90,6 +90,7 @@ mod pick_mode;
 mod spindle_row;
 mod stock_size;
 mod dxf_profile;
+mod stock_quick_op;
 mod stock_axis;
 mod stock_material;
 mod stock_face_to_size;
