@@ -7,6 +7,7 @@ mod ac_trunnion_support;
 
 mod ac_trunnion_ik;
 mod ac_trunnion_pass;
+mod ac_trunnion_pass_entry;
 mod ac_trunnion_pass_gates;
 mod ac_trunnion_path_safety;
 mod doosan_lone_x_sign;

@@ -43,13 +43,36 @@
   refusals (out of travel, a branch change in a cut, a subdivision limit)
   reach the user with the operation name.
 - Each solved pose is checked against the stated linear travel of X, Y
-  and Z (review of PR #4991). The travel is in machine coordinates, so the
-  check reads the posted XYZ plus the work datum. A pose outside it is
-  refused by name. The end points are sufficient: a straight machine move
-  between two poses in the travel box stays in that box. An axis that
-  states no travel is not checked. Dropped: a check of the source points
-  only. A tilt about a far pivot moves the solved XYZ out of travel while
-  each source point stays in it.
+  and Z (review of PR #4991). A linear `travel` is a stroke in program
+  coordinates (`assets/machines/AGENTS.md`, #457), so the check reads the
+  posted XYZ. A pose outside it is refused by name. The end points are
+  sufficient: a straight machine move between two poses in the travel box
+  stays in that box. An axis that states no travel is not checked.
+  Dropped: a check of the source points only. A tilt about a far pivot
+  moves the solved XYZ out of travel while each source point stays in it.
+  Dropped (second review of PR #4991): the posted XYZ plus the work datum.
+  That reads the travel as a machine-frame band, which the machine-file
+  rule forbids. The shared test machine had the Z band `-250..0`; it now
+  has the full stroke `-250..250`, as the rule states.
+- Each rapid is chord-subdivided as a feed is (`subdivide_rapids`). A
+  rapid that turns A or C in one block moves the tip off its stated line
+  (1.69 mm in the review case).
+- A section starts where the machine is (second review of PR #4991):
+  - After a section that the pass solved, the solver starts from that
+    last pose (`kinematics::solve_path_from`) and keeps its A and C
+    winding. The pose is carried as machine XYZ with the work datum added,
+    so a datum change between sections keeps the physical pose. The move
+    into the section is subdivided from there.
+  - After a 3-axis pose (tool axis +Z) of a section that the pass left
+    alone, the move into the section is subdivided from that tip.
+  - After a tilted pose that the pass did not solve, the section is
+    refused by name. The script posts that pose, so the pass does not know
+    the machine A and C there.
+  - The first move of a section is always posted, also when it repeats
+    the carried pose. It positions the machine for the section.
+
+  Dropped: a new solver for each section. It forgets the C winding (a
+  360° table turn for the same pose) and posts the entry as one block.
 
 **Why.** The issue asks for one shared Rust solver for `machine::check_ops`
 and the posts. A manifest flag keeps every shipped post unchanged until a

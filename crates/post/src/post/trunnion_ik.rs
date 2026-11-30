@@ -14,6 +14,13 @@
 //! part-frame tool axis (`cl::angles_to_axis`); a zero-motion duplicate is
 //! dropped; a solved pose outside the stated linear travel, an arc, a canned cycle, cutter compensation or a probing,
 //! threading, torch or jet record is refused by name, never guessed.
+//!
+//! Each move is chord-subdivided, rapids included, so the tip stays on the
+//! stated straight line while A or C turns. A section starts where the
+//! machine is: after a section that the pass solved, the solver keeps that
+//! pose and its C winding; after a 3-axis pose, the move into the section is
+//! subdivided from there. After a tilted pose that the pass did not solve,
+//! the machine pose is not known, and the section is refused.
 
 use std::collections::BTreeMap;
 
@@ -28,7 +35,8 @@ use super::wcs_rotate::chunk_bounds;
 use super::PostError;
 use crate::cl::angles_to_axis;
 use crate::kinematics::{
-    solve_g93_solved_moves, solve_path, G93Decision, G93Options, PathMove, PathOptions, SolvedMove,
+    forward_part, solve_g93_solved_moves, solve_path_from, AcTrunnionConfig, G93Decision, G93Options,
+    MachinePose, PathMove, PathOptions, SolvedMove,
 };
 use crate::machine::Machine;
 
@@ -64,16 +72,60 @@ pub fn apply(records: Vec<Record>, mch: &Value, script: &mut Script) -> Result<(
     let machine = machine_of(mch).map_err(PostError::Refused)?;
     let mut out = Vec::with_capacity(records.len());
     let mut extra = Vec::with_capacity(records.len());
+    let mut start = None;
     for (&(a, b), sim) in spans.iter().zip(simultaneous) {
         let chunk = records.get(a..b).unwrap_or(&[]);
-        if sim {
-            section(chunk, &machine, &mut out, &mut extra)?;
+        let end = if sim {
+            section(chunk, &machine, start, &mut out, &mut extra)?
         } else {
             out.extend(chunk.iter().cloned());
             extra.resize(out.len(), None);
-        }
+            stream_end(chunk)
+        };
+        start = end.or(start);
     }
     Ok((out, extra))
+}
+
+/// Where the machine is when a section starts.
+#[derive(Clone, Copy, Debug)]
+enum Start {
+    /// The last pose that the pass solved: machine X Y Z with the work
+    /// datum added (a datum change between sections keeps the pose), and
+    /// the machine A and C.
+    Solved { abs: [f64; 3], a: f64, c: f64 },
+    /// The last move of a section that the pass left alone: the stream's
+    /// tool tip and part-frame tool axis (`None` if not finite).
+    Stream { tip: [f64; 3], axis: Option<[f64; 3]> },
+}
+
+/// The last move of a section that the pass posts unchanged.
+fn stream_end(chunk: &[Record]) -> Option<Start> {
+    chunk.iter().rev().find_map(|r| match r {
+        Record::Move(m) => Some(Start::Stream { tip: [m.x, m.y, m.z], axis: angles_to_axis(m.abc.unwrap_or([0.0; 3])) }),
+        _ => None,
+    })
+}
+
+type Pose = ([f64; 3], [f64; 3]);
+
+/// The solver seed and the part pose of `start` for this section's `cfg`.
+fn entry(start: Option<Start>, cfg: &AcTrunnionConfig) -> Result<(Option<MachinePose>, Option<Pose>), String> {
+    match start {
+        None => Ok((None, None)),
+        Some(Start::Solved { abs, a, c }) => {
+            let m = MachinePose { xyz: [0, 1, 2].map(|k| abs[k] - cfg.work_datum[k]), a_deg: a, c_deg: c };
+            let p = forward_part(cfg, m).map_err(|e| e.to_string())?;
+            Ok((Some(m), Some((p.tip, p.axis))))
+        }
+        // A 3-axis pose: the solver finds the same untilted machine pose.
+        Some(Start::Stream { tip, axis: Some(axis) }) if same((tip, axis), (tip, [0.0, 0.0, 1.0])) => {
+            Ok((None, Some((tip, axis))))
+        }
+        Some(Start::Stream { tip, axis }) => Err(format!(
+            "the section starts after a tilted move (tip {tip:?}, tool axis {axis:?}) of a section that the non-RTCP AC trunnion pass did not solve; the machine pose there is not known - end that section on a 3-axis pose, or post with RTCP"
+        )),
+    }
 }
 
 /// Add record `i`'s extra properties, if the pass gave it any.
@@ -83,22 +135,22 @@ pub fn extend(p: &mut BTreeMap<String, Value>, extra: &Extra, i: usize) {
     }
 }
 
-/// Each solved pose must be inside the stated linear travel. The travel is
-/// in machine coordinates, so the check reads `xyz + work_datum`. A straight
-/// machine move between two poses in the travel box stays in that box, so
-/// the end points are sufficient. An axis that states no travel is not
-/// checked.
-fn within_travel(machine: &Machine, datum: [f64; 3], solved: &[SolvedMove]) -> Result<(), String> {
+/// Each solved pose must be inside the stated linear travel. A linear
+/// `travel` is a stroke in program coordinates (`assets/machines/AGENTS.md`,
+/// #457), so the check reads the posted XYZ. A straight machine move between
+/// two poses in the travel box stays in that box, so the end points are
+/// sufficient. An axis that states no travel is not checked.
+fn within_travel(machine: &Machine, solved: &[SolvedMove]) -> Result<(), String> {
     const TOL: f64 = 1e-6;
     let travel = ["X", "Y", "Z"].map(|n| machine.axes.iter().find(|a| !a.rotary && a.name == n).and_then(|a| a.travel));
     let poses = solved.first().map(|s| &s.from).into_iter().chain(solved.iter().map(|s| &s.to));
     for (n, pose) in poses.enumerate() {
         for (k, name) in ["X", "Y", "Z"].iter().enumerate() {
             let Some((lo, hi)) = travel[k] else { continue };
-            let at = pose.xyz[k] + datum[k];
+            let at = pose.xyz[k];
             if !(at >= lo - TOL && at <= hi + TOL) {
                 return Err(format!(
-                    "solved pose {n} (X {:.4} Y {:.4} Z {:.4} A {:.4} C {:.4}) puts {name} at {at:.4} mm in machine coordinates, outside the {name} travel [{lo}, {hi}] - the part does not fit this trunnion at this datum",
+                    "solved pose {n} (X {:.4} Y {:.4} Z {:.4} A {:.4} C {:.4}) puts {name} at {at:.4} mm in program coordinates, outside the {name} travel [{lo}, {hi}] - the part does not fit this trunnion at this datum",
                     pose.xyz[0], pose.xyz[1], pose.xyz[2], pose.a_deg, pose.c_deg
                 ));
             }
@@ -127,7 +179,14 @@ fn foreign(r: &Record) -> Option<&'static str> {
     })
 }
 
-fn section(chunk: &[Record], machine: &Machine, out: &mut Vec<Record>, extra: &mut Extra) -> Result<(), PostError> {
+/// Post one simultaneous section from `start`; returns where it ends.
+fn section(
+    chunk: &[Record],
+    machine: &Machine,
+    start: Option<Start>,
+    out: &mut Vec<Record>,
+    extra: &mut Extra,
+) -> Result<Option<Start>, PostError> {
     let op = chunk.iter().find_map(|r| match r {
         Record::Param { name, value } if name == "OperationName" => value.as_str(),
         _ => None,
@@ -135,12 +194,7 @@ fn section(chunk: &[Record], machine: &Machine, out: &mut Vec<Record>, extra: &m
     let who = format!("operation {}", op.unwrap_or("(unnamed)"));
     let refuse = |why: String| PostError::Refused(format!("{who}: {why}"));
     let mut ov = TrunnionOverrides::default();
-    let mut path = Vec::new();
-    // For each record of the chunk: the index of its path move, if any.
-    let mut slot = vec![None; chunk.len()];
-    let mut prev: Option<([f64; 3], [f64; 3])> = None;
-    let mut ordinal = 0usize;
-    for (k, r) in chunk.iter().enumerate() {
+    for r in chunk {
         if let Record::Param { name, value } = r {
             ov.read(name, value).map_err(refuse)?;
         }
@@ -149,6 +203,14 @@ fn section(chunk: &[Record], machine: &Machine, out: &mut Vec<Record>, extra: &m
                 "{what} in a simultaneous 5-axis section is not posted by the non-RTCP AC trunnion pass"
             )));
         }
+    }
+    let (cfg, limits) = ac_trunnion(machine, &ov).map_err(refuse)?;
+    let (seed, mut prev) = entry(start, &cfg).map_err(refuse)?;
+    let mut path = Vec::new();
+    // For each record of the chunk: the index of its path move, if any.
+    let mut slot = vec![None; chunk.len()];
+    let mut ordinal = 0usize;
+    for (k, r) in chunk.iter().enumerate() {
         let Record::Move(m) = r else { continue };
         ordinal += 1;
         if m.center.is_some() {
@@ -160,7 +222,8 @@ fn section(chunk: &[Record], machine: &Machine, out: &mut Vec<Record>, extra: &m
             .ok_or_else(|| refuse(format!("move {ordinal} states a non-finite tool axis")))?;
         let now = ([m.x, m.y, m.z], axis);
         let from = match prev {
-            Some(p) if same(p, now) => continue,
+            // The first move is kept: it positions the machine for the section.
+            Some(p) if same(p, now) && !path.is_empty() => continue,
             Some(p) => p,
             None => now,
         };
@@ -178,9 +241,11 @@ fn section(chunk: &[Record], machine: &Machine, out: &mut Vec<Record>, extra: &m
         });
         prev = Some(now);
     }
-    let (cfg, limits) = ac_trunnion(machine, &ov).map_err(refuse)?;
-    let solved = solve_path(&cfg, &path, &PathOptions::default()).map_err(|e| refuse(e.to_string()))?;
-    within_travel(machine, cfg.work_datum, &solved).map_err(refuse)?;
+    // A rapid that turns A or C is subdivided as a feed is: else the tip
+    // leaves the stated line during the block.
+    let opts = PathOptions { subdivide_rapids: true, ..PathOptions::default() };
+    let solved = solve_path_from(&cfg, seed, &path, &opts).map_err(|e| refuse(e.to_string()))?;
+    within_travel(machine, &solved).map_err(refuse)?;
     let feeds = solve_g93_solved_moves(&solved, &limits, &G93Options::default()).map_err(|e| refuse(e.to_string()))?;
     let mut segs = solved.iter().zip(feeds).peekable();
     for (k, r) in chunk.iter().enumerate() {
@@ -209,5 +274,9 @@ fn section(chunk: &[Record], machine: &Machine, out: &mut Vec<Record>, extra: &m
             extra.push(Some(BTreeMap::from([(INVERSE_TIME_FEED.to_owned(), f)])));
         }
     }
-    Ok(())
+    Ok(solved.last().map(|s| Start::Solved {
+        abs: [0, 1, 2].map(|k| s.to.xyz[k] + cfg.work_datum[k]),
+        a: s.to.a_deg,
+        c: s.to.c_deg,
+    }))
 }
