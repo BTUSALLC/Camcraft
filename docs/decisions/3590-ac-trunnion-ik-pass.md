@@ -1,0 +1,65 @@
+## #3590 - Non-RTCP AC trunnion IK and G93 pass in post::engine
+
+**What was decided.**
+
+- `RotaryAxisConfig` gets `sign: Option<RotarySignConvention>`. `None`
+  uses the machine-level `sign`. `ValidatedTrunnion` holds the resolved
+  `sign_a` and `sign_c`. The forward and inverse math use the sign of each
+  axis. A config without per-axis signs gives the same numbers as before.
+- `post::trunnion_config::ac_trunnion(&Machine, &TrunnionOverrides)`
+  builds `AcTrunnionConfig` and `AxisSpeedLimits`. `machine_of` reads a
+  `Machine` from the raw `.mch` tree or from the engine mirror, because
+  the app posts with the mirror.
+- The builder refuses these by name: rotaries other than exactly A and C;
+  a C that does not ride on A; a rotary that turns the head; a rotary
+  without an axis vector; an A without a pivot (unless the setup states
+  one); a C without an offset.
+- Setup overrides are the stream parameters `TrunnionAPivot`,
+  `TrunnionWcsOffset` and `TrunnionWorkDatum`. Each is three numbers in mm.
+  A value that is not three finite numbers is refused by name.
+- Default `wcs_offset` is zero. Default `work_datum` is the C centre at
+  home (`a_pivot + c_offset`). Thus at `A = C = 0` the posted XYZ is the
+  stream's tool tip, the same as a 3-axis program on that work offset.
+- `post::trunnion_ik::apply` runs after `invert::apply`. It runs only when
+  all of these are true:
+  - the machine states `controller.rtcp: false`;
+  - the section states `PARAM SectionMode "simultaneous 5-axis"`;
+  - the script declares `trunnionInverseKinematics = true`.
+
+  Each other stream comes back unchanged.
+- The stream's A/B/C angles are read as the part-frame tool axis
+  (`cl::angles_to_axis`), because that is what the stream carries. They are
+  not machine angles.
+- A zero-motion duplicate (same tip and axis as the move before) is
+  dropped before the solve. A zero-motion segment that the G93 solver skips
+  is dropped too. The one exception is the first block of a section, which
+  positions the machine.
+- The pass posts each solved segment as one move: machine `X Y Z`,
+  `A`, `B = 0` and `C`. The script reads the inverse-time feed as
+  `properties.InverseTimeFeed` (min^-1). It is `null` on a rapid and on the
+  first positioning block. `FeedRate` keeps the programmed mm/min.
+- The pass refuses these by name: an arc; a canned cycle; cutter
+  compensation; a probing, threading, torch or jet record. The solver's own
+  refusals (out of travel, a branch change in a cut, a subdivision limit)
+  reach the user with the operation name.
+
+**Why.** The issue asks for one shared Rust solver for `machine::check_ops`
+and the posts. A manifest flag keeps every shipped post unchanged until a
+post is verified on the pre-compensated stream, as `axisInversion` does.
+The extra properties ride beside the records, so `MoveRec` and its many
+constructors do not change.
+
+**Dropped.**
+
+- A new `MoveRec` field for the G93 value. It touches each constructor in
+  several crates.
+- `PARAM` records for each block's G93 value. `onParameter` would see them,
+  and a stale value would stay in the parameter set.
+- A `work_datum` of zero by default. Then a pose at `A = C = 0` would post
+  at the pivot plus the offset, not at the tip.
+- A refusal of B in the stream. The stream's B is part of the tool-axis
+  encoding, not a machine B axis.
+
+**Cost to change later.** The property name, the manifest flag and the three
+parameter names are a contract with post scripts. A rename touches each
+opting-in script. No shipped script opts in yet.
