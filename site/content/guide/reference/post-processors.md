@@ -35,6 +35,7 @@ tests that behavior. A declaration does not implement controller support.
 | `coolantModes` | Reads `Coolant` and writes the selected machine coolant code. Without it, non-flood requests refuse. |
 | `afterModes` | Implements `AfterOperation`, including requested stops or home moves and setup-change stops. |
 | `liveTooling` | Implements radial live-tool work with spindle C angles. |
+| `partInSpindle` | Writes a part-in-spindle section on a mill: the stock's `G43 H`, the table station's work offset and `M3` or `M4`, no tool change, and X as a radius. |
 | `axisInversion` | Implements the engine's mirrored X/Y stream, including arc and compensation changes. Also required for WCS flips. |
 | `probeAxisInversion` | Implements verified probing on mirrored machine axes. |
 | `threadHands` | Reads `SpindleDirection` and writes the spindle direction needed for the thread hand. |
