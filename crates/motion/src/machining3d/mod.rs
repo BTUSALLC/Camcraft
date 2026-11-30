@@ -97,6 +97,7 @@
 
 mod descent;
 mod descent_place;
+mod empty_reason;
 mod entry;
 mod feed;
 mod floor_levels;
@@ -121,6 +122,7 @@ use {entry::*, feed::*, ladder::*, params::*, rest::*};
 #[cfg(test)]
 mod tests;
 
+pub use empty_reason::{masked_empty, MACHINED_AHEAD};
 pub use entry::{
     pocket3d, pocket3d_air_split, pocket3d_avoid, pocket3d_offset, pocket3d_offset_prev,
     pocket3d_offset_with_rest, pocket3d_offset_with_rest_prev, pocket3d_open_avoid,
