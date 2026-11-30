@@ -61,24 +61,8 @@ use super::{theme, world};
 
 
 
-#[test]
-fn empty_egui_meshes_are_filtered_before_gpu_submission() {
-    let empty = egui::ClippedPrimitive {
-        clip_rect: egui::Rect::EVERYTHING,
-        primitive: egui::epaint::Primitive::Mesh(egui::Mesh::default()),
-    };
-    assert!(!super::shell::renderable_paint_job(&empty));
-    let mut mesh = egui::Mesh::default();
-    mesh.add_colored_rect(
-        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(10.0, 10.0)),
-        egui::Color32::WHITE,
-    );
-    let nonempty = egui::ClippedPrimitive {
-        clip_rect: egui::Rect::EVERYTHING,
-        primitive: egui::epaint::Primitive::Mesh(mesh),
-    };
-    assert!(super::shell::renderable_paint_job(&nonempty));
-}
+mod gpu_meshes;
+mod source_size;
 
 mod face_origin;
 mod geo_row_hover;
@@ -90,6 +74,7 @@ mod pick_mode;
 mod spindle_row;
 mod stock_size;
 mod dxf_profile;
+mod stock_quick_op;
 mod stock_axis;
 mod stock_material;
 mod stock_face_to_size;
@@ -136,6 +121,10 @@ mod sim_work_turn;
 mod sim_op_steps;
 mod page_layout;
 mod page_layout_windows;
+// #1119: the census of unnamed widgets, run from the layout tests.
+mod name_census;
+// #1119 slice 6: the setup rows with their own label name each control.
+mod setup_row_names;
 // #3892: the tool library window (page_layout.rs is full).
 mod page_layout_tool_library;
 // #3893: the tool editor in the tool library window.
@@ -158,6 +147,7 @@ mod tool_library_component_copies;
 mod tool_library_holders_ui;
 // #4338 (U12 of #3663): the holder search and the holder form.
 mod tool_library_holder_form;
+mod tool_library_holder_rail;
 // #4455: the holder form's largest diameter and an Apply with no edit.
 mod tool_library_holder_largest;
 // #4389: the Holders page's holder files.
@@ -180,6 +170,7 @@ mod stock_source_default;
 mod ribbon_rows;
 mod ribbon_cell_fill;
 mod theme_op_tabs_tree;
+mod theme_strong_ink;
 mod theme_tree_hits;
 mod waterjet_recipe;
 // #4081: the Laser Profile on the ribbon and its page.
@@ -263,6 +254,7 @@ mod tool_holder;
 mod tool_holder_reference;
 // #889: the Tool library page's "Import tool holders" toggle.
 mod tool_library_import;
+mod tool_library_layout_4456;
 // #93 slice 2: the Profile tab's drawn cutter.
 mod tool_cutter;
 // #93 slice 3: the drawn cutter edited by its parameters.
@@ -280,6 +272,8 @@ mod home_page;
 // #2428: startup update check, Settings dropdown toggle, and title-bar notice.
 mod update_check;
 mod settings_window;
+// #4563: the UI scale setting and its Ctrl+Plus / Ctrl+Minus / Ctrl+0 keys.
+mod ui_scale;
 mod window_chrome;
 // #1431: the browser build's Save, Save As and Post as downloads; the rest refused by name.
 mod browser_files;

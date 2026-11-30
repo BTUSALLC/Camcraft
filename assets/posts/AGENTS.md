@@ -56,8 +56,9 @@ script receives the word `G54`..`G59` for offsets 1-6 and the engine
 refuses any offset above 6. A flagged script also defines
 `workOffsetName(n)`, its control's name for offset n (display only).
 Every shipped post sets it. An extended word (`G59.1`, `G505`...) is
-written only where the control's public manual is cited (tormach.cps
-and tormach-lathe.cps: the LinuxCNC G-code reference's G59.1-G59.3);
+written only where the control's public manual is cited (tormach.cps,
+tormach-lathe.cps and tormach-plasma.cps: the LinuxCNC G-code
+reference's G59.1-G59.3);
 `threadHands = true` (#629) says the script
 reads `PARAM SpindleDirection` and states a thread's hand (M04 when the
 helix needs the spindle reversed) - without it the engine refuses a
@@ -337,7 +338,9 @@ wire section (`PARAM EdmCondition`) through any script without it. It
 writes only RS-274 / ISO 6983 motion and program words; every EDM code
 (condition select, compensation cancel, AWT thread / cut, wire-tip
 disposal) is the machine's `edm.codes` text (`machine.edm.codes`, #290
-D5), and a missing one is refused by name. The path is the wire-centre
+D5). AWT requires thread and cut codes. Tip disposal is optional (#4352).
+The post repeats absolute mode on its own block before a fourth consecutive
+executable block with an M code and no G code. The path is the wire-centre
 path, so compensation is cancelled, never engaged. Its golden rides
 under `nc/wire-iso/` (`wire_post.rs`); the decision record is
 `docs/decisions/533-wire-iso-post.md`.

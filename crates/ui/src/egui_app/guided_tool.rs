@@ -1,6 +1,6 @@
 //! Guided creation over CamCraft's own tool editor and library controls (#4567).
 
-use egui::{Id, Modal, ScrollArea, Ui};
+use egui::{Id, ScrollArea, Ui};
 
 use crate::state::guided_tool::{GuidedTool, Review, Start, Step, UNAVAILABLE_TYPE};
 use crate::state::{CommandKind, State, is_spun_kind};
@@ -24,7 +24,7 @@ pub(super) fn window(ctx: &egui::Context, state: &mut State) {
     };
     let width = (ctx.viewport_rect().width() - 32.0).clamp(220.0, 680.0);
     let height = (ctx.viewport_rect().height() - 176.0).max(100.0);
-    let response = Modal::new(Id::new("guided-new-tool")).show(ctx, |ui| {
+    let response = super::window_chrome::modal(ctx, Id::new("guided-new-tool")).show(ctx, |ui| {
         ui.set_width(width);
         guide::modal_title(ui, "Guided setup: New tool");
         let name = match step {

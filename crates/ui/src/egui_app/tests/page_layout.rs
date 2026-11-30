@@ -44,6 +44,7 @@ fn page_in(mut h: H, t: UiTarget) -> H {
 /// The page law: each anchor is drawn, lies across the Properties leaf's
 /// width, starts inside its height, and the anchors stack top to bottom.
 fn assert_page_layout(h: &H, page: &str, anchors: &[&str]) {
+    super::name_census::census(h, &format!("page: {page}"));
     let Some(leaf) = super::layout::leaf_rect(&h.state().dock, &Tab::Properties) else {
         panic!("{page} page: the Properties leaf is not laid out");
     };
@@ -185,8 +186,15 @@ fn layout_shell_light() {
 #[test]
 fn layout_page_stock() {
     let _g = snapshot_guard();
-    let h = page(UiTarget::Stock);
-    assert_page_layout(&h, "Stock", &["Shape", "Size", "Position and rotation", "Stock axis", "Fit to models", "Apply"]);
+    let tall = Harness::builder()
+        .with_size(Vec2::new(1280.0, 1100.0))
+        .build_ui_state(frame, ShellUi::seeded());
+    let h = page_in(tall, UiTarget::Stock);
+    assert_page_layout(
+        &h,
+        "Stock",
+        &["Shape", "Size", "Position and rotation", "Stock axis", "Fit to models", "Apply", "DXF profiles", "Quick op", "Add quick op"],
+    );
 }
 
 #[test]
