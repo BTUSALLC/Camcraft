@@ -5,8 +5,9 @@
 //! `Region::union_all` refused the whole section.
 //! Fixtures: the two facets are read from the meshes of our own
 //! `testdata/models/bar_cross_holes.step` and `hole_on_pocket_wall.step`;
-//! `wedge_hole.step` is the invented block of the issue (sloped top, one
-//! vertical through hole). Provenance: our own fixtures and tests.
+//! `slice_shadow_sliver/wedge_hole.step` is the invented block of the issue
+//! (sloped top, one vertical through hole). Provenance: our own fixtures
+//! and tests.
 //!
 //! Gate map (#4732): covers camcraft_geometry::geometry::slice
 //! (shadow_above, material_overhead).
@@ -24,8 +25,14 @@ fn tri(a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> Triangle {
     Triangle::new(p(a), p(b), p(c))
 }
 
-fn facets(name: &str) -> Vec<Triangle> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/models").join(name);
+/// The invented block of the issue, beside this file: the benches that
+/// walk `testdata/models` pin a row for each STEP file there.
+const WEDGE: &str = "tests/slice_shadow_sliver/wedge_hole.step";
+const BAR: &str = "../../testdata/models/bar_cross_holes.step";
+const POCKET_WALL: &str = "../../testdata/models/hole_on_pocket_wall.step";
+
+fn facets(file: &str) -> Vec<Triangle> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(file);
     let mesh = step::parse_open(&std::fs::read(&path).expect("fixture"), 30_000_000, 0.005).expect("imports");
     mesh.mesh.facets.to_vec()
 }
@@ -84,7 +91,7 @@ fn a_plain_overhang_facet_keeps_its_shadow() {
 /// The heights the issue names, on the whole models.
 #[test]
 fn the_reported_heights_section() {
-    for (name, z) in [("wedge_hole.step", 10.0), ("bar_cross_holes.step", -20.0), ("hole_on_pocket_wall.step", 4.25)] {
+    for (name, z) in [(WEDGE, 10.0), (BAR, -20.0), (POCKET_WALL, 4.25)] {
         let f = facets(name);
         if let Err(e) = slice::material_overhead(&f, z) {
             panic!("{name} at Z {z}: {e}");
@@ -96,7 +103,7 @@ fn the_reported_heights_section() {
 /// Z20 in 0.01 mm steps (94 of them refused before the fix).
 #[test]
 fn the_wedge_block_sections_at_each_hundredth() {
-    let f = facets("wedge_hole.step");
+    let f = facets(WEDGE);
     assert_eq!(first_refusal(&f, 0.0, 20.0, 0.01), None);
 }
 
@@ -104,7 +111,7 @@ fn the_wedge_block_sections_at_each_hundredth() {
 #[test]
 #[ignore = "heavy lane: 0.01 mm section sweeps over two STEP fixtures (about 10 000 sections); release"]
 fn the_public_fixtures_section_at_each_hundredth() {
-    for name in ["bar_cross_holes.step", "hole_on_pocket_wall.step"] {
+    for name in [BAR, POCKET_WALL] {
         let f = facets(name);
         let (lo, hi) = f.iter().flat_map(|t| [t.a.z, t.b.z, t.c.z]).fold((f64::MAX, f64::MIN), |(lo, hi), z| (lo.min(z), hi.max(z)));
         assert_eq!(first_refusal(&f, lo, hi, 0.01), None, "{name}");
