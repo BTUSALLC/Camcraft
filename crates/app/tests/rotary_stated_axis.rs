@@ -587,8 +587,8 @@ fn a_laid_bar_with_model_heights_is_roughed_whole() {
 
 #[test]
 fn a_laid_bar_with_fixed_heights_is_roughed_between_them() {
-    let (moves, notes) = laid_offset_with(Height::fixed(4.0), Height::fixed(0.0));
+    let (moves, notes) = laid_offset_with(Height::fixed(10.0), Height::fixed(-6.0));
     let (lo, hi) = cut_x(&moves);
-    assert!(lo >= -3.0 - 1e-6 && hi <= 7.0 + 1e-6, "cuts left the window +- the ball radius: {lo}..{hi}");
+    assert!(lo >= -9.0 - 1e-6 && hi <= 13.0 + 1e-6 && lo > -12.0 && hi < 12.0, "cuts left the window +- the ball radius: {lo}..{hi}");
     assert!(notes.iter().any(|n| n.contains("height window")), "{notes:?}");
 }
