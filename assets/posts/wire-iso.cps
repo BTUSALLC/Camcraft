@@ -104,7 +104,9 @@ function pt(s) {
   s = s.replace(/0+$/, "");
   return (s === "-0." || s === "-.") ? "0." : s;
 }
-function fu(v) { return pt(Number(inch ? v / 25.4 : v).toFixed(inch ? 4 : 3)); }
+// #4353: an inch word has 5 decimals (0.254 um), so a written arc can hold
+// the control's 0.002 mm radius limit.
+function fu(v) { return pt(Number(inch ? v / 25.4 : v).toFixed(inch ? 5 : 3)); }
 function wo(letter, v, o) { return has(v) ? letter + fu(v - o) : ""; }
 function arcWord(k, v) { return k === "Z" ? "" : wo(k, v, k === "X" ? orgX : orgY); }  // #3442: a position word as written (no Z), for arcFate
 function block(words, machineCode) {
@@ -448,14 +450,25 @@ function onCircular() {
     return;
   }
   // #3442: an arc whose written ends coincide is no arc block (arcFate, PRELUDE).
-  var fate = arcFate(arcWord, arcIncOf(fu));  // #3474: I J K are increments from the start
+  // #4353: I J are increments from the WRITTEN start, fitted so that the
+  // written start and end radii agree within the control's 0.002 mm arc
+  // check (arcCentreFit, PRELUDE).
+  var fit = arcCentreFit(arcShapeOf(p), {
+    word: arcWord, fmt: fu, rel: function (k, v) { return v - (k === "X" ? orgX : orgY); },
+    unit: inch ? 25.4 : 1, step: inch ? 0.00001 : 0.001, tol: inch ? 0.002 / 25.4 : 0.002
+  });
+  var fate = arcFate(arcWord, fit ? fit.inc : arcIncOf(fu));  // #3474: I J K are increments from the start
   if (fate !== "arc") { if (fate === "linear") onLinear(); return; }
+  if (fit && !fit.ok) {
+    refuse("arcfit" + opName, who() + "an arc whose start radius and end radius differ by more than 0.002 mm as written - the control stops on it; regenerate the toolpath");
+    return;
+  }
   var c = p.IJKIncrement || {};
   block([
     p.CircularDirection === "CW" ? "G2" : "G3",
     wo("X", p.X, orgX), wo("Y", p.Y, orgY),
-    has(c.I) && has(p.StartX) ? "I" + fu(c.I - p.StartX) : "",
-    has(c.J) && has(p.StartY) ? "J" + fu(c.J - p.StartY) : "",
+    fit ? "I" + fit.text.X : (has(c.I) && has(p.StartX) ? "I" + fu(c.I - p.StartX) : ""),
+    fit ? "J" + fit.text.Y : (has(c.J) && has(p.StartY) ? "J" + fu(c.J - p.StartY) : ""),
   ]);
 }
 
