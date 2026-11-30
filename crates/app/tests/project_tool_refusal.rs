@@ -149,6 +149,22 @@ fn a_dovetail_with_a_neck_over_its_rounded_profile_is_refused() {
 }
 
 #[test]
+fn an_oversize_dovetail_corner_does_not_hide_a_narrow_head_at_the_neck() {
+    let msg = refusal(|tool| {
+        tool["kind"] = json!("dovetail");
+        tool["diameter"] = json!(20.0);
+        tool["flute_len"] = json!(2.0);
+        tool["shank_d"] = json!(19.0);
+        tool["shank_len"] = json!(30.0);
+        tool["tip_angle"] = json!(60.0);
+        tool["corner_r"] = json!(12.0);
+    });
+
+    assert!(msg.contains("tool 'T1':"), "{msg}");
+    assert!(msg.contains("under its 19 mm neck"), "{msg}");
+}
+
+#[test]
 fn a_finite_oversize_dovetail_corner_uses_the_strict_diameter_limit() {
     let mut file = saved();
     let tool = saved_tool(&mut file);
