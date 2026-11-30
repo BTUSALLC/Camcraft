@@ -584,6 +584,11 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
         // ones, so the ladder steps.
         // v84 -> v85 (#3194): a profile may hold its recipe; no v84
         // file holds one, so nothing moves - pure step-up.
+        // v85 -> v86 (#3490): the radial height fields move to their own
+        // rung above main's v85 (which holds only #3194's recipe). No
+        // v85 file states them - a v85 reader writes only the Z-plane
+        // fields - so nothing moves: pure step-up. A v85 reader must
+        // refuse v86 rather than drop the stated radii on resave.
         notes = super::wcs_one::settle(&mut file, from)?;
         notes.extend(super::fidelity_migrate::settle(&mut file.entities, from));
         if from < 68 {

@@ -35,6 +35,26 @@ fn a_crossed_axis_tip_is_read_at_its_real_radius_and_refused() {
     assert!(msg.contains("0.000..1.000"), "{msg}");
 }
 
+/// #3490 review B1: the guard must see the two zero crossings of a chord
+/// whose signed rho is +1.5 at both ends and -1.5 at its minimum. Reading
+/// only the three extrema would pass the 1.5 mm real radius on each while
+/// the chord dips to 0 under the R1 floor.
+#[test]
+fn a_two_crossing_chord_is_refused_by_the_whole_output_guard() {
+    let production = |_x: f64, y: f64, z: f64| y.hypot(z + 5.0) - 5.0;
+    let y = 30.0f64.sqrt();
+    let base = Toolpath::new(vec![Move::new(
+        MoveKind::Feed,
+        Point3::new(0.0, -y, -1.5),
+        Point3::new(0.0, y, -1.5),
+        None,
+    )]);
+    let e = guard_band(&base, (1.0, 2.0), &production, "Rotary Parallel")
+        .expect_err("the chord reaches radius 0 under the R1 floor");
+    let msg = e.to_string();
+    assert!(msg.contains("radius 0.000") && msg.contains("outside the band"), "{msg}");
+}
+
 #[test]
 fn a_clean_cut_in_the_band_passes_the_whole_output_guard() {
     let base = path(vec![

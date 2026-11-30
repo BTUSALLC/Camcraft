@@ -151,15 +151,17 @@ fn real_radius(signed: f64) -> f64 {
 }
 
 /// The point where a convex signed `rho` reaches its minimum along the
-/// chord, and whether the signed value changes sign between the ends.
+/// chord, and whether the chord reaches radius zero.
 ///
 /// #3490 review F1: `|rho|` need NOT be convex - a hypot of an affine map
 /// dipped below its reference has TWO valleys, so a ternary search on
 /// `|rho|` can sit in one valley while a 5 mm peak stands at mid-chord.
 /// The SIGNED read is convex, so one ternary search on it finds the only
-/// interior extremum; `|rho|` then peaks at an end or at that point, and
-/// dips to zero only across a sign change. Both the coverage test and the
-/// whole-output guard read these exact samples.
+/// interior extremum; `|rho|` then peaks at an end or at that point. The
+/// real radius dips to zero whenever that minimum is at or below zero and
+/// an end stands at or above zero - TWO crossings when both ends are
+/// positive. A sign test on the ends alone misses that case. Both the
+/// coverage test and the whole-output guard read these exact samples.
 pub(super) fn chord_extremum(a: &Point3, b: &Point3, rho: &dyn Fn(f64, f64, f64) -> f64) -> (Point3, bool) {
     let at = |t: f64| {
         let p = chord(a, b, t);
@@ -177,7 +179,14 @@ pub(super) fn chord_extremum(a: &Point3, b: &Point3, rho: &dyn Fn(f64, f64, f64)
             break;
         }
     }
-    (chord(a, b, (u + v) * 0.5), at(0.0).signum() != at(1.0).signum())
+    let mid = (u + v) * 0.5;
+    // #3490 review B1: a convex signed rho can stand positive at BOTH ends
+    // and dip below zero at its minimum. It then crosses zero twice, and
+    // |rho| reaches 0 between the three sampled points. Read zero as
+    // reached whenever the minimum is at or below zero and the larger end
+    // is at or above zero; an end-sign test alone misses the two crossings.
+    let reaches_zero = at(mid) <= 0.0 && at(0.0).max(at(1.0)) >= 0.0;
+    (chord(a, b, mid), reaches_zero)
 }
 
 /// #2774: trim a planning-frame ladder to the radial BAND `lo`..=`hi` about
@@ -224,10 +233,10 @@ pub(super) fn band_trim(
     let chord_covered = |a: &Point3, b: &Point3| -> bool {
         // #3490 review F1: the peak of |rho| is at an end or at the SIGNED
         // minimum - never where a search on |rho| happens to land. Read
-        // every one of those extrema, and a sign change (a dip to zero)
-        // when the band has a positive floor.
-        let (mid, crosses) = chord_extremum(a, b, rho);
-        if crosses && lo > 0.0 {
+        // every one of those extrema, and a reach to zero (one OR two
+        // crossings) when the band has a positive floor.
+        let (mid, reaches_zero) = chord_extremum(a, b, rho);
+        if reaches_zero && lo > 0.0 {
             return false;
         }
         [a, &mid, b].iter().all(|p| {

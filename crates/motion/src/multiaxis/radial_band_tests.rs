@@ -100,6 +100,46 @@ fn a_sign_changing_chord_peak_is_caught_by_the_whole_output_guard() {
     }
 }
 
+/// #3490 review B1: the signed rho stands +1.5 at BOTH ends and -1.5 at
+/// mid-chord, so it crosses zero TWICE and the real radius reaches 0
+/// between the three sampled points. An end-sign comparison called the
+/// whole Feed covered and hid the R1 floor. The trim must cut the chord
+/// back so no kept tip stands under that floor.
+#[test]
+fn a_two_crossing_chord_is_trimmed_off_the_band_floor() {
+    let production = |_x: f64, y: f64, z: f64| y.hypot(z + 5.0) - 5.0;
+    let band = band_window(
+        &RadialHeights { bottom: Some(1.0), top: Some(2.0), ..RadialHeights::NONE },
+        "Rotary Parallel",
+    )
+    .expect("a stated band")
+    .expect("the two-sided band");
+    assert_eq!(band, (1.0, 2.0));
+    let y = 30.0f64.sqrt();
+    let base = path(vec![(pt(0.0, -y, -1.5), pt(0.0, y, -1.5))]);
+    let got = band_trim(&base, band, &production, "Rotary Parallel").expect("the trimmed band");
+    assert_ne!(got.moves, base.moves, "the two-crossing chord is not kept whole");
+    assert!(!cut(&got).is_empty(), "the band left a cut");
+    // Sample the WHOLE kept polyline: the dip to zero lies between the
+    // record ends, which the old end-sign rule read as in-band.
+    for m in &got.moves {
+        if m.kind != MoveKind::Feed {
+            continue;
+        }
+        for k in 0..=1000 {
+            let t = k as f64 / 1000.0;
+            let p = pt(
+                m.from.x + (m.to.x - m.from.x) * t,
+                m.from.y + (m.to.y - m.from.y) * t,
+                m.from.z + (m.to.z - m.from.z) * t,
+            );
+            let r = production(p.x, p.y, p.z).abs();
+            assert!(r >= band.0 - 1e-3, "a kept tip stands at {r:.4} under the R1 floor");
+            assert!(r <= band.1 + 1e-3, "a kept tip stands at {r:.4} over the R2 ceiling");
+        }
+    }
+}
+
 /// The #3490 review's probe: a span ON the bottom cylinder, beside a span
 /// that forces the trim. The constant-radius span `(0,1,0) -> (2,1,0)` is
 /// within the inclusive band R1..R2: the trim starts at the first span's

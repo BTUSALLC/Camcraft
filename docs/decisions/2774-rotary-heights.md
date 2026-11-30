@@ -22,22 +22,26 @@ posts exactly what it posted before. The refusal at the command follows
 the command, so no silent gouge rapid can reach the post.
 
 **Seeds - corrected during the audit.** New contour and parallel ops seed
-`clearance_r = stock OD + 5.0` and `retract_r = stock OD + 10.0`; the band
+`retract_r = stock OD + 5.0` and `clearance_r = stock OD + 10.0`; the band
 radii stay `None`. Rotary Offset seeds `clearance_r = stock OD + 5.0` with
 `top_r: None`. The WIP commit seeded the band radii from stated numbers
 too; that changed roughing output on stock out of the box (a regression we
 could not pin as wanted), so the seeds drop the band. The panel's unchecked
 rows let a user state a band radius on purpose.
 
-**Project version - the current step is v85.** The ladder has stepped
+**Project version - the current step is v86.** The ladder has stepped
 past the v74 rung this entry first recorded: the fields now ride the
-v85 rung (`crates/app/src/project/file.rs`'s ladder and
-`apply.rs`'s reader), after v79-v84 landed on main between the held
-branch and this PR. The migration is a comment-only no-op all the
-same: the new fields are `Option` and serde-defaulted, so a v84 file
-reads with every radius `None` - exactly the Z-plane behaviour it
-wrote - and steps up unchanged, while a v84 reader refuses a v85 file
-rather than drop the stated radii. One consequence: an `OpParams`
+v86 rung (`crates/app/src/project/file.rs`'s ladder and
+`apply.rs`'s reader), after v79-v85 landed on main between the held
+branch and this PR. Main holds v85 for #3194's DXF recipe, so this rung
+stands above both v85 entries; #4646 takes v87 for chord tolerance, so
+the two rungs stack in order. `PART_IN_SPINDLE_PROJECT_VERSION` is a
+separate conditional sub-format at v86, not a ladder rung. The migration
+is a comment-only no-op all the same: the new fields are `Option` and
+serde-defaulted, so a v85 file reads with every radius `None` - exactly
+the Z-plane behaviour it wrote - and steps up unchanged, while a v85
+reader refuses a v86 file rather than drop the stated radii. One
+consequence: an `OpParams`
 change moves the operation stamp, so an old project's cached toolpaths
 read STALE after the upgrade and regenerate on the next generate. No
 data is lost; the user sees a regenerate, not a wrong program. The
@@ -250,3 +254,32 @@ One law closes the class instead of three patches:
   v85, and main's conditional v86 part-in-spindle step stays above it.
   No new project version is taken. Class DELTA: the two ladder comments
   were joined by hand at the conflict.
+
+**Review rework (PR #4379, head `b87fd117`: B1, the version step and the
+record).**
+
+- **What was decided.** A chord reaches radius zero when the signed
+  minimum is at or below zero and the larger end stands at or above zero.
+  That one rule drives both `chord_covered` and `guard_band`; a convex
+  signed radius that is positive at both ends can cross zero twice and
+  hide the dip under an end-sign test. The radial fields now ride ladder
+  rung v86, above main's v85, so a v85 reader refuses the file instead
+  of dropping the fields on resave. The seed record states retract at
+  stock OD + 5 and clearance at stock OD + 10, as the code does.
+- **Why.** A kept tip at real radius 0 passed an R1..R2 band; a v85
+  reader silently lost the new fields; the record named the opposite
+  seed order. Each is a silent wrong answer or a lost field.
+- **Considered and dropped.** Taking rung v87 was dropped: #4646 holds
+  it for chord tolerance, so rungs 86 and 87 stack in order. Moving
+  `PART_IN_SPINDLE_PROJECT_VERSION` was dropped: it is a conditional
+  sub-format at v86, not a ladder rung, and the assert now allows the
+  two numbers to coincide.
+- **Merge of main (commit `f5213026`).** Three hand-resolved hunks: the
+  Rotary Offset ladder joins main's allowance shift with the stated
+  radii, the laid-bar hint keeps main's longer text with the radial
+  rows, and `pane_fold` keeps main's #4793 explanation of the 93-warning
+  literal. Class DELTA.
+- **Main-inherited pins.** The refreshed main carries two stale test pins
+  from #4975 and #4866 (issues #5004 and #4984). The same test-only
+  re-pins from PRs #5008 and #4988 are taken here, with no generator
+  change, so the touched app suites stay green on this head.

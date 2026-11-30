@@ -54,16 +54,18 @@ pub(super) fn guard_band(
         match m.kind {
             // A kept Feed is cut along its whole polyline. The signed rho
             // is convex on each chord, so the peaks of |rho| are at its
-            // ends and at the signed minimum - and a sign change dips the
-            // real radius to zero. Read all of them, never only the two
-            // record ends (#3490 review F1).
+            // ends and at the signed minimum - and a dip of that minimum
+            // to or below zero with an end at or above zero reaches the
+            // real radius 0 (two crossings when both ends are positive).
+            // Read all of them, never only the two record ends (#3490
+            // review F1 and B1).
             MoveKind::Feed => {
                 for (a, b) in m.segments3(ARC_FIT_TOL) {
-                    let (mid, crosses) = chord_extremum(&a, &b, rho);
+                    let (mid, reaches_zero) = chord_extremum(&a, &b, rho);
                     check(i, a, rho(a.x, a.y, a.z).abs())?;
                     check(i, mid, rho(mid.x, mid.y, mid.z).abs())?;
                     check(i, b, rho(b.x, b.y, b.z).abs())?;
-                    if crosses && lo > 0.0 {
+                    if reaches_zero && lo > 0.0 {
                         check(i, mid, 0.0)?;
                     }
                 }
