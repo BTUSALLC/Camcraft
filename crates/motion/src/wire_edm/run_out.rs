@@ -4,7 +4,9 @@
 //! or wholly outside the stock - is judged at its own interior points.
 //! So stock narrower than any fixed sample spacing (a thin rib or wall on
 //! the run-out line) is still seen; the same split as the open run's
-//! enters-stock check (#4763).
+//! enters-stock check (#4763). The line is then judged as a band (#4974):
+//! the kerf reaches the kerf offset to each side of the wire centre, so
+//! stock beside the line and closer than that offset is refused too.
 //!
 //! Provenance: plain 2D geometry (segment-segment intersection by the
 //! cross-product form, a polygon point-in and point-to-edge distance).
@@ -54,6 +56,36 @@ pub(super) enum RunOutCut {
     /// Stock the wire meets again after it left the run's end - a rib, a
     /// wall or a corner of the stock on the run-out line.
     Crosses(Point2, f64),
+    /// Stock beside the run-out line, closer to the wire centre than the
+    /// kerf offset: the centre never enters it, the kerf burns it (#4974).
+    Beside(Point2, f64),
+    /// More stock outline points stand inside the kerf band than the
+    /// check judges (the count): refused, never passed unjudged.
+    TooFine(usize),
+}
+
+/// The most stock outline points inside one run-out's kerf band that the
+/// band check judges; each adds two lines to judge, so this bounds the
+/// work on a hand-edited or degenerate outline.
+const MAX_BAND_POINTS: usize = 512;
+
+/// Walk the pieces of `from`-`to` between its stock crossings and hand
+/// each piece's interior witnesses to `judge` with whether the piece
+/// holds the line's start (it starts within `EDGE_TOL` of `from`).
+fn pieces(stock: &Region, from: Point2, to: Point2, mut judge: impl FnMut(bool, Point2) -> Option<RunOutCut>) -> Option<RunOutCut> {
+    let len = dist(from, to);
+    let at = |t: f64| Point2::new(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
+    let ts = cuts(stock, from, to);
+    for w in ts.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let lead = a * len <= EDGE_TOL;
+        for j in 1..PIECE_SAMPLES {
+            if let Some(cut) = judge(lead, at(a + (b - a) * f64::from(j) / f64::from(PIECE_SAMPLES))) {
+                return Some(cut);
+            }
+        }
+    }
+    None
 }
 
 /// Judge the run-out `from`-`to` against the stock. `depth` is the signed
@@ -61,25 +93,78 @@ pub(super) enum RunOutCut {
 /// run's end (it starts within `EDGE_TOL` of `from`) may stand up to the
 /// kerf offset `k` deep - the wire's own kerf at the run's end; every
 /// other piece may not enter the stock at all (more than `EDGE_TOL`).
+/// Then the kerf band is judged: no stock may stand closer to the line
+/// than `k` on either side, other than the stock the run leaves (#4974).
 pub(super) fn run_out_cut(stock: &Region, from: Point2, to: Point2, k: f64, depth: impl Fn(Point2) -> f64) -> Option<RunOutCut> {
+    // Only the piece that holds the run's end (it starts at `from`, or
+    // within the edge tolerance of it) is the wire's own kerf; a piece
+    // that starts later is stock met again, however close (#4858).
+    let centre = pieces(stock, from, to, |lead, q| {
+        let d = depth(q);
+        if lead && d > k + EDGE_TOL {
+            Some(RunOutCut::PastEnd(q))
+        } else if !lead && d > EDGE_TOL {
+            Some(RunOutCut::Crosses(q, d))
+        } else {
+            None
+        }
+    });
+    centre.or_else(|| band_cut(stock, from, to, k, &depth))
+}
+
+/// The kerf band of the run-out (#4974): the strip `k` wide on each side
+/// of `from`-`to`. Stock in it is cut by the kerf though the wire centre
+/// never enters it. The band is judged along lines parallel to the wire
+/// centre: its two rims, the line through every stock outline point that
+/// stands inside the band, and the line midway between each neighbouring
+/// pair of those. Stock inside the band has outline points at two
+/// different offsets (or crosses a rim), so a midway line passes through
+/// its inside - a sliver thinner than any fixed line spacing is still
+/// seen. On each line the piece that holds the line's start is the stock
+/// the run leaves (the kerf at the run's end, as on a slanted edge) and
+/// is not judged here, but only when the sideways step from the run's end
+/// to that start crosses no stock edge; every other piece may not enter
+/// the stock. Stock
+/// whose face stands exactly `k` off the centre is touched, not cut.
+fn band_cut(stock: &Region, from: Point2, to: Point2, k: f64, depth: &impl Fn(Point2) -> f64) -> Option<RunOutCut> {
     let len = dist(from, to);
-    let at = |t: f64| Point2::new(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
-    let ts = cuts(stock, from, to);
-    for w in ts.windows(2) {
-        let (a, b) = (w[0], w[1]);
-        // Only the piece that holds the run's end (it starts at `from`, or
-        // within the edge tolerance of it) is the wire's own kerf; a piece
-        // that starts later is stock met again, however close (#4858).
-        let lead = a * len <= EDGE_TOL;
-        for j in 1..PIECE_SAMPLES {
-            let q = at(a + (b - a) * f64::from(j) / f64::from(PIECE_SAMPLES));
+    if !(len.is_finite() && len > 0.0 && k.is_finite() && k > 0.0) {
+        return None;
+    }
+    let dir = Point2::new((to.x - from.x) / len, (to.y - from.y) / len);
+    let normal = Point2::new(-dir.y, dir.x);
+    let mut offsets = vec![-k, 0.0, k];
+    for v in stock.loops().iter().flat_map(|l| l.points().iter()) {
+        let (rx, ry) = (v.x - from.x, v.y - from.y);
+        let (along, across) = (rx * dir.x + ry * dir.y, rx * normal.x + ry * normal.y);
+        if (0.0..=len).contains(&along) && across.abs() < k {
+            offsets.push(across);
+        }
+    }
+    if offsets.len() - 3 > MAX_BAND_POINTS {
+        return Some(RunOutCut::TooFine(offsets.len() - 3));
+    }
+    offsets.sort_by(f64::total_cmp);
+    offsets.dedup();
+    let mids: Vec<f64> = offsets.windows(2).map(|w| 0.5 * (w[0] + w[1])).collect();
+    for s in offsets.into_iter().chain(mids) {
+        // The centre line has its own, stricter judgement above.
+        if s == 0.0 {
+            continue;
+        }
+        let shift = |q: Point2| Point2::new(q.x + normal.x * s, q.y + normal.y * s);
+        // The lead piece is the stock the run leaves only when the band
+        // line starts in that stock: the sideways step from the run's end
+        // to the line's start crosses no stock edge. Else the line starts
+        // in other stock (a second body or a wall past a slanted edge), and
+        // its lead piece is judged like every other piece.
+        let leaves = cuts(stock, from, shift(from)).iter().all(|&t| t * s.abs() <= EDGE_TOL || t >= 1.0);
+        let cut = pieces(stock, shift(from), shift(to), |lead, q| {
             let d = depth(q);
-            if lead && d > k + EDGE_TOL {
-                return Some(RunOutCut::PastEnd(q));
-            }
-            if !lead && d > EDGE_TOL {
-                return Some(RunOutCut::Crosses(q, d));
-            }
+            ((!lead || !leaves) && d > EDGE_TOL).then_some(RunOutCut::Beside(q, d))
+        });
+        if cut.is_some() {
+            return cut;
         }
     }
     None
