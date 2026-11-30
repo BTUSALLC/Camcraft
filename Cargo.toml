@@ -123,29 +123,28 @@ clipper2-rust = "=1.2.0"
 # STEP no longer reads through truck-stepio or ruststep (#917, #2790).
 truck-meshalgo = { version = "=0.4.0", default-features = false, features = ["tessellation"] }
 
-# egui 0.37 family (#658, docs/decisions/658-egui-037.md): the egui crates,
-# egui_kittest and winit come from SolidCraft's patched vendor/ tree at one
-# pinned revision, the same revision as the SolidCraft UI kit crates
-# (#655, docs/decisions/655-solidcraft-ui-kit.md; crates/ui/Cargo.toml).
-# The revision is SolidCraft 76270f28 plus two commits on the fork branch
-# camcraft/kittest-adapter-option: a number field left without typing keeps
-# its exact value (#4603), and egui_kittest's wgpu test adapter matches the
-# patched egui-wgpu. Cargo finds each package by name in that repository.
-# Change the rev in all places at once. egui_dock is the unchanged crates.io
-# 0.22.0: its resize handles have no accessible name, and the test harness
-# skips only those (crates/ui/src/egui_app/test_harness.rs).
+# egui 0.37 family (#658, docs/decisions/658-egui-037.md): the egui crates
+# and winit come from SolidCraft's patched vendor/ tree, at one pinned commit
+# of upstream SolidCraft main (tangency-labs/solidcraft; no fork commits),
+# the same commit as the SolidCraft UI kit crates (#655,
+# docs/decisions/655-solidcraft-ui-kit.md; crates/ui/Cargo.toml). Cargo finds
+# each package by name in that repository. Change the rev in all places at
+# once. egui_kittest is the unchanged crates.io 0.37.0: SolidCraft's
+# egui-wgpu is stock in its test-adapter API again, so kittest builds against
+# it without a patch. egui_dock is the unchanged crates.io 0.22.0: its resize
+# handles have no accessible name, and the test harness skips only those
+# (crates/ui/src/egui_app/test_harness.rs).
 [patch.crates-io]
-ecolor = { git = "https://github.com/qsmits/solidcraft", rev = "ca7e3ef05fd1962676f236646aea712679d48f25" }
-eframe = { git = "https://github.com/qsmits/solidcraft", rev = "ca7e3ef05fd1962676f236646aea712679d48f25" }
-egui = { git = "https://github.com/qsmits/solidcraft", rev = "ca7e3ef05fd1962676f236646aea712679d48f25" }
-egui-wgpu = { git = "https://github.com/qsmits/solidcraft", rev = "ca7e3ef05fd1962676f236646aea712679d48f25" }
-egui-winit = { git = "https://github.com/qsmits/solidcraft", rev = "ca7e3ef05fd1962676f236646aea712679d48f25" }
-egui_glow = { git = "https://github.com/qsmits/solidcraft", rev = "ca7e3ef05fd1962676f236646aea712679d48f25" }
-egui_kittest = { git = "https://github.com/qsmits/solidcraft", rev = "ca7e3ef05fd1962676f236646aea712679d48f25" }
-emath = { git = "https://github.com/qsmits/solidcraft", rev = "ca7e3ef05fd1962676f236646aea712679d48f25" }
-epaint = { git = "https://github.com/qsmits/solidcraft", rev = "ca7e3ef05fd1962676f236646aea712679d48f25" }
-epaint_default_fonts = { git = "https://github.com/qsmits/solidcraft", rev = "ca7e3ef05fd1962676f236646aea712679d48f25" }
-winit = { git = "https://github.com/qsmits/solidcraft", rev = "ca7e3ef05fd1962676f236646aea712679d48f25" }
+ecolor = { git = "https://github.com/tangency-labs/solidcraft", rev = "93b055fe32389f43c3dcffe5593ed1097a174eed" }
+eframe = { git = "https://github.com/tangency-labs/solidcraft", rev = "93b055fe32389f43c3dcffe5593ed1097a174eed" }
+egui = { git = "https://github.com/tangency-labs/solidcraft", rev = "93b055fe32389f43c3dcffe5593ed1097a174eed" }
+egui-wgpu = { git = "https://github.com/tangency-labs/solidcraft", rev = "93b055fe32389f43c3dcffe5593ed1097a174eed" }
+egui-winit = { git = "https://github.com/tangency-labs/solidcraft", rev = "93b055fe32389f43c3dcffe5593ed1097a174eed" }
+egui_glow = { git = "https://github.com/tangency-labs/solidcraft", rev = "93b055fe32389f43c3dcffe5593ed1097a174eed" }
+emath = { git = "https://github.com/tangency-labs/solidcraft", rev = "93b055fe32389f43c3dcffe5593ed1097a174eed" }
+epaint = { git = "https://github.com/tangency-labs/solidcraft", rev = "93b055fe32389f43c3dcffe5593ed1097a174eed" }
+epaint_default_fonts = { git = "https://github.com/tangency-labs/solidcraft", rev = "93b055fe32389f43c3dcffe5593ed1097a174eed" }
+winit = { git = "https://github.com/tangency-labs/solidcraft", rev = "93b055fe32389f43c3dcffe5593ed1097a174eed" }
 
 # Third-party code is optimized even in dev builds: an unoptimized
 # tessellation or wgpu pass is 5-20x slower and makes imports feel like
