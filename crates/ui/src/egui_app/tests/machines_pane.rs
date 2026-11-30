@@ -164,7 +164,9 @@ fn a_refused_machine_file_shows_each_refusal_by_name() {
         .as_ref()
         .and_then(|l| l.last().cloned())
         .expect("the document's file is listed last");
-    assert_eq!(bad.name, "BACKWARDS MILL");
+    // The pane cannot read a model from the refused text, so the row shows
+    // the file name.
+    assert_eq!(Some(bad.name.as_str()), path.file_name().and_then(|n| n.to_str()));
     let label = row_label(&bad);
     // The document's row is last, below the list's fold: scroll it in,
     // let the scroll settle, then press it with the real pointer.
