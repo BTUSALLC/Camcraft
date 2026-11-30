@@ -460,6 +460,8 @@ mod ruled_tests;
 #[cfg(test)]
 mod ruled_widen_tests;
 #[cfg(test)]
+mod run_out_tests;
+#[cfg(test)]
 mod sharp_tests;
 #[cfg(test)]
 mod tests;
