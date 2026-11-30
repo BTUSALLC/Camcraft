@@ -126,6 +126,9 @@ fn guided_setup_finishes_on_a_later_setup_and_undoes_as_one_step() {
     h.run();
     h.input_mut().events.push(egui::Event::Text("30".into()));
     h.run_steps(2);
+    // Numeric text commits on Enter or focus loss (#4658).
+    h.key_press(egui::Key::Enter);
+    h.run_steps(2);
     assert_eq!(draft(&mut h).origin.z, 30.0);
     click(&mut h, "Next");
     assert!(h.get_by_label("Step 4 of 4: Review").is_focused());
