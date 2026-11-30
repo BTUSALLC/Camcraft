@@ -60,6 +60,10 @@ pub fn requires_approval(tool: &str, args: &Value) -> Option<GateKind> {
     match tool {
         "post" | "export_agie_inspection" => Some(GateKind::Posting),
         "load_machine" | "edit_machine" => Some(GateKind::MachineEdit),
+        // #4608: the guide mounts a machine on the new setup.
+        "finish_setup_guide" if has_non_null_arg(args, "builtin") || has_non_null_arg(args, "path") => {
+            Some(GateKind::MachineEdit)
+        }
         "set_setup_post"
         | "select_post"
         | "set_workholding_max_rpm"

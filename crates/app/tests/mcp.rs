@@ -73,6 +73,9 @@ mod trochoid_pass_start;
 // #3406: part-in-spindle mode and table stations.
 #[path = "mcp/part_in_spindle.rs"]
 mod part_in_spindle;
+// #4608: the New setup guide's Finish as one undo step.
+#[path = "mcp/setup_guide.rs"]
+mod setup_guide;
 
 use camcraft_app::mcp::{self, Server};
 
