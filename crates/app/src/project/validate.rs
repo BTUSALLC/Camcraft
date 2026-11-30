@@ -186,15 +186,8 @@ pub(super) fn validate_kind(dto: &EntityDto, kind: EntityKind) -> Result<Option<
             };
             let def = tool.to_tool();
             if let Some(why) = def.why_not_sane() {
-                // #4691: judge the old sharp profile to distinguish a
-                // recoverable dovetail corner from other invalid fields.
-                if def.kind != ToolKind::Dovetail
-                    || (def.corner_r.is_finite() && def.corner_r <= 0.0)
-                {
-                    return Err(corrupt(format!("tool '{}': {why}", dto.name)));
-                }
-                let sharp = Tool { corner_r: 0.0, ..def.clone() };
-                if let Some(other) = sharp.why_not_sane() {
+                // #4691: check the other rules against the stored profile.
+                if let Some(other) = def.why_not_sane_for_project_load() {
                     return Err(corrupt(format!("tool '{}': {other}", dto.name)));
                 }
                 held_tool = Some(why);

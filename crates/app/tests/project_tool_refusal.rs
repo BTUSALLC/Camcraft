@@ -92,3 +92,78 @@ fn an_oversize_dovetail_corner_does_not_hide_an_independent_tool_error() {
         other => panic!("expected a Corrupt refusal, got {other:?}"),
     }
 }
+
+#[test]
+fn a_dovetail_with_a_wide_neck_opens_held_for_its_rounded_head() {
+    let mut file = saved();
+    let tool = saved_tool(&mut file);
+    tool["kind"] = json!("dovetail");
+    tool["diameter"] = json!(20.0);
+    tool["flute_len"] = json!(4.0);
+    tool["shank_d"] = json!(16.0);
+    tool["shank_len"] = json!(30.0);
+    tool["tip_angle"] = json!(60.0);
+    tool["corner_r"] = json!(3.0);
+
+    let world = new_world();
+    let notes = project::open_noted(&world, &file.to_string()).expect("a repairable dovetail opens");
+    assert!(notes.iter().any(|note| {
+        note.contains("Tool 'T1' is held")
+            && note.contains("3 mm corner radius reaches 4.500 mm up its 60 degree flank, over its 4 mm head height")
+    }), "{notes:?}");
+
+    let reopened: Value = serde_json::from_str(&project::save_text(&world).expect("save opened project"))
+        .expect("saved project JSON");
+    let stored = reopened["entities"].as_array().expect("entities").iter()
+        .find(|entity| entity["name"] == "T1").expect("T1")["tool"].clone();
+    for (field, expected) in [
+        ("diameter", json!(20.0)),
+        ("flute_len", json!(4.0)),
+        ("shank_d", json!(16.0)),
+        ("shank_len", json!(30.0)),
+        ("tip_angle", json!(60.0)),
+        ("corner_r", json!(3.0)),
+    ] {
+        assert_eq!(stored[field], expected, "{field}");
+    }
+}
+
+#[test]
+fn a_dovetail_with_a_neck_over_its_rounded_profile_is_refused() {
+    let mut file = saved();
+    let tool = saved_tool(&mut file);
+    tool["kind"] = json!("dovetail");
+    tool["diameter"] = json!(20.0);
+    tool["flute_len"] = json!(4.0);
+    tool["shank_d"] = json!(19.8);
+    tool["shank_len"] = json!(30.0);
+    tool["tip_angle"] = json!(60.0);
+    tool["corner_r"] = json!(3.0);
+
+    match project::open(&new_world(), &file.to_string()) {
+        Err(ProjectError::Corrupt(msg)) => {
+            assert!(msg.contains("19.657 mm at 4 mm height") && msg.contains("under its 19.8 mm neck"), "{msg}");
+        }
+        other => panic!("expected a Corrupt refusal for the stored neck, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_finite_oversize_dovetail_corner_uses_the_strict_diameter_limit() {
+    let mut file = saved();
+    let tool = saved_tool(&mut file);
+    tool["kind"] = json!("dovetail");
+    tool["diameter"] = json!(20.0);
+    tool["flute_len"] = json!(1e160);
+    tool["shank_d"] = json!(16.0);
+    tool["shank_len"] = json!(30.0);
+    tool["tip_angle"] = json!(60.0);
+    tool["corner_r"] = json!(1e160);
+
+    let notes = project::open_noted(&new_world(), &file.to_string()).expect("a repairable finite corner opens held");
+    assert!(notes.iter().any(|note| {
+        note.contains("Tool 'T1' is held")
+            && note.contains("corner radius")
+            && note.contains("is more than half the 20 mm diameter")
+    }), "{notes:?}");
+}
