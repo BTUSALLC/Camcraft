@@ -4,7 +4,7 @@
 //! `add_hole_pattern`, `set_stock`'s `angles_deg`), and a `post` that is
 //! refused leaves the between-setups choice as it was.
 //!
-//! Gate map: covers app::mcp::edit (lost, unknown_in_lists),
+//! Gate map: covers app::mcp::nested_keys (unlisted, in_lists, lost),
 //! app::mcp::tool_edit, app::mcp::hole_pattern_tools,
 //! app::mcp::stock_tools, app::mcp::tools (post).
 
