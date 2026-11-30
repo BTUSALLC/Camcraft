@@ -164,6 +164,24 @@ fn a_counterbore_wider_than_the_hole_needs_a_stated_depth() {
 }
 
 #[test]
+fn a_changed_lead_or_pilot_makes_the_cached_path_stale() {
+    use camcraft_app::commands::ChangeTool;
+    let status = |world: &World| camcraft_app::operation::status_of(world, &model::find_by_name(world, "OP").expect("op"));
+    // The reamer's front diameter is the tool's shape: 5.4 to 5.0 mm.
+    let (world, mut h) = world(3.0, 0.0);
+    generate(&world, &mut h, REAMER, drill(hole(3.0, 0.0), None, 0.0)).expect("a reamer reams");
+    let narrower = tool("DR-0600", json!({ "kind": "reamer", "tip_angle": 90.0, "tip_diameter": 5.0, "flutes": 6 }));
+    h.execute(&world, ChangeTool::new(&world, REAMER, narrower).expect("change the lead"));
+    assert_eq!(status(&world), OpStatus::Stale, "a reamer's lead chamfer is in the stamp");
+    // A pilot on the counterbore decides if the cycle can run.
+    let (recess, mut h) = self::world(5.5, 6.0);
+    generate(&recess, &mut h, COUNTERBORE, drill(hole(5.5, 6.0), None, 0.0)).expect("a counterbore cuts");
+    let piloted = tool("EM-1000-4FL", json!({ "kind": "counterbore", "diameter": 11.0, "tip_diameter": 6.0, "width": 3.0 }));
+    h.execute(&recess, ChangeTool::new(&recess, COUNTERBORE, piloted).expect("add a pilot"));
+    assert_eq!(status(&recess), OpStatus::Stale, "a counterbore's pilot is in the stamp");
+}
+
+#[test]
 fn a_piloted_counterbore_is_refused_by_name() {
     let (world, mut h) = world(5.5, 6.0);
     let err = generate(&world, &mut h, PILOTED, drill(hole(5.5, 6.0), None, 0.0)).expect_err("refused");
