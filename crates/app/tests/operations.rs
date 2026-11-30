@@ -6251,9 +6251,9 @@ fn rotary_offset_peels_the_wrap_ladder_and_verifies_clean() {
     // stepdown (the helper's) skips the window and the staircase law
     // - reading each column's stock off its own surface, the same one
     // pocket3d runs on block work - honestly leaves the whole step to
-    // the finishing kind. 0.5 lands the leave-aware levels at
-    // 6.7/6.2/5.7; the 5.2 plane reads islands at 4.7 and cuts
-    // nothing. The ladder's top and bottom carry the radial leave.
+    // the finishing kind. 0.5 lands the levels at 6.2/5.7 (#4975: no
+    // level over the r6.2 stock skin); the 5.2 plane reads islands at
+    // 4.7 and cuts nothing. The ladder's bottom carries the leave.
     let mut params = rotary_offset_params(14.0, -14.0);
     if let OpParams::RotaryOffset { stepdown, .. } = &mut params {
         *stepdown = 0.5;
@@ -6298,13 +6298,13 @@ fn rotary_offset_peels_the_wrap_ladder_and_verifies_clean() {
     assert!(c.warnings.is_empty(), "the wrap ladder on its bar verifies silent: {:?}", c.warnings);
     let t = c.path;
     radial_pose_law("RO1", &t, 2);
-    // The ladder really DESCENDED: the skim ring's TIP stands on the
-    // 6.0 skin plus the 0.5 leave (its ball center one radius out - the
-    // M13 pivot law), the 6.2 level peels the neck column's band one
-    // infeed under it, and the floor ring rides at tip rho 5.7. The
-    // 5.2 plane reads islands at 4.7, so it cuts nothing. The lowest
-    // tip keeps 0.7 mm over the 5.0 neck: never less than the leave.
-    // One plane's spread is not a rough.
+    // The ladder really DESCENDED: the top ring's TIP stands on the
+    // r6.2 stock skin (its ball center one radius out - the M13 pivot
+    // law; #4975 dropped the 6.7 ring over the skin, #5004), and the
+    // floor ring rides at tip rho 5.7, one infeed under it. The 5.2
+    // plane reads islands at 4.7, so it cuts nothing. The lowest tip
+    // keeps 0.7 mm over the 5.0 neck: never less than the leave.
+    // One plane's spread is not a rough: two levels, one infeed apart.
     let (lo, hi) = t.moves.iter().filter(|m| m.kind != MoveKind::Rapid).fold(
         (f64::MAX, 0.0f64),
         |(lo, hi), m| {
@@ -6313,13 +6313,13 @@ fn rotary_offset_peels_the_wrap_ladder_and_verifies_clean() {
         },
     );
     let tol = 0.1; // the operation's tolerance
-    assert!(hi > 6.5, "no ring at the skin plus leave (max rho {hi})");
+    assert!(hi > 6.0 && hi <= 6.2 + 1e-6, "no ring at the stock skin, or one over it (max rho {hi})");
     assert!(
         lo >= 5.5 - tol && lo < 6.0,
         "the ladder lost the radial leave below the skin: {lo}..{hi}"
     );
     assert!(
-        hi - lo > 0.5,
+        hi - lo > 0.5 - 1e-6,
         "one plane of cut is not a ladder: {lo}..{hi}"
     );
 }
