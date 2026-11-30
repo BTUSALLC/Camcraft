@@ -184,6 +184,8 @@ fn the_rotary_readback_uses_the_current_draft_and_reuses_the_still_frame() {
     h.get_by_role_and_label(Role::Label, "Unavailable");
     assert!(h.query_by_label("Axis direction").is_none());
 
+    // The header falls back to Stock when the named source is missing.
+    h.state_mut().op_ui.src_kind = 1;
     h.state_mut().op_ui.src_name = "bar".into();
     h.run();
     h.get_by_role_and_label(Role::Label, "Fitted from model");
