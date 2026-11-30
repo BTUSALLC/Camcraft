@@ -12,6 +12,9 @@ use std::path::{Path, PathBuf};
 #[path = "contour_dxf_sketch/start_point.rs"]
 mod start_point;
 
+#[path = "contour_dxf_sketch/closed_chamfer.rs"]
+mod closed_chamfer;
+
 use flecs_ecs::prelude::World;
 use serde_json::{Value, json};
 

@@ -52,10 +52,10 @@ Blue shows the operation travel; dashed orange shows approach and retract; gray 
 
 A DXF profile belongs to a setup's stock; it is not a solid model. See
 [Place a DXF profile](@/guide/set-up/setups.md#place-a-dxf-profile).
-A 2D operation can name the profile as its source, but **generation from
-its chains is not available yet**. Generate refuses by name and leaves no
-toolpath. Import a solid model for a job you need to machine now. A
-profile has no model top or bottom: use stock or fixed height references.
+For 2D Chamfer, the whole profile or selected closed chains can drive
+an upright stock-only setup. See [2D Chamfer](#2d-chamfer) for side,
+closure and verification requirements. A profile has no model top or
+bottom: use stock or fixed height references.
 
 ## Face
 
@@ -746,6 +746,25 @@ stated width on 2D edges.
 
 **Picks:** the edges or faces whose top edge gets the chamfer. Needs a
 taper (chamfer) tool whose cone matches the angle.
+
+On an upright stock-only setup, a placed DXF profile or selected closed
+sketch chains can drive the operation. **Auto** reads nesting within
+each profile: outer loops are boss edges and holes are bore edges.
+**Inside** and **Outside** use the specified material side. Every
+selected sketch chain must be closed; an open chain refuses the whole
+input by name, including a profile containing both open and closed
+chains. Select only closed chains to machine them separately.
+
+The existing cone, reach, tip-offset, clearance and post checks still
+apply. A sketch grants no permission to cut a kept part. Circular sketch
+chains use tolerance-bounded XY arc fitting and can post G2/G3 moves;
+straight-sided chains stay linear.
+
+Through MCP, name the profile as the `add_operation` source, or use
+`list_features` and `set_operation_geometry` to select its chain or layer
+IDs. Side and direction remain operation parameters. Generate and verify
+before posting. Existing cached paths read Stale after the generator
+version changes and require regeneration.
 
 To chamfer only part of an edge loop, pick one or more open chains.
 Connected picks make one run. Separate chains get separate runs.

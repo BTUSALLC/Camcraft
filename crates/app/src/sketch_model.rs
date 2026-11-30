@@ -121,7 +121,7 @@ pub fn source_problem(world: &World, declared: Option<&str>, src: &SrcRef, param
                 }
             } else if !matches!(
                 params,
-                OpParams::Contour { .. } | OpParams::Slot { .. } | OpParams::TrochoidalSlot { .. }
+                OpParams::Contour { .. } | OpParams::Chamfer2D { .. } | OpParams::Slot { .. } | OpParams::TrochoidalSlot { .. }
                     | OpParams::Engrave { .. } | OpParams::Trace { .. }
             ) {
                 return Some(format!(
@@ -192,7 +192,7 @@ pub fn generation_problem(world: &World, op: &Operation) -> Option<String> {
     if let Some(why) = source_problem(world, op.setup.as_deref(), &op.src, &op.params) {
         return Some(why);
     }
-    if matches!(op.params, OpParams::Contour { .. } | OpParams::Engrave { .. } | OpParams::Trace { .. }) || crate::operation::wire_sketch::selected(&op.src, &op.params) {
+    if matches!(op.params, OpParams::Contour { .. } | OpParams::Chamfer2D { .. } | OpParams::Engrave { .. } | OpParams::Trace { .. }) || crate::operation::wire_sketch::selected(&op.src, &op.params) {
         return None;
     }
     // #1868: a slot kind reads one picked chain of a profile; the whole
