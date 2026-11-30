@@ -11,10 +11,12 @@ use super::tilt_chain::{tilt_nest, Chain, Rotary, TiltNest, DUST};
 use crate::post::cnc::lattice_angle;
 
 /// The largest turn (deg) of either tilt rotary between two poses of one
-/// cut. The two joint solutions of a pose are 180 deg apart in A, so the
-/// nearer one is never more than 90 deg from the held A while both are
-/// inside the travel. A larger turn means that the continuous branch
-/// left the travel and only the other branch is left: a flip.
+/// cut, beyond the angle between their tool axes. The two joint
+/// solutions of a pose are 180 deg apart in A, so the nearer one is never
+/// more than 90 deg past the axis change while both are inside the
+/// travel (a path near the pole turns A fast for a small axis change).
+/// A larger turn means that the continuous branch left the travel and
+/// only the other branch is left: a flip.
 pub const CUT_TURN_MAX: f64 = 90.0;
 
 /// The solution of one pose.
@@ -72,6 +74,20 @@ fn principal(a: f64, b: f64) -> [f64; 2] {
     [lattice_angle(snap(a1.to_degrees())), lattice_angle(snap(b1.to_degrees()))]
 }
 
+/// The tool axis of the joints [A, B] on the chain Rx(A)·Ry(B)·Z.
+fn chain_axis(j: [f64; 2]) -> [f64; 3] {
+    let (sa, ca) = j[0].to_radians().sin_cos();
+    let (sb, cb) = j[1].to_radians().sin_cos();
+    [sb, -sa * cb, ca * cb]
+}
+
+/// The angle (deg) between the tool axes of two joint poses.
+fn axis_change(from: [f64; 2], to: [f64; 2]) -> f64 {
+    let (u, v) = (chain_axis(from), chain_axis(to));
+    let dot = u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+    dot.clamp(-1.0, 1.0).acos().to_degrees()
+}
+
 impl Chain {
     /// The refusal of joints that leave a tilt rotary's travel, in the
     /// post's words. None on a machine without the pair.
@@ -97,8 +113,9 @@ impl Chain {
     /// 2. At B = +-90 any A gives the same axis: keep the held A.
     /// 3. When no solution is inside the travel, keep the principal one
     ///    so that the travel refusal names it.
-    /// 4. A cut that turns a rotary more than [`CUT_TURN_MAX`] has no
-    ///    continuous branch: `broken` names the two poses.
+    /// 4. A cut that turns a rotary more than [`CUT_TURN_MAX`] past the
+    ///    change of its tool axis has no continuous branch: `broken`
+    ///    names the two poses.
     ///
     /// # Errors
     /// A chain whose joints cannot be solved, in the post's words.
@@ -154,7 +171,7 @@ impl Chain {
         let broken = held.filter(|_| cut).and_then(|h| {
             let (da, db) = ((chosen[0] - h[0]).abs(), (chosen[1] - h[1]).abs());
             let (letter, deg) = if da >= db { ("A", da) } else { ("B", db) };
-            (deg > CUT_TURN_MAX + 1e-9).then(|| {
+            (deg > CUT_TURN_MAX + axis_change(h, chosen) + 1e-9).then(|| {
                 format!(
                     "tilted cut has no continuous A/B joint branch inside the rotary travel from A{} B{} to A{} B{} - rotary {letter} would turn {} deg inside the cut",
                     h[0],

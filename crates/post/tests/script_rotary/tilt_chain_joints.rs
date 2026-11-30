@@ -280,7 +280,13 @@ fn machine_check_and_posts_use_serialized_pose_for_branch_selection() {
     // Without stream rounding, principal A ≈ 119.99927 fits. After
     // serialization the principal word is A120., which does not fit.
     let path = leaning(10.0, 95.8428);
+    // Each name is stated: the serializer writes a PARAM for each, and the
+    // stream reader refuses a PARAM with an empty value.
     let stream = cnc::serialize(&dump(&path, &Dump {
+        op_name: "tilt",
+        op_kind: "2D Contour",
+        setup_name: "Setup 1",
+        tool_kind: "flat",
         tool_number: 1,
         tool_name: "T1",
         rpm: 6000.0,

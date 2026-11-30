@@ -42,9 +42,10 @@ The rule:
   - An upright pose (A0 B0) and a C-axis pose do not change the held
     angles.
 - A cut (a feed, a plunge or an arc) whose chosen solution turns A or B
-  more than 90 deg from the held angles has no continuous branch inside
-  the travel: the nearer solution is at most 90 deg away while both are
-  inside the travel. The post stops and the check reports it, with the
+  more than 90 deg past the change of the tool axis has no continuous
+  branch inside the travel: the nearer solution is at most 90 deg past
+  that change while both are inside the travel. A large pose change in
+  one cut turns the rotaries by about the axis change and is not a flip. The post stops and the check reports it, with the
   two poses and the turn. A rapid can position on either branch.
 - Doosan compares the signed, formatted A word to the last one
   written. If the word moves A, the post releases a clamped brake

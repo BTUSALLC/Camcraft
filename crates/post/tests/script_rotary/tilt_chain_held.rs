@@ -92,7 +92,7 @@ fn a_cut_whose_only_connection_is_a_flip_is_refused_by_name() {
     let why = check
         .problems
         .iter()
-        .find_map(|p| p.strip_prefix("move 2: "))
+        .find_map(|p| p.split_once("move 2: ").map(|(_, why)| why))
         .expect("the check refuses the flip")
         .to_owned();
     assert!(
@@ -126,9 +126,12 @@ fn check_and_posts_agree_on_the_branch_at_a_near_singular_pose() {
     for cps in POSTS {
         let out = engine::run_with(&read(cps), &mirror(&mch), &leaning_stream(&poses), &options).expect("post");
         assert!(out.warnings.is_empty(), "{cps}: {:?}", out.warnings);
+        // A feed at the held pose writes no angle word.
         let posted = posted_angles(&out.program);
-        assert_eq!(posted.len(), judged.len(), "{cps}: {}", out.program);
-        for ((a, b), j) in posted.iter().zip(&judged) {
+        let mut distinct = judged.clone();
+        distinct.dedup();
+        assert_eq!(posted.len(), distinct.len(), "{cps}: {}", out.program);
+        for ((a, b), j) in posted.iter().zip(&distinct) {
             assert!((a - j[0]).abs() < 5e-4 && (b - j[1]).abs() < 5e-4, "{cps}: posted A{a} B{b}, judged {j:?}");
         }
     }
