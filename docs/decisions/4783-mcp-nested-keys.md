@@ -15,7 +15,7 @@
    nested keys.
 2. A free patch (`edit_operation` / `add_operation` params, `edit_tool`
    patch) is checked inside its lists by `mcp::nested_keys::in_lists`,
-   after `edit::lost`. A key of a list item that the typed round-trip did
+   after `lost`. A key of a list item that the typed round-trip did
    not write back is probed: the reader gets the same patch with a
    string, a number, a boolean, a list and an object at that key. A known
    field has one type, so it refuses one probe. A key that takes all five
@@ -25,6 +25,9 @@
    post was not refused. A refused post leaves the options, the undo
    stack and the redo stack as they were.
 4. `set_stock` refuses an `angles_deg` that is not an object.
+5. Two functions moved without a change, so that no file over 400 lines
+   grows: the `post` tool from `mcp/tools.rs` to `mcp/post_tools.rs`, and
+   `lost` from `mcp/edit.rs` to `mcp/nested_keys.rs`.
 
 **Why**
 

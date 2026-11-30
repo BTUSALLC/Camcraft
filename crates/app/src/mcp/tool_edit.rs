@@ -3,7 +3,8 @@
 //!
 //! Provenance: our own tool surface over this repo's command layer.
 
-use super::edit::{lost, merge};
+use super::edit::merge;
+use super::nested_keys::lost;
 use super::tools::req_str;
 use crate::commands::ChangeTool;
 use crate::model;

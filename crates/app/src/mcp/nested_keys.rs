@@ -1,5 +1,6 @@
 //! Unknown keys in the nested objects of a tool's arguments (#4783): a
 //! key that the reader does not know is refused by name, never dropped.
+//! [`lost`] checks the keys of a free patch against its typed round-trip.
 //! [`unlisted`] checks each nested object whose keys the tool's schema
 //! lists. [`in_lists`] checks the objects in the lists of a free patch
 //! that serde reads.
@@ -43,6 +44,37 @@ pub(super) fn unlisted(schema: &Value, value: &Value, path: &str) -> Option<Stri
         }
         _ => None,
     }
+}
+
+/// The first key path of `patch` (dotted, e.g. `clearance_z.ofset`) the
+/// typed round-trip did not keep, at any depth. A null value is a
+/// removal (RFC 7386) and has nothing to keep; an object is checked key
+/// by key against what came back; any other value is a leaf that must
+/// simply be present.
+pub(super) fn lost(patch: &Map<String, Value>, back: &Map<String, Value>, prefix: &str) -> Option<String> {
+    for (k, v) in patch {
+        if v.is_null() {
+            continue;
+        }
+        let path = if prefix.is_empty() { k.clone() } else { format!("{prefix}.{k}") };
+        match (v, back.get(k)) {
+            (_, None) => return Some(path),
+            (Value::Object(p), Some(Value::Object(b))) => {
+                if let Some(deeper) = lost(p, b, &path) {
+                    return Some(deeper);
+                }
+            }
+            // An object patch whose field came back as a scalar or null
+            // lost every key it carried.
+            (Value::Object(p), Some(_)) => {
+                if let Some(first) = p.iter().find(|(_, x)| !x.is_null()).map(|(n, _)| n) {
+                    return Some(format!("{path}.{first}"));
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 enum Seg {
@@ -137,7 +169,7 @@ impl Walk<'_> {
 /// list of `patch` that the typed reader does not know. `back` is the
 /// typed round-trip of the patched value. `reads` says if the reader
 /// takes the base value with a changed patch merged in. The keys outside
-/// a list are `edit::lost`'s.
+/// a list are `lost`'s.
 pub(super) fn in_lists(patch: &Map<String, Value>, back: &Map<String, Value>, reads: &dyn Fn(&Map<String, Value>) -> bool) -> Option<String> {
     let mut walk = Walk { patch, reads, path: Vec::new() };
     for (k, v) in patch {

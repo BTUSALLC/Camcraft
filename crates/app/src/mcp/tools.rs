@@ -53,7 +53,7 @@ const TOOLS: &[Tool] = &[
     Tool { name: "redo", description: "Redo the last undone change.", schema: s_empty, run: edit::redo },
     Tool { name: "generate", description: "Generate toolpaths: one named operation (always regenerated) or, with no name, every operation that is not current when reached in program order, including operations made stale by earlier generations in this call. A refusal stops the call and names the operation.", schema: s_opt_name, run: generate },
     Tool { name: "verify", description: "Verify the job without posting: per-operation status and findings (op, move index, kind, message, whether it blocks the post) plus the program-level post gate. \"ok\" is true only when the post would write: every operation fresh, the gate passed, and no operation's own warning blocking the post (those operations are listed under \"held_by\").", schema: s_opt_name, run: job::verify },
-    Tool { name: "post", description: "Post the program to an NC file through a post processor (a built-in name or a .cps path; default the document's own). Returns the written files, or refuses with the reasons. between_setups chooses what the program does at a setup change (pause by default).", schema: s_post, run: post },
+    Tool { name: "post", description: "Post the program to an NC file through a post processor (a built-in name or a .cps path; default the document's own). Returns the written files, or refuses with the reasons. between_setups chooses what the program does at a setup change (pause by default).", schema: s_post, run: super::post_tools::post },
     Tool { name: "render_stock", description: "Render the program's simulated stock as a PNG (an image content block), painted by deviation class (clean, rest, gouge, unjudged), optionally with the toolpath over it; plus rest and gouge volume and the bounds of the stock and the rest. Generate first.", schema: render::schema, run: render::render_stock },
 ];
 
@@ -231,69 +231,6 @@ fn generate(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
     let args = opt_str(a, "name")?.map(|n| vec![json!(n)]).unwrap_or_default();
     let ops = api::v_generate(env, args)?;
     Ok(json!({ "generated": ops }))
-}
-
-fn post(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
-    let to = req_str(a, "output")?;
-    let mut opts = json!({ "to": to });
-    if let Some(p) = opt_str(a, "post")? {
-        opts["cps"] = json!(p);
-    }
-    // #1532: the between-setups choice, its own undo step. #4783: the
-    // step is kept only when the post is not refused.
-    let mut out = match opt_str(a, "between_setups")? {
-        Some(word) => post_between_setups(env, word, opts)?,
-        None => api::v_post(env, vec![opts])?,
-    };
-    // #388: a program over several mounts names its files itself;
-    // otherwise what v_post itself reports as written, not the path asked for.
-    if out.get("files").is_none() {
-        out["files"] = json!([out.get("path").cloned().unwrap_or_else(|| json!(to))]);
-    }
-    Ok(out)
-}
-
-/// Post with the program's between-setups choice (#1532) set where the
-/// program reads it: the active setup's own post options when it owns
-/// them, else the document's - through the undoable command, one undo
-/// step; the current choice again changes nothing.
-fn post_between_setups(env: &mut Env, word: &str, opts: Value) -> Result<Value, String> {
-    use crate::schema::{BetweenSetups, PostOptions};
-    let want = BetweenSetups::from_word(word).ok_or_else(|| {
-        let words: Vec<&str> = BetweenSetups::ALL.iter().map(|b| b.word()).collect();
-        format!("unknown between_setups '{word}' - one of: {}", words.join(", "))
-    })?;
-    let active = crate::setup::active(&env.world);
-    if let Some(name) = active.as_deref()
-        && let Some(own) = crate::setup_post_options::own(&env.world, Some(name))
-    {
-        if own.between_setups == want {
-            return api::v_post(env, vec![opts]);
-        }
-        let next = PostOptions { between_setups: want, ..own };
-        let cmd = crate::commands::SetSetupPostOptions::new(&env.world, name, Some(next)).map_err(|e| e.to_string())?;
-        return post_under(env, cmd, opts);
-    }
-    let doc = crate::setup_post_options::document(&env.world);
-    if doc.between_setups == want {
-        return api::v_post(env, vec![opts]);
-    }
-    let next = PostOptions { between_setups: want, ..doc };
-    let cmd = crate::commands::SetPostOptions::new(&env.world, next).map_err(|e| e.to_string())?;
-    post_under(env, cmd, opts)
-}
-
-/// Post with `cmd` applied (#4783). A refused post takes the change back
-/// and leaves the history as it was. A program that posts makes the
-/// change one undo step.
-fn post_under(env: &mut Env, cmd: impl crate::commands::Command + 'static, opts: Value) -> Result<Value, String> {
-    cmd.apply(&env.world);
-    let out = api::v_post(env, vec![opts]);
-    cmd.invert(&env.world);
-    if out.is_ok() {
-        env.history.execute(&env.world, cmd);
-    }
-    out
 }
 
 // ---- input schemas ----------------------------------------------------
