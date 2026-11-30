@@ -140,6 +140,21 @@ pub fn contours(loops: &[Loop], chains: &[Vec<Point2>], part: &Region, v: Voice)
     Ok(out)
 }
 
+/// The part that the closed contours bound when no silhouette is given
+/// (#4767): a ring at even nesting depth carries material, a ring at odd
+/// depth is a hole in it - the parity that [`contours`] reads the roles
+/// by. Empty when there is no closed contour.
+pub fn part_by_nesting(cs: &[Contour]) -> Result<Region, GenError> {
+    let mut rings: Vec<Loop> = Vec::new();
+    for c in cs.iter().filter(|c| c.role != ContourRole::Open) {
+        rings.push(Loop::new(c.pts.clone())?);
+    }
+    if rings.is_empty() {
+        return Ok(Region::empty());
+    }
+    Ok(Region::new(rings)?)
+}
+
 /// How far (mm) a picked vertex may stand from the normalised ring and
 /// still be on it: the region's 1 µm lattice, with room to spare.
 const ON_RING: f64 = 1e-3;
