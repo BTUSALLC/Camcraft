@@ -110,6 +110,9 @@ impl SetOperationGeometry {
                 _ => {}
             }
         }
+        if let Some(why) = crate::operation::side_sane(world, &params, &src) {
+            return Err(CommandError::Invalid(why));
+        }
         if !prev.area.do_not_touch.is_empty()
             && let Some(why) = crate::operation::avoid_overlap_issue(
                 world,

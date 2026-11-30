@@ -82,6 +82,8 @@ fn side_word(s: ChainSide) -> &'static str {
     match s {
         ChainSide::Inside => "Inside",
         ChainSide::Outside => "Outside",
+        ChainSide::Left => "Left",
+        ChainSide::Right => "Right",
     }
 }
 
@@ -224,25 +226,39 @@ pub(super) fn collect_chains(
         let mut parent = None;
         let mut eff_side = None;
         let mut natural_auto = false;
+        let mut open_side = None;
         let mut open_side_err = None;
         let mut auto_role_err = None;
         if !closed {
             if let Some(s) = ov.and_then(|o| o.side) {
-                open_side_err = Some(format!(
-                    "{label} is an open sketch chain - per-chain {} side compensation is not allowed; clear its side override to cut along the centerline",
-                    side_word(s)
-                ));
-            } else if op_side != Side::Auto {
+                match s {
+                    ChainSide::Left | ChainSide::Right => open_side = Some(s),
+                    ChainSide::Inside | ChainSide::Outside => {
+                        open_side_err = Some(format!(
+                            "{label} is an open sketch chain - per-chain {} needs a closed chain; choose Left, Right, or Centerline",
+                            side_word(s)
+                        ));
+                    }
+                }
+            }
+            if open_side.is_none() && op_side != Side::Auto {
                 let word = if op_side == Side::Inside { "Inside" } else { "Outside" };
                 open_side_err = Some(format!(
                     "{label} is an open sketch chain - {word} side compensation is not allowed on open chains; choose Side 'Auto' or pick closed chains"
                 ));
             }
         } else if let Some(s) = ov.and_then(|o| o.side) {
-            eff_side = Some(match s {
-                ChainSide::Inside => Side::Inside,
-                ChainSide::Outside => Side::Outside,
-            });
+            eff_side = match s {
+                ChainSide::Inside => Some(Side::Inside),
+                ChainSide::Outside => Some(Side::Outside),
+                ChainSide::Left | ChainSide::Right => {
+                    open_side_err = Some(format!(
+                        "{label} is a closed sketch chain - {} needs an open chain; choose Inside, Outside, or Auto",
+                        side_word(s)
+                    ));
+                    None
+                }
+            };
         } else if op_side != Side::Auto {
             eff_side = Some(op_side);
         } else {
@@ -274,6 +290,8 @@ pub(super) fn collect_chains(
             eff_side,
             eff_climb,
             natural_auto,
+            open_side,
+            reverse: ov.is_some_and(|o| o.reverse),
             open_side_err,
             auto_role_err,
         });

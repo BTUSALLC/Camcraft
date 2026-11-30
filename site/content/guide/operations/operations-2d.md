@@ -117,6 +117,29 @@ bosses and bores. Choose it over a pocket when only the wall needs cutting.
 **Picks:** faces or closed edge chains for the wall; an open chain can be
 added as an open boundary.
 
+For a placed DXF profile, each open sketch chain has a **Centerline**,
+**Left** or **Right** choice under **Per-chain overrides**. Left and Right
+put the tool center one cutter radius plus **Stock to leave** from the
+chain. They are measured along the chain after its **Reverse** setting;
+changing the operation's climb setting changes cutting direction, not the
+chosen physical side. Centerline keeps the existing ride on the chain.
+An explicit Left/Right choice takes precedence over the operation Side
+setting for that chain. Closed sketch chains keep their Auto, Inside and
+Outside choices.
+
+MCP uses the same setting in `set_operation_geometry`: a `sketch_chain`
+pick may carry `"side":"left"` or `"side":"right"`, with optional
+`"reverse":true`. Omit `side`, or give `null`, for an open centerline.
+Inside/Outside on an open chain and Left/Right on a closed chain are
+refused by chain name. These per-chain choices do not change the
+**Boundaries** material-side controls or apply to 2D Chamfer.
+
+A sided sketch ride that folds back into itself is refused by chain name.
+Tabs and source start/exit picks are also refused for that ride. Existing
+open-chain control/wear compensation checks still apply; leads, depth
+levels, entries and links keep their existing behavior. Inspect the
+preview and generated path before posting.
+
 | Tab | Setting | Default |
 |---|---|---|
 | Geometry | Side | Auto (Inside, Outside); Auto may resolve to Inside from the picked rings, and says so |

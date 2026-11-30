@@ -3,7 +3,7 @@
 //!
 //! Provenance: clean-room 2D contouring over `geometry::sketch_chains`; closed loops honour per-chain
 //! `ChainSide` overrides or operation `Side` (`Auto` reads `ClosedChain::nesting` outer-vs-hole); open
-//! chains cut along centerline under `Side::Auto` and refuse any side/control compensation by name.
+//! chains keep their centerline or select Left/Right after reversal using the existing open-run offset law.
 
 use std::collections::HashSet;
 
@@ -30,6 +30,8 @@ pub(super) struct ResolvedSketchChain {
     pub(super) eff_side: Option<Side>,
     pub(super) eff_climb: bool,
     pub(super) natural_auto: bool,
+    pub(super) open_side: Option<super::ChainSide>,
+    pub(super) reverse: bool,
     pub(super) open_side_err: Option<String>,
     pub(super) auto_role_err: Option<String>,
 }
@@ -94,6 +96,11 @@ pub(super) fn resolve_plan(
     else {
         return Err(GenError::Invalid("not a 2D Contour operation".into()));
     };
+    if !chain_overrides.is_empty()
+        && let Some(why) = super::contour_sketch_open::override_refusal(world, src, params)
+    {
+        return Err(GenError::Invalid(why));
+    }
     let items = collect_chains(world, src, *tolerance, *side, *climb, chain_overrides)?;
     let mut region_loops = Vec::new();
     let mut closed_outer = 0usize;
@@ -110,12 +117,7 @@ pub(super) fn resolve_plan(
             open_count += 1;
         }
     }
-    let mut notes = Vec::new();
-    if closed_outer + closed_inside > 0 || open_count > 0 {
-        notes.push(format!(
-            "DXF sketch contour: {closed_outer} outside, {closed_inside} inside, {open_count} open centerline"
-        ));
-    }
+    let notes = super::contour_sketch_open::notes(&items, closed_outer, closed_inside, open_count);
     Ok(SketchContourPlan {
         items,
         region_loops,
@@ -123,7 +125,7 @@ pub(super) fn resolve_plan(
     })
 }
 
-fn validate_plan(plan: &SketchContourPlan, control_comp: bool, comp_name: &str) -> Result<(), GenError> {
+pub(super) fn validate_plan(plan: &SketchContourPlan, control_comp: bool, comp_name: &str) -> Result<(), GenError> {
     for item in &plan.items {
         if let Some(why) = &item.open_side_err {
             return Err(GenError::Invalid(why.clone()));
@@ -350,13 +352,7 @@ pub(super) fn generate_plan(
     }
 
     for item in plan.items.iter().filter(|i| !i.closed) {
-        let mut o_cp = cp.clone();
-        o_cp.side = Side::Auto;
-        o_cp.climb = item.eff_climb;
-        let res = match spec_opt {
-            Some(spec) => machining2d::contour_along_chain_avoid(&item.pts, &o_cp, spec),
-            None => machining2d::contour_along_chain(&item.pts, &o_cp),
-        };
+        let res = super::contour_sketch_open::generate(item, cp, op_climb, spec_opt);
         match res {
             Ok(next) => {
                 let notes = next.notes.clone();

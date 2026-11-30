@@ -347,10 +347,10 @@ fn open_chain_safety_refuses_side_compensation_and_g41_by_name() {
             reverse: false,
         }];
     }
-    run(&world, &mut history, CreateOperation::new(&world, "OpOv", TOOL, SrcRef::Selection(open_pick.clone()), p_ov), "create");
-    let err = GenerateOperation::new(&world, "OpOv").err().expect("per-chain side must refuse on open chain");
+    let err = CreateOperation::new(&world, "OpOv", TOOL, SrcRef::Selection(open_pick.clone()), p_ov)
+        .err().expect("material side must refuse at the open-chain command door");
     let msg = err.to_string();
-    assert!(msg.contains("open sketch chain") && msg.contains("Outside"), "{msg}");
+    assert!(msg.contains("open sketch chain") && msg.contains("outside") && msg.contains("plate"), "{msg}");
 
     for comp in [Compensation::Control, Compensation::Wear] {
         let mut p_comp = stock_contour_params();
@@ -387,3 +387,6 @@ fn open_chain_safety_refuses_side_compensation_and_g41_by_name() {
     let (r0, r1) = first_feed_x(r_moves);
     assert!((f0 - r1).abs() < 0.01 && (f1 - r0).abs() < 0.01, "reverse should swap open cut endpoints: ({f0}->{f1}) vs ({r0}->{r1})");
 }
+
+#[path = "contour_dxf_sketch/open_chain_side.rs"]
+mod open_chain_side;
