@@ -316,13 +316,32 @@ function restorePlane() { var pw = planeWord(17); if (pw) block([pw]); }
 // point (G91.1, stated in the header - LinuxCNC's default, never
 // assumed): a shared translation cancels in an increment, so the origin
 // must NOT enter them.
-function centerWords(p) {
+// #4517: the in-plane words are increments from the WRITTEN start, fitted
+// so that the written start and end radii agree within the control's
+// limit: 0.002 mm (G21), 0.0002 in (G20) (arcCentreFit, PRELUDE). The
+// third word is as before.
+var arcFitRefused = false;  // the arc radius refusal, once per program
+function arcFit(p) {
+  return arcCentreFit(arcShapeOf(p), {
+    word: arcWord, fmt: fu, rel: function (k, v) { return v - (k === "X" ? orgX : (k === "Y" ? orgY : orgZ)); },
+    unit: inch ? 25.4 : 1, step: inch ? 0.0001 : 0.001, tol: inch ? 0.0002 : 0.002
+  });
+}
+function arcFitOk(fit, g) {  // false: refused by name, the arc is not written
+  if (!fit || fit.ok) return true;
+  if (!arcFitRefused) {
+    arcFitRefused = true;
+    msg("arc move " + g + inOp() + " - its start radius and end radius differ by more than " + (inch ? "0.0002 in" : "0.002 mm") + " as written; the control stops on it - regenerate the toolpath");
+  }
+  return false;
+}
+function centerWords(p, fit) {
   var c = p.IJKIncrement || {};
-  return [
-    w("I", has(c.I) && has(p.StartX) ? c.I - p.StartX : null),
-    w("J", has(c.J) && has(p.StartY) ? c.J - p.StartY : null),
-    w("K", has(c.K) && has(p.StartZ) ? c.K - p.StartZ : null),
-  ];
+  function cw(letter, k, cv, sv) {
+    if (fit && typeof fit.text[k] === "string") return letter + fit.text[k];
+    return w(letter, has(cv) && has(sv) ? cv - sv : null);
+  }
+  return [cw("I", "X", c.I, p.StartX), cw("J", "Y", c.J, p.StartY), cw("K", "Z", c.K, p.StartZ)];
 }
 
 // -------------------------------------------------------------- header
@@ -765,7 +784,8 @@ function onLinear() {
 function onCircular() {
   startPreamble();
   // #3442: an arc whose written ends coincide is no arc block (arcFate, PRELUDE).
-  var fate = arcFate(arcWord, arcIncOf(fu));  // #3474: I J K are increments from the start
+  var fit = arcFit(properties);  // #4517: the centre words as written
+  var fate = arcFate(arcWord, fit ? fit.inc : arcIncOf(fu));  // #3474: I J K are increments from the start
   if (fate !== "arc") { if (fate === "linear") onLinear(); return; }
   if (chainCut() || !upright(properties)) return;
   var p = properties;
@@ -773,12 +793,13 @@ function onCircular() {
   if (spindleStopped("arc move " + g)) return;
   if (!startXY(p)) return;
   if (optBool("useRadiusArcs", false) && emitArcWithRadius(p, g, fw(p.FeedRate))) return;
+  if (!arcFitOk(fit, g)) return;
   // A helix is the same block with the plane's third axis moving.
   block([
     planeWord(planeOf(p)),
     g,
     wo("X", p.X, orgX), wo("Y", p.Y, orgY), wo("Z", p.Z, orgZ),
-  ].concat(centerWords(p)).concat([fw(p.FeedRate)]));
+  ].concat(centerWords(p, fit)).concat([fw(p.FeedRate)]));
 }
 // R-word arcs (option useRadiusArcs): near-180 and near-360 degree arcs
 // are split into segments that each take one R, and every posted segment

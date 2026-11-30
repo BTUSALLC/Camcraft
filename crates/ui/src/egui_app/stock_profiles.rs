@@ -14,7 +14,7 @@ use camcraft_app::{model, setup, sketch};
 
 use crate::state::{CommandKind, State};
 
-use super::fields::{num, num_plain};
+use super::fields::{num, num_plain, numeric};
 use super::layout::prop_grid;
 
 /// The door's label (also what the structural tests read).
@@ -42,13 +42,18 @@ pub(super) fn profiles_group(ui: &mut Ui, state: &mut State) {
 
 fn profile_row(ui: &mut Ui, state: &mut State, name: &str) {
     let u = state.units();
-    let placed = sketch::find(&state.world, name)
-        .and_then(|(e, _)| model::transform_of(&state.world, &e))
+    let Some((entity, profile)) = sketch::find(&state.world, name) else {
+        return;
+    };
+    let placed = model::transform_of(&state.world, &entity)
         .and_then(sketch::face_placement)
         .map_or([0.0; 3], |(x, y, a)| [x, y, a]);
     let mut draft = state.sketch_ui.drafts.get(name).copied().unwrap_or(placed);
     ui.separator();
     ui.label(RichText::new(name).strong());
+    if let Some(recipe) = profile.recipe {
+        super::stock_quick_op::recipe_fields(ui, state, name, entity.0, recipe);
+    }
     prop_grid(ui, &format!("stock_profile_grid_{name}"), |ui| {
         ui.label("Profile X");
         num(ui, u, &mut draft[0]);
@@ -67,7 +72,7 @@ fn profile_row(ui: &mut Ui, state: &mut State, name: &str) {
     }
     let hidden = state.hidden_models.iter().any(|n| n == name);
     ui.horizontal(|ui| {
-        if ui.add_enabled(draft != placed, egui::Button::new("Place profile")).clicked() {
+        if ui.add_enabled(draft != placed || numeric::editing(ui), egui::Button::new("Place profile")).clicked() {
             let [x, y, angle_deg] = draft;
             state.pending.push_back(CommandKind::MoveSketch { name: name.to_owned(), x, y, angle_deg });
         }
