@@ -82,6 +82,7 @@ fn plasma_op() -> PlasmaOp {
         cut_height: None,
         pierce_delay: None,
         picks: Default::default(),
+        rules: Default::default(),
     }
 }
 

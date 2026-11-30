@@ -374,6 +374,14 @@ pub fn run_program_with(
                     super::cnc_torch::fire(&mut s, t)?;
                 }
             }
+            Record::Signal(g) => {
+                // #4583: a THC lock or a named signal inside a lit span.
+                if torch.signal(g, &s, &base, &mut warnings) {
+                    s.set_properties(&merged(&base, &g.props(), pos))?;
+                    s.set_current(pos.0, pos.1, pos.2)?;
+                    super::cnc_signal::fire_signal(&mut s, g)?;
+                }
+            }
             // #4680: a saved stream can hold an arc that the writer
             // refuses. Its start is a nominal point at best, so a short
             // arc could post as a full circle. Refuse it, never guess.
