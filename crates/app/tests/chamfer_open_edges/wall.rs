@@ -9,12 +9,9 @@
 //! Provenance: our own fixture (a stepped block, common::solid_part); no
 //! vendor material consulted.
 
-mod area_support;
-mod common;
-
-use area_support::*;
+use super::area_support::*;
+use super::common::solid_part::{cap, rect, walls};
 use camcraft_app::geometry::Mesh;
-use common::solid_part::{cap, rect, walls};
 
 /// The 6 mm, 90-degree chamfer mill: 3 mm of body radius.
 const CONE: &str = "CM-0600-90";

@@ -185,3 +185,56 @@ fn a_run_clear_of_a_sloped_wall_keeps_its_path() {
     let plain = chamfer_open_runs(&shelf_edge(17.2), &params(0.0), &sloped).expect("plain");
     assert_eq!(checked.moves, plain.moves);
 }
+
+/// The reviewer's round 2 case on #4838: a thin wedge stands on the top
+/// plane, from X18.2 at Z10 to X20.2 at Z10.008. Its section at Z is
+/// X(18.2 + 250 (Z - 10))..40. The whole wedge is below the first
+/// sampled height `10 + LIFT`.
+fn strip(z: f64) -> Result<Option<Region>, GenError> {
+    Ok(if z <= 10.0 {
+        Some(rect(0.0, 0.0, 40.0, 30.0))
+    } else if z <= 10.008 {
+        Some(rect(18.2 + 250.0 * (z - 10.0), 0.0, 40.0, 30.0))
+    } else {
+        None
+    })
+}
+
+/// The mesh of [`strip`]: a block to Z10, and the wedge on it.
+fn strip_mesh() -> Vec<Triangle> {
+    let mut facets = cube(Point3::new(0.0, 0.0, 0.0), Point3::new(40.0, 30.0, 10.0)).facets.to_vec();
+    let p = |x: f64, y: f64, z: f64| Point3::new(x, y, z);
+    let quad = |f: &mut Vec<Triangle>, a: Point3, b: Point3, c: Point3, d: Point3| {
+        f.push(Triangle::new(a, b, c));
+        f.push(Triangle::new(a, c, d));
+    };
+    let top = 10.008;
+    for y in [0.0, 30.0] {
+        quad(&mut facets, p(18.2, y, 10.0), p(40.0, y, 10.0), p(40.0, y, top), p(20.2, y, top));
+    }
+    quad(&mut facets, p(18.2, 0.0, 10.0), p(20.2, 0.0, top), p(20.2, 30.0, top), p(18.2, 30.0, 10.0));
+    quad(&mut facets, p(20.2, 0.0, top), p(40.0, 0.0, top), p(40.0, 30.0, top), p(20.2, 30.0, top));
+    quad(&mut facets, p(40.0, 0.0, 10.0), p(40.0, 30.0, 10.0), p(40.0, 30.0, top), p(40.0, 0.0, top));
+    facets
+}
+
+#[test]
+fn a_wall_below_the_first_sampled_height_refuses() {
+    // The run stops at X18. The one sampled height is Z10.004: there the
+    // wedge is 1.2 mm away and the cone about 1 mm wide, so it passes. At
+    // Z10.001 the wedge is 0.45 mm away and the cone 1.001 mm wide.
+    let body = ChamferBody::over(&strip_mesh(), 10.0, 3.0);
+    assert_eq!(body.heights.len(), 1, "one thin band: {:?}", body.heights);
+    assert!(body.heights.iter().all(|z| *z > 10.0 && *z < 10.008), "{:?}", body.heights);
+    let sampled = ChamferBody { walls: Vec::new(), ..body.clone() };
+    assert!(chamfer_open_runs_with_body(&shelf_edge(18.0), &params(0.0), &strip, &sampled).is_ok());
+    let why = err(chamfer_open_runs_with_body(&shelf_edge(18.0), &params(0.0), &strip, &body));
+    assert!(why.contains("ends at a wall"), "{why}");
+    let why = err(chamfer_open_runs_with_body(&shelf_edge(18.0), &params(0.5), &strip, &body));
+    assert!(why.contains("ends at a wall"), "the tip-offset ride too: {why}");
+    // A run that stops 1.3 mm before the wedge's foot is clear: the cone
+    // is at most 1.008 mm wide in the strip, plus one slab step.
+    let checked = chamfer_open_runs_with_body(&shelf_edge(16.9), &params(0.0), &strip, &body).expect("clear");
+    let plain = chamfer_open_runs(&shelf_edge(16.9), &params(0.0), &strip).expect("plain");
+    assert_eq!(checked.moves, plain.moves);
+}

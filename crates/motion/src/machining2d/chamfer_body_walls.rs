@@ -12,6 +12,9 @@ use crate::geometry::{Point3, Triangle};
 
 /// The most the cone's radius grows inside one slab (mm). Each slab is
 /// read at the radius of its top, so a refusal comes at most this early.
+/// A tool larger than `RADIUS_STEP * MAX_SLABS` (25.6 mm radius) uses
+/// `MAX_SLABS` slabs, and its step is `radius / MAX_SLABS`. The check
+/// stays conservative: it only refuses earlier.
 const RADIUS_STEP: f64 = 0.05;
 /// The most slabs that one cone uses.
 const MAX_SLABS: usize = 512;

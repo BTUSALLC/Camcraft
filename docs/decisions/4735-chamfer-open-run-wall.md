@@ -35,6 +35,13 @@ Prime Directive wants the refusal at generation, by name.
   comes near the tool at any height, the inside or outside state cannot
   change between heights, so the sampled sections and the facets together
   prove clearance.
+- *The facet check starts at the top plane* (round 2 of the review). The
+  first sample is 0.01 mm above the top plane. A facet check that started
+  at that sample missed a thin wall in the strip below it. The facets are
+  now read from the top plane up, so no height above the plane is unread.
+  For a tool larger than 25.6 mm in radius, the 512-slab cap makes each
+  slab grow more than 0.05 mm. The check stays conservative there: it only
+  refuses earlier.
 - *Dropped: refuse when the samples are too far apart.* The sections give
   no slope. A distance between samples cannot prove clearance.
 - *Dropped: the tool at the band's top radius against the union of the

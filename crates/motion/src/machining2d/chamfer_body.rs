@@ -114,7 +114,10 @@ impl<'a> BodyLevels<'a> {
         Ok(Self {
             radius: body.radius,
             slope: p.angle_deg.to_radians().tan(),
-            floor: p.top_z + LIFT,
+            // The facet check starts at the top plane itself: the sampled
+            // heights start `LIFT` above it, and a wall in that strip must
+            // not pass unread (#4838 review, round 2).
+            floor: p.top_z,
             levels,
             walls: &body.walls,
         })
@@ -140,8 +143,9 @@ impl<'a> BodyLevels<'a> {
                 return Err(self.refusal(Point3::new(x, y, *z)));
             }
         }
-        // Between the sampled heights: no facet above the floor comes
-        // within the tool's radius at any height (#4735 review).
+        // At each height from the top plane up, also between and below
+        // the sampled heights: no facet comes within the tool's radius
+        // (#4735 review).
         match first_hit(self.walls, ride, self.floor, tip_z, self.radius, self.slope, GRAZE) {
             Some(at) => Err(self.refusal(at)),
             None => Ok(()),
