@@ -225,4 +225,6 @@ pub fn header(p: &PlasmaParams) -> PlasmaCut {
 #[cfg(test)]
 mod picks_tests;
 #[cfg(test)]
+mod refusal_tests;
+#[cfg(test)]
 mod tests;
