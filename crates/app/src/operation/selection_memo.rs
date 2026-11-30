@@ -152,6 +152,13 @@ impl Answer {
             let (notes, refusal, inside) = super::contour_sketch::account(world, src, params);
             return Self { notes, refusal, inside };
         }
+        if super::area_sketch::is_sketch_area(world, src, params) {
+            if let Some(why) = crate::sketch_model::source_problem(world, setup, src, params) {
+                return Self { notes: Vec::new(), refusal: Some(why), inside: None };
+            }
+            let (notes, refusal, inside) = super::area_sketch::account(world, src, params);
+            return Self { notes, refusal, inside };
+        }
         let items = match src {
             SrcRef::Stock | SrcRef::Entity(_) => {
                 return Self { notes: Vec::new(), refusal: None, inside: Some(false) };

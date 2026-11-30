@@ -109,6 +109,14 @@ fn region_turn_core(
         let (r, turn) = controlled(plan.region().ok()?)?;
         return Some((r, turn, None));
     }
+    if super::area_sketch::is_sketch_area(world, &op.src, &op.params) {
+        if frame.is_some() {
+            return None;
+        }
+        let region = super::area_sketch::resolve_region(world, &op.src, &op.params).ok()?;
+        let (r, turn) = controlled(Some(region))?;
+        return Some((r, turn, None));
+    }
     if let SrcRef::Selection(items) = &op.src
         // #1868: sketch picks of a slot kind bound a slot, not a region.
         && !super::slot_sketch::is_sketch_slot(world, &op.src, &op.params)
@@ -196,6 +204,10 @@ fn region_turn_core(
 /// a vanished source in `region_of`.
 #[must_use]
 pub fn chains_of(world: &World, op: &Operation) -> Vec<Vec<Point2>> {
+    // A sketch area has no open runs; its region is the closed chains.
+    if super::area_sketch::is_sketch_area(world, &op.src, &op.params) {
+        return Vec::new();
+    }
     if super::contour_sketch::is_sketch_contour(world, &op.src, &op.params) {
         return super::contour_sketch::resolve_plan(world, &op.src, &op.params)
             .map(|p| p.open_chains())
