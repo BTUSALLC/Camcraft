@@ -1,7 +1,7 @@
 //! Split from `drilling.rs` by M5.0.1; structure only.
 
 use super::hole::{
-    auto_kind, through_tip_run, CHIP_BREAK, CycleChoice, CycleParams, FIT_TOL, Hole, SPOT_DEPTH,
+    auto_kind, peck_step, through_tip_run, CHIP_BREAK, CycleChoice, CycleParams, FIT_TOL, Hole, SPOT_DEPTH,
 };
 
 use crate::cl::{lattice, Cycle, CycleKind, MoveKind, PathBuilder, Toolpath};
@@ -149,8 +149,7 @@ pub fn drill(p: &CycleParams) -> Result<Toolpath, GenError> {
                 b.push(MoveKind::Rapid, Point3::new(h.xy.x, h.xy.y, p.r_z), None);
             }
             CycleKind::Peck | CycleKind::Deep => {
-                let auto = if kind == CycleKind::Peck { 3.0 * d } else { d };
-                let step = if p.peck > 0.0 { p.peck } else { auto }.max(0.25 * d);
+                let step = peck_step(p.peck, kind, d);
                 if !(step.is_finite() && step > 0.0) || (p.r_z - bottom) / step > 4096.0 {
                     return Err(GenError::Invalid("peck plan unusable".into()));
                 }
@@ -170,7 +169,11 @@ pub fn drill(p: &CycleParams) -> Result<Toolpath, GenError> {
                         p.r_z
                     };
                     b.push(MoveKind::Rapid, Point3::new(h.xy.x, h.xy.y, up), None);
-                    t = (t - step).max(bottom);
+                    let next = (t - step).max(bottom);
+                    if next >= t {
+                        return Err(GenError::Invalid("peck plan unusable: a peck makes no progress".into()));
+                    }
+                    t = next;
                 }
                 if kind == CycleKind::Peck {
                     b.push(MoveKind::Rapid, Point3::new(h.xy.x, h.xy.y, p.r_z), None);

@@ -7,7 +7,7 @@
 
 use crate::geometry::{Point3, Triangle};
 
-use super::params::Finish3DParams;
+use super::params::{above_ceiling, below_floor, Finish3DParams};
 use super::grid::SupSet;
 use super::seg_dist::seg_tri;
 use super::support::{dist2_pt_tri};
@@ -88,10 +88,11 @@ pub(super) fn rests(c: Point3, na: Point3, nb: Point3, p: &Finish3DParams, r: f6
         return false;
     }
     // Tip keeps the window: the locus never cuts below the floor the
-    // op programmed, never above its Top (#4973, as Geodesic), and
+    // op programmed (exact: the tolerance is no slack on it, #4755),
+    // never above its Top (#4973, as Geodesic: `above_ceiling`), and
     // never centers above the clearance plane.
     let tip = c.z - r;
-    if tip < p.bottom_z - p.tolerance || tip > p.top_z + p.tolerance || c.z > p.clearance_z {
+    if below_floor(tip, p) || above_ceiling(tip, p) || c.z > p.clearance_z {
         return false;
     }
     let eps = 1e-6 * r.max(1.0);
