@@ -222,6 +222,36 @@ fn crossing(run: &[Point2], z: f64) -> Result<(), GenError> {
     Ok(())
 }
 
+/// Whether the segment `p`-`q` has a point more than `EDGE_TOL` inside the
+/// stock. Exact: the segment is split at every crossing with a stock loop
+/// edge, and each piece (inside or outside as a whole) is tested at its
+/// midpoint, so stock narrower than any sample spacing is still seen. The
+/// old 1/16 samples stay as a second witness.
+fn segment_enters(stock: &Region, p: Point2, q: Point2) -> bool {
+    let at_t = |t: f64| Point2::new(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t);
+    let mut ts = vec![0.0, 1.0];
+    let (dx, dy) = (q.x - p.x, q.y - p.y);
+    for l in stock.loops() {
+        let pts = l.points();
+        for i in 0..pts.len() {
+            let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+            let (ex, ey) = (b.x - a.x, b.y - a.y);
+            let den = dx * ey - dy * ex;
+            if den == 0.0 || !den.is_finite() {
+                continue;
+            }
+            let t = ((a.x - p.x) * ey - (a.y - p.y) * ex) / den;
+            let u = ((a.x - p.x) * dy - (a.y - p.y) * dx) / den;
+            if (0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u) {
+                ts.push(t);
+            }
+        }
+    }
+    ts.sort_by(f64::total_cmp);
+    ts.windows(2).any(|w| depth(stock, at_t((w[0] + w[1]) * 0.5)) > EDGE_TOL)
+        || (0..=16).any(|j| depth(stock, at_t(f64::from(j) / 16.0)) > EDGE_TOL)
+}
+
 /// Both ends reach the stock's edge (on it or past it), and the run
 /// enters the stock somewhere - an open run is threaded outside.
 fn reaches_edge(stock: &Region, run: &[Point2], z: f64) -> Result<(), GenError> {
@@ -239,12 +269,7 @@ fn reaches_edge(stock: &Region, run: &[Point2], z: f64) -> Result<(), GenError> 
             ));
         }
     }
-    let enters = run.windows(2).any(|w| {
-        (0..=16).any(|j| {
-            let f = f64::from(j) / 16.0;
-            depth(stock, Point2::new(w[0].x + (w[1].x - w[0].x) * f, w[0].y + (w[1].y - w[0].y) * f)) > EDGE_TOL
-        })
-    });
+    let enters = run.windows(2).any(|w| segment_enters(stock, w[0], w[1]));
     if !enters {
         return Err(invalid("the open run never enters the stock - it cuts nothing".into()));
     }
