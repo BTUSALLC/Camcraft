@@ -49,4 +49,3 @@ pub enum GeoPick {
     /// space, depth-tested against the part. Nothing else falls through.
     Vertex,
 }
-

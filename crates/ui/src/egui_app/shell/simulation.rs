@@ -141,4 +141,3 @@ pub(crate) fn gcode_segment(state: &State) -> Option<([f64; 3], [f64; 3])> {
     let to = to?;
     Some((from.unwrap_or(to), to))
 }
-

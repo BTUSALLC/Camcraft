@@ -22,4 +22,3 @@ fn empty_egui_meshes_are_filtered_before_gpu_submission() {
     };
     assert!(shell::renderable_paint_job(&nonempty));
 }
-
