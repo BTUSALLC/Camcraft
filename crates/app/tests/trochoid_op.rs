@@ -129,9 +129,9 @@ fn the_trochoidal_slot_enters_and_exits_at_the_picked_ends() {
     h.execute(&world, GenerateOperation::new(&world, "Troch1").expect("generate with both picks"));
     let e = model::find_by_name(&world, "Troch1").expect("op");
     let path = model::toolpath_of(&world, &e).expect("cached path").path;
-    let feeds = path.moves.iter().filter(|m| m.kind == MoveKind::Feed);
+    let mut feeds = path.moves.iter().filter(|m| m.kind == MoveKind::Feed);
     let entry = feeds.clone().next().expect("entry bore").to;
-    let exit = feeds.rev().next().expect("exit cap").to;
+    let exit = feeds.next_back().expect("exit cap").to;
     // The bore and cap feeds can be off the centerline. X identifies the end.
     assert!((entry.x - 15.0).abs() < 1e-6, "the entry bore is at the picked end: {entry:?}");
     assert!((exit.x + 15.0).abs() < 1e-6, "the exit cap is at the picked end: {exit:?}");
@@ -143,8 +143,8 @@ fn either_trochoidal_slot_pick_holds_under_wcs_yaw_and_undo() {
     let e = model::find_by_name(&world, "Troch1").expect("op");
     let cached = || model::toolpath_of(&world, &e).expect("cached path");
     let stations = |path: &camcraft_app::cl::Toolpath| {
-        let feeds = path.moves.iter().filter(|m| m.kind == MoveKind::Feed);
-        (feeds.clone().next().expect("entry bore").to.x, feeds.rev().next().expect("exit cap").to.x)
+        let mut feeds = path.moves.iter().filter(|m| m.kind == MoveKind::Feed);
+        (feeds.clone().next().expect("entry bore").to.x, feeds.next_back().expect("exit cap").to.x)
     };
     h.execute(&world, GenerateOperation::new(&world, "Troch1").expect("generate the unpicked slot"));
     let before = cached().path;
