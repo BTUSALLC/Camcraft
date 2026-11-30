@@ -29,11 +29,10 @@ pub(crate) fn kit_button(ui: &mut Ui, enabled: bool, small: bool, label: impl In
     ui.add_enabled_ui(enabled, |ui| solidcraft_ui_kit::button(ui, label, kind)).inner
 }
 
-/// The kit's primary button (the accent fill) while `enabled`, else its
-/// normal button greyed out.
+/// The kit's primary button (the accent fill), greyed out while `enabled`
+/// is false.
 pub(crate) fn kit_primary(ui: &mut Ui, enabled: bool, label: &str) -> Response {
-    let kind = if enabled { Button::Primary } else { Button::Normal };
-    ui.add_enabled_ui(enabled, |ui| solidcraft_ui_kit::button(ui, label, kind)).inner
+    ui.add_enabled_ui(enabled, |ui| solidcraft_ui_kit::button(ui, label, Button::Primary)).inner
 }
 
 /// The kit's dropdown at `width` over `names`.
