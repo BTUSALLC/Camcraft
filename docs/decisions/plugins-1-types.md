@@ -25,8 +25,8 @@ The crate has:
   - A field or kind that SolidCraft's manifest has and CamCraft does not run is refused by name: "this
     host does not run `<field>`". These are `shaders`, `themes`, `updates`, `runtime.commands`,
     `runtime.listeners`, `runtime.ribbon_groups`, `runtime.ui`, `runtime.data_format`, the entry fields
-    `dialog_hook`, `job`, `model_group`, `needs_plugin_data`, a slot's `model_group`, the kinds `command`
-    and `exporter`, and an `effect` other than `open`. A package that uses one of them is never run with
+    `dialog_hook`, `job`, `model_group`, `needs_plugin_data`, a slot's `model_group`, the kinds `command`,
+    `exporter` and `machine` (kinds that later issues add), and an `effect` other than `open`. A package that uses one of them is never run with
     that part dropped. One exception: an empty `runtime.commands` list is accepted, because it asks for
     no app command, so that a ported importer can keep `"commands": []`. A list with items is refused.
   - Top level: `id` (1 to 64 lowercase letters, digits and hyphens, no hyphen at the start or the end),
@@ -106,7 +106,7 @@ The crate has:
 | Capability names | `formats@0.2`, `commands`, `evaluate`, ... | `formats@0.1` only | Only the importer world is served. |
 | `min_host_version` | the oldest SolidCraft | the oldest CamCraft | Each host reads its own version. |
 | Schema annotations | `x-solidcraft-*` | `x-camcraft-*` | Each host names its own. A SolidCraft annotation is kept and named, not read. |
-| Command, exporter, UI, storage, shader, theme and update parts | run | refused by name | CamCraft v1 runs importers only, and it has no updates from GitHub releases. Refusal by name prevents a silent drop. |
+| Command, exporter, machine-connection, UI, storage, shader, theme and update parts | run | refused by name | CamCraft v1 runs importers only, and it has no updates from GitHub releases. Refusal by name prevents a silent drop. |
 | `runtime.commands` | the app commands that the plugin may run | an empty list is accepted; a list with items is refused by name | An importer runs no app commands. A ported importer can keep `"commands": []`. |
 | `clock.now` | the host's clock | milliseconds since the run started | An importer needs only times for its own measurements; the date tells it nothing that it needs. |
 | Approval hash tag | SolidCraft's own tag | `camcraft-plugin-approval-v1\0` | The order of the parts is the same. The tag value is not in SolidCraft's published documentation, so the two hosts give different hashes for one package. An approval stays per host. |

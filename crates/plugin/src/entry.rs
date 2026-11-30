@@ -147,7 +147,8 @@ fn parse_kind(value: &Value, path: &str) -> Result<EntryKind, PluginError> {
     let kind = value.as_str().ok_or_else(|| PluginError::manifest(path, "must be a string"))?;
     match kind {
         "importer" => Ok(EntryKind::Importer),
-        "command" | "exporter" => Err(PluginError::manifest(
+        // Kinds that later issues add: named, so that a package for one is told "not yet".
+        "command" | "exporter" | "machine" => Err(PluginError::manifest(
             path,
             format!("this host does not run `{kind}` entries; the only kind is `importer`"),
         )),

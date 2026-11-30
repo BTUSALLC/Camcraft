@@ -150,6 +150,23 @@ fn a_manifest_over_64_kib_is_refused_before_it_is_read() {
 }
 
 #[test]
+fn each_reserved_kind_is_refused_as_not_run_yet() {
+    // The kinds that later issues add (command plugins, exporters, a machine connection) are named:
+    // a package that asks for one is told that this host does not run it yet, not that the kind
+    // is unknown.
+    for kind in ["command", "exporter", "machine"] {
+        let err = parse(&with("/runtime/entries/0/kind", Some(json!(kind)))).expect_err("refused");
+        assert_eq!(
+            err.to_string(),
+            format!(
+                "plugin.json is not valid: runtime.entries[0].kind: this host does not run `{kind}` entries; \
+                 the only kind is `importer`"
+            ),
+        );
+    }
+}
+
+#[test]
 fn refusal_texts_are_plain_english() {
     let err = parse(&with("/runtime/entries/0/kind", Some(json!("panel")))).expect_err("refused");
     assert_eq!(
