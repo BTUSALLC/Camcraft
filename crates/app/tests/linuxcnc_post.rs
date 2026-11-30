@@ -258,6 +258,40 @@ fn the_manual_stop_is_written_only_for_a_manual_machine_and_only_at_a_change() {
     assert_eq!(nc.lines().filter(|l| *l == "T3 M6").count(), 1, "{nc}");
     assert_eq!(nc.lines().filter(|l| *l == "M0").count(), 1, "{nc}");
 
+    // A manual change needs the post's retract, not an assumed M6 Z move.
+    let why = engine::run_with(&cps(), &manual, STREAM, &json!({ "retractMode": "none" }))
+        .expect_err("manual changes without a retract are refused")
+        .to_string();
+    assert!(
+        why.contains("LinuxCNC")
+            && why.contains(manual["name"].as_str().expect("machine name"))
+            && why.contains("manual tool changes")
+            && why.contains("retractMode none"),
+        "{why}"
+    );
+    for (mode, retract) in [
+        ("g53", "G53 G0 Z0\n"),
+        ("g28", "G91 G28 Z0\nG90\n"),
+        ("g30", "G91 G30 Z0\nG90\n"),
+    ] {
+        let nc = post(&manual, STREAM, &json!({ "retractMode": mode }));
+        for (tool, name) in [(3, "EM6"), (4, "DRILL5")] {
+            let change = format!(
+                "{retract}T{tool} M6\nM5\n(MSG, MANUAL TOOL CHANGE - PUT T{tool} {name} IN THE SPINDLE, THEN CYCLE START)\nM0\nG43 H{tool}\n"
+            );
+            assert!(nc.contains(&change), "{mode}, T{tool}: {nc}");
+        }
+    }
+    let auto_none = post(
+        &stated(Some(0.0), false),
+        STREAM,
+        &json!({ "retractMode": "none" }),
+    );
+    assert!(
+        !auto_none.contains("M0") && !auto_none.contains("(MSG,"),
+        "{auto_none}"
+    );
+
     // The post writes no retract to a change position: that mode stays refused by name.
     file["tooling"] = json!({ "tool_change": "manual-retract-top" });
     let top = machine::mirror(&parse_mch(&file.to_string()).expect("parses"));

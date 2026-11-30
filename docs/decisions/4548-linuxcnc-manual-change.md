@@ -11,6 +11,10 @@
   4. `(MSG, MANUAL TOOL CHANGE - PUT T<n> <name> IN THE SPINDLE, THEN CYCLE START)`;
   5. `M0`;
   6. `G43 H<n>`, the second retract and the spindle start, as before.
+- A manual machine with `retractMode: "none"` is refused by machine name.
+  The post accepts `g53`, `g28` and `g30`, which write the retract before
+  M6 and the stop. G53 uses the machine file `safe_retract`. G28 and G30
+  use the positions that the operator sets in the control.
 - The stop is written only where the post writes `T<n> M6`. The same tool in
   the next section is no change and gets no stop.
 - A machine that states no manual change posts the same text as before. No
@@ -22,15 +26,16 @@
 **Why**
 
 - The issue gave two options. This is the first one. It needs no new
-  machine-file fact, and it is safe on the two known kinds of LinuxCNC
-  configuration:
+  machine-file fact. With a stated retract, its stop covers both kinds of
+  LinuxCNC configuration:
   - `hal_manualtoolchange` connected (the Mikron WF3 DCM): the control stops
     at M6, and then the program stops at M0. The operator confirms two times.
   - `iocontrol.0.tool-change` connected back to `tool-changed`: M6 does not
     stop. The M0 of the post is the one stop.
-- The stop is after M6, not before it. With `retractMode: none` the control
-  moves Z in its M6 (the INI tool change position). A stop before M6 would
-  hold the tool at the work.
+- The review found that the previous `none` option assumed an M6 retract.
+  That move depends on the installation configuration and cannot be assumed.
+  The post now requires its own retract before M6 on a manual machine.
+  It does not depend on M6 to move Z.
 - `M5` is stated before the stop. The operator puts a hand at the spindle.
   The post does not rely on the spindle state that M6 leaves.
 - `G43 H<n>` is after the stop. The new length is active only after the
@@ -38,6 +43,10 @@
 
 **What was dropped**
 
+- A named installation allow-list. The review recommended the smaller
+  `none` refusal. The accepted options write the retract explicitly, from
+  the machine file or a stored position. Cost to change later: verify each
+  installation and add its identity check before posting.
 - A machine-file fact "the control stops at M6" (the second option of the
   issue). It adds a key to the machine grammar (#3181) for one post, and a
   wrong statement gives a `T<n> M6` with no stop. The stop of the post has no
@@ -52,3 +61,5 @@
 
 The control fact graph (LAN) could not be queried from this session. The
 decision does not rely on what M6 does with the spindle: the post writes M5.
+No LinuxCNC control or simulator ran this sequence. The required retract
+comes from the stated machine data or the stored G28/G30 position.

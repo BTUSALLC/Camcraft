@@ -445,15 +445,18 @@ function invertedNotes() {
 
 function onOpen() {
   inch = typeof postOptions !== "undefined" && postOptions.Units === "inch";
-  if (optBool("percentDelimiters", false)) writeln("%");
   var nm = (typeof machine !== "undefined" && machine.name) || "CAMCRAFT";
+  var mode = retractMode();
+  if (typeof machine !== "undefined" && machine && machine.toolChangeMode === "manual" && mode === "none") {
+    throw new Error("the LinuxCNC post refuses machine " + nm + " with manual tool changes and retractMode none - choose g53 with a stated safe_retract, or g28 or g30 with a stored Z position above the work");
+  }
+  if (optBool("percentDelimiters", false)) writeln("%");
   note(headTitle(nm));
   invertedNotes();
   writeHeaderExtras();
   var clearG92 = optBool("clearG92", true);
   block([inch ? "G20" : "G21", "G17", "G90", "G91.1", "G94", "G40", "G49", "G80", clearG92 ? "G92.1" : "", "G97"]);
   block(pathWords());
-  var mode = retractMode();
   if (mode === "g53") {
     var z = safeZ();
     if (z !== null) note("SAFE RETRACT G53 Z" + fu(z) + " - STATED BY THE MACHINE");
@@ -587,7 +590,7 @@ function smoothOff() {
 // tooling.tool_change "manual". M6 stops only where the HAL connects a
 // manual tool change component; where tool-change is looped back to
 // tool-changed it does not. So the post writes a stop of its own after
-// M6 (the control's own Z move is done): the spindle stated off, a
+// M6 (after the post's retract): the spindle stated off, a
 // (MSG, ..) that names the tool, and M0. G43 follows the stop.
 function manualStop() {
   if (typeof machine === "undefined" || !machine || machine.toolChangeMode !== "manual") return;
