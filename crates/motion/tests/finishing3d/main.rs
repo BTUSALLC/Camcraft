@@ -5,6 +5,7 @@
 mod chord_fit;
 mod crease_chord;
 mod deburr;
+mod depth_window;
 mod deburr_filters;
 mod deburr_sizing;
 mod deburr_unreachable;

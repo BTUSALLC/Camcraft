@@ -300,13 +300,32 @@ function compPlaneRefuse(g) {
 // The center words of the arc's plane as increments from the start
 // point (G91.1, stated in the header): a shared translation cancels in
 // an increment, so the origin must NOT enter them.
-function centerWords(p) {
+// #4517: the in-plane words are increments from the WRITTEN start, fitted
+// so that the written start and end radii agree within the control's
+// limit: 0.002 mm (G21), 0.0002 in (G20) (arcCentreFit, PRELUDE). The
+// third word is as before.
+var arcFitRefused = false;  // the arc radius refusal, once per program
+function arcFit(p) {
+  return arcCentreFit(arcShapeOf(p), {
+    word: arcWord, fmt: fu, rel: function (k, v) { return v - (k === "X" ? orgX : (k === "Y" ? orgY : orgZ)); },
+    unit: inch ? 25.4 : 1, step: inch ? 0.0001 : 0.001, tol: inch ? 0.0002 : 0.002
+  });
+}
+function arcFitOk(fit, g) {  // false: refused by name, the arc is not written
+  if (!fit || fit.ok) return true;
+  if (!arcFitRefused) {
+    arcFitRefused = true;
+    msg("arc move " + g + inOp() + " - its start radius and end radius differ by more than " + (inch ? "0.0002 in" : "0.002 mm") + " as written; the control stops on it - regenerate the toolpath");
+  }
+  return false;
+}
+function centerWords(p, fit) {
   var c = p.IJKIncrement || {};
-  return [
-    w("I", has(c.I) && has(p.StartX) ? c.I - p.StartX : null),
-    w("J", has(c.J) && has(p.StartY) ? c.J - p.StartY : null),
-    w("K", has(c.K) && has(p.StartZ) ? c.K - p.StartZ : null),
-  ];
+  function cw(letter, k, cv, sv) {
+    if (fit && typeof fit.text[k] === "string") return letter + fit.text[k];
+    return w(letter, has(cv) && has(sv) ? cv - sv : null);
+  }
+  return [cw("I", "X", c.I, p.StartX), cw("J", "Y", c.J, p.StartY), cw("K", "Z", c.K, p.StartZ)];
 }
 
 // -------------------------------------------------------------- header
@@ -1190,7 +1209,8 @@ function onCircular() {
   compRefuse("an arc");
   startPreamble();
   // #3442: an arc whose written ends coincide is no arc block (arcFate, PRELUDE).
-  var fate = arcFate(arcWord, arcIncOf(fu));  // #3474: I J K are increments from the start
+  var fit = arcFit(properties);  // #4517: the centre words as written
+  var fate = arcFate(arcWord, fit ? fit.inc : arcIncOf(fu));  // #3474: I J K are increments from the start
   if (fate !== "arc") { if (fate === "linear") onLinear(); return; }
   if (chainCut() || !motionFor(properties, "arc move")) return;
   var p = properties;
@@ -1203,11 +1223,12 @@ function onCircular() {
   if (!startXY(p)) return;  // #1614: refused - the move is not written
   var g = p.CircularDirection === "CW" ? "G2" : "G3";
   if (optBool("useRadiusArcs", false) && emitArcWithRadius(p, g, fw(p.FeedRate))) return;
+  if (!arcFitOk(fit, g)) return;
   block([
     planeWord(planeOf(p)),
     g,
     wo("X", p.X, orgX), wo("Y", p.Y, orgY), wo("Z", p.Z, orgZ),
-  ].concat(centerWords(p)).concat([fw(p.FeedRate)]));
+  ].concat(centerWords(p, fit)).concat([fw(p.FeedRate)]));
 }
 function emitArcWithRadius(p, g, fwd) {
   var c = p.IJKIncrement || {};
@@ -1372,8 +1393,9 @@ function onCycle() {
   else if (p.CycleType === "BACKBORE") g = dwell > 0 ? "G89" : "G85";
   else if (p.CycleType === "REAM") g = "G85";   // #1445: feed in, feed out at F, no dwell
   // Tormach documents G84 for PathPilot: F is the pitch times the rpm
-  // (the stream's synthesized tap feed), no P - PathPilot sizes the
-  // bottom dwell itself, and the MX mills tap from the spindle encoder.
+  // (the stream's synthesized tap feed), and the MX mills tap from the
+  // spindle encoder. #4518: P is optional - with no P PathPilot sizes the
+  // bottom dwell itself, so a cycle that states a dwell posts its P below.
   else if (p.CycleType === "TAP") {
     var isLeftTap = spinRev || p.CycleType === "LEFT_TAP" || String(p.TappingDirection || "") === "reverse" || String(p.CycleDirection || "") === "reverse" || String(p.ThreadHand || "") === "left";
     if (isLeftTap) {
@@ -1427,7 +1449,8 @@ function onCycle() {
   var sig = g + "|" + p.Z + "|" + p.R + "|" + p.Q;
   // #2360 (as #2350 for Haas): P is sticky in the dwell cycles, so a
   // changed dwell reopens the cycle and each hole posts its own P.
-  if (g === "G82" || g === "G86" || g === "G89") sig += "|" + secs(dwell);
+  // #4518: G84 too - a tap whose dwell changed must not ride the open P.
+  if (g === "G82" || g === "G84" || g === "G86" || g === "G89") sig += "|" + secs(dwell);
   if (inCycle && sig === cycleSig) {
     block([wo("X", p.X, orgX), wo("Y", p.Y, orgY)]);
   } else {
@@ -1440,7 +1463,9 @@ function onCycle() {
     }
     // #2362: LinuxCNC / PathPilot requires a non-negative P on the first
     // G86 block of a cycle, even when the dwell is 0 (P0).
-    if (g === "G86" || (dwell > 0 && (g === "G82" || g === "G89"))) words.push("P" + secs(dwell));
+    // #4518: PathPilot's G84 takes an optional P (seconds): a stated tap
+    // dwell is written, never dropped. No dwell: no P word, as before.
+    if (g === "G86" || (dwell > 0 && (g === "G82" || g === "G84" || g === "G89"))) words.push("P" + secs(dwell));
     words.push(g === "G84" ? "F" + tapFeed(p.FeedRate) : fw(p.FeedRate));
     block(words);
     cycleSig = sig;

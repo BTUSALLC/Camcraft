@@ -337,7 +337,9 @@ wire section (`PARAM EdmCondition`) through any script without it. It
 writes only RS-274 / ISO 6983 motion and program words; every EDM code
 (condition select, compensation cancel, AWT thread / cut, wire-tip
 disposal) is the machine's `edm.codes` text (`machine.edm.codes`, #290
-D5), and a missing one is refused by name. The path is the wire-centre
+D5). AWT requires thread and cut codes. Tip disposal is optional (#4352).
+The post repeats absolute mode on its own block before a fourth consecutive
+executable block with an M code and no G code. The path is the wire-centre
 path, so compensation is cancelled, never engaged. Its golden rides
 under `nc/wire-iso/` (`wire_post.rs`); the decision record is
 `docs/decisions/533-wire-iso-post.md`.
