@@ -5,7 +5,8 @@
 //! group, and the form helpers re-exported from `layout`.
 //!
 //! Provenance: our own port of the M-c page widgets (egui DragValue /
-//! ComboBox, the vendored egui 0.36 docs); no vendor material involved.
+//! ComboBox, the vendored egui 0.36 docs; number fields since #4603 are
+//! SolidCraft's kit number field); no vendor material involved.
 
 pub(super) use egui::{DragValue, Ui};
 pub(super) use flecs_ecs::prelude::World;
@@ -85,8 +86,8 @@ pub(super) fn num_valid(ui: &mut Ui, u: Unit, v: &mut f64) -> bool {
     !numeric::refused(ui, response.id)
 }
 
-/// The unit-lens widget law (M1.1): in mm mode the historical
-/// `DragValue` (speed 0.1, default format), now with the unit as its
+/// The unit-lens widget law (M1.1): in mm mode the historical number
+/// field (speed 0.1, default format; the kit number field since #4603), with the unit as its
 /// suffix. In inch mode the widget works on a display copy -
 /// `units::from_display` puts the world value back on the micron
 /// lattice, so a typed `0.5` stores exactly `12.7`. The drag speed
@@ -127,26 +128,19 @@ fn num_lens(ui: &mut Ui, u: Unit, v: &mut f64, prec: usize, suffix: &str, width:
         .with_main_align(egui::Align::Min)
         .with_cross_align(egui::Align::Min);
     if u == Unit::Millimeters {
-        // #655: CamCraft's numeric commit policy (fields_numeric) with the
-        // SolidCraft kit's input bevel.
-        let r = ui
-            .allocate_ui_with_layout([width, h].into(), layout, |ui| {
-                numeric::add(ui, DragValue::new(v).speed(0.1).suffix(suffix), None)
-            })
-            .inner;
-        super::layout::kit_bevel(ui, &r);
-        r
+        // #4603: the SolidCraft kit's number field under CamCraft's
+        // numeric commit policy (fields_numeric).
+        ui.allocate_ui_with_layout([width, h].into(), layout, |ui| {
+            numeric::add(ui, v, numeric::UNBOUNDED, numeric::Field { suffix, ..numeric::Field::new(0.1) })
+        })
+        .inner
     } else {
         let mut d = units::to_display(*v, u);
         let resp = ui.allocate_ui_with_layout([width, h].into(), layout, |ui| {
-            numeric::add_formatted(ui,
-                DragValue::new(&mut d).speed(0.1 / 25.4).suffix(suffix),
-                move |n, _| format!("{n:.prec$}"),
-                None,
-            )
+            let field = numeric::Field { suffix, decimals: Some(prec), ..numeric::Field::new(0.1 / 25.4) };
+            numeric::add(ui, &mut d, numeric::UNBOUNDED, field)
         })
         .inner;
-        super::layout::kit_bevel(ui, &resp);
         if resp.changed() {
             *v = units::from_display(d, u);
         }
@@ -167,8 +161,8 @@ pub(crate) fn num_feed(ui: &mut Ui, u: Unit, v: &mut f64) {
 
 fn plain_drag(ui: &mut Ui, v: &mut f64) -> egui::Response {
     let h = ui.spacing().interact_size.y;
-    let r = numeric::add(ui, DragValue::new(v).speed(0.1), Some([CTRL_W, h].into()));
-    super::layout::kit_bevel(ui, &r);
+    let field = numeric::Field { size: Some([CTRL_W, h].into()), ..numeric::Field::new(0.1) };
+    let r = numeric::add(ui, v, numeric::UNBOUNDED, field);
     super::layout::name_by_row(ui, ring(ui, r))
 }
 
@@ -228,8 +222,8 @@ pub(crate) fn int_range_row<N: egui::emath::Numeric>(
     v: &mut N,
     range: std::ops::RangeInclusive<N>,
 ) {
-    let r = numeric::add(ui, DragValue::new(v).range(range), None);
-    super::layout::kit_bevel(ui, &r);
+    // egui's whole-number drag speed (a quarter step per point).
+    let r = numeric::add(ui, v, range, numeric::Field::new(0.25));
     super::layout::name_by_row(ui, ring(ui, r));
 }
 
