@@ -6,7 +6,7 @@
 //!
 //! Gate map (M4.4): covers camcraft_post::machine (urdf, tree).
 
-use camcraft_post::machine::{parse_mch, parse_mch_tree, urdf_refusals, UrdfJointMap, UrdfRootFrame, UrdfSpec};
+use camcraft_post::machine::{parse_mch, parse_mch_tree, urdf_refusals, urdf_text_refusals, UrdfJointMap, UrdfRootFrame, UrdfSpec};
 
 const PARTS: &str = r#"[
     { "id": "x", "name": "X", "type": "linear" },
@@ -263,4 +263,58 @@ fn urdf_and_a_part_body_together_refuse() {
     );
     // A body with no urdf block is not this rule's concern.
     assert!(parse_mch_tree(&text("mm", &parts, "null")).is_ok_and(|t| t.urdf.is_none()));
+}
+
+#[test]
+fn literal_duplicate_joint_letters_refuse_before_json_keys_are_lost() {
+    for second in [
+        r#""X": "other_slide""#,
+        r#""X": "safe_slide""#,
+        r#""\u0058": { "joint": "other_slide" }"#,
+    ] {
+        let block =
+            format!(r#"{{ "file": "m.urdf", "joints": {{ "X": "safe_slide", {second} }} }}"#);
+        let text = text(
+            "mm",
+            r#"[{ "id": "x", "name": "X", "type": "linear" }]"#,
+            &block,
+        );
+        let want =
+            "machine file: urdf.joints X: is stated twice (a letter is read without its case)";
+        assert_eq!(parse_mch_tree(&text).expect_err("duplicate letter"), want);
+        let v = serde_json::from_str(&text).expect("json");
+        let shared = urdf_text_refusals(&text, &v);
+        assert_eq!(shared.len(), 1);
+        assert_eq!(
+            format!("machine file: {}: {}", shared[0].0, shared[0].1),
+            want
+        );
+        assert!(parse_mch(&text).is_ok(), "parse_mch does not read URDF");
+    }
+}
+
+#[test]
+fn duplicate_keys_outside_the_effective_urdf_joint_map_keep_reading() {
+    let block = with_joints("");
+    let valid = text("mm", PARTS, &block);
+    let expected = parse_mch_tree(&valid).expect("valid tree");
+    let unrelated = valid.replacen(
+        r#""general": { "model": "URDF test" }"#,
+        r#""general": { "model": "old", "model": "URDF test", "joints": { "X": "one", "X": "two" } }"#,
+        1,
+    );
+    assert_eq!(
+        parse_mch_tree(&unrelated).expect("unrelated keys"),
+        expected
+    );
+    // A repeated parent uses the last value, just as serde_json::Value does.
+    let parents = valid.replacen(
+        r#""urdf": "#,
+        r#""urdf": { "file": "old.urdf", "joints": { "X": "one", "X": "two" } }, "urdf": "#,
+        1,
+    );
+    assert_eq!(
+        parse_mch_tree(&parents).expect("effective last parent"),
+        expected
+    );
 }

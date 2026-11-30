@@ -69,3 +69,28 @@ fn the_validator_states_all_urdf_refusals_of_one_file() {
         ]
     );
 }
+
+#[test]
+fn the_validator_refuses_literal_duplicate_joint_letters() {
+    for second in [
+        r#""X": "other_slide""#,
+        r#""X": "safe_slide""#,
+        r#""\u0058": { "joint": "other_slide" }"#,
+    ] {
+        let v = mill(json!({ "file": "mill.urdf", "joints": "RAW_JOINT_MAP" }));
+        let text = v.to_string().replace(
+            r#""RAW_JOINT_MAP""#,
+            &format!(r#"{{ "X": "safe_slide", {second}, "Y": "slide_y", "Z": "quill" }}"#),
+        );
+        let want = "urdf.joints X: is stated twice (a letter is read without its case)";
+        let out: Vec<String> = validate_text(&text)
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(out, [want]);
+        assert_eq!(
+            parse_mch_tree(&text).expect_err("duplicate letter"),
+            format!("machine file: {want}")
+        );
+    }
+}

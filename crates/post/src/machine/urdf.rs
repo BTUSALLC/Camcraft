@@ -46,7 +46,7 @@ pub struct UrdfSpec {
     pub table_link: Option<String>,
 }
 
-type Refusals = Vec<(String, String)>;
+pub(super) type Refusals = Vec<(String, String)>;
 
 const BLOCK: &str = "kinematics.default.urdf";
 
@@ -58,9 +58,27 @@ pub fn urdf_refusals(v: &Value) -> Refusals {
     read(v).1
 }
 
-/// The block for `parse_mch_tree`: the first refusal is the error.
-pub(super) fn parse_urdf(v: &Value) -> Result<Option<UrdfSpec>, String> {
+/// The named refusals for raw JSON and its parsed value. This includes
+/// literal joint keys that `Value` cannot retain. Callers parse the JSON
+/// first, so malformed JSON keeps each caller's existing diagnostic.
+#[must_use]
+pub fn urdf_text_refusals(text: &str, v: &Value) -> Refusals {
+    read_text(text, v).1
+}
+
+fn read_text(text: &str, v: &Value) -> (Option<UrdfSpec>, Refusals) {
+    let mut out = match super::urdf_keys::refusals(text) {
+        Ok(out) => out,
+        Err(error) => return (None, vec![("file".to_owned(), format!("not readable JSON ({error})"))]),
+    };
     let (spec, refusals) = read(v);
+    out.extend(refusals);
+    (spec, out)
+}
+
+/// The block for `parse_mch_tree`: the first refusal is the error.
+pub(super) fn parse_urdf(text: &str, v: &Value) -> Result<Option<UrdfSpec>, String> {
+    let (spec, refusals) = read_text(text, v);
     match refusals.into_iter().next() {
         Some((key, rule)) => Err(format!("machine file: {key}: {rule}")),
         None => Ok(spec),
