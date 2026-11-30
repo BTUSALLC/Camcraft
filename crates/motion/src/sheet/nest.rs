@@ -10,7 +10,7 @@
 //! region model.
 
 use crate::cl::ContourRole;
-use crate::geo2d::{Loop, Point2, Region};
+use crate::geo2d::{segment_gap, Loop, Point2, Region};
 use crate::machining2d::GenError;
 
 use super::Voice;
@@ -126,8 +126,8 @@ pub fn contours(loops: &[Loop], chains: &[Vec<Point2>], part: &Region, v: Voice)
     Ok(out)
 }
 
-/// How far (mm) a picked vertex may stand from the normalised ring and
-/// still be on it: the region's 1 µm lattice, with room to spare.
+/// How far apart (mm) a picked path and a normalised ring can be and
+/// still count as touching, allowing for rounding.
 const ON_RING: f64 = 1e-3;
 
 /// The first picked vertex farther than [`ON_RING`] from every edge of
@@ -189,7 +189,9 @@ fn run_affects_ring(run: &[Point2], ring: &Contour) -> bool {
     let pts = &ring.pts;
     run.iter().any(|&p| region.contains(p))
         || run.windows(2).any(|segment| {
-            (0..pts.len()).any(|j| segments_cross(segment[0], segment[1], pts[j], pts[(j + 1) % pts.len()]))
+            (0..pts.len()).any(|j| {
+                segment_gap(segment[0], segment[1], pts[j], pts[(j + 1) % pts.len()]) <= ON_RING
+            })
         })
 }
 
