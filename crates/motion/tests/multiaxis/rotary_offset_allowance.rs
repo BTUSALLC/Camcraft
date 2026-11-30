@@ -14,6 +14,7 @@ use camcraft_motion::multiaxis::{AxisControl, rotary_offset_in};
 
 const TAU: f64 = std::f64::consts::TAU;
 const SKIN: f64 = 10.0;
+const NECK: f64 = 6.15;
 const STOCK: f64 = 11.0;
 const LEAVE: f64 = 0.3;
 const TOL: f64 = 0.05;
@@ -36,6 +37,35 @@ fn cylinder(radius: f64, n: usize) -> Vec<Triangle> {
         t.push(Triangle::new(a, d, c));
         t.push(Triangle::new(p3(0.0, 0.0, 0.0), b, a));
         t.push(Triangle::new(p3(0.0, 0.0, 20.0), c, d));
+    }
+    t
+}
+
+/// A stepped meridian about Z: the r10 skin over the lower stations,
+/// the r6.15 neck over the upper ones, capped at both ends. The neck
+/// sits 0.15 under a ladder plane, inside the leave band. An island
+/// read one leave below that plane is the only law that keeps the
+/// cutter from taking a 0.15 mm standoff on the neck.
+fn stepped(n: usize) -> Vec<Triangle> {
+    let v = |radius: f64, j: usize, z: f64| {
+        let th = TAU * j as f64 / n as f64;
+        p3(radius * th.cos(), radius * th.sin(), z)
+    };
+    let mut t = Vec::new();
+    for j in 0..n {
+        let (a, b, c, d) =
+            (v(SKIN, j, 0.0), v(SKIN, j + 1, 0.0), v(SKIN, j, 10.0), v(SKIN, j + 1, 10.0));
+        t.push(Triangle::new(a, b, d));
+        t.push(Triangle::new(a, d, c));
+        let (e, f, g, h) =
+            (v(NECK, j, 10.0), v(NECK, j + 1, 10.0), v(NECK, j, 20.0), v(NECK, j + 1, 20.0));
+        t.push(Triangle::new(e, f, h));
+        t.push(Triangle::new(e, h, g));
+        // The shoulder at z=10 faces up: skin below, neck above.
+        t.push(Triangle::new(e, c, d));
+        t.push(Triangle::new(e, d, f));
+        t.push(Triangle::new(p3(0.0, 0.0, 0.0), b, a));
+        t.push(Triangle::new(p3(0.0, 0.0, 20.0), g, h));
     }
     t
 }
@@ -101,5 +131,54 @@ fn a_skin_level_keeps_the_radial_stock_allowance() {
     assert!(
         (highest - wanted).abs() <= TOL,
         "the highest skin cut stands off at {highest}, expected {wanted} +- {TOL}"
+    );
+}
+
+#[test]
+fn a_stair_neck_never_keeps_less_than_the_leave() {
+    let part = stepped(36);
+    let stock = cylinder(STOCK, 36);
+    let path = rotary_offset_in(
+        &part,
+        Some(&stock),
+        &params(),
+        &AxisControl { lead_deg: 0.0, lag_deg: 0.0, max_tilt_deg: None },
+    )
+    .expect("the stepped part and its bar make a wrap ladder");
+
+    let cuts_in = |lo_z: f64, hi_z: f64| -> Vec<f64> {
+        path.moves
+            .iter()
+            .filter(|m| m.kind != MoveKind::Rapid && m.to.z >= lo_z && m.to.z <= hi_z)
+            .map(|m| tip_radius(m.to))
+            .collect()
+    };
+    let skin = cuts_in(2.0, 8.0);
+    let neck = cuts_in(12.0, 18.0);
+    assert!(skin.len() > 20, "the skin has too few cuts: {}", skin.len());
+    assert!(neck.len() > 20, "the neck has too few cuts: {}", neck.len());
+
+    let wanted_skin = SKIN + LEAVE;
+    let skin_deep = skin.iter().fold(f64::INFINITY, |a, b| a.min(*b));
+    let skin_high = skin.iter().fold(0.0f64, |a, b| a.max(*b));
+    assert!(
+        (skin_deep - wanted_skin).abs() <= TOL && (skin_high - wanted_skin).abs() <= TOL,
+        "the skin band is {skin_deep}..{skin_high}, expected {wanted_skin} +- {TOL}"
+    );
+
+    // The ladder planes sit at ... 8.3, 7.3, 6.3. Reading islands at
+    // z - leave makes 6.3 a solid neck column, so the lowest neck cut
+    // is the 7.3 plane: its standoff is 1.15, never less than the
+    // requested 0.3. Without the leave read it cuts at 6.3, taking
+    // only 0.15 mm off the neck.
+    let neck_low = neck.iter().fold(f64::INFINITY, |a, b| a.min(*b));
+    assert!(
+        neck_low >= NECK + LEAVE - TOL,
+        "the neck cut at {neck_low} keeps less than the leave {}",
+        NECK + LEAVE
+    );
+    assert!(
+        neck_low <= NECK + LEAVE + 1.0 + TOL,
+        "the neck cut at {neck_low} skipped the whole staircase"
     );
 }

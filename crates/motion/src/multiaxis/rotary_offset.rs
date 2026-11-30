@@ -96,9 +96,11 @@ const TAU: f64 = std::f64::consts::TAU;
 /// `p` carries the pocket's own numbers (diameter, stepover, leave,
 /// stepdown as the RADIAL infeed, feeds, strategy, entry law); its
 /// height fields are read differently here: `top_z`/`bottom_z` window
-/// the stations (above), the ρ ladder - `top_z = rho_max`,
-/// `bottom_z = rho_min` - is computed from the mesh, and the rapids
-/// plane sits one infeed and one tool radius outside the skin.
+/// the stations (above); the ρ ladder runs from `rho_max + leave` to
+/// `rho_min + leave`. Each plane reads its islands one leave below it,
+/// so a level between mesh rings steps up and keeps more than the leave
+/// (the staircase law), never less. The rapids plane sits one infeed
+/// and one tool radius outside the shifted skin.
 /// With no stock to read the part's own skin is the top: see
 /// [`rotary_offset_in`].
 pub fn rotary_offset(

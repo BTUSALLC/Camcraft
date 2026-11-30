@@ -9,8 +9,12 @@ their `axial_leave`, as the plain 3-D Pocket legs already do (#3669).
 **Why.** The developed height is a radius. A plane one stepdown under the
 stock skin landed on the part's skin and left 0 mm radially, although the
 operation asked for 0.3 mm. Moving the ladder out puts the first skin level
-at the skin plus the leave. The ladder's `z - axial_leave` island read then
-keeps the same standoff on each deeper level, including a turned floor. The
+at the skin plus the leave. The ladder's `z - axial_leave` island read is the
+staircase law. A level whose `z - leave` read meets metal at that radius keeps
+exactly the leave. When the metal sits inside the leave band, that level
+reads solid and the cut steps up one level: the standoff is then greater than
+the leave. A deeper level never keeps LESS than the leave, whether it falls
+on the lattice or between rings, and a turned floor obeys the same law. The
 last plane must stay at `rho_min + leave`: a plane under the whole mesh reads
 as air, and the seam curtain would be cut down to the axis.
 
