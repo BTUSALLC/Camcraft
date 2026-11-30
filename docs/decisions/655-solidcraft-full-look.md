@@ -1,4 +1,4 @@
-## #655, #659 - The SolidCraft look (palette, IBM Plex, contrast rule)
+## #655, #659 - The SolidCraft look (palette, IBM Plex, contrast rule, window chrome)
 
 **Context.** The maintainer reported on Discord on 2026-11-29: "we got OK on
 using Solidcrafts-UI kit, so we could look at reusing that skinning model,
@@ -20,11 +20,11 @@ Every caller of the built-in tables (the live table, the theme switcher, the
 theme-file overlays, the painted strips, the tests) gets the SolidCraft look
 from this one place. No page names a SolidCraft colour.
 
-`Tokens::visuals()` follows SolidCraft's skinning model: header fills one
-step up, the same hover fill in both themes, pressed and selected fills on
-`accent_soft`, and title bars on the header ground. The window surface
-(fill, hairline, corner and shadows) is a later step (#655 window chrome).
-`apply_to` also publishes the theme to the
+`Tokens::visuals()` follows SolidCraft's skinning model: windows on the
+panel ground with a 1 px hairline, header fills one step up, the same hover
+fill in both themes, pressed and selected fills on `accent_soft`, title bars
+on the header ground, SolidCraft's window shadow (`shell_shadow`) and menu
+shadow (`Container::menu_frame`). `apply_to` also publishes the theme to the
 kit (`solidcraft_theme::set_dark` and, for a theme file, `set_accent`), so
 SolidCraft's own controls draw with the palette on screen.
 
@@ -54,16 +54,31 @@ egui's text styles: body, button and monospace at `font_body` (12), small at
 | text on an accent fill (`theme::on_accent`) | `on_accent` (white); a theme file: `contrast::on_fill` |
 | `item_spacing_x`, `button_padding_x` | `space_6`, `space_6` |
 | `font_row`, `font_row_suffix`, `font_label`, `font_caption`, `font_label_min`, `font_op_tab` | `font_label`, `font_small`, `font_small`, `font_panel`, `font_micro`, `font_body` |
-| `radius_widget` | `radius_sm / 2` |
+| `radius_widget`, `radius_window`, `radius_menu` | `radius_sm / 2`, `radius_xl` (its window surface), `radius_md` |
 
 A theme file that changes no accent keeps the base's selection stroke
 (SolidCraft's accent); a file that changes its accent strokes at its hover
 (`contrast::follow_states`), which clears 3:1 where its own accent may not.
 
-**Not taken.** The kit's `ribbon`, `app_bar`, `panel` and `status`
-components: each brings SolidCraft's own command model and layout state.
-The ribbon, pane headers, fold chips and status strip keep CamCraft's code
-and take the SolidCraft palette through the tokens.
+**Shell chrome.**
+
+- The menu bar is SolidCraft's application bar: a dark band in both
+  themes (`app_bar`), its titles in `app_bar_text`, a quiet hover
+  (`app_bar_hover`) and open fill (`app_bar_tab_active`).
+  `theme::app_bar(t)` gives these inks for the built-in tables; a theme file
+  keeps the strip ground and its own text (the file format has no app bar
+  keys; three more keys would pass its 64-entry colour cap).
+- The page status banner is a slim band: a 3 px bar in the tone's ink left
+  of the line, no box or card.
+- The kit's `ribbon`, `app_bar`, `panel` and `status` components were not
+  taken: each brings SolidCraft's own command model and layout state. The
+  ribbon, pane headers, fold chips and status strip keep CamCraft's code
+  and take the SolidCraft palette through the tokens.
+- Every window and dialog is built by CamCraft's one window component
+  (`window_chrome::window` / `frame`, #4813). Its frame reads the visuals,
+  and the skin gives the visuals SolidCraft's `Surface::Window` chrome: the
+  panel fill, the `dialog_border` hairline, the `radius_xl` corner and
+  `shell_shadow`. The tool library takes the same frame and shadow.
 
 **Form controls (the form seam, `layout/solidcraft.rs`).** The seam's
 controls draw with SolidCraft's kit components:
@@ -100,8 +115,9 @@ height belongs to its kit form rows, which are not used).
 3. The Do-not-touch row wraps, so its pick button stays in the pane.
 4. Two WCS/origin page tests use a 1000 px window (was 900 px).
 5. `accent_hover` is derived (SolidCraft has none).
-6. SolidCraft's white label on the accent applies to the built-in tables
-   only; a theme file keeps CamCraft's `contrast::on_fill`.
+6. App bar inks, window shadows and the white label on the accent apply
+   to the built-in tables only; a theme file keeps CamCraft's behaviour
+   (`contrast::on_fill` on its accent).
 7. Number fields are egui's `DragValue` under CamCraft's commit policy,
    with the kit bevel, not the kit's `number_field`.
 
