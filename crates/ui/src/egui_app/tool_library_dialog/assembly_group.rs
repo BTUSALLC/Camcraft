@@ -42,7 +42,9 @@ fn bad_ink() -> Color32 {
 
 pub(super) fn draw(ui: &mut Ui, state: &mut State) {
     ui.add_space(8.0);
-    ui.label(egui::RichText::new(HEADING).small().weak());
+    ui.label(egui::RichText::new(HEADING).small().weak())
+        .on_hover_text("the holder, its gauge length and the stick-out; the clamping check and the clearance read them");
+    super::help::show(ui, super::help::ASSEMBLY_HELP);
     ui.separator();
     if !state.tool_ui.exists {
         ui.label("Add the tool first, then choose its holder.");
