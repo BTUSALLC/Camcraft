@@ -486,14 +486,14 @@ fn a_radial_edit_inside_the_work_keeps_the_stored_heights() {
     // The edit path answers the same door: the bad retract radius is
     // refused at the command, and the op keeps the heights it stored.
     let world = bar_with_contour([
-        Some(RadialHeight::of(RadialSource::StockOd, 5.0)),
         Some(RadialHeight::of(RadialSource::StockOd, 10.0)),
+        Some(RadialHeight::of(RadialSource::StockOd, 5.0)),
         None,
         None,
     ]);
     let mut bad = params(Kind::Contour, 25.0);
     if let OpParams::RotaryContour { clearance_r, retract_r, .. } = &mut bad {
-        *clearance_r = Some(RadialHeight::of(RadialSource::StockOd, 5.0));
+        *clearance_r = Some(RadialHeight::of(RadialSource::StockOd, 10.0));
         *retract_r = Some(RadialHeight::of(RadialSource::StockOd, -0.3));
     }
     let e = EditOperationParams::new(&world, "OP", bad).map(|_| ()).expect_err("a retract radius inside the bar must refuse the edit");
@@ -501,7 +501,7 @@ fn a_radial_edit_inside_the_work_keeps_the_stored_heights() {
     assert!(msg.contains("Retract radius") && msg.contains("stands inside"), "{msg}");
     let op = model::operation_of(&world, &model::find_by_name(&world, "OP").expect("op")).expect("params");
     if let OpParams::RotaryContour { retract_r, .. } = op.params {
-        assert_eq!(retract_r, Some(RadialHeight::of(RadialSource::StockOd, 10.0)), "the refused edit must not touch the stored heights");
+        assert_eq!(retract_r, Some(RadialHeight::of(RadialSource::StockOd, 5.0)), "the refused edit must not touch the stored heights");
     }
 }
 
@@ -641,8 +641,17 @@ fn a_band_that_crosses_no_skin_is_refused_by_name() {
     // r5..r6. A band r6.05..r6.5 above that reach cuts nothing: the
     // generate refuses with both radii in the words, never an empty
     // path and never the uncut one.
-    let e = parallel_generate([None, None, Some(RadialHeight::absolute(6.5)), Some(RadialHeight::absolute(6.05))])
-        .expect_err("a band that crosses no skin must refuse the generate");
+    // A band still needs its radial clearance: F2's door refuses a
+    // band-only op before the generator reads the skin. Give it the
+    // seeded pair (clearance above retract) so this pin reaches the
+    // "crosses no skin" check it was written for.
+    let e = parallel_generate([
+        Some(RadialHeight::of(RadialSource::StockOd, 10.0)),
+        Some(RadialHeight::of(RadialSource::StockOd, 5.0)),
+        Some(RadialHeight::absolute(6.5)),
+        Some(RadialHeight::absolute(6.05)),
+    ])
+    .expect_err("a band that crosses no skin must refuse the generate");
     assert!(e.contains("6.05") && e.contains("6.5") && e.contains("crosses no part skin"), "{e}");
 }
 
@@ -836,4 +845,45 @@ fn the_stated_radial_heights_move_the_generated_path() {
         .map(|m| rho(m.to))
         .fold(f64::INFINITY, f64::min);
     assert!(twin_min < 3.0, "the twin does not cut the lower flank to rho ~1: {twin_min:.3}");
+}
+
+/// #3490 review F3: the relink hops at `min(retract, clearance)`, so a
+/// retract seeded ABOVE clearance is silently clamped and never takes
+/// effect. Both banded rotary kinds seed the retract BELOW clearance
+/// (the #4005 rule); pin the seed, not just the generated path.
+#[test]
+fn the_radial_retract_seed_sits_below_the_radial_clearance_seed() {
+    // Kind row indices: RotaryContour = 20, RotaryParallel = 21.
+    for kind in [20usize, 21] {
+        let seeded = operation::retype_params(&params(Kind::Contour, 25.0), kind);
+        let (cl, re) = match seeded {
+            OpParams::RotaryContour { clearance_r, retract_r, .. }
+            | OpParams::RotaryParallel { clearance_r, retract_r, .. } => (
+                clearance_r.expect("a seeded clearance radius"),
+                retract_r.expect("a seeded retract radius"),
+            ),
+            _ => panic!("the seed is not a banded rotary kind"),
+        };
+        assert_eq!(cl.source, RadialSource::StockOd);
+        assert_eq!(re.source, RadialSource::StockOd);
+        assert!(re.offset < cl.offset, "the seeded hop must sit below clearance: {re:?} vs {cl:?}");
+    }
+}
+
+/// #3490 review F3, gate half: an author who raises the retract above
+/// clearance is named at the command, instead of losing the field to the
+/// relink's silent `min(retract, clearance)` clamp.
+#[test]
+fn a_retract_above_clearance_is_refused_by_name() {
+    let world = bar_with_contour([None, None, None, None]);
+    let mut p = params(Kind::Contour, 25.0);
+    if let OpParams::RotaryContour { clearance_r, retract_r, .. } = &mut p {
+        *clearance_r = Some(RadialHeight::of(RadialSource::StockOd, 5.0));
+        *retract_r = Some(RadialHeight::of(RadialSource::StockOd, 10.0));
+    }
+    let e = CreateOperation::new(&world, "OP2", "BN-0600", SrcRef::Entity("bar".into()), p)
+        .map(|_| ())
+        .expect_err("a retract above clearance must refuse the command");
+    let msg = e.to_string();
+    assert!(msg.contains("Retract radius") && msg.contains("clamped"), "{msg}");
 }

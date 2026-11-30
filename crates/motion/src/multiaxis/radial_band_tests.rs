@@ -62,6 +62,44 @@ fn in_band(points: &[Point3], lo: f64, hi: f64) {
     }
 }
 
+/// #3490 review F1: `|rho|` has TWO valleys on one chord. A ternary search
+/// on `|rho|` sits in the radius-0 valley, sees both ends under the R2
+/// ceiling and passes the whole chord, while a 5 mm peak stands at
+/// mid-chord. The production read `|hypot(y, z+5)-5|` and the band (0,2)
+/// reproduce it; every point of a kept cut must stand inside the band.
+#[test]
+fn a_sign_changing_chord_peak_is_caught_by_the_whole_output_guard() {
+    let production = |_x: f64, y: f64, z: f64| y.hypot(z + 5.0) - 5.0;
+    let band = band_window(&RadialHeights { top: Some(2.0), ..RadialHeights::NONE }, "Rotary Parallel")
+        .expect("a stated ceiling")
+        .expect("the one-sided band");
+    assert_eq!(band, (0.0, 2.0));
+    let base = path(vec![(pt(0.0, 0.0, 2.0), pt(0.0, 0.0, -12.0))]);
+    match band_trim(&base, band, &production, "Rotary Parallel") {
+        Ok(got) => {
+            let mut cuts = 0usize;
+            for m in &got.moves {
+                if m.kind != MoveKind::Feed {
+                    continue;
+                }
+                for k in 0..=100 {
+                    let t = k as f64 / 100.0;
+                    let p = pt(
+                        m.from.x + (m.to.x - m.from.x) * t,
+                        m.from.y + (m.to.y - m.from.y) * t,
+                        m.from.z + (m.to.z - m.from.z) * t,
+                    );
+                    let r = production(p.x, p.y, p.z).abs();
+                    assert!(r <= band.1 + 1e-3, "a kept tip stands at {r:.3} inside the R0..R2 band");
+                    cuts += 1;
+                }
+            }
+            assert!(cuts > 0, "the band left no cut");
+        }
+        Err(e) => assert!(e.to_string().contains("band"), "the refusal names the band: {e}"),
+    }
+}
+
 /// The #3490 review's probe: a span ON the bottom cylinder, beside a span
 /// that forces the trim. The constant-radius span `(0,1,0) -> (2,1,0)` is
 /// within the inclusive band R1..R2: the trim starts at the first span's

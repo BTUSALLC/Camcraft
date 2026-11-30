@@ -128,7 +128,7 @@ pub(super) fn band_select(
     // #3490: the WHOLE selected ladder, not one station's overlap, must
     // stand in the band by the real radius. This is the generator's door
     // for a station that spans wider than the band or a misread tip.
-    radial_guard::guard_band(&path, band, &|x, y, z| real_radius(rho(x, y, z)), kind)?;
+    radial_guard::guard_band(&path, band, rho, kind)?;
     Ok(path)
 }
 
@@ -148,6 +148,36 @@ pub(super) fn band_text(lo: f64, hi: f64) -> String {
 /// side of the axis; this read is the one the band and its guard agree on.
 fn real_radius(signed: f64) -> f64 {
     signed.abs()
+}
+
+/// The point where a convex signed `rho` reaches its minimum along the
+/// chord, and whether the signed value changes sign between the ends.
+///
+/// #3490 review F1: `|rho|` need NOT be convex - a hypot of an affine map
+/// dipped below its reference has TWO valleys, so a ternary search on
+/// `|rho|` can sit in one valley while a 5 mm peak stands at mid-chord.
+/// The SIGNED read is convex, so one ternary search on it finds the only
+/// interior extremum; `|rho|` then peaks at an end or at that point, and
+/// dips to zero only across a sign change. Both the coverage test and the
+/// whole-output guard read these exact samples.
+pub(super) fn chord_extremum(a: &Point3, b: &Point3, rho: &dyn Fn(f64, f64, f64) -> f64) -> (Point3, bool) {
+    let at = |t: f64| {
+        let p = chord(a, b, t);
+        rho(p.x, p.y, p.z)
+    };
+    let (mut u, mut v) = (0.0f64, 1.0f64);
+    for _ in 0..64 {
+        let (m1, m2) = (u + (v - u) / 3.0, v - (v - u) / 3.0);
+        if at(m1) <= at(m2) {
+            v = m2;
+        } else {
+            u = m1;
+        }
+        if v - u < 1e-12 {
+            break;
+        }
+    }
+    (chord(a, b, (u + v) * 0.5), at(0.0).signum() != at(1.0).signum())
 }
 
 /// #2774: trim a planning-frame ladder to the radial BAND `lo`..=`hi` about
@@ -192,25 +222,18 @@ pub(super) fn band_trim(
     // the whole-output guard agree on the distance the band names.
     let radius = |p: &Point3| real_radius(rho(p.x, p.y, p.z));
     let chord_covered = |a: &Point3, b: &Point3| -> bool {
-        let r = |t: f64| {
-            let p = chord(a, b, t);
-            radius(&p)
-        };
-        let (mut u, mut v) = (0.0f64, 1.0f64);
-        for _ in 0..64 {
-            let (m1, m2) = (u + (v - u) / 3.0, v - (v - u) / 3.0);
-            if r(m1) <= r(m2) {
-                v = m2;
-            } else {
-                u = m1;
-            }
-            if v - u < 1e-12 {
-                break;
-            }
+        // #3490 review F1: the peak of |rho| is at an end or at the SIGNED
+        // minimum - never where a search on |rho| happens to land. Read
+        // every one of those extrema, and a sign change (a dip to zero)
+        // when the band has a positive floor.
+        let (mid, crosses) = chord_extremum(a, b, rho);
+        if crosses && lo > 0.0 {
+            return false;
         }
-        // A convex read tops out at the chord's ends; its low point is
-        // the search's. The edges are inclusive, as in the span solve.
-        r((u + v) * 0.5) >= lo && r(0.0) <= hi && r(1.0) <= hi
+        [a, &mid, b].iter().all(|p| {
+            let r = radius(p);
+            r >= lo - radial_guard::EDGE_TOL && r <= hi + radial_guard::EDGE_TOL
+        })
     };
     let mut whole = true;
     for (i, mv) in ms.iter().enumerate() {
@@ -228,7 +251,7 @@ pub(super) fn band_trim(
         }
     }
     if whole {
-        radial_guard::guard_band(base, band, &|x, y, z| real_radius(rho(x, y, z)), kind)?;
+        radial_guard::guard_band(base, band, rho, kind)?;
         let mut path = Toolpath::new(ms.clone());
         path.notes = base.notes.clone();
         return Ok(path);
@@ -281,7 +304,7 @@ pub(super) fn band_trim(
     // #3490: every kept tip of the trimmed ladder must stand in the
     // band by its real radius, whether the trim cut it or a span slipped
     // through. The refusal names the move and the offending radius.
-    radial_guard::guard_band(&path, band, &|x, y, z| real_radius(rho(x, y, z)), kind)?;
+    radial_guard::guard_band(&path, band, rho, kind)?;
     Ok(path)
 }
 

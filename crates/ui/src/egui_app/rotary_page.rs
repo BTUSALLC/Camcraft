@@ -68,7 +68,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
                 radial_rows(
                     ui, world, op_ctx.as_deref(), stated,
                     [("Clearance", clearance_r, camcraft_app::operation::RadialSource::StockOd, 5.0),
-                     ("Retract", retract_r, camcraft_app::operation::RadialSource::StockOd, 10.0),
+                     ("Retract", retract_r, camcraft_app::operation::RadialSource::StockOd, 5.0),
                      ("Top", top_r, camcraft_app::operation::RadialSource::ModelMaxRadius, 0.0),
                      ("Bottom", bottom_r, camcraft_app::operation::RadialSource::Absolute, 0.0)],
                 );
@@ -118,7 +118,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
                 radial_rows(
                     ui, world, op_ctx.as_deref(), stated,
                     [("Clearance", clearance_r, camcraft_app::operation::RadialSource::StockOd, 5.0),
-                     ("Retract", retract_r, camcraft_app::operation::RadialSource::StockOd, 10.0),
+                     ("Retract", retract_r, camcraft_app::operation::RadialSource::StockOd, 5.0),
                      ("Top", top_r, camcraft_app::operation::RadialSource::ModelMaxRadius, 0.0),
                      ("Bottom", bottom_r, camcraft_app::operation::RadialSource::Absolute, 0.0)],
                 );

@@ -191,7 +191,10 @@ pub fn resolve_radial(
 /// stock names the setup page), the resolved radius is a distance above
 /// the axis, and a clearance or retract radius that stands inside the
 /// stock's or the part's own radius about the fitted axis would drive the
-/// tool through metal on a rapid. The cut band must also order: the top
+/// tool through metal on a rapid. The retract must stand at or below
+/// clearance (#3490 review F3, the #4005 rule): the relink's
+/// `min(retract, clearance)` would otherwise clamp it away without a word.
+/// The cut band must also order: the top
 /// cylinder above the bottom one (and above the axis when it stands
 /// alone), and the top under the clearance cylinder. Refused by name at
 /// the command, in the generators' own words. Open when no radial field is
@@ -234,6 +237,18 @@ pub fn radial_gate(world: &World, setup: Option<&str>, src: &super::types::SrcRe
                 "{name} {v:.3} mm stands inside the work's {floor:.3} mm radius about the bar's axis - raise it past the stock"
             ));
         }
+    }
+    // #3490 review F3: the relink hops at `min(retract, clearance)`. A
+    // retract above clearance is silently clamped to clearance, so the
+    // stated hop never takes effect. Refuse the order by name instead of
+    // dropping a field the author set (the #4005 rule: the retract hop
+    // seeds a radius BELOW the clearance radius).
+    if let (Some(re), Some(cl)) = (re_v, cl_v)
+        && re > cl
+    {
+        return Some(format!(
+            "Retract radius {re:.3} mm stands above Clearance radius {cl:.3} mm - the hop would be clamped to clearance and the stated retract dropped - lower the retract or raise the clearance"
+        ));
     }
     if let (Some(t), Some(b)) = (t_v, b_v)
         && t <= b

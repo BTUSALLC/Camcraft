@@ -924,3 +924,19 @@ fn a_thin_laid_bar_keeps_every_cut_tip_inside_a_top_only_band() {
     }
     assert!(cuts > 100, "the band barely cut the thin bar: {cuts} moves");
 }
+
+/// #3490 review F2: a band alone turned on the radial relink, where
+/// `clearance_z` (an AXIAL station, 33 mm here) was read as a tip radius,
+/// so the exit rapid rode at 33.000 mm. The generator must refuse the mix
+/// by name instead of mixing the two frames.
+#[test]
+fn a_standing_band_without_a_radial_clearance_is_refused_by_name() {
+    let facets = lathe_bar(16);
+    let p = finish(28.0, 0.0); // finish gives clearance_z = 33.000
+    let c = control(0.0, 0.0, None);
+    let radial = RadialHeights { clearance: None, retract: None, top: Some(2.35), bottom: None };
+    let e = rotary_contour_radial(&facets, &p, &c, radial)
+        .expect_err("a radial band must not borrow the axial clearance station");
+    let msg = e.to_string();
+    assert!(msg.contains("radial Clearance radius") && msg.contains("band"), "{msg}");
+}

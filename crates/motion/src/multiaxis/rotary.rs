@@ -134,6 +134,22 @@ fn rotary_contour_about(
     let f = frame(&ax)?;
     let r = p.tool_diameter * 0.5;
     let band = radial_band::band_window(&radial, "Rotary Contour").map_err(|e| to_world(e, &f, &ax, c, r))?;
+    // #3490 review F2: a band alone turned on the radial relink, where the
+    // axial clearance station was read as a radius (a 33 mm axial plane
+    // became a 33 mm tip radius). Refuse the mix by name: a radial band
+    // needs a RADIAL clearance, never a Z station from the other frame.
+    if band.is_some() && radial.clearance.is_none() {
+        return Err(to_world(
+            GenError::Invalid(
+                "Rotary Contour: a radial band needs a radial Clearance radius - the axial clearance station is not a radius about the bar's axis"
+                    .into(),
+            ),
+            &f,
+            &ax,
+            c,
+            r,
+        ));
+    }
     if lean < LEAN_MIN {
         // #3490: a laid bar read the four radial fields not at all. The
         // clearance and retract radii replace the frame's Z heights
@@ -309,6 +325,20 @@ fn rotary_parallel_about(
     q.entry_ramp = false;
     let r = p.tool_diameter * 0.5;
     let band = radial_band::band_window(&radial, "Rotary Parallel").map_err(|e| to_world(e, &f, &ax, c, r))?;
+    // #3490 review F2, parallel twin: the same refusal - a radial band
+    // needs a radial Clearance radius, never the axial relink station.
+    if band.is_some() && radial.clearance.is_none() {
+        return Err(to_world(
+            GenError::Invalid(
+                "Rotary Parallel: a radial band needs a radial Clearance radius - the axial clearance station is not a radius about the bar's axis"
+                    .into(),
+            ),
+            &f,
+            &ax,
+            c,
+            r,
+        ));
+    }
     // #2970: the laid raster finishes the bar from above only. Half B
     // is the same frame turned half a turn about the axis; each half
     // keeps the cut over its own upper half, B carried back into A's

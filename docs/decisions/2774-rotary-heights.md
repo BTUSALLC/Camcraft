@@ -223,3 +223,30 @@ One law closes the class instead of three patches:
 - **Cost to change later.** The guard reads banded cut ladders only, so
   another rotary kind with a band must call the same two selectors, or
   add its own call at its selection door.
+
+**Review rework (PR #4379, three defects at head `b2ae8473`).**
+
+- **What was decided.** The chord check now reads the exact extrema of a
+  chord's SIGNED radius: a ternary search on the convex signed read finds
+  the one interior point where `|rho|` can peak, and a sign change reads a
+  dip to zero. Both `chord_covered` and `guard_band` sample those points, so
+  the guard sees the whole kept Feed, not only its two record ends. A
+  radial band now refuses without a radial Clearance radius in both
+  generators; an axial station is never a tip radius. The two banded kinds
+  seed the retract hop BELOW clearance, and the command gate names a
+  retract raised above clearance instead of letting the relink clamp it
+  away.
+- **Why.** `|rho|` has two valleys on one chord. The old search sat in a
+  radius-0 valley and passed a chord whose mid-point stood 5 mm out of an
+  R0..R2 band; the guard read only the ends. A band alone used the 33 mm
+  axial clearance station as a radius. The seeded +10 retract was clamped
+  to the +5 clearance with no message.
+- **Considered and dropped.** A ternary search on `|rho|` was dropped:
+  it is not convex and cannot find the peak. Silently clamping the hop
+  was dropped: a stated field must act or refuse by name. Converting the
+  axial station to a radius was dropped: the two frames must not mix.
+- **Merge of main (commit `82ea3b3d5`).** Both sides of the v85 rung are
+  kept: main's DXF recipe step and this PR's radial-heights step share
+  v85, and main's conditional v86 part-in-spindle step stays above it.
+  No new project version is taken. Class DELTA: the two ladder comments
+  were joined by hand at the conflict.

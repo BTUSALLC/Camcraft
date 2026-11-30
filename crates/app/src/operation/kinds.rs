@@ -1640,13 +1640,15 @@ fn seed_rotary_contour(c: &Carried) -> OpParams {
         retract_z: None,
         top_z: c.top,
         bottom_z: c.bottom,
-        // #2774: a new rotary contour stands its rapid planes off the bar's
-        // axis as radii: clearance five mm outside the stock OD, retract ten
-        // mm (the twins hop between passes just as high). The cut band keeps
-        // the author's Z stations: a standing contour's ladder runs along the
-        // axis, so its Top/Bottom stay planes.
-        clearance_r: Some(RadialHeight::of(RadialSource::StockOd, 5.0)),
-        retract_r: Some(RadialHeight::of(RadialSource::StockOd, 10.0)),
+        // #2774 + #3490 review F3: a new rotary contour stands its rapid
+        // cylinders off the bar's axis as radii. The retract hop is SEEDED
+        // BELOW clearance (the #4005 rule): the relink hops at
+        // `min(retract, clearance)`, so a retract seeded above clearance
+        // would be silently clamped away. Clearance ten mm outside the
+        // stock OD, retract five mm. The cut band keeps the author's Z
+        // stations: a standing contour's ladder runs along the axis.
+        clearance_r: Some(RadialHeight::of(RadialSource::StockOd, 10.0)),
+        retract_r: Some(RadialHeight::of(RadialSource::StockOd, 5.0)),
         top_r: None,
         bottom_r: None,
         feed: c.feed,
@@ -1668,12 +1670,14 @@ fn seed_rotary_parallel(c: &Carried) -> OpParams {
         retract_z: None,
         top_z: c.top,
         bottom_z: c.bottom,
-        // #2774: the same radial rapids as the contour twin. The band's
-        // Top/Bottom stay the author's planes: a stated radius there moves
-        // the raster's radial window, and that is the author's choice, not
-        // a seed's.
-        clearance_r: Some(RadialHeight::of(RadialSource::StockOd, 5.0)),
-        retract_r: Some(RadialHeight::of(RadialSource::StockOd, 10.0)),
+        // #2774 + #3490 review F3: the same radial rapids as the contour
+        // twin, with the retract hop SEEDED BELOW clearance (the #4005
+        // rule) so the relink's `min(retract, clearance)` does not drop it.
+        // The band's Top/Bottom stay the author's planes: a stated radius
+        // there moves the raster's radial window, and that is the author's
+        // choice, not a seed's.
+        clearance_r: Some(RadialHeight::of(RadialSource::StockOd, 10.0)),
+        retract_r: Some(RadialHeight::of(RadialSource::StockOd, 5.0)),
         top_r: None,
         bottom_r: None,
         feed: c.feed,
