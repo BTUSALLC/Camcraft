@@ -2,8 +2,9 @@
 
 **What was decided.** A document post-script replacement shares normalization
 and validation with the standalone command and reports an unchanged map
-separately from an invalid map. An unchanged Do not touch edit is refused
-before it can clear the operation's generation stamp or add an undo entry.
+separately from an invalid map. The standalone Do not touch command
+refuses an unchanged edit. MCP returns success with the current operation
+status and skips the command, preserving the generation stamp and undo history.
 
 **Why.** Each command can check the proposed state before applying it. A pick
 can change the slot's width, and a pasted operation may arrive with a
