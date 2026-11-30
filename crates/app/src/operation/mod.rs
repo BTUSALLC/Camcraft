@@ -215,6 +215,7 @@ pub use sketch_memo::{
 };
 mod contour_sketch;
 mod chamfer_sketch;
+pub(crate) use chamfer_sketch::is_sketch_chamfer;
 mod finish_clip;
 mod finish_picks;
 mod finish_entry;

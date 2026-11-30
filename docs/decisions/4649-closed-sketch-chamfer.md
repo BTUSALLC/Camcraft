@@ -26,8 +26,7 @@ Explicit sides and selections that cannot group keep their per-chain
 meaning. Existing region offset, difference and intersection operations
 identify overlapping neighboring offset ride bands and refuse them by
 chain name. The existing per-chain offset topology checks still apply.
-This source-planning refusal does not change a motion kernel or any
-collision, keep, gouge or stock check.
+These source-planning checks do not change a motion kernel.
 
 **Boundary compatibility:** Keep the existing 2D Chamfer refusal of
 edited Boundary settings. Its cone lies on the picked wall, so the ride
@@ -40,9 +39,16 @@ eligibility as generation. No operation fields, serialized project keys
 or crate dependencies are added.
 
 **Safety boundary:** A drawn chain carries no permission to cut a kept
-part. A setup containing a part or kept body continues through the
-existing verification and post checks in full. Model-edge chamfers and
-open model-edge runs retain their existing generation paths.
+part. The initial implementation missed the program simulation credit gate:
+a cached sketch chamfer could excuse its bevel over a sharp part added
+after generation. The live post recheck already refused that cut by name.
+The shared sketch-chamfer predicate now removes its edge-break credit at
+the same central gate as stock-source chamfers. Whole profiles, picked
+chains and layers, including unresolved typed sketch picks, are judged
+against the sharp kept model. Program simulation, render and setup-sheet
+simulation use that gate. Existing generation and live post solid checks
+are unchanged. This only tightens sketch chamfer simulation; model-edge
+chamfers and deburr keep their existing credit and generation paths.
 
 **Cache compatibility:** Keep the generator-output version and stamp
 terms unchanged. The base cannot generate a successful sketch chamfer,

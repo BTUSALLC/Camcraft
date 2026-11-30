@@ -16,6 +16,9 @@ mod kept;
 #[path = "closed_chamfer_boundary.rs"]
 mod boundary;
 
+#[path = "closed_chamfer_review.rs"]
+mod review;
+
 fn circle_dxf() -> &'static str {
     "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n\
      0\nCIRCLE\n8\nrim\n10\n0\n20\n0\n40\n12\n0\nENDSEC\n0\nEOF\n"

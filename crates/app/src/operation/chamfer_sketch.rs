@@ -9,11 +9,15 @@ use crate::machining2d::{self, ChamferParams, GenError, Side};
 
 use super::contour_sketch::{SketchContourPlan, can_group_natural};
 use super::contour_sketch_pick::collect_chains;
-use super::{AreaCtx, OpParams, SrcRef, apply_area_controls, stitch};
+use super::{AreaCtx, FeatureSel, OpParams, SrcRef, apply_area_controls, stitch};
 
 pub(crate) fn is_sketch_chamfer(world: &World, src: &SrcRef, params: &OpParams) -> bool {
     matches!(params, OpParams::Chamfer2D { .. })
-        && !crate::sketch_model::source_profiles(world, src).is_empty()
+        && (!crate::sketch_model::source_profiles(world, src).is_empty()
+            // Typed sketch picks remain drawings when their profile is gone.
+            // A failed source lookup cannot grant bevel credit to a cache.
+            || matches!(src, SrcRef::Selection(items) if items.iter().any(|g|
+                matches!(g.feature, FeatureSel::SketchChain(_) | FeatureSel::SketchLayer(_)))))
 }
 
 pub(super) fn resolve_plan(
