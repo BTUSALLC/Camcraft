@@ -90,6 +90,7 @@ mod pick_mode;
 mod spindle_row;
 mod stock_size;
 mod dxf_profile;
+mod stock_quick_op;
 mod stock_axis;
 mod stock_material;
 mod stock_face_to_size;
@@ -114,6 +115,7 @@ mod agie_post;
 mod program_units;
 mod gcode_viewer;
 mod first_setup;
+mod guided_setup;
 mod work_envelope;
 // #2632: the operator-side arrow and text of the work envelope.
 mod operator_side;
@@ -157,6 +159,7 @@ mod tool_library_component_copies;
 mod tool_library_holders_ui;
 // #4338 (U12 of #3663): the holder search and the holder form.
 mod tool_library_holder_form;
+mod tool_library_holder_rail;
 // #4455: the holder form's largest diameter and an Apply with no edit.
 mod tool_library_holder_largest;
 // #4389: the Holders page's holder files.
@@ -262,6 +265,7 @@ mod tool_holder;
 mod tool_holder_reference;
 // #889: the Tool library page's "Import tool holders" toggle.
 mod tool_library_import;
+mod tool_library_layout_4456;
 // #93 slice 2: the Profile tab's drawn cutter.
 mod tool_cutter;
 // #93 slice 3: the drawn cutter edited by its parameters.
@@ -279,6 +283,7 @@ mod home_page;
 // #2428: startup update check, Settings dropdown toggle, and title-bar notice.
 mod update_check;
 mod settings_window;
+mod window_chrome;
 // #1431: the browser build's Save, Save As and Post as downloads; the rest refused by name.
 mod browser_files;
 mod browser_delete;

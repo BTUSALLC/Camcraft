@@ -191,9 +191,9 @@ impl OpParams {
         // touched them keeps the digest it was cached under. (A contour
         // saved with the old stay-down ramp goes Stale once and
         // regenerates the same path - the mechanism saying so.)
-        // (The runtime centre-cutting flag is the tool's, never the op's.)
+        // (The runtime centre-cutting flag and tip corner are the tool's, never the op's.)
         if let Some(l) = self.links().map(|l| crate::links::Links {
-            approach: crate::links::Approach { center_cutting: true, ..l.approach },
+            approach: crate::links::Approach { center_cutting: true, tool_corner: 0.0, ..l.approach },
             ..*l
         })
             && l != self.default_links()

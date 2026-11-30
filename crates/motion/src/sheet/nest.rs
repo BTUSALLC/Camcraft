@@ -78,6 +78,20 @@ pub fn contours(loops: &[Loop], chains: &[Vec<Point2>], part: &Region, v: Voice)
             region: Some(region.clone()),
         });
     }
+    // #4768: two picks on one centre line would pierce and cut the same
+    // path twice. Refuse the second by name.
+    let closed_now: Vec<usize> = (0..out.len()).collect();
+    for (a, &i) in closed_now.iter().enumerate() {
+        for &j in &closed_now[a + 1..] {
+            if same_ring(&out[i], &out[j]) {
+                return Err(v.invalid(format!(
+                    "picked contours {} and {} are the same closed ring - the second would cut the same centre line again; remove the duplicate pick",
+                    i + 1,
+                    j + 1
+                )));
+            }
+        }
+    }
     for (j, c) in chains.iter().enumerate() {
         out.push(Contour { role: ContourRole::Open, pts: open_run(j + 1, c, v)?, parent: None, area: 0.0, region: None });
     }
@@ -126,6 +140,21 @@ pub fn contours(loops: &[Loop], chains: &[Vec<Point2>], part: &Region, v: Voice)
     Ok(out)
 }
 
+/// The part that the closed contours bound when no silhouette is given
+/// (#4767): a ring at even nesting depth carries material, a ring at odd
+/// depth is a hole in it - the parity that [`contours`] reads the roles
+/// by. Empty when there is no closed contour.
+pub fn part_by_nesting(cs: &[Contour]) -> Result<Region, GenError> {
+    let mut rings: Vec<Loop> = Vec::new();
+    for c in cs.iter().filter(|c| c.role != ContourRole::Open) {
+        rings.push(Loop::new(c.pts.clone())?);
+    }
+    if rings.is_empty() {
+        return Ok(Region::empty());
+    }
+    Ok(Region::new(rings)?)
+}
+
 /// How far (mm) a picked vertex may stand from the normalised ring and
 /// still be on it: the region's 1 µm lattice, with room to spare.
 const ON_RING: f64 = 1e-3;
@@ -136,6 +165,14 @@ const ON_RING: f64 = 1e-3;
 fn dropped_vertex(picked: &[Point2], ring: &[Point2]) -> Option<Point2> {
     let n = ring.len();
     picked.iter().copied().find(|q| (0..n).all(|k| super::laws::pt_seg(*q, ring[k], ring[(k + 1) % n]) > ON_RING))
+}
+
+/// Two closed contours that trace one centre line: equal area, and
+/// every vertex of each on the other's ring.
+fn same_ring(a: &Contour, b: &Contour) -> bool {
+    (a.area - b.area).abs() <= 1e-6 * a.area.max(b.area) + 1e-9
+        && dropped_vertex(&a.pts, &b.pts).is_none()
+        && dropped_vertex(&b.pts, &a.pts).is_none()
 }
 
 /// An open run, deduplicated and checked: at least one segment of real

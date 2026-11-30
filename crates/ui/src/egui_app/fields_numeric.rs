@@ -10,6 +10,11 @@ pub(in crate::egui_app) fn editing(ui: &Ui) -> bool {
         .is_some_and(|id| ui.memory(|m| m.has_focus(id)))
 }
 
+/// A rejected text edit still needs a correction before the form can submit.
+pub(super) fn refused(ui: &Ui, id: Id) -> bool {
+    ui.data(|d| d.get_temp::<bool>(id.with("numeric_refusal"))).unwrap_or(false)
+}
+
 /// Keep text in egui's edit buffer until Enter or focus loss. Invalid text
 /// never enters the draft; the operation's existing Apply command owns storage.
 pub(in crate::egui_app) fn add(ui: &mut Ui, value: DragValue<'_>, size: Option<Vec2>) -> Response {
@@ -44,8 +49,11 @@ pub(in crate::egui_app) fn add(ui: &mut Ui, value: DragValue<'_>, size: Option<V
     let key = response.id.with("numeric_refusal");
     if let Some(valid) = parsed.get() {
         ui.data_mut(|d| d.insert_temp(key, !valid));
+    } else if response.changed() {
+        // A drag or arrow edit also supplies a new number.
+        ui.data_mut(|d| d.remove::<bool>(key));
     }
-    if ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(false) {
+    if refused(ui, response.id) {
         ui.colored_label(ui.visuals().error_fg_color, "Enter a finite number; previous value kept.");
     }
     response

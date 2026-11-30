@@ -40,6 +40,7 @@
 
 use flecs_ecs::prelude::World;
 
+pub mod guide;
 pub use super::setup_delete::DeleteSetup;
 
 use crate::commands::{Command, CommandError};
@@ -219,7 +220,7 @@ impl CreateSetup {
             def,
             stock,
             wcs,
-            prev_active: setup::active(world),
+            prev_active: setup::stored_active(world),
         })
     }
 
