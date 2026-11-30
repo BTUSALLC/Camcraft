@@ -60,6 +60,9 @@ const SWEPT: &[ToolKind] = &[
     ToolKind::Taper,
     ToolKind::ThreadMill,
     ToolKind::ThreadMillSingle,
+    // #3573: a reamer and a counterbore sweep their body cylinder.
+    ToolKind::Reamer,
+    ToolKind::Counterbore,
 ];
 
 fn document_tool(world: &World, name: &str) -> Option<Tool> {
@@ -159,7 +162,11 @@ pub(super) struct Atom {
 /// Refuses a cone or corner that states no sane geometry, by tool name.
 pub(super) fn atom(t: &NcTool) -> Result<Atom, String> {
     let tool = &t.tool;
-    let cone_of = |what: &str| -> Result<f64, String> {
+    // #3573: one cylinder from the tip would cut a pilot's length too deep.
+    if let Some(why) = camcraft_tools::hole_kinds::cycle_refusal(tool) {
+        return Err(format!("T{} '{}': {why}", t.number, t.name));
+    }
+    let cone_of =|what: &str| -> Result<f64, String> {
         let tan_half = (tool.tip_angle.to_radians() * 0.5).tan();
         if tan_half.is_finite() && tan_half > 0.0 && tool.tip_angle > 0.0 && tool.tip_angle < 180.0 {
             Ok(1.0 / tan_half)

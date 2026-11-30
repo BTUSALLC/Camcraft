@@ -26,6 +26,8 @@ use serde_json::{Value, json};
 
 #[path = "tool_library/converted_3662.rs"]
 mod converted_3662;
+#[path = "tool_library/reamer_counterbore_3573.rs"]
+mod reamer_counterbore_3573;
 
 fn cat(name: &str) -> Tool {
     catalog().into_iter().find(|(n, _)| *n == name).map(|(_, t)| t).expect("catalog tool")
