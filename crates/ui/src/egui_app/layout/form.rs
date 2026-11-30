@@ -27,7 +27,7 @@
 //! is the generic pattern of desktop property inspectors. No vendor
 //! material, strings or layouts copied.
 
-use egui::{Align, DragValue, Id, Label, Layout, Response, RichText, TextEdit, Ui, Vec2};
+use egui::{Align, Id, Label, Layout, Response, RichText, TextEdit, Ui, Vec2};
 
 use super::row_name::{name_by_row, named_by};
 
@@ -240,13 +240,11 @@ pub fn group_open<R>(
 /// A number with its unit as a suffix inside the field; returns the
 /// response (`changed()` on an edit).
 pub fn value_with_unit(ui: &mut Ui, v: &mut f64, unit: &str, speed: f64) -> Response {
-    let mut dv = DragValue::new(v).speed(speed);
-    if !unit.is_empty() {
-        dv = dv.suffix(format!(" {unit}"));
-    }
+    use super::super::fields::numeric;
+    let suffix = if unit.is_empty() { String::new() } else { format!(" {unit}") };
     let size = Vec2::new(CTRL_W, ui.spacing().interact_size.y);
-    let r = super::super::fields::numeric::add(ui, dv, Some(size));
-    super::kit_bevel(ui, &r);
+    let field = numeric::Field { suffix: &suffix, size: Some(size), ..numeric::Field::new(speed) };
+    let r = numeric::add(ui, v, numeric::UNBOUNDED, field);
     name_by_row(ui, r)
 }
 

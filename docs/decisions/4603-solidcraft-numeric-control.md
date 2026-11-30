@@ -1,75 +1,87 @@
-## #4603 - Keep the native Contour Plunge feed control
+## #4603 - The form seam's number fields use the SolidCraft kit number field
 
-Evaluate Contour → Feeds → Plunge feed. It uses `num_feed`, the same unit
-lens as Feed. The lens uses mm/min for storage and in/min for display.
-`OpParams::is_sane` and the Apply command enforce the positive,
-finite domain. The field does not clamp values to a UI range. Keep that
-division of responsibility.
+**Chosen (2026-11-30, the maintainer's decision).** Each number field of
+the form seam draws with `solidcraft_ui_kit::number_field` at the
+upstream pin `93b055fe` (decision 658). That is `num`, `num_feed`,
+`num_narrow`, `num_by`, `num_named`, `num_feed_named`, `num_plain*`,
+`num_unit*`, `int_range_row` and `layout::value_with_unit`, in mm and
+through the inch lens. The adapter is `layout::kit_number_field`. The
+commit policy stays CamCraft's, in `fields_numeric.rs`.
 
-Do not substitute the kit control at pin
-`76270f287431560d5d62555e933b4ca63493c4a4`. Its
-`crates/ui-kit/src/fields.rs` `number_field_preserving` disables the idle
-range clamp, but does not expose the underlying `DragValue` formatter,
-commit policy, or edit reason. The underlying widget updates on each
-accepted keystroke by default. On focus loss, it can parse its formatted
-edit buffer and call its setter even when the user did not change that
-buffer (`vendor/egui/crates/egui/src/widgets/drag_value.rs`). The response
-reports a numeric change in both cases. Checking
-`changed()` on a display copy therefore cannot distinguish an intentional
-edit from a rounded no-op. A stage-on-commit filter based on focus events
-would duplicate the widget's edit tracking and would not cover every
-accessibility or pointer action. Do not add that filter.
+**Why now.** Upstream SolidCraft fixed the blocker of the first
+evaluation (below) in the kit. #24233 and #24241: a kit number field
+remembers the text it showed when it took the keyboard and the exact
+value behind it. Text that is still that text gives back the exact value.
+So a field that is left without typing (Tab, Enter, Escape, a click
+elsewhere) keeps its value bit for bit and reports no change.
 
-The length widget also reports edits through the kit's internal machinery,
-but uses length parsing rather than feed units. A text or expression field
-would replace the drag, step and focus behavior. Keep the existing native
-field while the kit lacks a numeric API that exposes intentional edits
-and preserves the untouched original value.
+**What CamCraft keeps.** The kit field updates its value on each accepted
+key (egui's default). CamCraft's commit policy (#4658) holds typed text
+until Enter, Tab or focus loss. The kit API does not expose that option,
+so `fields_numeric::add` gives the kit field a pending copy of the value
+while the field has the keyboard:
 
-### Exact staging base
+- Typed text changes only the pending copy. Enter, Tab or a click
+  elsewhere writes it to the draft. Escape drops it.
+- A drag, an arrow step and an AccessKit value write the draft at once,
+  as before.
+- The last typed text decides a refusal. Text that the kit's
+  `parse_number` refuses ("bad", "NaN", "inf") keeps the previous value
+  and shows "Enter a finite number; previous value kept." The typed text
+  comes from the field's own text-input event (egui `OutputEvent`).
+- A pending copy ends when the draft changes under it (an undo while
+  editing) or when the field is not drawn for two passes.
+- The response is `changed()` only when the draft was written, so each
+  page still sends its command once.
 
-The merge with main `c0fde2e7da73acac008ca90b7df5fdec01aa97fd` is the gate
-base: `87e4d3cb5f11b643dbb7ef8b30d2dd1c01a94411`. The only common path was
-`crates/ui/src/egui_app/tests.rs`; its hunks were disjoint. Use the same
-63 untracked public archive files as #4602. This work stays local.
+Units, precision, clamping and speed are unchanged: the mm fields use
+egui's number text with the unit suffix and speed 0.1; the inch lens
+shows its fixed decimals through the style's number formatter (the kit
+reads its text format from there) at speed 0.1/25.4; counts keep their
+range and egui's whole-number speed 0.25. The kit draws its own input
+bevel under CamCraft's scoped tokens, so the look and the layout do not
+change. The kit's empty row label is cleared, so the row's `labelled_by`
+name and `layout::named` hold.
 
-### Verification
+One behaviour comes from the kit: a decimal comma reads as a point
+("1,5" is 1.5). Before, that text was refused.
 
-Run `native_contour_plunge_feed_preserves_and_edits_metric_values` and
-`native_contour_plunge_feed_preserves_and_edits_imperial_values`. These
-baseline tests check an untouched high-precision value, the suffix,
-invalid text, typed edits, one Apply and one Undo. Compare any broad run
-with the exact gate base; do not suppress or assume away inherited failures.
+**The CamCraft rule is gone.** PR 2 (decision 658) kept its own copy of
+the focus-loss rule in `fields_numeric.rs` as a bridge: without it, the
+re-pin red-check (`32fa8c87e`) had the four `untouched_*` tests red. This
+change removes that copy. The kit field holds the rule now.
 
-For a future kit candidate, add focus-only, Enter without edits, Tab and
-Escape cases with a high-precision value in both units. Check the draft
-and live `to_bits()` throughout. Verify that actual typing commits only
-at the chosen commit point. Check valid text, invalid and non-finite text,
-zero and negative values through the existing Apply validation, pointer
-drag and keyboard steps, the named SpinButton, and the focus ring. Verify
-both 1280×720 and 1366×768 layouts, one Apply history entry, and one Undo
-that restores the original bits.
+**Pinned by.**
 
-### Focus-loss rounding fixed in the pinned egui (2026-11-29)
+- `tests/contour_plunge_feed.rs`: the four `untouched_*` tests (Plunge
+  feed and Stock to leave; mm and inches; Tab, Enter, Escape, a click
+  elsewhere; draft, live value and history bits) and the two typed-edit
+  tests.
+- `tests/numeric_commit.rs`: each key stays in the field until Enter (mm
+  and inches), focus loss, Apply and Generate with pending text, invalid
+  and non-finite text, plain, unit, feed and count fields, the inch
+  sub-micron value, and (new) Escape and the decimal comma.
+- `tests/stock_quick_op.rs`: the refusal disables the Add button.
 
-The blocker above is fixed on the fork branch
-`qsmits/solidcraft` `camcraft/number-field-focus-loss`, which this branch
-now pins. The vendored egui `DragValue` keeps the text it rendered when the
-editing began. A field that is left without typing (Tab, Enter, Escape, a
-click elsewhere) keeps its value bit for bit and reports no change.
+**Not changed here.** About 25 direct `DragValue` sites outside the seam
+(`drag_row`, `drag_sized_row` and raw `ui.add(DragValue)` calls) keep
+egui's field with the kit bevel. A follow-up issue covers them. The list
+and the untouched-value risk of each are in the PR series notes.
 
-Our native unit-lens fields are the same `DragValue`, so they get the fix
-too. `untouched_contour_plunge_feed_keeps_its_bits_{metric,imperial}` and
-`untouched_contour_stock_to_leave_keeps_its_bits_{metric,imperial}` pin it.
+**Dropped.**
 
-Superseded (2026-11-30): the pin moved to upstream SolidCraft
-`93b055fe` (no fork commits). Upstream fixed the rounding in its kit
-number fields only (#24233, #24241); its vendored `DragValue` is stock.
-CamCraft keeps the same rule in `fields_numeric.rs` (decision 658), so
-the native fields and the four `untouched_*` tests are unchanged.
+- Keep egui's `DragValue` with CamCraft's own focus-loss rule as the end
+  state: a second copy of a rule that the kit now owns.
+- `whole_number_field` for the counts: it adds step arrows, a look
+  change that no issue asked for.
+- `number_field_preserving` for the lens fields: the seam fields have no
+  range, so the idle clamp does not apply.
 
-Chosen: keep the native Plunge feed field for now. Reason: the swap to the
-kit control is now a look-and-layout change, not a correctness fix. It
-still needs the layout checks above (1280×720, 1366×768, focus ring, named
-SpinButton). The kit field also sets its own accessible label from the kit
-layout. Dropped: a swap in this commit.
+### History: the first evaluation (2026-11-28/29)
+
+The kit at pin `76270f28` was not used. Its number field did not expose
+the commit policy, and egui's `DragValue` parsed its rounded display text
+again on focus loss. A field that was left without typing wrote the
+rounded value and reported a change. The fork commit `41b75bb8` fixed
+that in the vendored egui for a time; the upstream pin dropped it, and
+PR 2 carried the rule in `fields_numeric.rs` until this change.

@@ -295,3 +295,28 @@ fn direct_apply_commits_numeric_text_with_same_pass_click() {
         "Apply uses text committed during its click"
     );
 }
+
+/// #4603: the kit field takes each key; Escape drops the typed text and
+/// Enter commits a decimal comma (the kit's number parser).
+#[test]
+fn kit_field_escape_drops_text_and_enter_reads_a_decimal_comma() {
+    for (leave, text, expected) in [(Key::Escape, "1.5", 3.0), (Key::Enter, "1,5", 1.5)] {
+        let mut h = Harness::builder().with_size(Vec2::new(300.0, 100.0)).build_ui_state(
+            |ui, value: &mut f64| {
+                let label = ui.label("Value").id;
+                crate::egui_app::layout::named_by(ui, label, |ui| super::super::fields::num_plain(ui, value));
+            },
+            3.0,
+        );
+        h.run();
+        h.get_by_role_and_label(Role::SpinButton, "Value").click();
+        h.run();
+        h.get_by_role_and_label(Role::SpinButton, "Value").type_text(text);
+        h.run_steps(2);
+        assert_eq!(*h.state(), 3.0, "{text:?} waits for commit");
+        h.key_press(leave);
+        h.run_steps(2);
+        assert_eq!(*h.state(), expected, "{leave:?} after {text:?}");
+        assert!(h.query_by_label("Enter a finite number; previous value kept.").is_none());
+    }
+}
