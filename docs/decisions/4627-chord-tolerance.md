@@ -24,16 +24,19 @@ cap protects the posted program from the gouge a coarse chord would
 otherwise leave at a corner.
 
 **Why the project version advances on save.** A stated chord changes
-the posted moves. A v84 reader would drop the field and post moves
-different from the ones the author saw. So every file this build saves
-says v85, and a v84 reader refuses it. PR #4379 also takes v85. This PR
-waits for #4379 to land, then steps to the following rung (v86) in a
-merge-time refresh. No hand rewrite of the v85 code is made here.
+the posted moves. A reader below this rung would drop the field and post
+moves different from the ones the author saw. So every file this build
+saves says v87, and a v86 reader refuses it. The first draft took v85;
+main then took v85 for DXF recipes (#3194) and the conditional v86 for
+part-in-spindle mode (#3406). The merge-time refresh steps this field to
+v87, the next rung above main, and steps the example project with it.
+The posted program stays byte-identical.
 
 **What was considered and dropped.** Letting a coarse chord ride the
 stated value exactly was dropped after the tilted-wedge probe measured
-a gouge that grew with the chord. Taking #4379's branch into this PR
-was dropped: the WAIT option keeps this review on one format rung.
+a gouge that grew with the chord. Keeping this PR on v85 was dropped at
+the merge: main owns v85 and v86, so a shared rung would let an old
+reader drop a stated chord without a refusal.
 
 **Cost to change later.** Low for the cap and the UI row. A later
 format step must move `PROJECT_VERSION`, the example project and its
