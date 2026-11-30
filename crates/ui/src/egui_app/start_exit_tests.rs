@@ -191,18 +191,23 @@ fn the_trochoidal_slot_lead_tab_seeds_both_authored_ends_and_applies() {
     let mut harness = page(state);
     harness.run();
     assert_eq!(draft(&harness), (None, None));
-    for (group, pick) in [(START_GROUP, "Pick start"), (EXIT_GROUP, "Pick exit")] {
+    for (group, pick, rows, expected) in [
+        (EXIT_GROUP, "Pick exit", ["Exit X", "Exit Y"], (None, ends.1)),
+        (START_GROUP, "Pick start", ["Start X", "Start Y"], ends),
+    ] {
         assert_eq!(harness.query_all_by_label(group).count(), 1);
         assert!(harness.query_by_label(pick).is_some());
         let switch = on_row(&harness, group, Role::CheckBox);
         assert_eq!(switch.accesskit_node().toggled(), Some(Toggled::False));
-        switch.click();
+        switch.scroll_to_me();
+        harness.run_steps(4);
+        on_row(&harness, group, Role::CheckBox).click();
         harness.run();
+        assert_eq!(draft(&harness), expected, "{group} seeds its authored end");
+        for row in rows {
+            assert!(harness.query_by_label(row).is_some(), "{row}");
+        }
     }
-    for row in ["Start X", "Start Y", "Exit X", "Exit Y"] {
-        assert!(harness.query_by_label(row).is_some(), "{row}");
-    }
-    assert_eq!(draft(&harness), ends);
     assert_eq!(live(harness.state()), (None, None));
     harness.get_by_label("Apply").click();
     harness.run();
