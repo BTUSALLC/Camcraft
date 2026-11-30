@@ -5,8 +5,19 @@
 //! change.
 //! Provenance: our own keyboard tests over the shipping pages.
 
+use egui::accesskit::Role;
+use egui_kittest::kittest::NodeT;
+
 use super::untouched_fields::{Leave, click_in_and_out};
 use super::*;
+
+/// The accessible name of the spin button named `row`, as AccessKit
+/// gives it (a row label keeps its indent).
+fn spin_name<S>(h: &Harness<'_, S>, row: &str) -> String {
+    h.query_all_by_role(Role::SpinButton)
+        .find_map(|n| n.accesskit_node().label().filter(|l| l.trim() == row).map(|l| l.to_string()))
+        .unwrap_or_else(|| panic!("a spin button named {row:?}"))
+}
 
 #[test]
 fn setup_turn_fields_left_untouched_send_no_command() {
@@ -35,6 +46,15 @@ fn setup_turn_fields_left_untouched_send_no_command() {
 fn settings_page_number_fields_left_untouched_send_no_command() {
     let mut h = super::setup_settings_page::setups(1, "Setup1");
     super::setup_settings_page::open(&mut h, "Setup1");
+    // The landing angle stands under the "Cylinder angle" way to orient.
+    h.get_by_role_and_label(Role::ComboBox, "Plane orientation").scroll_to_me();
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::ComboBox, "Plane orientation").click();
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::Button, "Cylinder angle").click();
+    h.run_steps(3);
+    left_untouched(&mut h, &["Angle after landing", "Sheet length (X)"]);
+    // The workholding rpm stands on a lathe's setup.
     {
         let st = &mut h.state_mut().state;
         let lathe = camcraft_app::machine::Machine { kind: Some("lathe".into()), ..Default::default() };
@@ -42,10 +62,14 @@ fn settings_page_number_fields_left_untouched_send_no_command() {
         st.history.execute(&st.world, load.expect("a lathe"));
     }
     h.run_steps(3);
-    let rows = ["Angle after landing", "    Sheet length (X)", crate::egui_app::setup_workholding_row::ROW_LABEL];
-    for label in rows {
+    left_untouched(&mut h, &[crate::egui_app::setup_workholding_row::ROW_LABEL.trim()]);
+}
+
+fn left_untouched(h: &mut Harness<'static, ShellUi>, rows: &[&str]) {
+    for row in rows {
+        let label = &spin_name(h, row);
         let done = h.state().state.history.done_len();
-        click_in_and_out(&mut h, label, 0, Leave::Tab, "");
+        click_in_and_out(h, label, 0, Leave::Tab, "");
         assert_eq!(h.state().state.history.done_len(), done, "{label}: history");
         assert!(h.state().state.pending.is_empty(), "{label}: no command queued");
     }

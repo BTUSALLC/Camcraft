@@ -333,7 +333,7 @@ fn drag_helper_keeps_an_untouched_value(sized: bool) {
     for leave in LEAVES {
         let mut h = Harness::builder().with_size(Vec2::new(480.0, 200.0)).build_ui_state(
             move |ui, p: &mut (f64, usize)| {
-                ui.label("Elsewhere");
+                let _ = ui.button("Elsewhere");
                 let field = Field { suffix: " %", max_decimals: Some(2), ..Field::new(0.1) };
                 let r = prop_row(ui, "Optimal load", |ui| match sized {
                     true => drag_sized_row(ui, &mut p.0, UNBOUNDED, field),
