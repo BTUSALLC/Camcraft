@@ -83,8 +83,23 @@ fn fresh(state: &State) -> Vec<[f32; 6]> {
     let arm = state.frame_cache.paths.arm(&state.world);
     let pal = crate::egui_app::colorvision::palette_of(&state.world);
     let mut out = Vec::new();
-    crate::path_lines::cache_lines(&mut out, &tp, pal, 1.0, arm);
+    crate::path_lines::cache_lines(&mut out, &mut Vec::new(), &tp, pal, 1.0, arm);
     out
+}
+
+/// #2261: the arrows are built with the lines and read from the same
+/// entry: still frames rebuild neither.
+#[test]
+fn the_arrows_are_cached_with_the_lines() {
+    let mut state = state_with_large_path();
+    select(&mut state, Some("Face1"));
+    let first = super::toolpath_overlay(&state);
+    assert!(!first.arrows.is_empty(), "the selected path shows its direction");
+    let after_first = builds(&state);
+    for _ in 0..10 {
+        assert_eq!(super::toolpath_overlay(&state).arrows, first.arrows, "a still frame draws the same arrows");
+    }
+    assert_eq!(builds(&state), after_first, "ten still frames build no arrow");
 }
 
 #[test]

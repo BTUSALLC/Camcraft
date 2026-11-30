@@ -13,7 +13,8 @@ use camcraft_app::schema::Toolpath;
 use camcraft_app::warned_moves::{move_focus, warned_mask};
 
 use crate::egui_app::colorvision::Semantic;
-use crate::interact::{MAX_OVERLAY_VERTICES, arc_segments, chevrons, push_line};
+use crate::interact::{MAX_OVERLAY_VERTICES, arc_segments, push_line};
+use crate::path_arrows::ArrowWalk;
 use crate::operations::fold_warnings_located;
 
 /// The marker cross's half-arm, in chevron arms.
@@ -44,17 +45,34 @@ fn over_budget(out: &mut Vec<[f32; 6]>) {
     out.truncate(out.len() & !1);
 }
 
-/// Append `cache`'s lines to `out`. Returns false once the vertex
-/// budget is spent (the caller stops drawing further paths); the
-/// truncation is logged, never silent.
-pub(crate) fn cache_lines(out: &mut Vec<[f32; 6]>, cache: &Toolpath, pal: &Semantic, dim: f32, arm: f64) -> bool {
+/// The colour of a path's direction arrows (#2261): the palette's arrow
+/// ink, dimmed with its path.
+#[must_use]
+pub(crate) fn arrow_colour(pal: &Semantic, dim: f32) -> [f32; 3] {
+    crate::egui_app::ground_ink::dimmed(pal.arrow, dim, crate::egui_app::theme::current().viewport)
+}
+
+/// Append `cache`'s lines to `out` and its direction arrows to `arrows`
+/// (#2261, `crate::path_arrows`). Returns false once the vertex budget
+/// is spent (the caller stops drawing further paths); the truncation is
+/// logged, never silent. A full arrow list only stops the arrows.
+pub(crate) fn cache_lines(
+    out: &mut Vec<[f32; 6]>,
+    arrows: &mut Vec<[f32; 6]>,
+    cache: &Toolpath,
+    pal: &Semantic,
+    dim: f32,
+    arm: f64,
+) -> bool {
     let moves = &cache.path.moves;
     let warned = warned_mask(&cache.warnings, moves.len());
+    let ink = arrow_colour(pal, dim);
+    let mut walk = Some(ArrowWalk::new(arm));
     for (i, m) in moves.iter().enumerate() {
         let c = move_colour(pal, m.kind, warned.get(i).copied().unwrap_or(false), dim);
         if m.arc.is_some() {
             // Arcs draw as chords (one law, one tolerance story) and
-            // take no chevrons: the curve itself reads as direction.
+            // take no arrows: the curve itself reads as direction.
             let cs = arc_segments(m);
             if out.len() + 2 * cs.len() + 2 > MAX_OVERLAY_VERTICES {
                 over_budget(out);
@@ -72,9 +90,15 @@ pub(crate) fn cache_lines(out: &mut Vec<[f32; 6]>, cache: &Toolpath, pal: &Seman
             return false;
         }
         push_line(out, m.from, m.to, c);
-        if m.kind == MoveKind::Feed {
-            chevrons(out, m.from, m.to, c, arm);
+        if m.kind == MoveKind::Feed
+            && let Some(w) = walk.as_mut()
+            && !w.feed(arrows, m.from, m.to, ink)
+        {
+            walk = None;
         }
+    }
+    if let Some(w) = walk {
+        w.finish(arrows);
     }
     if warned.is_empty() {
         return true;
@@ -170,9 +194,26 @@ mod tests {
     fn a_clean_path_draws_exactly_as_before() {
         let pal = &Semantic::OFF;
         let mut out = Vec::new();
-        assert!(cache_lines(&mut out, &Toolpath::new(path(), Vec::new()), pal, 1.0, 0.6));
+        assert!(cache_lines(&mut out, &mut Vec::new(), &Toolpath::new(path(), Vec::new()), pal, 1.0, 0.6));
         assert!(!out.iter().any(|v| v[3..6] == pal.gouge), "no gouge colour on a clean path");
         assert_eq!(colours_at(&out, p(30.0, 0.0, -1.0)).first(), Some(&pal.feed));
+    }
+
+    /// #2261: the direction marks are in their own list, in the arrow
+    /// colour, on a warned feed too; no path line wears that colour.
+    #[test]
+    fn the_arrows_are_a_list_of_their_own_in_the_arrow_colour() {
+        let pal = &Semantic::OFF;
+        let (mut out, mut arrows) = (Vec::new(), Vec::new());
+        let w = vec![Warning::ShankHit { at: 3, part: false }];
+        assert!(cache_lines(&mut out, &mut arrows, &Toolpath::new(path(), w), pal, 1.0, 0.6));
+        // 60 mm of feed at the 60 mm floor spacing: one arrow at 30 mm,
+        // the end of the first feed; the warned second feed is next.
+        assert_eq!(arrows.len(), 2, "one arrow, one pair");
+        assert!(arrows.iter().all(|v| v[3..6] == pal.arrow));
+        assert_eq!((arrows[0][0], arrows[0][1]), (30.0, 0.0), "half a spacing into the feed travel");
+        assert!(!out.iter().any(|v| v[3..6] == pal.arrow), "the lines carry no arrow");
+        assert_eq!(out.len(), 5 * 2 + 6, "five move lines and one warning cross");
     }
 
     #[test]
@@ -181,7 +222,7 @@ mod tests {
         // Move 3 is shank-hit; 99 (past the end) must be ignored, not indexed.
         let w = vec![Warning::ShankHit { at: 3, part: false }, Warning::Gouge { at: 99 }];
         let mut out = Vec::new();
-        assert!(cache_lines(&mut out, &Toolpath::new(path(), w), pal, 1.0, 0.6));
+        assert!(cache_lines(&mut out, &mut Vec::new(), &Toolpath::new(path(), w), pal, 1.0, 0.6));
         assert_eq!(colours_at(&out, p(30.0, 0.0, -1.0)).first(), Some(&pal.gouge), "move 3 is warned");
         assert_eq!(colours_at(&out, p(0.0, 0.0, -1.0)).first(), Some(&pal.feed), "move 2 is not");
         assert_eq!(colours_at(&out, p(0.0, 0.0, 2.0)).first(), Some(&pal.plunge));
@@ -224,7 +265,7 @@ mod tests {
         let pal = &Semantic::RED_GREEN;
         let w = vec![Warning::Gouge { at: 2 }];
         let mut out = Vec::new();
-        assert!(cache_lines(&mut out, &Toolpath::new(path(), w), pal, 0.5, 0.6));
+        assert!(cache_lines(&mut out, &mut Vec::new(), &Toolpath::new(path(), w), pal, 0.5, 0.6));
         let g = pal.gouge;
         assert_eq!(colours_at(&out, p(0.0, 0.0, -1.0)).first(), Some(&[g[0] * 0.5, g[1] * 0.5, g[2] * 0.5]));
     }

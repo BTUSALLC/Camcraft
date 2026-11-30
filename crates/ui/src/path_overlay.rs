@@ -5,7 +5,8 @@
 //! (crates/ui/AGENTS.md "Frame cost"): the path's content signature and
 //! its warnings, the palette, the viewport ground, the dim and the
 //! chevron arm. The chevron arm keys on each model's facet allocation
-//! and pose. No document counter is part of a key.
+//! and pose. No document counter is part of a key. The direction arrows
+//! (#2261) are built with the lines and live in the same entry.
 //! Provenance: our own display cache over our own path display; split
 //! out of `interact::toolpath_lines`. No vendor material consulted.
 
@@ -43,6 +44,23 @@ struct LineEntry {
     /// False when the path outgrew the vertex budget on its own.
     whole: bool,
     lines: Arc<Vec<[f32; 6]>>,
+    /// The direction arrows, one overlay pair each (`crate::path_arrows`).
+    arrows: Arc<Vec<[f32; 6]>>,
+}
+
+/// One path's cached draw data.
+struct Built {
+    lines: Arc<Vec<[f32; 6]>>,
+    arrows: Arc<Vec<[f32; 6]>>,
+    whole: bool,
+}
+
+/// The paths of one frame: the overlay lines and, apart from them, the
+/// direction arrows that the viewport fills as triangles (#2261).
+#[derive(Default)]
+pub struct PathOverlay {
+    pub lines: Vec<[f32; 6]>,
+    pub arrows: Vec<[f32; 6]>,
 }
 
 /// The chevron arm and the model bodies it was measured over.
@@ -123,7 +141,7 @@ impl PathLineCache {
 
     /// The lines of `entity`'s cached path under `look`, built when an
     /// input changed. `None` when the operation has no path.
-    fn lines_of(&self, world: &World, entity: Entity, look: Look) -> Option<(Arc<Vec<[f32; 6]>>, bool)> {
+    fn lines_of(&self, world: &World, entity: Entity, look: Look) -> Option<Built> {
         model::with_toolpath(world, &entity, |tp: &Toolpath| {
             let mut inner = lock(self);
             let hit = inner.lines.iter().find(|e| {
@@ -134,13 +152,13 @@ impl PathLineCache {
                     && e.warnings == tp.warnings
             });
             if let Some(e) = hit {
-                return (Arc::clone(&e.lines), e.whole);
+                return Built { lines: Arc::clone(&e.lines), arrows: Arc::clone(&e.arrows), whole: e.whole };
             }
-            let mut lines = Vec::new();
+            let (mut lines, mut arrows) = (Vec::new(), Vec::new());
             let pal = look.pal;
-            let whole =
-                crate::path_lines::cache_lines(&mut lines, tp, &pal, f32::from_bits(look.dim), f64::from_bits(look.arm));
-            let lines = Arc::new(lines);
+            let (dim, arm) = (f32::from_bits(look.dim), f64::from_bits(look.arm));
+            let whole = crate::path_lines::cache_lines(&mut lines, &mut arrows, tp, &pal, dim, arm);
+            let (lines, arrows) = (Arc::new(lines), Arc::new(arrows));
             inner.line_builds = inner.line_builds.saturating_add(1);
             inner.lines.retain(|e| e.entity != entity);
             inner.lines.push(LineEntry {
@@ -151,8 +169,9 @@ impl PathLineCache {
                 look,
                 whole,
                 lines: Arc::clone(&lines),
+                arrows: Arc::clone(&arrows),
             });
-            (lines, whole)
+            Built { lines, arrows, whole }
         })
     }
 
@@ -164,8 +183,8 @@ impl PathLineCache {
 }
 
 /// The cached CL paths as overlay segments: straight moves as one line in
-/// their kind colour with direction chevrons along feed travel, arc moves
-/// as their chord runs. The selected operation always draws bright; other
+/// their kind colour, arc moves as their chord runs. The direction
+/// arrows are not in this list: [`toolpath_overlay`] returns them. The selected operation always draws bright; other
 /// operations show dimmed only under "Show all toolpaths", and never at
 /// all when hidden by its browser eye. Staleness is not a display state
 /// here - what is drawn is the cache itself, and the tree's STALE badge
@@ -173,12 +192,21 @@ impl PathLineCache {
 ///
 /// Public for the docs-image harness (`crates/ui/tests/docs_images.rs`):
 /// tutorial pictures must carry the app's own path display - same
-/// colours, same chords, same chevrons - never a test-local
-/// reconstitution that can drift from what the viewport actually paints.
+/// colours, same chords - never a test-local reconstitution that can
+/// drift from what the viewport actually paints.
 #[must_use]
 pub fn toolpath_lines(state: &State) -> Vec<[f32; 6]> {
+    toolpath_overlay(state).lines
+}
+
+/// The cached CL paths as overlay lines (see [`toolpath_lines`]) and
+/// their direction arrows (#2261): one filled arrow per stretch of feed
+/// travel, in the palette's arrow colour, for `View3D::set_arrows`.
+#[must_use]
+pub fn toolpath_overlay(state: &State) -> PathOverlay {
     let cache = &state.frame_cache.paths;
     let mut out = Vec::new();
+    let mut arrows = Vec::new();
     let arm = cache.arm(&state.world);
     // M13.4: the move kinds wear the viewer's colour-vision palette.
     let pal = crate::egui_app::colorvision::palette_of(&state.world);
@@ -201,15 +229,20 @@ pub fn toolpath_lines(state: &State) -> Vec<[f32; 6]> {
         }
         let dim: f32 = if selected { 1.0 } else { OTHERS_DIM };
         let look = Look { pal: *pal, ground, dim: dim.to_bits(), arm: arm.to_bits() };
-        let Some((lines, whole)) = cache.lines_of(&state.world, entity, look) else {
+        let Some(built) = cache.lines_of(&state.world, entity, look) else {
             continue;
         };
-        let lines = turned(state, &lines, view.as_ref());
+        let lines = turned(state, &built.lines, view.as_ref());
         drawn.push(entity);
+        // The arrows ride the same work turn as their path.
+        if !built.arrows.is_empty() {
+            let room = crate::path_arrows::MAX_ARROWS.saturating_sub(arrows.len() / 2) * 2;
+            arrows.extend(turned(state, &built.arrows, view.as_ref()).iter().take(room).copied());
+        }
         // #261: warned moves wear the gouge colour (crate::path_lines).
-        if !append(&mut out, &lines) || !whole {
+        if !append(&mut out, &lines) || !built.whole {
             cache.keep_only(&drawn);
-            return out;
+            return PathOverlay { lines: out, arrows };
         }
     }
     cache.keep_only(&drawn);
@@ -218,13 +251,13 @@ pub fn toolpath_lines(state: &State) -> Vec<[f32; 6]> {
     if let Some(g) = state.refusal_ghost()
         && !crate::refusal_ghost::ghost_lines(&mut out, g, pal, arm)
     {
-        return out;
+        return PathOverlay { lines: out, arrows };
     }
     // #261 part 2: a standing generate refusal marks the spot it names.
     if let Some(at) = state.refusal_focus() {
         crate::path_lines::refusal_mark(&mut out, at, pal, arm);
     }
-    out
+    PathOverlay { lines: out, arrows }
 }
 
 /// One path's lines under the playhead's work turn, cached under the

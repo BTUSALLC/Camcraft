@@ -45,6 +45,8 @@ pub struct Scene {
     /// The cached shade data of the parts (#2834), for `View3D::set_shade`.
     pub shade: crate::shade_pass::Shade,
     pub overlay: Vec<[f32; 6]>,
+    /// The paths' direction arrows (#2261), for `View3D::set_arrows`.
+    pub arrows: Vec<[f32; 6]>,
 }
 
 impl Scene {
@@ -77,10 +79,12 @@ impl Scene {
         // #2834: the shade buffers are uploaded with the parts.
         self.shade.digest(&mut eat);
         eat(!0);
-        eat(self.overlay.len() as u64);
-        for e in &self.overlay {
-            for f in e {
-                eat(u64::from(f.to_bits()));
+        for list in [&self.overlay, &self.arrows] {
+            eat(list.len() as u64);
+            for e in list {
+                for f in e {
+                    eat(u64::from(f.to_bits()));
+                }
             }
         }
         h
@@ -191,7 +195,9 @@ pub fn collect(state: &State) -> Scene {
     crate::frame_memo::scene_scope(|| {
         let (parts, bodies) = collect_parts(state);
         let shade = crate::shade_cache::collect(state, &parts, &bodies);
-        Scene { parts, shade, overlay: collect_overlay(state) }
+        let mut arrows = Vec::new();
+        let overlay = collect_overlay(state, &mut arrows);
+        Scene { parts, shade, overlay, arrows }
     })
 }
 
@@ -529,8 +535,8 @@ fn sim_body_part(state: &State) -> Option<GpuPart> {
 /// grid is what makes the empty viewport read as a machine table rather
 /// than a void, and it is depth-tested against the part like the rest of
 /// the buffer.
-fn collect_overlay(state: &State) -> Vec<[f32; 6]> {
+fn collect_overlay(state: &State, arrows: &mut Vec<[f32; 6]>) -> Vec<[f32; 6]> {
     let mut out = crate::frame_cost::time("scene/overlay.grid", || crate::interact::ground_grid_lines(state));
-    out.extend(crate::interact::collect_overlay(state));
+    out.extend(crate::interact::collect_overlay_and_arrows(state, arrows));
     crate::interact::capped(out)
 }

@@ -31,6 +31,7 @@ pub(crate) fn sync_scene(
         view.set_document(device, queue, &scene.parts);
         view.set_shade(device, queue, &scene.shade);
         view.set_overlay(device, queue, &scene.overlay);
+        view.set_arrows(device, queue, &scene.arrows);
         *scene_digest = d;
     }
 }

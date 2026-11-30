@@ -15,6 +15,8 @@ use egui_wgpu::wgpu;
 
 mod pipes;
 mod wide;
+// #2261: the filled direction arrows of the toolpaths.
+mod arrow;
 
 pub use wide::{
     GUARANTEED_SAMPLES, LIFT_WIDTHS, MAX_LINE_PX, MIN_LINE_PX, SEGMENT_BYTES, effective_samples, line_px,
@@ -246,6 +248,9 @@ pub struct View3D {
     overlay_buf: wgpu::Buffer,
     /// Overlay segments (instances), not vertices (#2958).
     overlay_count: u32,
+    /// The direction arrows (#2261): one instance each, same layout.
+    arrow_buf: wgpu::Buffer,
+    arrow_count: u32,
     /// The ground shadow pass and the occlusion pass (#2834).
     shade: crate::shade_pass::ShadePass,
     _msaa_tex: Option<wgpu::Texture>,
@@ -267,7 +272,9 @@ impl View3D {
     ) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("viewport3d"),
-            source: wgpu::ShaderSource::Wgsl(format!("{SHADER}{}{}", wide::WIDE_SHADER, crate::shade_pass::WGSL).into()),
+            source: wgpu::ShaderSource::Wgsl(
+                format!("{SHADER}{}{}{}", wide::WIDE_SHADER, arrow::arrow_shader(), crate::shade_pass::WGSL).into(),
+            ),
         });
 
         let bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -321,6 +328,7 @@ impl View3D {
         let index_buf = dummy("viewport3d-ibuf", wgpu::BufferUsages::INDEX);
         let edge_buf = dummy("viewport3d-ebuf", wgpu::BufferUsages::INDEX);
         let overlay_buf = dummy("viewport3d-obuf", wgpu::BufferUsages::VERTEX);
+        let arrow_buf = dummy("viewport3d-abuf", wgpu::BufferUsages::VERTEX);
 
         let targets = pipes::make_targets(device, format, width, height, 1);
         // #2834 + #2958: the shade pipelines draw in this pass, so they take
@@ -348,6 +356,8 @@ impl View3D {
             model_edge_count: 0,
             overlay_buf,
             overlay_count: 0,
+            arrow_buf,
+            arrow_count: 0,
             shade,
             _msaa_tex: targets.msaa,
             msaa_view: targets.msaa_view,
@@ -499,6 +509,32 @@ impl View3D {
         queue.write_buffer(&buf, 0, &data);
         self.overlay_buf = buf;
         self.overlay_count = u32::try_from(lines.len() / 2).unwrap_or(u32::MAX);
+    }
+
+    /// Replace the toolpaths' direction arrows (#2261): pairs of `[x, y,
+    /// z, r, g, b]` vertices, the anchor on the path and a point behind it,
+    /// each drawn as one filled triangle after the overlay lines.
+    pub fn set_arrows(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, arrows: &[[f32; 6]]) {
+        let data = segment_bytes(arrows);
+        if data.is_empty() {
+            self.arrow_count = 0;
+            return;
+        }
+        let buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("viewport3d-abuf"),
+            size: data.len() as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        queue.write_buffer(&buf, 0, &data);
+        self.arrow_buf = buf;
+        self.arrow_count = u32::try_from(arrows.len() / 2).unwrap_or(u32::MAX);
+    }
+
+    /// The arrow count of the last upload.
+    #[must_use]
+    pub const fn arrow_count(&self) -> u32 {
+        self.arrow_count
     }
 
     /// The cached index partition that the draw list reads (#2818).
@@ -731,6 +767,11 @@ impl View3D {
             pass.set_pipeline(&self.pipes.wide_pipeline);
             pass.set_vertex_buffer(0, self.overlay_buf.slice(..));
             pass.draw(0..6, 0..self.overlay_count);
+        }
+        if self.arrow_count > 0 {
+            pass.set_pipeline(&self.pipes.arrow_pipeline);
+            pass.set_vertex_buffer(0, self.arrow_buf.slice(..));
+            pass.draw(0..3, 0..self.arrow_count);
         }
     }
 

@@ -52,6 +52,7 @@ fn viewport(h: &mut Harness<'static, ShellUi>) {
     let scene = world::collect(&sh.state);
     view.set_document(&gpu.device, &gpu.queue, &scene.parts);
     view.set_overlay(&gpu.device, &gpu.queue, &scene.overlay);
+    view.set_arrows(&gpu.device, &gpu.queue, &scene.arrows);
     let mut enc = gpu.device.create_command_encoder(&Default::default());
     view.render(
         &gpu.queue,
