@@ -11,6 +11,7 @@
 //!   the nearer one: (4 - |x|)^2 + 3.7^2 >= 5^2, so |x| <= 4 - 3.363 = 0.637. Level Z0 cuts.
 //! - A flute of 1 mm: the arc ends 1 mm over the tip, and the body of radius 5 stands from Z1 up.
 //!   It passes the shelves (Z1.05 to Z1.30) only with |x| + 5 <= 4. No centre fits: Z0 is skipped.
+//!
 //! Level Z1.5 has its tip over the shelves and cuts with each tool.
 
 use camcraft_motion::cl::{MoveKind, Toolpath};
