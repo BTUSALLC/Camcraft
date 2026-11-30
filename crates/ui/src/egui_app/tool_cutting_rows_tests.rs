@@ -123,3 +123,26 @@ fn torch_material_row_button_counts_plain_rows_only() {
         );
     }
 }
+
+/// #1119: a material cell has no row label; its combo takes the
+/// "Material" column header as its name.
+#[test]
+fn the_material_combo_is_named_by_its_column_header() {
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let mut d = ToolUi { rpm: 9000.0, feed: 1200.0, ..ToolUi::default() };
+    assert!(add_row(&mut d));
+    let mut h = egui_kittest::Harness::new_ui_state(
+        |ui, t: &mut ToolUi| {
+            super::table_rows(ui, t, camcraft_app::units::Unit::Millimeters, false, None);
+        },
+        d,
+    );
+    h.run();
+    let header = h.get_by_role_and_label(Role::Label, "Material").accesskit_node().id();
+    let named = h
+        .query_all_by_role(Role::ComboBox)
+        .filter(|n| n.accesskit_node().labelled_by().any(|l| l.id() == header))
+        .count();
+    assert_eq!(named, 1, "the material combo is named by the Material header");
+}
