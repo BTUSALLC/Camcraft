@@ -77,6 +77,15 @@ pub(super) fn edit_tool(env: &mut Env, a: &Map<String, Value>) -> Result<Value, 
     if let Some(path) = lost(&checked, &back, "") {
         return Err(format!("bad tool patch: unknown field {path} - a tool definition has no field \"{path}\""));
     }
+    // #4783: `lost` does not see into a list (cutting rows); a key there is probed.
+    let reads = |probe: &Map<String, Value>| {
+        let mut def = project::tool_to_json(&prev);
+        merge(&mut def, &Value::Object(probe.clone()));
+        project::tool_from_json(&def).is_ok()
+    };
+    if let Some(path) = super::nested_keys::in_lists(&checked, &back, &reads) {
+        return Err(format!("bad tool patch: unknown field {path} - a tool definition has no field \"{path}\""));
+    }
     let cmd = ChangeTool::new(&env.world, name, next).map_err(|e| e.to_string())?;
     env.history.execute(&env.world, cmd);
     let now = model::tool_of(&env.world, &entity).map(|t| project::tool_to_json(&t));

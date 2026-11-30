@@ -133,6 +133,10 @@ pub(crate) fn call(env: &mut Env, name: &str, args: &Value) -> Result<Value, Str
             return Err(format!("{name}: unknown argument \"{key}\""));
         }
     }
+    // #4783: the same law for the nested objects whose keys the schema lists.
+    if let Some(why) = super::nested_keys::unlisted(&schema, args, "") {
+        return Err(format!("{name}: {why}"));
+    }
     (tool.run)(env, map).map_err(|e| format!("{name}: {e}"))
 }
 
@@ -231,15 +235,16 @@ fn generate(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
 
 fn post(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
     let to = req_str(a, "output")?;
-    // #1532: the between-setups choice, set first as its own undo step.
-    if let Some(word) = opt_str(a, "between_setups")? {
-        set_between_setups(env, word)?;
-    }
     let mut opts = json!({ "to": to });
     if let Some(p) = opt_str(a, "post")? {
         opts["cps"] = json!(p);
     }
-    let mut out = api::v_post(env, vec![opts])?;
+    // #1532: the between-setups choice, its own undo step. #4783: the
+    // step is kept only when the post is not refused.
+    let mut out = match opt_str(a, "between_setups")? {
+        Some(word) => post_between_setups(env, word, opts)?,
+        None => api::v_post(env, vec![opts])?,
+    };
     // #388: a program over several mounts names its files itself;
     // otherwise what v_post itself reports as written, not the path asked for.
     if out.get("files").is_none() {
@@ -248,11 +253,11 @@ fn post(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
     Ok(out)
 }
 
-/// Set the program's between-setups choice (#1532) where the program
-/// reads it: the active setup's own post options when it owns them, else
-/// the document's - through the undoable command, one undo step; the
-/// current choice again changes nothing.
-fn set_between_setups(env: &mut Env, word: &str) -> Result<(), String> {
+/// Post with the program's between-setups choice (#1532) set where the
+/// program reads it: the active setup's own post options when it owns
+/// them, else the document's - through the undoable command, one undo
+/// step; the current choice again changes nothing.
+fn post_between_setups(env: &mut Env, word: &str, opts: Value) -> Result<Value, String> {
     use crate::schema::{BetweenSetups, PostOptions};
     let want = BetweenSetups::from_word(word).ok_or_else(|| {
         let words: Vec<&str> = BetweenSetups::ALL.iter().map(|b| b.word()).collect();
@@ -262,20 +267,33 @@ fn set_between_setups(env: &mut Env, word: &str) -> Result<(), String> {
     if let Some(name) = active.as_deref()
         && let Some(own) = crate::setup_post_options::own(&env.world, Some(name))
     {
-        if own.between_setups != want {
-            let next = PostOptions { between_setups: want, ..own };
-            let cmd = crate::commands::SetSetupPostOptions::new(&env.world, name, Some(next)).map_err(|e| e.to_string())?;
-            env.history.execute(&env.world, cmd);
+        if own.between_setups == want {
+            return api::v_post(env, vec![opts]);
         }
-        return Ok(());
+        let next = PostOptions { between_setups: want, ..own };
+        let cmd = crate::commands::SetSetupPostOptions::new(&env.world, name, Some(next)).map_err(|e| e.to_string())?;
+        return post_under(env, cmd, opts);
     }
     let doc = crate::setup_post_options::document(&env.world);
-    if doc.between_setups != want {
-        let next = PostOptions { between_setups: want, ..doc };
-        let cmd = crate::commands::SetPostOptions::new(&env.world, next).map_err(|e| e.to_string())?;
+    if doc.between_setups == want {
+        return api::v_post(env, vec![opts]);
+    }
+    let next = PostOptions { between_setups: want, ..doc };
+    let cmd = crate::commands::SetPostOptions::new(&env.world, next).map_err(|e| e.to_string())?;
+    post_under(env, cmd, opts)
+}
+
+/// Post with `cmd` applied (#4783). A refused post takes the change back
+/// and leaves the history as it was. A program that posts makes the
+/// change one undo step.
+fn post_under(env: &mut Env, cmd: impl crate::commands::Command + 'static, opts: Value) -> Result<Value, String> {
+    cmd.apply(&env.world);
+    let out = api::v_post(env, vec![opts]);
+    cmd.invert(&env.world);
+    if out.is_ok() {
         env.history.execute(&env.world, cmd);
     }
-    Ok(())
+    out
 }
 
 // ---- input schemas ----------------------------------------------------
