@@ -6010,7 +6010,12 @@ fn rotary_parallel_generates_radial_axes_and_verifies_clean() {
         } else {
             under += 1;
         }
-        assert!(m.to.z >= -4.0 - 0.1 - 1e-9, "a cut touches under the Bottom: {m:?}");
+        // #4984: half B reads the Bottom at the model point nearest the
+        // ball (#4686), and the posed axis is radial, not the facet's
+        // normal. On the 16-sided bar (radius 6) the posed tip so stands
+        // up to one facet sag, r * (1 - cos(pi / 16)), under that contact.
+        let sag = 6.0 * (1.0 - (std::f64::consts::PI / 16.0).cos());
+        assert!(m.to.z >= -4.0 - 0.1 - sag - 1e-9, "a cut touches under the Bottom: {m:?}");
     }
     assert!(over > 20 && under > 20, "both halves cut: {over} over the axis plane, {under} under it");
     // #2970: the passes go all the way round - every 30-degree sector
