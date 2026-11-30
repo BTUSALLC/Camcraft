@@ -110,11 +110,9 @@ pub(super) fn all() -> impl Iterator<Item = &'static Tool> {
         .chain(super::component_tools::all())
 }
 
-/// The `tools/list` rows.
+/// The `tools/list` rows (#4445: with the `outputSchema` of a fixed answer).
 pub(super) fn list() -> Vec<Value> {
-    all()
-        .map(|t| json!({ "name": t.name, "description": t.description, "inputSchema": (t.schema)() }))
-        .collect()
+    all().map(super::output_schemas::row).collect()
 }
 
 /// Run one tool by name. An unknown name is a refusal like any other.
