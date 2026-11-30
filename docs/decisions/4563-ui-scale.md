@@ -35,3 +35,19 @@ handler steps the setting and keeps it.
 
 **Cost to change later.** Low. A new step is one enum entry. A free value
 needs a new file word format with a range check.
+
+**Review fix.** Extract cohesive modules from the five reviewed UI source
+files. Each original file becomes smaller than it was before this PR.
+Each extracted module stays below 400 lines. A test pins these limits.
+The pane-fold fixture expects the current seed's 93 cached warnings.
+Its three tests keep their exact warning-count assertion.
+
+**Why.** The 400-line rule forbids growth of an oversized source file.
+The extracts remove that growth and preserve the existing API and behavior.
+
+**Dropped.** Split all existing declarations and dispatch code in these
+files. That refactor would change much more code than the reviewed additions.
+Some declarations would need API changes to fit below 400 lines.
+
+**Cost to change later.** Low for the extracted modules. Splitting the
+remaining oversized declarations needs a separate refactor with its own tests.
