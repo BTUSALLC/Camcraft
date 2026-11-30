@@ -64,10 +64,28 @@ change removes that copy. The kit field holds the rule now.
   sub-micron value, and (new) Escape and the decimal comma.
 - `tests/stock_quick_op.rs`: the refusal disables the Add button.
 
-**Not changed here.** About 25 direct `DragValue` sites outside the seam
-(`drag_row`, `drag_sized_row` and raw `ui.add(DragValue)` calls) keep
-egui's field with the kit bevel. A follow-up issue covers them. The list
-and the untouched-value risk of each are in the PR series notes.
+**The direct fields too (#5038, folded into this change).** The number
+fields outside the form seam use the same adapter and the same commit
+policy: the helpers `layout::drag_row` and `layout::drag_sized_row` and
+the raw `DragValue` sites of the wire, deburr, adaptive load, turning
+tool, tool shape, cutter, rotary, spindle, setup (align, relative,
+orient, sheet job, workholding), machine axis chain, machine editor,
+post option, fixture accessory, mesh repair, viewport snap and tool
+library (recipe speeds, holder, component gauge, stack) pages. Each
+calls `fields_numeric::add`; there is no second copy of the rule. Each
+field keeps its units, range, speed, suffix and accessible name. Two
+egui options have a `Field` equivalent: `max_decimals` (through the
+style's number formatter) and `clamp_existing_to_range(false)` (the
+kit's `number_field_preserving`, for the turning tool values). The
+spindle speed and the rotary nose-to-axis rows keep their own drag
+draft; a drag that ends where it began sends no command. Before this,
+each of the 23 decimal sites wrote its rounded display text back when it
+was left without typing (the table on #5038).
+
+Pinned by `tests/numeric_commit.rs` (`drag_row_keeps_an_untouched_value`,
+`drag_sized_row_keeps_an_untouched_value`: Tab, Enter, Escape and a
+click away) and `tests/untouched_fields_*.rs` (one click-in-and-out pin
+for each page: the value bits and the command history do not change).
 
 **Dropped.**
 
@@ -76,7 +94,10 @@ and the untouched-value risk of each are in the PR series notes.
 - `whole_number_field` for the counts: it adds step arrows, a look
   change that no issue asked for.
 - `number_field_preserving` for the lens fields: the seam fields have no
-  range, so the idle clamp does not apply.
+  range, so the idle clamp does not apply. (The turning tool values use
+  it: they had `clamp_existing_to_range(false)` before.)
+- A second commit rule for the direct fields: they call the seam's
+  `fields_numeric::add`.
 
 ### History: the first evaluation (2026-11-28/29)
 

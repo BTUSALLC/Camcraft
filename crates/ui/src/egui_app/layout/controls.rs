@@ -5,9 +5,15 @@
 //! future look or kit can restyle them in one place.
 //!
 //! Provenance: our own thin wrappers over egui's `Ui` controls (vendored
-//! egui 0.36 docs); no vendor material involved.
+//! egui 0.36 docs) and SolidCraft's public kit number field; no vendor
+//! material involved.
 
-use egui::{Button, DragValue, Label, Response, RichText, Ui, Vec2, WidgetText};
+use std::ops::RangeInclusive;
+
+use egui::emath::Numeric;
+use egui::{Button, Label, Response, RichText, Ui, Vec2, WidgetText};
+
+use crate::egui_app::fields::numeric::{self, Field};
 
 /// A form action button (e.g. "Detect holes").
 pub fn button(ui: &mut Ui, label: impl Into<WidgetText>) -> Response {
@@ -53,20 +59,19 @@ pub fn note(ui: &mut Ui, text: impl Into<String>) -> Response {
     ui.add(Label::new(RichText::new(text).weak()).wrap())
 }
 
-/// A configured number field inside a `prop_row`, at its own width: it
-/// joins the pane's Tab / Enter ring (#2516) and is named by the row's
-/// label (#1119).
-pub fn drag_row(ui: &mut Ui, dv: DragValue<'_>) -> Response {
-    let r = ui.add(dv);
-    super::kit_bevel(ui, &r);
+/// A number field inside a `prop_row`, at its own width: the kit number
+/// field under the seam's commit policy (`fields::numeric`, #5038), so
+/// focus that leaves without typing writes nothing. It joins the pane's
+/// Tab / Enter ring (#2516) and is named by the row's label (#1119).
+pub(in crate::egui_app) fn drag_row<T: Numeric>(ui: &mut Ui, v: &mut T, range: RangeInclusive<T>, field: Field<'_>) -> Response {
+    let r = numeric::add(ui, v, range, field);
     seam_field(ui, r)
 }
 
 /// [`drag_row`] at the control column's width (`CTRL_W`).
-pub fn drag_sized_row(ui: &mut Ui, dv: DragValue<'_>) -> Response {
-    let r = ui.add_sized(Vec2::new(super::CTRL_W, ui.spacing().interact_size.y), dv);
-    super::kit_bevel(ui, &r);
-    seam_field(ui, r)
+pub(in crate::egui_app) fn drag_sized_row<T: Numeric>(ui: &mut Ui, v: &mut T, range: RangeInclusive<T>, field: Field<'_>) -> Response {
+    let size = Vec2::new(super::CTRL_W, ui.spacing().interact_size.y);
+    drag_row(ui, v, range, Field { size: Some(size), ..field })
 }
 
 fn seam_field(ui: &Ui, r: Response) -> Response {
