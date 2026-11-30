@@ -12,7 +12,7 @@
 //! `trunnionInverseKinematics = true`. Every other stream comes back
 //! untouched. Inside the pass, the stream's A/B/C angles are read as the
 //! part-frame tool axis (`cl::angles_to_axis`); a zero-motion duplicate is
-//! dropped; an arc, a canned cycle, cutter compensation or a probing,
+//! dropped; a solved pose outside the stated linear travel, an arc, a canned cycle, cutter compensation or a probing,
 //! threading, torch or jet record is refused by name, never guessed.
 
 use std::collections::BTreeMap;
@@ -27,7 +27,9 @@ use super::trunnion_config::{ac_trunnion, machine_of, TrunnionOverrides};
 use super::wcs_rotate::chunk_bounds;
 use super::PostError;
 use crate::cl::angles_to_axis;
-use crate::kinematics::{solve_g93_solved_moves, solve_path, G93Decision, G93Options, PathMove, PathOptions};
+use crate::kinematics::{
+    solve_g93_solved_moves, solve_path, G93Decision, G93Options, PathMove, PathOptions, SolvedMove,
+};
 use crate::machine::Machine;
 
 /// The script property of a block's inverse-time feed (min^-1); `null`
@@ -74,7 +76,38 @@ pub fn apply(records: Vec<Record>, mch: &Value, script: &mut Script) -> Result<(
     Ok((out, extra))
 }
 
-fn same(a: ([f64; 3], [f64; 3]), b: ([f64; 3], [f64; 3])) -> bool {
+/// Add record `i`'s extra properties, if the pass gave it any.
+pub fn extend(p: &mut BTreeMap<String, Value>, extra: &Extra, i: usize) {
+    if let Some(Some(e)) = extra.get(i) {
+        p.extend(e.clone());
+    }
+}
+
+/// Each solved pose must be inside the stated linear travel. The travel is
+/// in machine coordinates, so the check reads `xyz + work_datum`. A straight
+/// machine move between two poses in the travel box stays in that box, so
+/// the end points are sufficient. An axis that states no travel is not
+/// checked.
+fn within_travel(machine: &Machine, datum: [f64; 3], solved: &[SolvedMove]) -> Result<(), String> {
+    const TOL: f64 = 1e-6;
+    let travel = ["X", "Y", "Z"].map(|n| machine.axes.iter().find(|a| !a.rotary && a.name == n).and_then(|a| a.travel));
+    let poses = solved.first().map(|s| &s.from).into_iter().chain(solved.iter().map(|s| &s.to));
+    for (n, pose) in poses.enumerate() {
+        for (k, name) in ["X", "Y", "Z"].iter().enumerate() {
+            let Some((lo, hi)) = travel[k] else { continue };
+            let at = pose.xyz[k] + datum[k];
+            if !(at >= lo - TOL && at <= hi + TOL) {
+                return Err(format!(
+                    "solved pose {n} (X {:.4} Y {:.4} Z {:.4} A {:.4} C {:.4}) puts {name} at {at:.4} mm in machine coordinates, outside the {name} travel [{lo}, {hi}] - the part does not fit this trunnion at this datum",
+                    pose.xyz[0], pose.xyz[1], pose.xyz[2], pose.a_deg, pose.c_deg
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn same(a:([f64; 3], [f64; 3]), b: ([f64; 3], [f64; 3])) -> bool {
     let near = |p: [f64; 3], q: [f64; 3], tol: f64| p.iter().zip(q).all(|(x, y)| (x - y).abs() <= tol);
     near(a.0, b.0, 1e-9) && near(a.1, b.1, 1e-12)
 }
@@ -147,6 +180,7 @@ fn section(chunk: &[Record], machine: &Machine, out: &mut Vec<Record>, extra: &m
     }
     let (cfg, limits) = ac_trunnion(machine, &ov).map_err(refuse)?;
     let solved = solve_path(&cfg, &path, &PathOptions::default()).map_err(|e| refuse(e.to_string()))?;
+    within_travel(machine, cfg.work_datum, &solved).map_err(refuse)?;
     let feeds = solve_g93_solved_moves(&solved, &limits, &G93Options::default()).map_err(|e| refuse(e.to_string()))?;
     let mut segs = solved.iter().zip(feeds).peekable();
     for (k, r) in chunk.iter().enumerate() {

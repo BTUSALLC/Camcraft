@@ -42,6 +42,14 @@
   compensation; a probing, threading, torch or jet record. The solver's own
   refusals (out of travel, a branch change in a cut, a subdivision limit)
   reach the user with the operation name.
+- Each solved pose is checked against the stated linear travel of X, Y
+  and Z (review of PR #4991). The travel is in machine coordinates, so the
+  check reads the posted XYZ plus the work datum. A pose outside it is
+  refused by name. The end points are sufficient: a straight machine move
+  between two poses in the travel box stays in that box. An axis that
+  states no travel is not checked. Dropped: a check of the source points
+  only. A tilt about a far pivot moves the solved XYZ out of travel while
+  each source point stays in it.
 
 **Why.** The issue asks for one shared Rust solver for `machine::check_ops`
 and the posts. A manifest flag keeps every shipped post unchanged until a
