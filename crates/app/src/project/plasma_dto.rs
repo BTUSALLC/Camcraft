@@ -41,6 +41,11 @@ pub struct PlasmaDto {
     pub pierce_delay: Option<f64>,
     #[serde(default, skip_serializing_if = "PathPicksDto::is_empty")]
     pub picks: PathPicksDto,
+    /// #4584: absent = no corner loops, no overcut.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corner_loops: Option<CornerLoopsDto>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub overcut: f64,
 }
 
 impl PlasmaDto {
@@ -65,6 +70,8 @@ impl PlasmaDto {
             cut_height: p.cut_height,
             pierce_delay: p.pierce_delay,
             picks: PathPicksDto::from_picks(&p.picks),
+            corner_loops: p.finish.corner_loops.map(CornerLoopsDto::from_loops),
+            overcut: p.finish.overcut,
         }
     }
 
@@ -89,6 +96,7 @@ impl PlasmaDto {
             cut_height: self.cut_height,
             pierce_delay: self.pierce_delay,
             picks: self.picks.to_picks(),
+            finish: finish_of(self.corner_loops, self.overcut),
         })
     }
 }

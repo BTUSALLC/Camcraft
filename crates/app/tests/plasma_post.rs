@@ -93,6 +93,7 @@ pub fn plate(control: bool) -> Toolpath {
         pierce_delay: Some(0.5),
         model_excess: 0.0,
         file_tolerance: false,
+        finish: Default::default(),
     };
     plasma_profile(&loops, &[], &part, &p).unwrap()
 }
@@ -288,6 +289,7 @@ fn a_plasma_document_posts_through_the_app_gate() {
         cut_height: None,
         pierce_delay: None,
         picks: Default::default(),
+        finish: Default::default(),
     };
     let src = SrcRef::Entity("plate".into());
     h.execute(&world, CreateOperation::new(&world, "Plasma1", "PT-KERF-150", src, OpParams::PlasmaProfile(op)).expect("op"));

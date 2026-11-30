@@ -71,6 +71,9 @@ pub struct WaterjetOp {
     pub linearize: Option<f64>,
     /// The operation's start and exit picks (#3339).
     pub picks: PathPicks,
+    /// Corner loops at the sharp outside corners, and the overcut past
+    /// the start of each closed contour, mm (#4584).
+    pub finish: crate::sheet::ContourFinish,
 }
 
 impl WaterjetOp {
@@ -98,5 +101,6 @@ impl WaterjetOp {
                     && t.at.iter().all(|p| p[0].is_finite() && p[1].is_finite())
             })
             && self.picks.refusal().is_none()
+            && self.finish.refusal().is_none()
     }
 }

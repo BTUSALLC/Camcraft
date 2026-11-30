@@ -101,7 +101,13 @@ impl OpParams {
             OpParams::SinkerSideBurn(p) => p.refusal(),
             OpParams::SlotUndercut(p) => p.refusal(),
             // #3334: an exit pick beside control compensation.
-            OpParams::PlasmaProfile(p) => p.pick_refusal(),
+            // #4584: then the corner loops and the overcut, by name.
+            OpParams::PlasmaProfile(p) => p.pick_refusal().or_else(|| {
+                let control = p.comp == super::PlasmaComp::Control;
+                p.finish.refusal_under(control).map(|why| format!("Plasma Profile: {why}"))
+            }),
+            OpParams::WaterjetProfile(p) => p.finish.refusal_under(p.control_comp).map(|why| format!("Waterjet Profile: {why}")),
+            OpParams::LaserProfile(p) => p.finish.refusal_under(p.control_comp).map(|why| format!("Laser Profile: {why}")),
             OpParams::Pocket { corner_relief, .. }
             | OpParams::Offset2D { corner_relief, .. } => corner_relief.validate().err().map(|e| e.to_string()),
             OpParams::Adaptive2D { method, troch, corner_relief, pass_start, .. } => troch.refusal().or_else(|| {

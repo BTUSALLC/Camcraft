@@ -1,0 +1,79 @@
+## #4584 - Corner loops and contour overcut for plasma, waterjet and laser
+
+**What was decided**
+
+- One kernel module, `crates/motion/src/sheet/corner.rs`, lays the corner
+  loops and the overcut. Plasma, waterjet and laser use it. The three
+  parameter sets carry one new field, `finish: ContourFinish`
+  (`corner_loops: Option<CornerLoops>`, `overcut: f64`).
+- A corner loop is laid at an outside corner of the part: a corner where
+  the cut turns away from the scrap. This includes the corners of a hole
+  that point into the hole. An inside corner never takes a loop.
+- `min_angle` is the turn of the cut direction at the corner, in degrees.
+  A corner that turns by `min_angle` or more takes a loop. A corner that
+  turns by more than 170 degrees takes none and the path notes say so.
+- `size` is the distance that the cut runs straight on past the corner,
+  measured from the point where the two offset edges meet. The triangle
+  loop then goes straight across the scrap and straight back. The arc
+  loop turns on the one circle that touches both offset edges `size` mm
+  from that point. The arc is sent as two arcs, each less than 180
+  degrees.
+- A loop is checked against the same forbidden region as a lead: the part
+  and its neighbour parts, grown by the kerf radius. A loop with no room
+  is halved, at most four times in total, with a note. If no try fits,
+  the operation is refused by name. The kerf law then judges the laid
+  moves again, as before.
+- The plasma operation keeps `overburn` for small holes. The new `overcut`
+  applies to each closed contour that the small-hole rule does not cut.
+  Waterjet and laser had no overcut; they get `overcut` for each closed
+  contour without tabs.
+- With a plasma exit pick, the pick sets the end of the cut. The pick must
+  be at or past the overcut, the same law as the overburn of a small hole.
+- Corner loops and overcut are refused with control compensation
+  (G41/G42), at the command door and in the generator.
+- A tabbed contour, a waterjet tight hole and a plasma small hole take no
+  loop and no overcut. The path notes say so for the first two.
+- The project file and MCP get two additive keys on each of the three
+  kinds: `corner_loops` (absent = none) and `overcut` (absent = 0). The
+  stamp writes nothing for a plain finish, so no stored stamp moves.
+- The plasma post gate reads the ring of a cut as its whole lap
+  (`sim::verify::plasma::geom::ring_of`). A loop stays part of the ring.
+
+**Why**
+
+- One module gives the three cuts the same geometry and the same
+  refusals. The laser already rides the waterjet generator.
+- A separate `overcut` keeps each stored plasma project and each golden
+  as it is. If `overburn` applied to all contours, each project with an
+  overburn would cut differently after an update.
+- Under G41/G42 the control offsets the programmed part contour. A loop
+  on the offset path has no programmed twin, so the two paths would
+  disagree. A refusal is safer than a guess.
+- The old `ring_of` returned the first stretch that comes back to a point.
+  With a loop, that stretch is the loop's triangle. The gate then judged
+  nesting and crossings on a triangle in the scrap, and a loop through an
+  earlier part passed with a warning only. The pin
+  `a_corner_loop_through_an_earlier_part_is_a_cut_crossing` shows this.
+  With the loops kept in the ring, the cut-crossing law refuses such a
+  loop independently of the generator.
+
+**Considered and dropped**
+
+- Loops on a tabbed contour: each stretch ends beside a tab, and a loop
+  near a tab can cut the bridge. It needs its own law.
+- Loops under G41/G42 with a programmed twin: more post work than this
+  issue asks for.
+- Stripping the loops from the gate's ring: the crossing law would then
+  not see a loop that runs through an earlier cut.
+- Skipping a loop that has no room, with a note only: the issue asks for
+  a refusal by name.
+- Fields on the three operation pages: filed as a follow-up issue. The
+  parameters are reachable through `EditOperationParams`, the project
+  file and MCP.
+
+**Cost to change later**
+
+- `size` and `min_angle` are stored in project files. A change of their
+  meaning needs a file migration.
+- `ContourFinish` is a motion type that the three app operation types
+  hold directly. A field added to it reaches each of them in one place.

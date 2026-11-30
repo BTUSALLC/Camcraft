@@ -35,7 +35,7 @@ use crate::cl::{PlasmaCut, Toolpath};
 use crate::geo2d::{Loop, Point2, Region};
 use crate::machining2d::GenError;
 use crate::path_picks::PathPicks;
-use crate::sheet::{nest, Voice};
+use crate::sheet::{nest, ContourFinish, Voice};
 
 pub use crate::sheet::Contour;
 pub use picks::{EXIT_WITH_CONTROL_COMP, PICK_REACH_KERFS};
@@ -96,6 +96,10 @@ pub struct PlasmaParams {
     pub model_excess: f64,
     /// All reduced sources were made coarse only by file tolerance.
     pub file_tolerance: bool,
+    /// Corner loops, and the overcut of each closed contour the
+    /// small-hole rule does not cut (#4584). A small hole keeps its
+    /// own `overburn`.
+    pub finish: ContourFinish,
 }
 
 impl PlasmaParams {
@@ -154,6 +158,7 @@ impl PlasmaParams {
                 self.clearance_z, self.cut_z
             ));
         }
+        self.finish.door(self.control_comp, Voice::PLASMA)?;
         if self.control_comp {
             let r = self.kerf * 0.5;
             for (end, len) in [("in", self.lead_in), ("out", self.lead_out)] {

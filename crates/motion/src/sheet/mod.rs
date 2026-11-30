@@ -1,7 +1,8 @@
 //! The shared 2D sheet-cutting kernel (#1883): contour nesting and the
 //! inner-first cut order, the kerf ring of one contour and the walks
 //! along it, the kerf and cover laws, the ring by arc length, and the
-//! one-sided offset of an open run. Plasma, wire EDM and waterjet cut
+//! one-sided offset of an open run, and the corner loops and overcut of
+//! a closed contour (#4584). Plasma, wire EDM and waterjet cut
 //! with it; each names itself in the refusals by its [`Voice`].
 //!
 //! Provenance: moved out of `plasma` (#670, #672) and `wire_edm`
@@ -10,6 +11,7 @@
 //! 1300PL manual, general wire EDM practice). Our own code.
 
 pub mod arclen;
+pub mod corner;
 pub mod laws;
 pub mod lead;
 pub mod nest;
@@ -19,6 +21,7 @@ pub mod ring;
 use crate::cl::ContourRole;
 use crate::machining2d::GenError;
 
+pub use corner::{ContourFinish, CornerLoops, LoopShape};
 pub use nest::Contour;
 
 /// Who speaks in a refusal: the operation's name (`plasma profile`),
@@ -54,3 +57,6 @@ pub struct Lit {
     pub on: usize,
     pub off: usize,
 }
+
+#[cfg(test)]
+mod corner_tests;

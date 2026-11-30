@@ -15,6 +15,7 @@ use crate::geometry::Point3;
 use crate::machining2d::GenError;
 use crate::path_picks::{PathPicks, PickRole};
 
+use crate::sheet::corner::{overcut_tail, ride_looped, Seat};
 use crate::sheet::laws::{cover_law, kerf_law};
 use crate::sheet::lead::{clear, cross, lead, push_piece, ride, LeadAsk, Piece, LEAD_TRIES};
 use crate::sheet::nest::{self, Contour};
@@ -120,7 +121,22 @@ fn plan_closed(c: &Contour, p: &PlasmaParams, ask: Ask, forbidden: Option<&Regio
     let walk = walk_from(&ring, seg, s, ccw);
     // #3334: the cut runs on past its start to the exit pick; `e` is
     // where it leaves the ring (the start itself with no exit pick).
-    let ext = ask.exit.map_or_else(Vec::new, |q| run_on(&walk, nearest(&ring, q.foot).1));
+    // #4584: with no exit pick the overcut is that run-on; an exit pick
+    // stands at or past the overcut, the small hole's overburn law.
+    let ext = match ask.exit {
+        None => overcut_tail(&walk, p.finish.overcut, Voice::PLASMA, label)?,
+        Some(q) => run_on(&walk, nearest(&ring, q.foot).1),
+    };
+    if let Some(q) = ask.exit
+        && length(s, &ext) + 1e-9 < p.finish.overcut
+    {
+        return Err(invalid(format!(
+            "{}: the exit stands {:.3} mm past the start of {label}, inside its {:.3} mm overcut - move the exit point farther along the cut, shorten the overcut, or clear the exit point",
+            q.at(PickRole::Exit),
+            length(s, &ext),
+            p.finish.overcut
+        )));
+    }
     let e = ext.last().copied().unwrap_or(s);
     let before_e = if ext.len() >= 2 { ext[ext.len() - 2] } else { s };
     let t_in = unit(s, walk[1]);
@@ -156,8 +172,12 @@ fn plan_closed(c: &Contour, p: &PlasmaParams, ask: Ask, forbidden: Option<&Regio
     let (pierce, lead_in) = lead(ask_in, forbidden, tries, notes, ("plasma", label)).ok_or_else(|| refuse("in"))?;
     let (_, lead_out) = lead(ask_out, forbidden, tries, notes, ("plasma", label)).ok_or_else(|| refuse("out"))?;
     let mut lit = lead_in.clone();
-    lit.extend(ride(&walk));
+    let seat = Seat { c, r, ccw, forbidden, voice: Voice::PLASMA, label };
+    lit.extend(ride_looped(&walk, p.finish.corner_loops.as_ref(), seat, notes)?);
     lit.extend(ext.iter().copied().map(Piece::Line));
+    if ask.exit.is_none() && !ext.is_empty() {
+        notes.push(format!("plasma: {label} is cut on {:.3} mm past its start (overcut)", p.finish.overcut));
+    }
     lit.extend(lead_out.iter().copied());
     if let Some(q) = ask.start {
         notes.push(format!("plasma: {label} starts at the {} - the lead-in lands on its projection on the profile", q.at(PickRole::Start)));

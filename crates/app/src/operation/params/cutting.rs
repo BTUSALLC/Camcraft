@@ -191,6 +191,7 @@ impl OpParams {
                         None => h.write_u8(0),
                     }
                 }
+                stamp_finish(h, &p.finish);
             }
             // The waterjet profile (#1883): every stored number, the
             // optional ones and the tabs with a presence byte.
@@ -226,6 +227,7 @@ impl OpParams {
                     }
                     None => h.write_u8(0),
                 }
+                stamp_finish(h, &p.finish);
             }
             // The laser profile (#4081): the waterjet's numbers with the
             // power in place of the abrasive delay.
@@ -261,8 +263,27 @@ impl OpParams {
                     }
                     None => h.write_u8(0),
                 }
+                stamp_finish(h, &p.finish);
             }
             _ => {}
         }
+    }
+}
+
+/// The corner loops and the overcut of a sheet cut (#4584). A plain
+/// finish writes nothing, so no older operation's stamp moves.
+fn stamp_finish(h: &mut std::hash::DefaultHasher, f: &crate::sheet::ContourFinish) {
+    if f.is_plain() {
+        return;
+    }
+    h.write(b"finish");
+    w(h, f.overcut);
+    match f.corner_loops {
+        Some(l) => {
+            h.write_u8(1 + l.shape as u8);
+            w(h, l.min_angle);
+            w(h, l.size);
+        }
+        None => h.write_u8(0),
     }
 }

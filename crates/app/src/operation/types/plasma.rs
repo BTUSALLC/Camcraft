@@ -64,6 +64,9 @@ pub struct PlasmaOp {
     pub pierce_delay: Option<f64>,
     /// The operation's start and exit picks (#3339).
     pub picks: PathPicks,
+    /// Corner loops at the sharp outside corners, and the overcut past
+    /// the start of each closed contour, mm (#4584).
+    pub finish: crate::sheet::ContourFinish,
 }
 
 impl PlasmaOp {
@@ -107,5 +110,6 @@ impl PlasmaOp {
             && opt(self.cut_height)
             && opt(self.pierce_delay)
             && self.picks.refusal().is_none()
+            && self.finish.refusal().is_none()
     }
 }
