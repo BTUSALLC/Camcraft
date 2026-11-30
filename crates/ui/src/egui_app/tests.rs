@@ -61,24 +61,8 @@ use super::{theme, world};
 
 
 
-#[test]
-fn empty_egui_meshes_are_filtered_before_gpu_submission() {
-    let empty = egui::ClippedPrimitive {
-        clip_rect: egui::Rect::EVERYTHING,
-        primitive: egui::epaint::Primitive::Mesh(egui::Mesh::default()),
-    };
-    assert!(!super::shell::renderable_paint_job(&empty));
-    let mut mesh = egui::Mesh::default();
-    mesh.add_colored_rect(
-        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(10.0, 10.0)),
-        egui::Color32::WHITE,
-    );
-    let nonempty = egui::ClippedPrimitive {
-        clip_rect: egui::Rect::EVERYTHING,
-        primitive: egui::epaint::Primitive::Mesh(mesh),
-    };
-    assert!(super::shell::renderable_paint_job(&nonempty));
-}
+mod gpu_meshes;
+mod source_size;
 
 mod face_origin;
 mod geo_row_hover;
@@ -283,6 +267,8 @@ mod home_page;
 // #2428: startup update check, Settings dropdown toggle, and title-bar notice.
 mod update_check;
 mod settings_window;
+// #4563: the UI scale setting and its Ctrl+Plus / Ctrl+Minus / Ctrl+0 keys.
+mod ui_scale;
 mod window_chrome;
 // #1431: the browser build's Save, Save As and Post as downloads; the rest refused by name.
 mod browser_files;
