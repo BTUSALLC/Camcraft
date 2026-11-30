@@ -97,6 +97,18 @@ fn grbl_refuses_a_reverse_section_by_name_without_a_stated_direction_output() {
 }
 
 #[test]
+fn grbl_starts_no_coolant_in_a_refused_section_and_the_next_section_starts_its_own() {
+    // Forward, refused reverse, forward: the refused section writes no
+    // coolant on or off, and the section after it starts flood again.
+    let stream = format!("{}{}{}", section("Right0", false), section("Left1", true), section("Right2", false));
+    let out = post(GRBL, &grbl_mch(None), &stream, &Value::Null);
+    assert_eq!(out.warnings.len(), 1, "one refusal: {:?}", out.warnings);
+    let spindle_and_coolant: Vec<&str> =
+        out.program.lines().filter(|l| l.starts_with("S3000 ") || ["M7", "M8", "M9"].contains(l)).collect();
+    assert_eq!(spindle_and_coolant, ["S3000 M3", "M8", "M9", "S3000 M3", "M8", "M9"], "{}", out.program);
+}
+
+#[test]
 fn a_direction_output_that_is_not_a_boolean_refuses_the_machine_file_by_name() {
     for bad in [json!("yes"), json!(1)] {
         let err = parse_mch(&grbl_mch(Some(bad.clone()))).expect_err("a word the reader cannot read");
