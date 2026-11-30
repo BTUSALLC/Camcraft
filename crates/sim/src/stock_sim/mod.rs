@@ -103,6 +103,7 @@ mod field;
 mod field_arc;
 mod field_batch;
 mod field_box;
+mod field_prism;
 mod field_carry;
 mod field_carry_cut;
 mod field_body;

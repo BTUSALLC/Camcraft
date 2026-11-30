@@ -4067,6 +4067,14 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                         | OpParams::RotaryContour { .. }
                         | OpParams::RotaryParallel { .. }
                         | OpParams::RotaryOffset { .. }
+                        // #4820: the flow band rides these same posed
+                        // facets - its depth law is None, so without
+                        // this arm law (f) has no model and reports a
+                        // proves-not Gouge at the first cut on every
+                        // program. The scan lifts each center along
+                        // the move's own axis (`scan::center_segments_tagged`),
+                        // so it measures the band the radial guard proved.
+                        | OpParams::RotaryFlow { .. }
                         | OpParams::MultiAxisRough { .. }
                         | OpParams::Flow5D { .. }
                         // The chain rides the model: the scan
