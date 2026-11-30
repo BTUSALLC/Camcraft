@@ -94,6 +94,7 @@ pub fn prop_row_hint<R>(ui: &mut Ui, label: &str, help: &str, add: impl FnOnce(&
 pub fn text_row(ui: &mut Ui, label: &str, text: &mut String, id_salt: &str, width: f32) -> Response {
     prop_row(ui, label, |ui| {
         let mut r = ui.add(TextEdit::singleline(text).id_salt(id_salt).desired_width(width));
+        super::kit_bevel(ui, &r);
         if let Some(l) = row_label_id(ui) {
             r = r.labelled_by(l);
         }
@@ -105,16 +106,29 @@ pub fn text_row(ui: &mut Ui, label: &str, text: &mut String, id_salt: &str, widt
 /// box sits in the control column. Returns the box's response (callers
 /// read `.changed()`).
 pub fn check_row(ui: &mut Ui, label: &str, v: &mut bool) -> Response {
+    super::solidcraft_check_row(ui, label, v)
+}
+
+pub(super) fn check_row_with(
+    ui: &mut Ui,
+    label: &str,
+    v: &mut bool,
+    draw_box: impl FnOnce(&mut Ui, &mut bool) -> Response,
+) -> Response {
     ui.horizontal(|ui| {
-        // The caption toggles too, as a checkbox's own text would.
         let lab = label_cell(ui, label);
         remember(ui, &lab);
         let hit = ui.interact(lab.rect, lab.id.with("toggle"), egui::Sense::click());
-        let mut r = ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.checkbox(v, "")).inner.labelled_by(lab.id);
-        // The blank checkbox's empty name must not hide its associated caption.
-        r.ctx.accesskit_node_builder(r.id, |node| node.clear_label());
-        if hit.clicked() {
+        let caption_clicked = hit.enabled() && hit.clicked();
+        // Set the value before drawing so paint and AccessKit agree this frame.
+        if caption_clicked {
             *v = !*v;
+        }
+        let mut r = ui
+            .with_layout(Layout::right_to_left(Align::Center), |ui| draw_box(ui, v))
+            .inner
+            .labelled_by(lab.id);
+        if caption_clicked {
             r.mark_changed();
         }
         r
@@ -232,6 +246,7 @@ pub fn value_with_unit(ui: &mut Ui, v: &mut f64, unit: &str, speed: f64) -> Resp
     }
     let size = Vec2::new(CTRL_W, ui.spacing().interact_size.y);
     let r = super::super::fields::numeric::add(ui, dv, Some(size));
+    super::kit_bevel(ui, &r);
     name_by_row(ui, r)
 }
 

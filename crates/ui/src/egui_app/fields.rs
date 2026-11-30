@@ -7,7 +7,7 @@
 //! Provenance: our own port of the M-c page widgets (egui DragValue /
 //! ComboBox, the vendored egui 0.36 docs); no vendor material involved.
 
-pub(super) use egui::{ComboBox, DragValue, Ui};
+pub(super) use egui::{DragValue, Ui};
 pub(super) use flecs_ecs::prelude::World;
 
 #[path = "fields_numeric.rs"]
@@ -127,10 +127,15 @@ fn num_lens(ui: &mut Ui, u: Unit, v: &mut f64, prec: usize, suffix: &str, width:
         .with_main_align(egui::Align::Min)
         .with_cross_align(egui::Align::Min);
     if u == Unit::Millimeters {
-        ui.allocate_ui_with_layout([width, h].into(), layout, |ui| {
-            numeric::add(ui, DragValue::new(v).speed(0.1).suffix(suffix), None)
-        })
-        .inner
+        // #655: CamCraft's numeric commit policy (fields_numeric) with the
+        // SolidCraft kit's input bevel.
+        let r = ui
+            .allocate_ui_with_layout([width, h].into(), layout, |ui| {
+                numeric::add(ui, DragValue::new(v).speed(0.1).suffix(suffix), None)
+            })
+            .inner;
+        super::layout::kit_bevel(ui, &r);
+        r
     } else {
         let mut d = units::to_display(*v, u);
         let resp = ui.allocate_ui_with_layout([width, h].into(), layout, |ui| {
@@ -142,6 +147,7 @@ fn num_lens(ui: &mut Ui, u: Unit, v: &mut f64, prec: usize, suffix: &str, width:
             )
         })
         .inner;
+        super::layout::kit_bevel(ui, &resp);
         if resp.changed() {
             *v = units::from_display(d, u);
         }
@@ -163,6 +169,7 @@ pub(crate) fn num_feed(ui: &mut Ui, u: Unit, v: &mut f64) {
 fn plain_drag(ui: &mut Ui, v: &mut f64) -> egui::Response {
     let h = ui.spacing().interact_size.y;
     let r = numeric::add(ui, DragValue::new(v).speed(0.1), Some([CTRL_W, h].into()));
+    super::layout::kit_bevel(ui, &r);
     super::layout::name_by_row(ui, ring(ui, r))
 }
 
@@ -223,6 +230,7 @@ pub(crate) fn int_range_row<N: egui::emath::Numeric>(
     range: std::ops::RangeInclusive<N>,
 ) {
     let r = numeric::add(ui, DragValue::new(v).range(range), None);
+    super::layout::kit_bevel(ui, &r);
     super::layout::name_by_row(ui, ring(ui, r));
 }
 
@@ -271,25 +279,31 @@ pub(crate) fn combo(ui: &mut Ui, id: &str, idx: &mut usize, names: &[&str]) -> e
 }
 
 /// Optionally show the current label when its index is outside the options.
+/// #655: the SolidCraft kit's dropdown; an index past the list shows the
+/// `missing` label (egui's combo, the kit has no free text) or the last
+/// name, and only a pick writes the model.
 pub(super) fn combo_with_missing(ui: &mut Ui, id: &str, idx: &mut usize, names: &[&str], missing: Option<&str>) -> egui::Response {
-    let cur = names.get(*idx).copied().or(missing).or_else(|| names.last().copied()).unwrap_or("");
-    let r = ComboBox::from_id_salt(id).width(CTRL_W).selected_text(cur).show_ui(ui, |ui| {
-        for (i, n) in names.iter().enumerate() {
-            ui.selectable_value(idx, i, *n);
-        }
-    });
-    super::layout::name_by_row(ui, r.response)
+    if let (true, Some(label)) = (*idx >= names.len(), missing) {
+        let r = egui::ComboBox::from_id_salt(id).width(CTRL_W).selected_text(label).show_ui(ui, |ui| {
+            for (i, n) in names.iter().enumerate() {
+                ui.selectable_value(idx, i, *n);
+            }
+        });
+        return super::layout::name_by_row(ui, r.response);
+    }
+    let shown = (*idx).min(names.len().saturating_sub(1));
+    let mut pick = shown;
+    let r = super::layout::kit_dropdown(ui, id, &mut pick, names, CTRL_W);
+    if pick != shown {
+        *idx = pick;
+    }
+    super::layout::name_by_row(ui, r)
 }
 
 /// Same, for owned name lists (tool/source lists built per frame).
 pub(crate) fn combo_owned(ui: &mut Ui, id: &str, idx: &mut usize, names: &[String]) -> egui::Response {
-    let cur: String = names.get((*idx).min(names.len().saturating_sub(1))).cloned().unwrap_or_default();
-    let r = ComboBox::from_id_salt(id).width(CTRL_W).selected_text(cur).show_ui(ui, |ui| {
-        for (i, n) in names.iter().enumerate() {
-            ui.selectable_value(idx, i, n.as_str());
-        }
-    });
-    super::layout::name_by_row(ui, r.response)
+    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+    combo(ui, id, idx, &refs)
 }
 
 /// #1864: Per-chain side and direction overrides for DXF sketch contours.

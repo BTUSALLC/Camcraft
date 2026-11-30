@@ -827,12 +827,12 @@ dependencies = [
  "camcraft-kernel",
  "flate2",
  "serde_json",
- "solidcore",
- "solidcore-convert",
+ "solidcore 1.0.1 (git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da)",
+ "solidcore-convert 0.1.0 (git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da)",
  "solidcore-ops",
- "solidcore-record",
+ "solidcore-record 0.1.0 (git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da)",
  "solidcore-step",
- "solidcore-tess",
+ "solidcore-tess 0.1.0 (git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da)",
  "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
@@ -935,6 +935,8 @@ dependencies = [
  "rfd",
  "serde",
  "serde_json",
+ "solidcraft-theme",
+ "solidcraft-ui-kit",
  "tracing",
  "tracing-subscriber",
  "wasm-bindgen",
@@ -1237,6 +1239,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "01a7799fd6b852db0e61728dde9a204c423b44d689dbd432522543614b490e78"
 dependencies = [
  "cfg-if",
+]
+
+[[package]]
+name = "crossbeam-channel"
+version = "0.5.17"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "98b0cc327b5bc766e7fda9c9260cc0fa81b43a8e240440422dff70788e3f9ef1"
+dependencies = [
+ "crossbeam-utils",
 ]
 
 [[package]]
@@ -2658,6 +2669,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "keyboard-types"
+version = "0.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0fbe853b403ae61a04233030ae8a79d94975281ed9770a1f9e246732b534b28d"
+dependencies = [
+ "bitflags 2.13.2",
+ "serde",
+]
+
+[[package]]
 name = "keyring"
 version = "4.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2934,6 +2955,24 @@ checksum = "bb85c154ba489f01b25c0d36ae69a87e4a1c73a72631fc6c0eb6dde34a73e44b"
 dependencies = [
  "num-traits",
  "pxfm",
+]
+
+[[package]]
+name = "muda"
+version = "0.21.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4340e89c178916e62879c5c36b7f699019369be413e496178a6983ce91b8bc03"
+dependencies = [
+ "crossbeam-channel",
+ "dpi",
+ "keyboard-types",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-foundation 0.3.2",
+ "png 0.18.1",
+ "thiserror 2.0.21",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3219,6 +3258,7 @@ dependencies = [
  "bitflags 2.13.2",
  "block2 0.6.2",
  "objc2 0.6.5",
+ "objc2-core-foundation",
  "objc2-core-graphics",
  "objc2-foundation 0.3.2",
 ]
@@ -4258,7 +4298,7 @@ dependencies = [
  "pico-args",
  "rgb",
  "svgtypes",
- "tiny-skia",
+ "tiny-skia 0.11.4",
  "usvg",
 ]
 
@@ -4452,7 +4492,7 @@ dependencies = [
  "log",
  "memmap2",
  "smithay-client-toolkit 0.19.2",
- "tiny-skia",
+ "tiny-skia 0.11.4",
 ]
 
 [[package]]
@@ -4797,6 +4837,15 @@ dependencies = [
 [[package]]
 name = "solidcore"
 version = "1.0.1"
+source = "git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25#ca7e3ef05fd1962676f236646aea712679d48f25"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "solidcore"
+version = "1.0.1"
 source = "git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da#fa67b3f560b7a8d59e99cb728f72f85e91dee2da"
 dependencies = [
  "serde",
@@ -4806,10 +4855,19 @@ dependencies = [
 [[package]]
 name = "solidcore-convert"
 version = "0.1.0"
+source = "git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25#ca7e3ef05fd1962676f236646aea712679d48f25"
+dependencies = [
+ "solidcore 1.0.1 (git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25)",
+ "solidcore-record 0.1.0 (git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25)",
+]
+
+[[package]]
+name = "solidcore-convert"
+version = "0.1.0"
 source = "git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da#fa67b3f560b7a8d59e99cb728f72f85e91dee2da"
 dependencies = [
- "solidcore",
- "solidcore-record",
+ "solidcore 1.0.1 (git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da)",
+ "solidcore-record 0.1.0 (git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da)",
 ]
 
 [[package]]
@@ -4818,9 +4876,19 @@ version = "0.1.0"
 source = "git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da#fa67b3f560b7a8d59e99cb728f72f85e91dee2da"
 dependencies = [
  "serde",
- "solidcore",
- "solidcore-convert",
- "solidcore-record",
+ "solidcore 1.0.1 (git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da)",
+ "solidcore-convert 0.1.0 (git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da)",
+ "solidcore-record 0.1.0 (git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da)",
+]
+
+[[package]]
+name = "solidcore-record"
+version = "0.1.0"
+source = "git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25#ca7e3ef05fd1962676f236646aea712679d48f25"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -4838,10 +4906,24 @@ name = "solidcore-step"
 version = "0.1.0"
 source = "git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da#fa67b3f560b7a8d59e99cb728f72f85e91dee2da"
 dependencies = [
- "solidcore",
- "solidcore-convert",
+ "solidcore 1.0.1 (git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da)",
+ "solidcore-convert 0.1.0 (git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da)",
  "solidcore-ops",
- "solidcore-record",
+ "solidcore-record 0.1.0 (git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da)",
+]
+
+[[package]]
+name = "solidcore-tess"
+version = "0.1.0"
+source = "git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25#ca7e3ef05fd1962676f236646aea712679d48f25"
+dependencies = [
+ "rayon",
+ "serde",
+ "solidcore 1.0.1 (git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25)",
+ "solidcore-convert 0.1.0 (git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25)",
+ "solidcore-record 0.1.0 (git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25)",
+ "spade",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -4851,11 +4933,109 @@ source = "git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728
 dependencies = [
  "rayon",
  "serde",
- "solidcore",
- "solidcore-convert",
- "solidcore-record",
+ "solidcore 1.0.1 (git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da)",
+ "solidcore-convert 0.1.0 (git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da)",
+ "solidcore-record 0.1.0 (git+https://github.com/NeoTech/solidcore?rev=fa67b3f560b7a8d59e99cb728f72f85e91dee2da)",
  "spade",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "solidcraft-color"
+version = "0.49.1"
+source = "git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25#ca7e3ef05fd1962676f236646aea712679d48f25"
+
+[[package]]
+name = "solidcraft-theme"
+version = "0.49.1"
+source = "git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25#ca7e3ef05fd1962676f236646aea712679d48f25"
+dependencies = [
+ "egui",
+ "serde",
+ "serde_json",
+ "solidcraft-color",
+]
+
+[[package]]
+name = "solidcraft-ui-kit"
+version = "0.49.1"
+source = "git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25#ca7e3ef05fd1962676f236646aea712679d48f25"
+dependencies = [
+ "arboard",
+ "egui",
+ "egui-wgpu",
+ "log",
+ "muda",
+ "serde",
+ "serde_json",
+ "solidcraft-color",
+ "solidcraft-theme",
+ "solidcraft-ui-registry",
+ "solidcraft-ui-text",
+ "solidcraft-viewport-egui",
+ "solidcraft-viewport-gpu",
+ "tiny-skia 0.12.0",
+ "web-time",
+]
+
+[[package]]
+name = "solidcraft-ui-registry"
+version = "0.49.1"
+source = "git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25#ca7e3ef05fd1962676f236646aea712679d48f25"
+dependencies = [
+ "egui",
+]
+
+[[package]]
+name = "solidcraft-ui-text"
+version = "0.49.1"
+source = "git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25#ca7e3ef05fd1962676f236646aea712679d48f25"
+dependencies = [
+ "flate2",
+ "log",
+ "serde_json",
+ "sys-locale",
+ "unicode-bidi",
+]
+
+[[package]]
+name = "solidcraft-viewport"
+version = "0.49.1"
+source = "git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25#ca7e3ef05fd1962676f236646aea712679d48f25"
+dependencies = [
+ "image",
+ "serde",
+ "solidcore-record 0.1.0 (git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25)",
+ "solidcore-tess 0.1.0 (git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25)",
+ "solidcraft-color",
+]
+
+[[package]]
+name = "solidcraft-viewport-egui"
+version = "0.49.1"
+source = "git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25#ca7e3ef05fd1962676f236646aea712679d48f25"
+dependencies = [
+ "egui",
+ "egui-wgpu",
+ "log",
+ "solidcraft-viewport-gpu",
+ "wgpu",
+]
+
+[[package]]
+name = "solidcraft-viewport-gpu"
+version = "0.49.1"
+source = "git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25#ca7e3ef05fd1962676f236646aea712679d48f25"
+dependencies = [
+ "log",
+ "pollster 0.4.0",
+ "serde",
+ "solidcore-record 0.1.0 (git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25)",
+ "solidcore-tess 0.1.0 (git+https://github.com/qsmits/solidcraft?rev=ca7e3ef05fd1962676f236646aea712679d48f25)",
+ "solidcraft-color",
+ "solidcraft-viewport",
+ "thiserror 2.0.21",
+ "wgpu",
 ]
 
 [[package]]
@@ -4967,6 +5147,18 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "sys-locale"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8eab9a99a024a169fe8a903cf9d4a3b3601109bcc13bd9e3c6fff259138626c4"
+dependencies = [
+ "js-sys",
+ "libc",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
@@ -5116,7 +5308,21 @@ dependencies = [
  "cfg-if",
  "log",
  "png 0.17.16",
- "tiny-skia-path",
+ "tiny-skia-path 0.11.4",
+]
+
+[[package]]
+name = "tiny-skia"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47ffee5eaaf5527f630fb0e356b90ebdec84d5d18d937c5e440350f88c5a91ea"
+dependencies = [
+ "arrayref",
+ "arrayvec",
+ "bytemuck",
+ "cfg-if",
+ "log",
+ "tiny-skia-path 0.12.0",
 ]
 
 [[package]]
@@ -5124,6 +5330,17 @@ name = "tiny-skia-path"
 version = "0.11.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c9e7fc0c2e86a30b117d0462aa261b72b7a99b7ebd7deb3a14ceda95c5bdc93"
+dependencies = [
+ "arrayref",
+ "bytemuck",
+ "strict-num",
+]
+
+[[package]]
+name = "tiny-skia-path"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "edca365c3faccca67d06593c5980fa6c57687de727a03131735bb85f01fdeeb9"
 dependencies = [
  "arrayref",
  "bytemuck",
@@ -5515,6 +5732,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "unicode-bidi"
+version = "0.3.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c1cb5db39152898a79168971543b1cb5020dff7fe43c8dc468b0885f5e29df5"
+
+[[package]]
 name = "unicode-general-category"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5587,7 +5810,7 @@ dependencies = [
  "siphasher",
  "strict-num",
  "svgtypes",
- "tiny-skia-path",
+ "tiny-skia-path 0.11.4",
  "xmlwriter",
 ]
 

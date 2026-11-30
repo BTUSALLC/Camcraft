@@ -19,6 +19,7 @@ pub(crate) mod guide;
 mod row_name;
 mod form;
 mod scroll_gutter;
+mod solidcraft;
 /// #2339: the saved panel arrangements - the dock's JSON, the start load.
 pub(crate) mod setups;
 // #2516: Tab, Shift+Tab and Enter over the pane's value fields.
@@ -30,6 +31,7 @@ pub(crate) use form::*;
 pub(crate) use status::*;
 pub(crate) use row_name::*;
 pub(crate) use scroll_gutter::keep_scroll_gutter;
+pub(crate) use solidcraft::{kit_bevel, kit_button, kit_checkbox, kit_dropdown, kit_primary, solidcraft_check_row};
 #[cfg(test)]
 mod banner_tests;
 #[cfg(test)]

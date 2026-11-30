@@ -125,13 +125,15 @@ truck-meshalgo = { version = "=0.4.0", default-features = false, features = ["te
 
 # egui 0.37 family (#658, docs/decisions/658-egui-037.md): the egui crates,
 # egui_kittest and winit come from SolidCraft's patched vendor/ tree at one
-# pinned revision. The revision is SolidCraft 76270f28 plus two commits on
-# the fork branch camcraft/kittest-adapter-option: a number field left
-# without typing keeps its exact value (#4603), and egui_kittest's wgpu test
-# adapter matches the patched egui-wgpu. Cargo finds each package by name in
-# that repository. Change the rev in all entries at once. egui_dock is the
-# unchanged crates.io 0.22.0: its resize handles have no accessible name, and
-# the test harness skips only those (crates/ui/src/egui_app/test_harness.rs).
+# pinned revision, the same revision as the SolidCraft UI kit crates
+# (#655, docs/decisions/655-solidcraft-ui-kit.md; crates/ui/Cargo.toml).
+# The revision is SolidCraft 76270f28 plus two commits on the fork branch
+# camcraft/kittest-adapter-option: a number field left without typing keeps
+# its exact value (#4603), and egui_kittest's wgpu test adapter matches the
+# patched egui-wgpu. Cargo finds each package by name in that repository.
+# Change the rev in all places at once. egui_dock is the unchanged crates.io
+# 0.22.0: its resize handles have no accessible name, and the test harness
+# skips only those (crates/ui/src/egui_app/test_harness.rs).
 [patch.crates-io]
 ecolor = { git = "https://github.com/qsmits/solidcraft", rev = "ca7e3ef05fd1962676f236646aea712679d48f25" }
 eframe = { git = "https://github.com/qsmits/solidcraft", rev = "ca7e3ef05fd1962676f236646aea712679d48f25" }

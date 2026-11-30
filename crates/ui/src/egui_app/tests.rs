@@ -122,6 +122,7 @@ mod sim_work_turn;
 mod sim_op_steps;
 mod page_layout;
 mod page_layout_windows;
+mod pocket_climb;
 mod contour_plunge_feed;
 // #1119: the census of unnamed widgets, run from the layout tests.
 mod name_census;
@@ -896,35 +897,69 @@ fn post_cell_queues_and_the_file_arm_runs_the_gate() {
 /// the state closure across several passes per `run`).
 #[test]
 fn click_apply_edits_operation_through_commands() {
+    use egui::accesskit::{Role, Toggled};
+    use egui_kittest::kittest::NodeT;
+
     let mut harness = shell_harness();
+    let live_climb = |h: &Harness<'static, ShellUi>| {
+        let st = &h.state().state;
+        let entity = model::find_by_name(&st.world, "Contour1").expect("seeded Contour1");
+        let op = model::operation_of(&st.world, &entity).expect("Contour1 operation");
+        match op.params {
+            OpParams::Contour { climb, .. } => climb,
+            _ => panic!("Contour1 must be a Contour operation"),
+        }
+    };
     let staged_climb = |h: &Harness<'static, ShellUi>| match h.state().state.op_ui.params {
         OpParams::Contour { climb, .. } => climb,
-        _ => false,
+        _ => panic!("Contour1 must have a Contour draft"),
     };
     assert!(staged_climb(&harness));
+    assert!(live_climb(&harness));
     // M1.4 sectioning (restored after M9.1 B): the checkbox lives on the
     // Feeds tab, and a tab cell is the way in - navigation first, then the
     // click law itself.
     harness.get_by_label("Feeds").click();
     harness.run();
+    let history_before = harness.state().state.history.done_len();
+    let checkbox = harness.get_by_role_and_label(Role::CheckBox, "Climb milling");
+    assert!(!checkbox.accesskit_node().is_disabled());
+    assert_eq!(checkbox.accesskit_node().toggled(), Some(Toggled::True));
+
     // Keep this caption-click pin explicit now that the checkbox has the same accessible name.
-    harness.get_by_role_and_label(egui::accesskit::Role::Label, "Climb milling").scroll_to_me();
+    harness.get_by_role_and_label(Role::Label, "Climb milling").scroll_to_me();
     harness.run();
-    harness.get_by_role_and_label(egui::accesskit::Role::Label, "Climb milling").click();
+    harness.get_by_role_and_label(Role::Label, "Climb milling").click();
     harness.run();
-    assert!(!staged_climb(&harness), "checkbox did not reach the staged params");
+    assert!(!staged_climb(&harness), "caption click did not change the draft");
+
+    // Node::click sends a pointer event at the box's live bounds.
+    harness.get_by_role_and_label(Role::CheckBox, "Climb milling").scroll_to_me();
+    harness.run();
+    harness.get_by_role_and_label(Role::CheckBox, "Climb milling").click();
+    harness.run();
+    assert!(staged_climb(&harness), "box click did not change the draft");
+
+    harness.get_by_role_and_label(Role::CheckBox, "Climb milling").focus();
+    harness.run();
+    assert!(harness.get_by_role_and_label(Role::CheckBox, "Climb milling").is_focused());
+    harness.key_press(Key::Space);
+    harness.run();
+    assert!(!staged_climb(&harness), "Space did not change the draft");
+    assert_eq!(
+        harness.get_by_role_and_label(Role::CheckBox, "Climb milling").accesskit_node().toggled(),
+        Some(Toggled::False)
+    );
+    assert!(live_climb(&harness), "activation must leave the world unchanged until Apply");
+    assert_eq!(harness.state().state.history.done_len(), history_before);
+
     harness.get_by_label("Apply").scroll_to_me();
     harness.run();
     harness.get_by_label("Apply").click();
     harness.run();
+    assert!(!live_climb(&harness), "Apply did not reach the world");
     let st = &harness.state().state;
-    let live = model::find_by_name(&st.world, "Contour1")
-        .and_then(|e| model::operation_of(&st.world, &e))
-        .map(|op| match op.params {
-            OpParams::Contour { climb, .. } => climb,
-            _ => true,
-        });
-    assert_eq!(live, Some(false), "Apply did not reach the world");
+    assert_eq!(st.history.done_len(), history_before + 1, "Apply must add one undo entry");
     assert!(
         !st.pending
             .iter()
@@ -935,6 +970,10 @@ fn click_apply_edits_operation_through_commands() {
         !st.history.can_redo() && st.history.can_undo(),
         "Apply must sit on the undo timeline"
     );
+    harness.state_mut().state.pending.push_back(CommandKind::Undo);
+    harness.run();
+    assert!(live_climb(&harness), "one Undo must restore the original Climb milling value");
+    assert_eq!(harness.state().state.history.done_len(), history_before);
 }
 
 /// M3.1 C: the batch fix lives in the status strip, and appears exactly
