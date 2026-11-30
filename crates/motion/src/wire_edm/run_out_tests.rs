@@ -225,3 +225,44 @@ fn a_wall_of_the_same_stock_beside_the_run_out_inside_the_kerf_band_is_refused()
     let why = wire_contour(&[], &cut_off(), &params(WireSide::Centre, Region::new(vec![plate]).unwrap(), 1.0)).expect_err("refused").to_string();
     assert!(why.contains("wire's kerf beside the run-out near") && why.contains("closer to the run-out line than the kerf offset"), "{why}");
 }
+
+/// The plate with a wall over Y50..Y55 whose face stands at `face` and
+/// starts at the run's end; the wall is on the +X side (`plus`) or -X side.
+fn wall(face: f64, plus: bool) -> Region {
+    let p = |x: f64, y: f64| Point2::new(x, y);
+    let pts = if plus {
+        vec![p(0.0, 0.0), p(100.0, 0.0), p(100.0, 55.0), p(face, 55.0), p(face, 50.0), p(0.0, 50.0)]
+    } else {
+        vec![p(0.0, 0.0), p(100.0, 0.0), p(100.0, 50.0), p(face, 50.0), p(face, 55.0), p(0.0, 55.0)]
+    };
+    Region::new(vec![Loop::new(pts).unwrap()]).unwrap()
+}
+
+/// #4996: a wall face on the wire centre line (X60), or within the edge
+/// tolerance of it, starts at the run's end. The sideways step to the band
+/// line touches the face only at its start or runs along the plate edge,
+/// so the step crosses no edge; the kerf still burns 0.165 mm of the wall
+/// over 5 mm. Refused by name, with the wall on either side.
+#[test]
+fn a_wall_face_on_the_wire_centre_line_is_refused_by_name() {
+    for (face, plus) in [(60.0, true), (60.0005, true), (60.0, false), (59.9995, false)] {
+        let why = wire_contour(&[], &cut_off(), &params(WireSide::Centre, wall(face, plus), 1.0))
+            .expect_err("a kerf that burns the wall face never generates")
+            .to_string();
+        assert!(
+            why.contains("wire's kerf beside the run-out near") && why.contains("closer to the run-out line than the kerf offset"),
+            "face X{face}: {why}"
+        );
+    }
+}
+
+/// #4996: a sliver 0.02 mm wide, 0.01 to 0.03 mm from the Centre wire, that
+/// misses the band rims and the fixed lines at half the kerf offset. Only
+/// the lines through its own outline points and the midline between them
+/// pass through it; it is refused by name.
+#[test]
+fn a_sliver_between_the_fixed_band_lines_is_refused() {
+    let sliver = stock(Some((60.01, 50.6, 60.03, 50.9)));
+    let why = wire_contour(&[], &cut_off(), &params(WireSide::Centre, sliver, 1.0)).expect_err("refused").to_string();
+    assert!(why.contains("wire's kerf beside the run-out near"), "{why}");
+}
