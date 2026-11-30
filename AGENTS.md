@@ -33,6 +33,7 @@ disagree, this file is correct.
 | Install or change a self-hosted runner or a workflow | `runners` |
 | Start the agent team from a clean session | `start-orchestrator` |
 | Hand work to a second session (another model or session) | `second-session` |
+| Send messages and hold leases between agents with the `coor` broker | `coor` |
 | Drive CamCraft through MCP | `camcraft-mcp` |
 
 A rule name in **bold** is a stable name. Skills, agents and code comments
@@ -84,13 +85,33 @@ file in `.claude/agents/`.
 - **Scouts read, workers write.** The coordinator and the workers do not
   explore the repository. A scout gives them a context pack with exact
   paths and line ranges. A worker reads only those ranges and the lines
-  that it changes. The `work-issue` skill has the fallback for when no
-  scout answers.
+  that it changes.
+- **Heavy reads go through a scout** (#5030). Token-heavy context ingestion
+  always goes through a context scout. This applies to each role, the main
+  session and a second session included.
+  - Token-heavy is:
+    - a search across files, or a directory listing;
+    - a knowledge graph query;
+    - a file read beyond the lines that the role changes or reviews;
+    - a long issue or PR thread, or a long `gh` listing;
+    - a long diff, a log or a transcript.
+  - Not covered:
+    - a short status command;
+    - a worker's read of the ranges of its pack and of the lines that it
+      changes;
+    - a reviewer's own read of the diff and the code that it judges
+      (independent review). It uses a scout to find things around them;
+    - a gate-runner's read of the output of its own gate;
+    - the claim, the owner records and the exact head that a role must check
+      itself (ownership guard).
+  - If no scout answers, the role starts one. If that is not possible, it
+    reports to its caller and does not search.
 - **Scouts do not count as builds.** They never build, test or write to
   GitHub. The limit on local builds applies to workers, gates and reviews.
-- **The coordinator writes no code and reads no source.** It reads `gh`
-  output and agent reports. A maintainer decision goes to the main session
-  as an `ASK:` line, and the coordinator continues with other work.
+- **The coordinator writes no code and reads no source.** It reads short
+  `gh` and `git` status output and agent reports. A maintainer decision goes
+  to the main session as an `ASK:` line, and the coordinator continues with
+  other work.
 - **Reviews and gates do not change.** The review tier, the gate-runner
   and the graph-updater stay as they are.
 
