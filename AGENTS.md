@@ -33,6 +33,7 @@ disagree, this file is correct.
 | Install or change a self-hosted runner or a workflow | `runners` |
 | Start the agent team from a clean session | `start-orchestrator` |
 | Hand work to a second session (another model or session) | `second-session` |
+| Send messages and hold leases between agents with the `coor` broker | `coor` |
 | Drive CamCraft through MCP | `camcraft-mcp` |
 
 A rule name in **bold** is a stable name. Skills, agents and code comments

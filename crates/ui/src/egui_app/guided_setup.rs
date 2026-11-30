@@ -2,7 +2,7 @@
 
 use camcraft_app::geometry::Point3;
 use camcraft_app::units::{self, Unit};
-use egui::{Id, Modal, ScrollArea, Ui};
+use egui::{Id, ScrollArea, Ui};
 
 use crate::state::guided_setup::{GuidedSetup, Step};
 use crate::state::{CommandKind, State};
@@ -46,7 +46,7 @@ pub(super) fn window(ctx: &egui::Context, state: &mut State) {
     let index = step.index();
     let width = (ctx.viewport_rect().width() - 32.0).clamp(220.0, 570.0);
     let height = (ctx.viewport_rect().height() - 204.0).max(100.0);
-    let response = Modal::new(Id::new("guided-new-setup")).show(ctx, |ui| {
+    let response = super::window_chrome::modal(ctx, Id::new("guided-new-setup")).show(ctx, |ui| {
         ui.set_width(width);
         guide::modal_title(ui, TITLE);
         guide::heading(
