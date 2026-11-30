@@ -78,7 +78,7 @@ pub fn verify_bodies(
             allow: cx.tightened(cx.gouge_tol),
             hole_walls: false,
         };
-        warns.extend(super::solid::envelope_rapid_hits(path, facets, &cutter, &law));
+        warns.extend(super::solid::envelope_rapid_hits(path, facets, &cutter, &law, cx.finish_tol));
     }
 
     // (c) Shank/holder reach and (c3) the mid-turn sweep - [`reach`].

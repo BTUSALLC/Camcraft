@@ -39,6 +39,14 @@ strategy (effort:max) and needs a machine reach check.
      (it can touch by the finish tolerance). The shank, the holder and
      the edge's rise column are judged. A lift whose pose turns along it
      takes the whole stack.
+   - A rapid out of a cut, under the pose that the cut held, judges
+     its edge with the finish tolerance as the budget, and its shank
+     and holder with the gouge tolerance. The finish law lets the cut
+     end with the edge up to the finish tolerance inside the model.
+     The swarf links leave the blade wall sideways from such a pose
+     (0.01 to 0.1 mm in, read on the blade fixture), and the shank and
+     holder are clear there. A rapid that drives the edge deeper than
+     that budget is a `RapidInPart`.
    - Why one rule in the verifier: it closes the class for each
      envelope kind and each link shape. A shank sweep in the curve
      link audit only would leave the other kinds open.

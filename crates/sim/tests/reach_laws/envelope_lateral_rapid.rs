@@ -102,3 +102,34 @@ fn a_posed_retract_up_its_own_axis_from_a_finish_touch_stays_clear() {
     let w = judge(vec![cut, lift], Mode::Envelope);
     assert!(!w.iter().any(|w| matches!(w, Warning::RapidInPart { at: 1 })), "{w:?}");
 }
+
+/// A posed cut along the boss's Y -5 face that ends with the ball 0.05 mm
+/// inside it (finish tolerance 0.1), then one rapid by `d` under the
+/// same pose.
+fn out_of_a_finish_touch(d: [f64; 3]) -> Vec<Warning> {
+    let s = std::f64::consts::FRAC_1_SQRT_2;
+    let a = [0.0, -s, s];
+    let tip = Point3::new(25.0, -7.95 + 3.0 * s, 10.0);
+    let mut cut = Move::new(MoveKind::Feed, Point3::new(23.0, tip.y, tip.z), tip, None);
+    cut.axis = Some(a);
+    let mut rapid = Move::new(MoveKind::Rapid, tip, Point3::new(tip.x + d[0], tip.y + d[1], tip.z + d[2]), None);
+    rapid.axis = Some(a);
+    judge(vec![cut, rapid], Mode::Envelope)
+}
+
+#[test]
+fn a_posed_rapid_sideways_out_of_a_finish_touch_stays_clear() {
+    // Off the face along -Y (not up the axis), and along the face in +X:
+    // the edge never goes deeper than the finish law let the cut go.
+    for d in [[0.0, -10.0, 0.0], [3.0, 0.0, 0.0]] {
+        let w = out_of_a_finish_touch(d);
+        assert!(!w.iter().any(|w| matches!(w, Warning::RapidInPart { at: 1 })), "{d:?}: {w:?}");
+    }
+}
+
+#[test]
+fn a_posed_rapid_that_drives_the_edge_deeper_than_the_finish_budget_blocks() {
+    // 0.5 mm toward the face: the ball ends 0.55 mm inside the boss.
+    let w = out_of_a_finish_touch([0.0, 0.5, 0.0]);
+    assert!(w.contains(&Warning::RapidInPart { at: 1 }), "{w:?}");
+}

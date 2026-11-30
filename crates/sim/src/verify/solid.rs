@@ -147,11 +147,13 @@ pub fn stack_hits(path: &Toolpath, facets: &[Triangle], cutter: &Cutter, law: &S
 /// posed (#4684), is swept with the whole stack - edge, shank and holder.
 /// A sideways rapid under a lean carries the shank beside the ball, at
 /// the height of its centre, where no column law reads it. Cutting moves
-/// stay with the envelope's own laws.
+/// stay with the envelope's own laws. `finish_tol` is the envelope's
+/// finish tolerance: the edge's budget on a rapid out of a cut.
 pub(super) fn envelope_rapid_hits(
-    path: &Toolpath, facets: &[Triangle], cutter: &Cutter, law: &SolidLaw,
+    path: &Toolpath, facets: &[Triangle], cutter: &Cutter, law: &SolidLaw, finish_tol: Option<f64>,
 ) -> Vec<Warning> {
-    judged(path, facets, cutter, law, Exemptions { rapids_only: true, ..Exemptions::none() })
+    let edge_out_of_cut = finish_tol.filter(|t| t.is_finite() && *t > 0.0).unwrap_or(0.0);
+    judged(path, facets, cutter, law, Exemptions { rapids_only: true, edge_out_of_cut, ..Exemptions::none() })
 }
 
 /// Off-axis travel a straight lift up the tool axis may carry, mm: the
@@ -178,11 +180,14 @@ struct Exemptions<'a> {
     reliefs: &'a [CornerReliefZone],
     stack_only: bool,
     rapids_only: bool,
+    /// The edge's penetration budget on a [`envelope_rapid_hits`] rapid
+    /// out of a cut: the finish tolerance (0 for none).
+    edge_out_of_cut: f64,
 }
 
 impl<'a> Exemptions<'a> {
     fn none() -> Self {
-        Self { walls: &[], bores: &[], reliefs: &[], stack_only: false, rapids_only: false }
+        Self { walls: &[], bores: &[], reliefs: &[], stack_only: false, rapids_only: false, edge_out_of_cut: 0.0 }
     }
 }
 
@@ -242,7 +247,7 @@ fn judged(path: &Toolpath, facets: &[Triangle], cutter: &Cutter, law: &SolidLaw,
             .map(|(a, b)| midpose::intervals(m, a, b, reach, ARC_SAG))
             .unwrap_or_default();
         let grow_mid = if m.arc.is_some() { ARC_SAG } else { 0.0 };
-        let mut hits = |set: &[Atom]| {
+        let mut hits = |set: &[Atom], allow: f64| {
             !set.is_empty()
                 && (pieces(m, law.step).into_iter().any(|(a, b, grow)| {
                     let fr = Frame::new(a, axis);
@@ -262,7 +267,7 @@ fn judged(path: &Toolpath, facets: &[Triangle], cutter: &Cutter, law: &SolidLaw,
                 // #1445: a fine bore's stopped rapid. Its edge zone stays in
                 // the cylinder the feed in cut ([`super::fine_bore`]); the
                 // shank and holder are read where the shift puts them.
-                if hits(&body) {
+                if hits(&body, allow) {
                     out.push(Warning::RapidInPart { at: i });
                 }
                 continue;
@@ -284,17 +289,23 @@ fn judged(path: &Toolpath, facets: &[Triangle], cutter: &Cutter, law: &SolidLaw,
                 // Out of the kerf that cut made: the edge's start pose is
                 // the caller's; everything the lift enters is ours.
                 let (fr, column) = (Frame::new(m.from, axis), rise(&edge, h));
-                if hits(&body) || (!column.is_empty() && index.hits(&fr, [0.0; 3], &column, allow, 0.0, &[], &[], &[])) {
+                if hits(&body, allow) || (!column.is_empty() && index.hits(&fr, [0.0; 3], &column, allow, 0.0, &[], &[], &[])) {
                     out.push(Warning::RapidInPart { at: i });
                 }
                 continue;
             }
-            if hits(&atoms) {
+            // #4684: an envelope rapid out of a cut, under the pose that
+            // cut held, starts with the edge where the finish law left it:
+            // on the model, by up to the finish tolerance. The edge keeps
+            // that budget along the rapid, never more; the shank and the
+            // holder keep the gouge tolerance.
+            let edge_allow = if ex.rapids_only && from_cut && mid.is_empty() { ex.edge_out_of_cut.max(allow) } else { allow };
+            if hits(&body, allow) || hits(&edge, edge_allow) {
                 out.push(Warning::RapidInPart { at: i });
             }
-        } else if !stack_only && hits(&edge) {
+        } else if !stack_only && hits(&edge, allow) {
             out.push(Warning::Gouge { at: i });
-        } else if hits(&body) {
+        } else if hits(&body, allow) {
             out.push(Warning::ShankHit { at: i, part: true });
         }
     }
