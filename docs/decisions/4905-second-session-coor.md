@@ -20,3 +20,5 @@
 - A copy of the `coor` skill in this change. `coor skill install` writes it.
 
 **Cost to change later.** One skill file.
+
+**The `coor` skill is in the repository.** The maintainer asked for it on 2026-11-30 ("Add the coor skill to this change"). The file is the output of `coor skill install`, with no change by hand. `AGENTS.md` gets one row in the skill table. To update the skill, install it again.
