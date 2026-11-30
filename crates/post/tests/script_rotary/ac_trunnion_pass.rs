@@ -145,3 +145,19 @@ fn non_rtcp_ac_section_posts_precompensated_xyzac_and_g93_feeds() {
     assert!(!(close(tail.xyz, last.xyz, 1e-9) && tail.a == last.a && tail.c == last.c), "{}", out.program);
     assert!(out.warnings.is_empty(), "{:?}", out.warnings);
 }
+
+#[test]
+fn a_first_positioning_feed_is_kept_without_inverse_time() {
+    let source = stream("simultaneous 5-axis").replacen("Rapid ", "Feed ", 1);
+    let out = engine::run_with(OPT_IN, &mirror(Some(false)), &source, &Value::Null).expect("posts");
+    let posted = lines(&out.program);
+    assert!(posted.len() >= 2, "{}", out.program);
+    let first = &posted[0];
+    assert_eq!(first.kind, 'L');
+    assert!(close(first.xyz, POINTS[0].0, 1e-6), "{}", out.program);
+    assert!(first.fi.is_none(), "{}", out.program);
+    let next = &posted[1];
+    assert_eq!(next.kind, 'L');
+    assert!(close(next.xyz, POINTS[1].0, 1e-6), "{}", out.program);
+    assert!(next.fi.is_some_and(|f| f > 0.0 && f.is_finite()), "{}", out.program);
+}

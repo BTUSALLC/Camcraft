@@ -210,6 +210,19 @@ fn the_builder_reads_both_doors_and_each_axis_sign() {
     for k in 0..3 {
         assert!((p.tip[k] - q.tip[k]).abs() < 1e-9 && (p.axis[k] - q.axis[k]).abs() < 1e-12, "{p:?} {q:?}");
     }
+    let part = PartPose { tip: [3.0, -4.0, 5.0], axis: [0.3, -0.2, 0.93] };
+    let (mp, ap) = forward_machine(&mixed, part, 25.0, 40.0).expect("a own");
+    let (mq, aq) = forward_machine(&from_raw, part, -25.0, 40.0).expect("table");
+    for k in 0..3 {
+        assert!((mp.xyz[k] - mq.xyz[k]).abs() < 1e-9, "{mp:?} {mq:?}");
+        assert!((ap[k] - aq[k]).abs() < 1e-12, "{ap:?} {aq:?}");
+    }
+    let a_key = |b: &camcraft_post::kinematics::AcCandidate, flip: f64| ((flip * b.a_deg * 1e6).round(), (b.c_deg * 1e6).round());
+    let mut own: Vec<_> = analytical_branches(&mixed, part.axis, 0.0).expect("a own").iter().map(|b| a_key(b, -1.0)).collect();
+    let mut table: Vec<_> = analytical_branches(&from_raw, part.axis, 0.0).expect("table").iter().map(|b| a_key(b, 1.0)).collect();
+    own.sort_by(|x, y| x.partial_cmp(y).expect("finite"));
+    table.sort_by(|x, y| x.partial_cmp(y).expect("finite"));
+    assert_eq!(own, table);
     // The same for C: tool right-hand C at +t is table right-hand C at -t,
     // in the forward maps and in the IK branches.
     let mut v: Value = serde_json::from_str(&trunnion_mch_json(&spec(Some(false)))).expect("json");
