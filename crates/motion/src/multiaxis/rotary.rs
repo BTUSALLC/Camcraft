@@ -151,6 +151,23 @@ fn rotary_contour_about(
             r,
         ));
     }
+    // #3490 review F2, second round: a radial Retract alone falls back
+    // to the axial clearance station, which the relink reads as a radius
+    // - the stated hop clamps to that station and is silently lost. The
+    // generator must refuse the mix by name, the way a band alone is
+    // refused; a path straight through the API skips the command gate.
+    if radial.retract.is_some() && radial.clearance.is_none() {
+        return Err(to_world(
+            GenError::Invalid(
+                "Rotary Contour: a radial Retract needs a radial Clearance radius - the axial clearance station is not a radius about the bar's axis"
+                    .into(),
+            ),
+            &f,
+            &ax,
+            c,
+            r,
+        ));
+    }
     if lean < LEAN_MIN {
         // #3490: a laid bar read the four radial fields not at all. The
         // clearance and retract radii replace the frame's Z heights
@@ -332,6 +349,21 @@ fn rotary_parallel_about(
         return Err(to_world(
             GenError::Invalid(
                 "Rotary Parallel: a radial band needs a radial Clearance radius - the axial clearance station is not a radius about the bar's axis"
+                    .into(),
+            ),
+            &f,
+            &ax,
+            c,
+            r,
+        ));
+    }
+    // #3490 review F2, parallel twin, second round: the same refusal for
+    // a radial Retract alone - the stated hop clamps to the axial
+    // clearance station read as a radius and is silently lost.
+    if radial.retract.is_some() && radial.clearance.is_none() {
+        return Err(to_world(
+            GenError::Invalid(
+                "Rotary Parallel: a radial Retract needs a radial Clearance radius - the axial clearance station is not a radius about the bar's axis"
                     .into(),
             ),
             &f,

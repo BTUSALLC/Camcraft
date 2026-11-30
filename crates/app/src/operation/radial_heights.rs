@@ -250,6 +250,17 @@ pub fn radial_gate(world: &World, setup: Option<&str>, src: &super::types::SrcRe
             "Retract radius {re:.3} mm stands above Clearance radius {cl:.3} mm - the hop would be clamped to clearance and the stated retract dropped - lower the retract or raise the clearance"
         ));
     }
+    // #3490 review F2, second round: a retract without a radial Clearance
+    // falls back to the axial clearance station, which the relink reads
+    // as a radius; the stated hop clamps to that station and is silently
+    // lost. Refuse the mix by name - the generators refuse a radial band
+    // without a radial clearance the same way.
+    if re_v.is_some() && cl_v.is_none() {
+        return Some(
+            "Retract radius is set without a Clearance radius - the axial clearance station is not a radius about the bar's axis and the hop would clamp to it - set a Clearance radius too"
+                .to_string(),
+        );
+    }
     if let (Some(t), Some(b)) = (t_v, b_v)
         && t <= b
     {

@@ -10,7 +10,7 @@ use camcraft_motion::links::Links;
 use camcraft_motion::load::DEFAULT_OPTIMAL_LOAD;
 use camcraft_motion::machining2d::PocketStrategy;
 use camcraft_motion::machining3d::{Entry3D, Pocket3DParams};
-use camcraft_motion::multiaxis::{AxisControl, rotary_offset_in};
+use camcraft_motion::multiaxis::{AxisControl, RadialHeights, rotary_offset_in, rotary_offset_radial};
 
 const TAU: f64 = std::f64::consts::TAU;
 const SKIN: f64 = 10.0;
@@ -180,5 +180,49 @@ fn a_stair_neck_never_keeps_less_than_the_leave() {
     assert!(
         neck_low <= NECK + LEAVE + 1.0 + TOL,
         "the neck cut at {neck_low} skipped the whole staircase"
+    );
+}
+
+/// #2774 as merged with #4620/#4975 (decision: candidate (b), see
+/// `docs/decisions/2774-rotary-heights.md`): a stated band can only
+/// NARROW the allowance-shifted ladder. Its floor never pulls a plane
+/// under the part skin plus the leave: a plane under `rho_min + leave`
+/// reads its islands under the mesh as air and can cut the seam curtain
+/// toward the axis. So the stated bottom radius joins the ladder as
+/// `max(band floor, skin + leave)`, and the stated top as
+/// `min(stated top, shifted top)`. Pinned two-sided: the ladder must
+/// still reach its floor, and no cut tip may stand under skin + leave.
+#[test]
+fn a_stated_band_narrows_the_ladder_but_never_dips_under_the_skin_plus_leave() {
+    let part = cylinder(SKIN, 36);
+    let stock = cylinder(STOCK, 36);
+    // The stated band floor (9.0) stands under the skin plus the leave
+    // (10.3). The merged rule floors the ladder at 10.3 either way; a
+    // rule that floors at the band (9.0) or at the bare skin (10.0, the
+    // leave lost) goes red here.
+    let radial = RadialHeights { clearance: None, retract: None, top: None, bottom: Some(9.0) };
+    let path = rotary_offset_radial(
+        &part,
+        Some(&stock),
+        &params(),
+        &AxisControl { lead_deg: 0.0, lag_deg: 0.0, max_tilt_deg: None },
+        radial,
+    )
+    .expect("the banded wrap ladder generates");
+
+    // Interior stations only: a seam curtain may cut further in at its
+    // own end column, and that wall is not the ladder's cut floor.
+    let cuts: Vec<f64> = path
+        .moves
+        .iter()
+        .filter(|m| m.kind != MoveKind::Rapid && m.to.z >= 2.0 && m.to.z <= 18.0)
+        .map(|m| tip_radius(m.to))
+        .collect();
+    assert!(cuts.len() > 100, "the band ladder has too few cuts: {}", cuts.len());
+    let wanted = SKIN + LEAVE;
+    let deepest = cuts.iter().fold(f64::INFINITY, |a, b| a.min(*b));
+    assert!(
+        (deepest - wanted).abs() <= TOL,
+        "the banded ladder floors at {deepest}, the merged rule floors at the skin plus the leave {wanted}"
     );
 }

@@ -29,18 +29,23 @@ too; that changed roughing output on stock out of the box (a regression we
 could not pin as wanted), so the seeds drop the band. The panel's unchecked
 rows let a user state a band radius on purpose.
 
-**Project version - the current step is v86.** The ladder has stepped
+**Project version - the current step is v87.** The ladder has stepped
 past the v74 rung this entry first recorded: the fields now ride the
-v86 rung (`crates/app/src/project/file.rs`'s ladder and
+v87 rung (`crates/app/src/project/file.rs`'s ladder and
 `apply.rs`'s reader), after v79-v85 landed on main between the held
-branch and this PR. Main holds v85 for #3194's DXF recipe, so this rung
-stands above both v85 entries; #4646 takes v87 for chord tolerance, so
-the two rungs stack in order. `PART_IN_SPINDLE_PROJECT_VERSION` is a
-separate conditional sub-format at v86, not a ladder rung. The migration
+branch and this PR. Main holds v85 for #3194's DXF recipe and the
+conditional v86 for #3406's part-in-spindle sub-format, so this rung
+stands above both; #4646 takes v88 for chord tolerance, so the two
+rungs stack in order. The rung may not share a number with a main
+reader's step: main's v86 door maps a v86 file to v85 and its DTOs
+ignore unknown keys, so a file written at v86 opened on main with the
+stated radii dropped and no message. The assert now requires
+`PROJECT_VERSION > PART_IN_SPINDLE_PROJECT_VERSION` - a number no main
+reader reads. The migration
 is a comment-only no-op all the same: the new fields are `Option` and
 serde-defaulted, so a v85 file reads with every radius `None` - exactly
 the Z-plane behaviour it wrote - and steps up unchanged, while a v85
-reader refuses a v86 file rather than drop the stated radii. One
+reader refuses a v87 file rather than drop the stated radii. One
 consequence: an `OpParams`
 change moves the operation stamp, so an old project's cached toolpaths
 read STALE after the upgrade and regenerate on the next generate. No
@@ -283,3 +288,55 @@ record).**
   from #4975 and #4866 (issues #5004 and #4984). The same test-only
   re-pins from PRs #5008 and #4988 are taken here, with no generator
   change, so the touched app suites stay green on this head.
+
+**Review rework (PR #4379, heads `dd91f8cb`/r3: V1, V2, F2 second round).**
+
+- **V1 - the rung stands at v87, on a number no main reader reads.**
+  What was decided: `PROJECT_VERSION` steps 85 -> 87. Main's reader
+  already maps a v86 file to v85 (`apply.rs`'s #3406 door) and its
+  `ParamsDto`s ignore unknown keys, so a v86 file opened on main with
+  the stated radii dropped and no message - the rung's whole claim was
+  false at v86. The assert now reads `PROJECT_VERSION >
+  PART_IN_SPINDLE_PROJECT_VERSION`. A pin in
+  `machine/part_in_spindle/review_pins.rs` states a file with the radial
+  fields does not say 86 (the ladder writes 87, a version past the
+  spindle step stays refused). #4646 moves to v88. Considered and
+  dropped: keeping v86 with no barrier (the loss the review reproduced);
+  refusing unknown fields with `deny_unknown_fields` (a format-wide
+  break that outruns this PR).
+- **V2 - the merged band x allowance rule of Rotary Offset is candidate
+  (b), and it is pinned.** What was decided: inside the band, the stated
+  Bottom radius joins the ladder as `max(band floor, rho_min + leave)`
+  and the stated Top radius as `min(stated top, shifted top)` - the band
+  can only narrow the allowance-shifted ladder, and its floor never
+  goes under the part skin plus the leave. A plane under `rho_min +
+  leave` reads its islands under the mesh as air and can cut the seam
+  curtain toward the axis. Pinned by
+  `a_stated_band_narrows_the_ladder_but_never_dips_under_the_skin_plus_leave`
+  in `crates/motion/tests/multiaxis/rotary_offset_allowance.rs`: a
+  leave of 0.3, a band floor of 9.0 under the skin-plus-leave of 10.3;
+  the ladder must still reach its floor (deepest cut 10.3, two-sided
+  assert). Considered and dropped: candidate (a), the band floor wins
+  inside the band (the leave is lost at the floor; the mutation went
+  red); flooring at the bare skin without the leave (also red - the
+  same seam-curtain cut toward the axis). The 07:27Z question to the
+  maintainer stays open; this entry states the pinned rule the PR
+  ships.
+- **F2 second round - a radial Retract without a radial Clearance is
+  refused.** What was decided: the refusal, by name, in three doors -
+  `radial_gate` (the command path), and the two generators
+  (`rotary_contour_about`'s standing frame, `rotary_parallel_about`),
+  mirroring the band-without-clearance refusals, because a path made
+  straight through the API skips the command gate. Why: with a retract
+  alone, `clear = clearance_z.unwrap_or(the axial station)` read a Z
+  station as a radius and `hop = min(retract, clear)` clamped the
+  stated 50 to the 33 mm station - the stated retract silently lost.
+  Pinned by `a_standing_retract_without_a_radial_clearance_is_refused_by_name`
+  and `a_laid_retract_without_a_radial_clearance_is_refused_by_name` in
+  `crates/motion/tests/multiaxis/rotary.rs`, and by
+  `a_retract_without_a_clearance_radius_is_refused_by_name` in
+  `crates/app/tests/rotary_verify.rs`. Considered and dropped:
+  defining the derived behavior (the hop at the Z-derived cylinder) -
+  it mixes the two frames and loses a stated field without a word.
+- **Merge of main (commit `78aa2536`).** Clean auto-merge, no hand
+  edits. Class SAME.

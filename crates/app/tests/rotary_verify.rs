@@ -545,6 +545,24 @@ fn a_band_at_the_clearance_cylinder_is_refused_by_name() {
 }
 
 #[test]
+fn a_retract_without_a_clearance_radius_is_refused_by_name() {
+    // #3490 review F2, second round: a radial Retract alone falls back
+    // to the axial clearance station, which the relink reads as a
+    // radius - the stated hop clamps to that station and is silently
+    // lost. Refused at the command, the way a band alone is refused.
+    let world = bar_with_contour([None, None, None, None]);
+    let mut p = params(Kind::Contour, 25.0);
+    if let OpParams::RotaryContour { retract_r, .. } = &mut p {
+        *retract_r = Some(RadialHeight::absolute(50.0));
+    }
+    let e = CreateOperation::new(&world, "OP2", "BN-0600", SrcRef::Entity("bar".into()), p)
+        .map(|_| ())
+        .expect_err("a retract radius without a clearance radius must refuse the command");
+    let msg = e.to_string();
+    assert!(msg.contains("Retract radius") && msg.contains("Clearance radius"), "{msg}");
+}
+
+#[test]
 fn a_stated_axis_resolves_the_radii_generation_judges() {
     // #2774 review: the resolver must read the radii about the SAME axis
     // generation turns about - a stated axis judged against the model's

@@ -576,19 +576,15 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
         // v83 -> v84 (#3645): the tool component table and the tool
         // stacks arrive; no v83 file holds them, so nothing moves - pure
         // step-up.
-        // v84 -> v85 (#2774): a rotary op may state its heights as radii
-        // about the fitted axis (`clearance_r`, `retract_r`, `top_r`,
-        // `bottom_r`); absent is the Z-plane law a v84 file ran, so it
-        // steps up unchanged. A v84 reader would silently drop the stated
-        // radii and post a clearance shape that does not match the stored
-        // ones, so the ladder steps.
         // v84 -> v85 (#3194): a profile may hold its recipe; no v84
         // file holds one, so nothing moves - pure step-up.
-        // v85 -> v86 (#3490): the radial height fields move to their own
-        // rung above main's v85 (which holds only #3194's recipe). No
-        // v85 file states them - a v85 reader writes only the Z-plane
-        // fields - so nothing moves: pure step-up. A v85 reader must
-        // refuse v86 rather than drop the stated radii on resave.
+        // v85 -> v87 (#3490): the radial height fields move to their own
+        // rung above main's v85 (#3194's recipe) and main's conditional
+        // v86 (#3406's part-in-spindle sub-format). No v85 file states
+        // them - a v85 reader writes only the Z-plane fields - so
+        // nothing moves: pure step-up. An old reader must refuse v87
+        // rather than drop the stated radii on resave; main's v86 door
+        // would silently read the fields away, so the rung stands on 87.
         notes = super::wcs_one::settle(&mut file, from)?;
         notes.extend(super::fidelity_migrate::settle(&mut file.entities, from));
         if from < 68 {

@@ -210,35 +210,36 @@ use super::*;
 /// the `BREAKING CHANGE` footer of the commit that stepped the ladder).
 /// A v83 reader would drop the table and the stacks, and the next
 /// component edit could not update the tools built from them.
-/// v86 (#2774): a rotary operation may state its heights as radii about
+/// v87 (#2774): a rotary operation may state its heights as radii about
 /// the fitted axis (`clearance_r`, `retract_r`, `top_r`, `bottom_r`).
 /// Absent is the Z-plane law every older file ran, so a v85 file steps
 /// up unchanged. This step is a compatibility break: every file this
-/// build writes says v86, and a v85 reader refuses the new files (see
+/// build writes says v87, and a v85 reader refuses the new files (see
 /// the `BREAKING CHANGE` footer of the commit that stepped the ladder).
-/// An old reader must refuse a v86 file rather than read only the Z
+/// An old reader must refuse a v87 file rather than read only the Z
 /// fields and post a clearance shape that does not match the stored
-/// radii. Upstream main holds v85 for #3194's DXF recipe (below); this
-/// rung stands above both v85 entries so a main reader cannot open a
-/// file with stated radii and drop them on resave.
+/// radii. Upstream main holds v85 for #3194's DXF recipe and the
+/// conditional v86 for #3406's part-in-spindle sub-format; this rung
+/// stands above both so no main reader can open a file with stated
+/// radii and drop them on resave.
 /// v85 (#3194): a DXF profile row may hold the `recipe` it was made
 /// from (a rectangle, circle, obround or polygon by its dimensions).
 /// Absent is no recipe, what every v84 profile was, so a v84 file steps
 /// up unchanged. A v84 reader would drop the recipe, and the profile
 /// could no longer be edited by its dimensions.
-pub const PROJECT_VERSION: u32 = 86;
+pub const PROJECT_VERSION: u32 = 87;
 
 /// v86 (#3406), conditional: a setup holds the part in its spindle.
 /// Older readers must refuse these files rather than discard the mode
 /// and post an axial Drill with milling offsets and spindle direction.
 /// Files without the mode keep the unconditional project version.
-/// This is a SUB-FORMAT step, not a ladder rung: it shares the number v86
-/// with the unconditional radial-heights rung above. A file that states
-/// the mode writes v86 either way, and a v85 reader refuses it.
+/// This is a SUB-FORMAT step, not a ladder rung: a file that states
+/// the mode writes v86, while the unconditional ladder stands at v87.
+/// A v85 reader refuses it either way.
 pub const PART_IN_SPINDLE_PROJECT_VERSION: u32 = 86;
 const _: () = assert!(
-    PROJECT_VERSION >= PART_IN_SPINDLE_PROJECT_VERSION,
-    "v86 is the part-in-spindle sub-format of #3406: the radial-heights ladder rung must not stand below it"
+    PROJECT_VERSION > PART_IN_SPINDLE_PROJECT_VERSION,
+    "v86 is the part-in-spindle sub-format of #3406: the radial-heights ladder rung must stand above it, on a number no main reader reads"
 );
 
 /// v79 (#3368), a conditional step of the release it shipped in: only

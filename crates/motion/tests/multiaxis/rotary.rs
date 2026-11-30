@@ -940,3 +940,34 @@ fn a_standing_band_without_a_radial_clearance_is_refused_by_name() {
     let msg = e.to_string();
     assert!(msg.contains("radial Clearance radius") && msg.contains("band"), "{msg}");
 }
+
+/// #3490 review F2, second round: a radial Retract alone fell back to
+/// the axial clearance station (33 mm here) read as a radius - the
+/// stated hop of 50 clamped to 33 and was silently lost, and the rapid
+/// rode at the axial station. The generator must refuse the mix by
+/// name, the way a band alone is refused.
+#[test]
+fn a_standing_retract_without_a_radial_clearance_is_refused_by_name() {
+    let facets = lathe_bar(16);
+    let p = finish(28.0, 0.0); // finish gives clearance_z = 33.000
+    let c = control(0.0, 0.0, None);
+    let radial = RadialHeights { clearance: None, retract: Some(50.0), top: None, bottom: None };
+    let e = rotary_contour_radial(&facets, &p, &c, radial)
+        .expect_err("a radial retract must not borrow the axial clearance station");
+    let msg = e.to_string();
+    assert!(msg.contains("radial Clearance radius") && msg.contains("Retract"), "{msg}");
+}
+
+/// #3490 review F2, second round: the parallel twin refuses the same
+/// mix on the laid bar.
+#[test]
+fn a_laid_retract_without_a_radial_clearance_is_refused_by_name() {
+    let facets = laid_bar(16);
+    let p = finish(28.0, 0.0);
+    let c = control(0.0, 0.0, None);
+    let radial = RadialHeights { clearance: None, retract: Some(50.0), top: None, bottom: None };
+    let e = rotary_parallel_radial(&facets, None, &p, &c, radial)
+        .expect_err("a radial retract must not borrow the axial clearance station");
+    let msg = e.to_string();
+    assert!(msg.contains("radial Clearance radius") && msg.contains("Retract"), "{msg}");
+}
