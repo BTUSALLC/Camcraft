@@ -188,7 +188,12 @@ fn list_output_gives_exact_names_and_refuses_a_bad_count() {
     let e = shard::parse_list("a: test\n\n2 tests, 0 benchmarks\n").expect_err("count");
     assert!(e.contains("names 1 test(s), its summary says 2"), "{e}");
     assert!(shard::parse_list("a: test\n").expect_err("no summary").contains("0 summary line(s)"));
-    assert!(shard::parse_list("a: test\n\n1 test, 0 benchmarks\nb: test\n\n1 test, 0 benchmarks\n").is_err(), "two executables");
+    let two = shard::parse_list("a: test\n\n1 test, 0 benchmarks\nb: test\n\n1 test, 0 benchmarks\n").expect_err("two executables");
+    assert!(two.contains("2 summary line(s)"), "{two}");
+    // One test executable and then one with no tests: the first summary matches the names, but the list
+    // still comes from two executables and is refused (review of PR #5040).
+    let empty_second = shard::parse_list("a: test\n\n1 test, 0 benchmarks\n\n0 tests, 0 benchmarks\n").expect_err("second summary");
+    assert!(empty_second.contains("2 summary line(s), not one"), "{empty_second}");
     assert!(shard::parse_list("a: test\nb: benchmark\n\n1 test, 1 benchmark\n").expect_err("bench").contains("benchmark"));
     assert!(shard::parse_list("a: test\na: test\n\n2 tests, 0 benchmarks\n").expect_err("twice").contains("twice"));
     assert!(shard::parse_list("error: could not compile `x`\n").is_err());
