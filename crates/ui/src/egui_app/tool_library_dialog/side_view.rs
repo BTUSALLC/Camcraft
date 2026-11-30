@@ -22,7 +22,7 @@ use std::cell::Cell;
 
 use egui::{Align2, Color32, FontId, Painter, Pos2, Sense, Shape, Stroke, Ui, Vec2};
 
-use camcraft_app::units::Unit;
+use camcraft_app::units::{self, Unit};
 
 use super::model::ToolModel;
 use crate::egui_app::tool_model_view::tool_ground;
@@ -99,12 +99,13 @@ pub(super) fn draw(ui: &mut Ui, m: &ToolModel, u: Unit, size: Vec2, show: Show) 
     if show.flutes {
         flutes(&painter, &s, m);
     }
+    let mut labels = Labels { bounds: rect, placed: Vec::new() };
     if nose {
-        spindle_nose(&painter, &s, m, rect.top() + 4.0);
+        spindle_nose(&painter, &mut labels, &s, m, rect.top() + 4.0);
     }
     if show.dims {
         painter.text(rect.min + Vec2::new(6.0, 6.0), Align2::LEFT_TOP, format!("dimensions in {}", u.suffix()), font(), note_ink());
-        dims(&painter, &s, m, u, show.holder, rect);
+        dims(&painter, &mut labels, &s, m, u, show.holder);
     }
 }
 
@@ -122,7 +123,7 @@ fn flutes(p: &Painter, s: &Scale, m: &ToolModel) {
 
 /// #4336: the spindle nose as a dashed outline above the gauge line (not
 /// to scale: only its face is), with its label and the holder's name.
-fn spindle_nose(p: &Painter, s: &Scale, m: &ToolModel, top: f32) {
+fn spindle_nose(p: &Painter, labels: &mut Labels, s: &Scale, m: &ToolModel, top: f32) {
     let Some((hd, _)) = m.dims.holder else {
         return;
     };
@@ -135,9 +136,9 @@ fn spindle_nose(p: &Painter, s: &Scale, m: &ToolModel, top: f32) {
     }
     let corners = [Pos2::new(l, face), Pos2::new(l, top), Pos2::new(r, top), Pos2::new(r, face), Pos2::new(l, face)];
     p.extend(Shape::dashed_line(&corners, Stroke::new(1.0, note_ink()), 4.0, 3.0));
-    p.text(Pos2::new(r + 4.0, (top + face) * 0.5), Align2::LEFT_CENTER, NOSE, font(), note_ink());
+    labels.put(p, Pos2::new(r + 4.0, (top + face) * 0.5), Align2::LEFT_CENTER, NOSE.to_owned());
     if let Some(name) = &m.holder_name {
-        p.text(Pos2::new(l - 4.0, (top + face) * 0.5), Align2::RIGHT_CENTER, name, font(), note_ink());
+        labels.put(p, Pos2::new(l - 4.0, (top + face) * 0.5), Align2::RIGHT_CENTER, name.clone());
     }
 }
 
@@ -195,16 +196,15 @@ impl Labels {
     }
 }
 
-fn dims(p: &Painter, s: &Scale, m: &ToolModel, u: Unit, holder: bool, bounds: egui::Rect) {
+fn dims(p: &Painter, labels: &mut Labels, s: &Scale, m: &ToolModel, u: Unit, holder: bool) {
     let d = &m.dims;
-    let len = |v: f64| super::assembly_group::short(v, u);
-    let mut labels = Labels { bounds, placed: Vec::new() };
+    let len = |v: f64| units::len(v, u, 2);
     let bands: &[(f64, f64, f64)] = if holder { &m.bands } else { &[] };
     let r_max = m.steel.iter().map(|q| q.1).chain(bands.iter().map(|b| b.2)).filter(|r| r.is_finite()).fold(0.0, f64::max);
     // The diameter under the tip.
     let r = d.diameter.max(0.0) * 0.5;
     let y = s.base_y + GAP;
-    horizontal(p, &mut labels, s.at(0.0, -r), s.at(0.0, r), y, format!("Ø {}", len(d.diameter)), Align2::CENTER_TOP);
+    horizontal(p, labels, s.at(0.0, -r), s.at(0.0, r), y, format!("Ø {}", len(d.diameter)), Align2::CENTER_TOP);
     // Right: the flute length, then the shank above it; values right.
     let xr = s.at(0.0, r_max).x + GAP;
     let zs = d.flute_len + d.shank_len;
@@ -226,12 +226,12 @@ fn dims(p: &Painter, s: &Scale, m: &ToolModel, u: Unit, holder: bool, bounds: eg
     if let Some((hd, hl)) = d.holder.filter(|_| holder) {
         if vertical(p, s, xl - GAP, 0.0, d.gauge, false).is_some() {
             let y = s.at(d.gauge, 0.0).y - 8.0;
-            labels.put(p, Pos2::new(xt, y), Align2::RIGHT_CENTER, format!("gauge {}", len(d.gauge)));
+            labels.put(p, Pos2::new(xt, y), Align2::RIGHT_CENTER, format!("gauge length {}", super::assembly_group::short(d.gauge, u)));
         }
         let hr = hd.max(0.0) * 0.5;
         let y = s.at(d.gauge, 0.0).y - GAP * 0.5;
         let text = format!("holder Ø {} × {}", len(hd), len(hl));
-        horizontal(p, &mut labels, s.at(d.gauge, -hr), s.at(d.gauge, hr), y, text, Align2::CENTER_BOTTOM);
+        horizontal(p, labels, s.at(d.gauge, -hr), s.at(d.gauge, hr), y, text, Align2::CENTER_BOTTOM);
     }
 }
 

@@ -91,7 +91,14 @@ pub(super) fn cutting_rows_with(ui: &mut Ui, t: &mut ToolUi, u: Unit, torch: boo
     } else {
         egui::ScrollArea::horizontal()
             .id_salt("tool_cutting_table_scroll")
-            .show(ui, |ui| table(ui, t, u, torch, extra))
+            .show(ui, |ui| {
+                let remove = table(ui, t, u, torch, extra);
+                // #4456: the floating scroll bar must not cover the last line.
+                if extra.is_some() {
+                    ui.add_space(12.0);
+                }
+                remove
+            })
             .inner
     };
     if let Some(i) = remove
