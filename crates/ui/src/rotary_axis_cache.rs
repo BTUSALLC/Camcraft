@@ -1,6 +1,7 @@
 //! The draft rotation-axis readback (#4250) caches the display result on State.
 //! Provenance: our own UI over the rotary operation's axis resolver.
 
+use std::collections::HashSet;
 use std::sync::{Arc, Weak};
 
 use camcraft_app::geometry::Triangle;
@@ -70,7 +71,15 @@ impl RotaryAxisCache {
         let bodies = match &src {
             SrcRef::Stock => stock.iter().map(|name| body(name)).collect(),
             SrcRef::Entity(name) => vec![body(name)],
-            SrcRef::Selection(items) => items.iter().map(|item| body(&item.entity)).collect(),
+            SrcRef::Selection(items) => {
+                let mut seen = HashSet::new();
+                items
+                    .iter()
+                    .map(|item| item.entity.as_str())
+                    .filter(|name| seen.insert(*name))
+                    .map(body)
+                    .collect()
+            }
         };
         let input = Input {
             kind: params.kind(),
@@ -104,5 +113,25 @@ impl RotaryAxisCache {
     #[cfg(test)]
     pub(crate) fn builds(&self) -> usize {
         self.builds
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use camcraft_app::operation::{FeatureSel, GeoSel};
+
+    #[test]
+    fn selection_cache_key_keeps_each_pick_and_reads_each_model_once() {
+        let world = camcraft_app::world::new_world();
+        let params = crate::operations::quick_params(OpType::RotaryFlow as usize);
+        let mut cache = RotaryAxisCache::default();
+        let pick = |entity: &str, chain| GeoSel { entity: entity.into(), feature: FeatureSel::Chain(chain) };
+        let src = SrcRef::Selection(vec![pick("first", 1), pick("second", 2), pick("first", 3)]);
+
+        assert!(cache.read(&world, None, src.clone(), &params).is_none());
+        let (key, _) = cache.entry.as_ref().expect("the draft is cached");
+        assert_eq!(key.src, src);
+        assert_eq!(key.bodies.len(), 2);
     }
 }
