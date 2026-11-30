@@ -32,8 +32,8 @@ use crate::shortcut_keys::command_key;
 use crate::state::{BoundaryPick, GeoPick, State};
 
 use super::colorvision::{ink, palette_of, text_inks};
-use super::fields::{combo, num};
-use super::layout::{auto_value, choice_button_enabled, consequence, group, group_open, hint, list_row, list_row_wrapped, prop_row, prop_row_hint, small_button, small_button_enabled};
+use super::fields::{combo, named, num};
+use super::layout::{auto_value, choice_button_enabled, consequence, group, group_open, hint, list_row, list_row_wrapped, named_by, prop_row, prop_row_hint, small_button, small_button_enabled};
 
 /// One line each: what the roles do and how to pick (the user's "very
 /// unclear how the open boundary selection works") - the hover of the
@@ -212,7 +212,7 @@ fn entry_row(ui: &mut Ui, state: &State, n: usize, e: &Entry, acts: &mut Vec<Act
     let col = role_rgb(state, e.role);
     ui.horizontal_wrapped(|ui| {
         list_row(ui, RichText::new(format!("{}.", n + 1)).color(col).strong());
-        egui::ComboBox::from_id_salt(("area_role", n)).selected_text(RichText::new(e.role.label()).color(col)).show_ui(ui, |ui| {
+        named(egui::ComboBox::from_id_salt(("area_role", n)).selected_text(RichText::new(e.role.label()).color(col)).show_ui(ui, |ui| {
             for role in Role::ALL {
                 let block = boundary_draft::role_block(state, e, role);
                 let r = choice_button_enabled(ui, block.is_none(), role == e.role, role.label());
@@ -222,7 +222,7 @@ fn entry_row(ui: &mut Ui, state: &State, n: usize, e: &Entry, acts: &mut Vec<Act
                     acts.push(Act::Role(e.at, role));
                 }
             }
-        });
+        }).response, &format!("Boundary {} role", n + 1));
         list_row(ui, &e.summary);
     });
     if e.role.is_open() {
@@ -317,8 +317,8 @@ fn do_not_touch_ui(ui: &mut Ui, state: &mut State, u: units::Unit, acts: &mut Ve
     // #655: wraps, so the pick button stays in the pane with the kit's
     // wider buttons and SolidCraft's wider type.
     ui.horizontal_wrapped(|ui| {
-        list_row(ui, "Clearance");
-        num(ui, u, &mut state.op_ui.area.do_not_touch.clearance);
+        let clearance = list_row(ui, "Clearance");
+        named_by(ui, clearance.id, |ui| num(ui, u, &mut state.op_ui.area.do_not_touch.clearance));
         if state.op_ui.area.do_not_touch.clearance < 0.0 || !state.op_ui.area.do_not_touch.clearance.is_finite() {
             state.op_ui.area.do_not_touch.clearance = 0.0;
         }
@@ -359,84 +359,5 @@ fn do_not_touch_ui(ui: &mut Ui, state: &mut State, u: units::Unit, acts: &mut Ve
 }
 
 #[cfg(test)]
-mod frame {
-    //! The group drawn for real (egui_kittest): the one list with its
-    //! summaries, the one-click way out of an open include, the hints.
-    use super::*;
-    use camcraft_app::geometry::{Point3, cube};
-    use camcraft_app::operation::{Height, OpParams, SrcRef};
-    use camcraft_app::stock::StockShape;
-    use camcraft_app::{commands::ImportModel, model, tools::catalog};
-    use crate::egui_app::test_harness::Harness;
-    use egui_kittest::kittest::Queryable;
-
-    use crate::state::{CommandKind, OpUi};
-
-    fn state_with_open_include() -> State {
-        let mut state = State::new();
-        state.pending.push_back(CommandKind::SetStock {
-            shape: StockShape::Box { dx: 60.0, dy: 60.0, dz: 20.0 },
-            pos: [0.0, 0.0, 0.0],
-            yaw_deg: 0.0,
-        });
-        let tool = catalog().into_iter().find(|(n, _)| *n == "EM-0400-2FL").map(|(_, t)| t).expect("tool");
-        state.pending.push_back(CommandKind::AddTool { name: "EM-0400-2FL".into(), tool });
-        let params = OpParams::Face { holes: Default::default(),
-            blend_turns: false, blend_radius: None,
-            tilt: None,
-            stepover: 3.0,
-            clearance_z: Height::fixed(25.0),
-            cut_z: Height::fixed(10.0),
-            top_z: None,
-            stepdown: None,
-            feed: 1200.0,
-            plunge_feed: 300.0,
-            climb: true,
-            picks: Default::default(),
-        };
-        state.pending.push_back(CommandKind::CreateOperation {
-            name: "Face1".into(),
-            tool: "EM-0400-2FL".into(),
-            src: SrcRef::Stock,
-            params,
-        });
-        state.drain_actions();
-        let part = ImportModel::from_mesh("part", cube(Point3::new(-20.0, -20.0, 0.0), Point3::new(20.0, 20.0, 10.0)));
-        state.history.execute(&state.world, part);
-        let op = model::find_by_name(&state.world, "Face1").and_then(|e| model::operation_of(&state.world, &e)).expect("op");
-        state.op_ui = OpUi::from_op("Face1", &op);
-        let f = model::find_by_name(&state.world, "part").and_then(|e| model::features_of(&state.world, &e)).expect("features");
-        let i = f
-            .edges
-            .iter()
-            .position(|t| {
-                let (a, b) = (f.verts[t.a as usize], f.verts[t.b as usize]);
-                a[2] == 10.0 && b[2] == 10.0 && a[1] == 20.0 && b[1] == 20.0
-            })
-            .expect("the north rim edge");
-        let edge = camcraft_app::operation::run_pick(&state.world, "part", i as u32).expect("its run");
-        state.op_ui.area.extra.push(ExtraBoundary { mode: BoundaryMode::Include, shape: BoundaryShape::Picks(vec![edge]) });
-        state.op_ui.area.extra.push(ExtraBoundary { mode: BoundaryMode::Exclude, shape: BoundaryShape::Stock });
-        state
-    }
-
-    #[test]
-    fn the_group_lists_each_boundary_with_its_shape_and_the_way_out() {
-        let mut harness = Harness::builder()
-            .with_size(egui::Vec2::new(560.0, 1000.0))
-            .build_ui_state(|ui, state: &mut State| boundary_group(ui, state), state_with_open_include());
-        harness.run();
-        assert!(harness.state().boundary_view.shown, "a set group opens");
-        assert!(harness.query_by_label("1 edge, open chain").is_some());
-        assert!(harness.query_by_label("stock outline, closed").is_some());
-        assert!(harness.query_by_label("Extend to loop").is_some());
-        assert!(harness.query_by_label("(i) roles, picking and the fill").is_some(), "the hints ride the (i) hover");
-        assert!(harness.query_by_label_contains("Faces the stock top").is_some(), "the summary heads the group");
-        harness.get_by_label("Use as open boundary").click();
-        harness.run();
-        let a = &harness.state().op_ui.area;
-        assert_eq!(a.extra.len(), 1, "the open chain left the includes");
-        assert!(a.open.is_some(), "and became the open boundary");
-        assert!(harness.state().status.contains("Open - machine side A"), "{}", harness.state().status);
-    }
-}
+#[path = "boundary_frame_tests.rs"]
+mod frame;

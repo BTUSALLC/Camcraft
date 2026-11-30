@@ -192,6 +192,8 @@ pub fn approach_from_dto(d: Option<&ApproachDto>) -> Approach {
         center_cutting: true,
         // #4739: runtime only - the generation lays the tool's corner over it.
         tool_corner: 0.0,
+        // #4976: runtime only - the generation lays the tool's flute over it.
+        tool_flute: f64::INFINITY,
         // #2004: runtime only - the generation lays the stock top over it.
         stock_top: None,
         // #1559: runtime only - the generation lays the carried top over it.
