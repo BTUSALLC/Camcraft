@@ -19,9 +19,13 @@ holds the start of a band line is the kerf at the run's end. A slanted stock
 edge puts a wedge of the same stock into the band, and that wedge is the cut
 itself. A depth limit cannot tell this wedge from other stock, so the band
 lines keep no depth limit for it. The centre line keeps its limit (`PastEnd`).
-Not covered as a result: a wall of the same stock body that starts at the
-run's end and runs along the run-out line inside the band. The reviewer can
-decide if that needs its own issue.
+The exemption applies only when the band line starts in the stock that the
+run leaves: the sideways step from the run's end to the line's start crosses
+no stock edge. If the step crosses an edge, the line starts in other stock:
+a second body past a slanted edge, or a wall of the same body along the
+run-out line. Then the lead piece is judged like each other piece. The
+review of PR #4981 found these two cases (probes A and B); each has a pin.
+Dropped: an exemption for each lead piece. It passed the two cases.
 
 **A cap, refused by name.** More than 512 stock outline points inside one
 band give the refusal "too many to judge". Each point adds two lines, and

@@ -192,3 +192,36 @@ fn a_body_exactly_one_kerf_offset_beside_the_run_out_still_passes() {
         }
     }
 }
+
+/// #4974 review: a second body just past a slanted plate edge, its face
+/// 0.1 mm from the Centre wire. The band line on that side starts inside
+/// the second body, not in the plate that the run leaves, so its lead
+/// piece is judged: the kerf burns 0.065 mm of the body. Refused by name.
+#[test]
+fn a_second_body_past_a_slanted_edge_inside_the_kerf_band_is_refused() {
+    let edge = |x: f64| 40.0 + 0.2 * x;
+    let plate = Loop::new(vec![Point2::new(0.0, 0.0), Point2::new(100.0, 0.0), Point2::new(100.0, 60.0), Point2::new(0.0, 40.0)]).unwrap();
+    let body = Loop::new(vec![Point2::new(55.0, edge(55.0) + 0.01), Point2::new(59.9, edge(59.9) + 0.01), Point2::new(59.9, 55.0), Point2::new(55.0, 55.0)]).unwrap();
+    let run = vec![vec![Point2::new(60.0, 0.0), Point2::new(60.0, edge(60.0))]];
+    let why = wire_contour(&[], &run, &params(WireSide::Centre, Region::new(vec![plate, body]).unwrap(), 1.0)).expect_err("refused").to_string();
+    assert!(why.contains("wire's kerf beside the run-out near") && why.contains("closer to the run-out line than the kerf offset"), "{why}");
+}
+
+/// #4974 review: a wall of the plate itself that starts at the run's end
+/// and runs along the run-out line, its face 0.1 mm from the Centre wire.
+/// The sideways step from the run's end crosses the wall's face, so the
+/// band line's lead piece is judged and the burnt wall is refused.
+#[test]
+fn a_wall_of_the_same_stock_beside_the_run_out_inside_the_kerf_band_is_refused() {
+    let plate = Loop::new(vec![
+        Point2::new(0.0, 0.0),
+        Point2::new(100.0, 0.0),
+        Point2::new(100.0, 55.0),
+        Point2::new(60.1, 55.0),
+        Point2::new(60.1, 50.0),
+        Point2::new(0.0, 50.0),
+    ])
+    .unwrap();
+    let why = wire_contour(&[], &cut_off(), &params(WireSide::Centre, Region::new(vec![plate]).unwrap(), 1.0)).expect_err("refused").to_string();
+    assert!(why.contains("wire's kerf beside the run-out near") && why.contains("closer to the run-out line than the kerf offset"), "{why}");
+}

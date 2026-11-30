@@ -122,7 +122,9 @@ pub(super) fn run_out_cut(stock: &Region, from: Point2, to: Point2, k: f64, dept
 /// its inside - a sliver thinner than any fixed line spacing is still
 /// seen. On each line the piece that holds the line's start is the stock
 /// the run leaves (the kerf at the run's end, as on a slanted edge) and
-/// is not judged here; every later piece may not enter the stock. Stock
+/// is not judged here, but only when the sideways step from the run's end
+/// to that start crosses no stock edge; every other piece may not enter
+/// the stock. Stock
 /// whose face stands exactly `k` off the centre is touched, not cut.
 fn band_cut(stock: &Region, from: Point2, to: Point2, k: f64, depth: &impl Fn(Point2) -> f64) -> Option<RunOutCut> {
     let len = dist(from, to);
@@ -151,9 +153,15 @@ fn band_cut(stock: &Region, from: Point2, to: Point2, k: f64, depth: &impl Fn(Po
             continue;
         }
         let shift = |q: Point2| Point2::new(q.x + normal.x * s, q.y + normal.y * s);
+        // The lead piece is the stock the run leaves only when the band
+        // line starts in that stock: the sideways step from the run's end
+        // to the line's start crosses no stock edge. Else the line starts
+        // in other stock (a second body or a wall past a slanted edge), and
+        // its lead piece is judged like every other piece.
+        let leaves = cuts(stock, from, shift(from)).iter().all(|&t| t * s.abs() <= EDGE_TOL || t >= 1.0);
         let cut = pieces(stock, shift(from), shift(to), |lead, q| {
             let d = depth(q);
-            (!lead && d > EDGE_TOL).then_some(RunOutCut::Beside(q, d))
+            ((!lead || !leaves) && d > EDGE_TOL).then_some(RunOutCut::Beside(q, d))
         });
         if cut.is_some() {
             return cut;
