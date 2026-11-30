@@ -143,17 +143,33 @@ pub fn stack_hits(path: &Toolpath, facets: &[Triangle], cutter: &Cutter, law: &S
 }
 
 /// Finished-part backstop for envelope paths, which do not take the
-/// ordinary solid law. Do not rejudge their cutting moves or lateral links.
-pub(super) fn vertical_rapid_hits(
+/// ordinary solid law (b2): EVERY rapid, vertical (#4062) or lateral and
+/// posed (#4684), is swept with the whole stack - edge, shank and holder.
+/// A sideways rapid under a lean carries the shank beside the ball, at
+/// the height of its centre, where no column law reads it. Cutting moves
+/// stay with the envelope's own laws.
+pub(super) fn envelope_rapid_hits(
     path: &Toolpath, facets: &[Triangle], cutter: &Cutter, law: &SolidLaw,
 ) -> Vec<Warning> {
-    judged(path, facets, cutter, law, Exemptions { vertical_rapids_only: true, ..Exemptions::none() })
+    judged(path, facets, cutter, law, Exemptions { rapids_only: true, ..Exemptions::none() })
 }
 
-fn vertical_rapid(m: &crate::cl::Move) -> bool {
-    m.kind == MoveKind::Rapid && m.arc.is_none()
-        && m.from.is_finite() && m.to.is_finite()
-        && m.from.x == m.to.x && m.from.y == m.to.y && m.from.z != m.to.z
+/// Off-axis travel a straight lift up the tool axis may carry, mm: the
+/// rounding of `from + axis * h`, never a real sideways step.
+const LIFT_TOL: f64 = 1e-6;
+
+/// The height `h` of a straight move that runs up its own tool `axis`
+/// (`None` upright), or `None` for any other move.
+fn up_own_axis(m: &crate::cl::Move, axis: Option<[f64; 3]>) -> Option<f64> {
+    if m.arc.is_some() {
+        return None;
+    }
+    let a = axis.unwrap_or([0.0, 0.0, 1.0]);
+    let d = [m.to.x - m.from.x, m.to.y - m.from.y, m.to.z - m.from.z];
+    let h = d[0] * a[0] + d[1] * a[1] + d[2] * a[2];
+    let off = [d[0] - a[0] * h, d[1] - a[1] * h, d[2] - a[2] * h];
+    let off = (off[0] * off[0] + off[1] * off[1] + off[2] * off[2]).sqrt();
+    (h.is_finite() && h >= 0.0 && off <= LIFT_TOL).then_some(h)
 }
 
 struct Exemptions<'a> {
@@ -161,12 +177,12 @@ struct Exemptions<'a> {
     bores: &'a [ThreadBore],
     reliefs: &'a [CornerReliefZone],
     stack_only: bool,
-    vertical_rapids_only: bool,
+    rapids_only: bool,
 }
 
 impl<'a> Exemptions<'a> {
     fn none() -> Self {
-        Self { walls: &[], bores: &[], reliefs: &[], stack_only: false, vertical_rapids_only: false }
+        Self { walls: &[], bores: &[], reliefs: &[], stack_only: false, rapids_only: false }
     }
 }
 
@@ -178,8 +194,8 @@ fn judged(path: &Toolpath, facets: &[Triangle], cutter: &Cutter, law: &SolidLaw,
     let reliefs = ex.reliefs;
     let stack_only = ex.stack_only;
     let first_cut = path.moves.iter().position(|m| m.kind != MoveKind::Rapid);
-    let first_vertical = if ex.vertical_rapids_only {
-        let Some(at) = path.moves.iter().position(vertical_rapid) else {
+    let first_rapid = if ex.rapids_only {
+        let Some(at) = path.moves.iter().position(|m| m.kind == MoveKind::Rapid) else {
             return Vec::new();
         };
         Some(at)
@@ -193,7 +209,7 @@ fn judged(path: &Toolpath, facets: &[Triangle], cutter: &Cutter, law: &SolidLaw,
     let allow = if law.allow.is_finite() { law.allow.max(0.0) } else { 0.0 };
     let index = SolidIndex::build(facets);
     let (Some(mut index), false) = (index, atoms.is_empty()) else {
-        return if let Some(at) = first_vertical {
+        return if let Some(at) = first_rapid {
             vec![Warning::RapidInPart { at }]
         } else {
             first_cut.map(|at| vec![Warning::Gouge { at }]).unwrap_or_default()
@@ -213,7 +229,7 @@ fn judged(path: &Toolpath, facets: &[Triangle], cutter: &Cutter, law: &SolidLaw,
     let stopped = super::fine_bore::stopped_rapids(path, cutter.radius, cutter.shank_radius);
     let mut out = Vec::new();
     for (i, m) in path.moves.iter().enumerate() {
-        if ex.vertical_rapids_only && !vertical_rapid(m) {
+        if ex.rapids_only && m.kind != MoveKind::Rapid {
             continue;
         }
         if !(m.from.is_finite() && m.to.is_finite()) {
@@ -251,15 +267,23 @@ fn judged(path: &Toolpath, facets: &[Triangle], cutter: &Cutter, law: &SolidLaw,
                 }
                 continue;
             }
-            // #4211: the envelope's vertical-rapid sweep (#4062) takes the
+            // #4211: the envelope's rapid sweep (#4062, #4684) takes the
             // same rule. Its cut's end pose is judged by the finish law,
             // which lets the edge touch the model by the finish tolerance.
-            let lifts = (stack_only || ex.vertical_rapids_only) && axis.is_none() && m.arc.is_none() && m.from.x == m.to.x && m.from.y == m.to.y && m.to.z >= m.from.z;
+            // The envelope reads a lift up the tool's OWN axis, posed or
+            // upright, with a pose that does not turn along it.
+            let lift = if ex.rapids_only {
+                up_own_axis(m, axis).filter(|_| mid.is_empty())
+            } else if stack_only && axis.is_none() && m.arc.is_none() && m.from.x == m.to.x && m.from.y == m.to.y && m.to.z >= m.from.z {
+                Some(m.to.z - m.from.z)
+            } else {
+                None
+            };
             let from_cut = i.checked_sub(1).and_then(|j| path.moves.get(j)).is_some_and(|c| c.kind != MoveKind::Rapid && c.to == m.from);
-            if lifts && from_cut {
+            if let (Some(h), true) = (lift, from_cut) {
                 // Out of the kerf that cut made: the edge's start pose is
                 // the caller's; everything the lift enters is ours.
-                let (fr, column) = (Frame::new(m.from, None), rise(&edge, m.to.z - m.from.z));
+                let (fr, column) = (Frame::new(m.from, axis), rise(&edge, h));
                 if hits(&body) || (!column.is_empty() && index.hits(&fr, [0.0; 3], &column, allow, 0.0, &[], &[], &[])) {
                     out.push(Warning::RapidInPart { at: i });
                 }
