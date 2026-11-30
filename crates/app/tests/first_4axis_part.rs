@@ -124,7 +124,11 @@ fn build() -> World {
     h.execute(&world, ok(LoadMachine::builtin(&world, MACHINE), "machine"));
     h.execute(&world, ok(SetUnits::new(&world, Unit::Inches), "inch document"));
     h.execute(&world, ok(SelectPost::new(&world, PostRef::Named("Tormach PathPilot".into())), "post"));
-    h.execute(&world, ok(ImportModel::new(&repo(MODEL)), "model"));
+    // Embed the OBJ without a source link to this checkout.
+    let model_path = repo(MODEL);
+    let model_name = model_path.file_name().and_then(|name| name.to_str()).expect("the OBJ filename");
+    let model_bytes = std::fs::read(&model_path).expect("the model file");
+    h.execute(&world, ok(ImportModel::from_bytes(model_name, &model_bytes, None), "model"));
     // The box the round bar fits in: it touches the bar on the four faces
     // the job cuts, so each cut starts at the real surface.
     let stock = SetStock::new(
@@ -238,6 +242,9 @@ fn the_committed_project_posts_the_committed_program() {
     ).expect("example JSON");
     assert!(file["version"].as_u64().unwrap() >= 65,
         "version-64 readers must refuse the explicit tilt basis");
+    let stored_model = file["entities"].as_array().expect("project entities").iter()
+        .find(|entity| entity["name"] == "first-4axis-part").expect("the stored model");
+    assert!(stored_model.get("source").is_none(), "the example must embed the model without a source link");
     let world = camcraft_app::world::new_world();
     let notes = ok(project::load_noted(&world, &repo(PROJECT)), "load the example project");
     assert!(notes.is_empty(), "the example loads without migration notes: {notes:?}");
