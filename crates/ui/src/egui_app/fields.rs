@@ -67,6 +67,14 @@ pub(crate) fn field(ui: &mut Ui, label: &str) {
     ui.label(label);
 }
 
+/// [`field`] over one control: the caption names the seam's control that
+/// `add` draws under it (#1119). Nothing visible changes.
+pub(crate) fn captioned<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.add_space(3.0);
+    let lab = ui.label(label);
+    super::layout::named_by(ui, lab.id, add)
+}
+
 pub(crate) fn num(ui: &mut Ui, u: Unit, v: &mut f64) {
     num_prec(ui, u, v, 4, u.suffix());
 }
@@ -270,7 +278,7 @@ pub(super) fn combo_with_missing(ui: &mut Ui, id: &str, idx: &mut usize, names: 
             ui.selectable_value(idx, i, *n);
         }
     });
-    super::layout::name_by_row(ui, r.response);
+    super::layout::name_by_row(ui, r.response)
 }
 
 /// Same, for owned name lists (tool/source lists built per frame).
@@ -315,14 +323,15 @@ pub(super) fn sketch_chain_overrides_ui(
                 }
             };
             ui.horizontal(|ui| {
-                ui.label(format!("{} · {} ({auto_tag})", info.label, info.layer));
+                // #1119: the chain's line names its side combo.
+                let lab = ui.label(format!("{} · {} ({auto_tag})", info.label, info.layer));
                 if info.closed {
                     let mut idx = match side {
                         None => 0,
                         Some(ChainSide::Inside) => 1,
                         Some(ChainSide::Outside) => 2,
                     };
-                    combo(ui, &format!("c_ov_side_{i}"), &mut idx, &["Auto", "Inside", "Outside"]);
+                    super::layout::named_by(ui, lab.id, |ui| combo(ui, &format!("c_ov_side_{i}"), &mut idx, &["Auto", "Inside", "Outside"]));
                     side = match idx {
                         1 => Some(ChainSide::Inside),
                         2 => Some(ChainSide::Outside),
