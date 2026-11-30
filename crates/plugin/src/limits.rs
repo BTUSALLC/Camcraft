@@ -9,14 +9,14 @@ use crate::{EntryKind, Limit, PluginError};
 
 /// The largest component file that a package can hold.
 pub const MAX_COMPONENT_BYTES: u64 = 64 * 1024 * 1024;
-/// The largest JSON text in or out of a run: the parameters, and the text of the notes.
+/// The largest JSON text in or out of a run: the options, and the loss report.
 pub const MAX_JSON_BYTES: u64 = 1024 * 1024;
 /// The largest `plugin.json`.
 pub const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
-/// The largest chunk that one `source.read` call gives.
+/// The largest chunk that one `source.read` call gives or one `model.write` call takes.
 pub const MAX_CHUNK_BYTES: u64 = 1024 * 1024;
-/// The most notes that one import result can have.
-pub const MAX_NOTES: u64 = 1024;
+/// The most model bytes that one importer run can write in all.
+pub const MAX_MODEL_BYTES: u64 = 256 * 1024 * 1024;
 
 /// The limits of one run. Each value is at least 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

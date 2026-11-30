@@ -51,7 +51,8 @@ pub struct Capability {
 }
 
 impl Capability {
-    /// Parses `importer@0.1`. The name is lowercase letters, digits and hyphens.
+    /// Parses `formats@0.1`, or `formats@0.1.2`: a patch number can follow, and it does not change what
+    /// the capability matches. The name is lowercase letters, digits and hyphens.
     pub fn parse(text: &str) -> Option<Capability> {
         let (name, version) = text.split_once('@')?;
         let valid_name = !name.is_empty()
@@ -60,8 +61,16 @@ impl Capability {
         if !valid_name {
             return None;
         }
-        let (major, minor) = version.split_once('.')?;
-        Some(Capability { name: name.to_string(), major: number(major)?, minor: number(minor)? })
+        let mut parts = version.split('.');
+        let major = number(parts.next()?)?;
+        let minor = number(parts.next()?)?;
+        if let Some(patch) = parts.next() {
+            number(patch)?;
+        }
+        if parts.next().is_some() {
+            return None;
+        }
+        Some(Capability { name: name.to_string(), major, minor })
     }
 
     /// True when a host that has `self` can serve a plugin that needs `need`. While the major
@@ -81,9 +90,14 @@ impl fmt::Display for Capability {
     }
 }
 
-/// The capabilities that this host has: `(name, major, minor)`. `importer@0.1` is the
-/// `camcraft:plugin@0.1.0` WIT package with the `importer-plugin` world.
-pub const HOST_CAPABILITIES: &[(&str, u64, u64)] = &[("importer", 0, 1)];
+/// The capabilities that this host has: `(name, major, minor)`. `formats@0.1` is the importer entries of
+/// the `camcraft:plugin@0.1.0` WIT package, world `importer-plugin`.
+pub const HOST_CAPABILITIES: &[(&str, u64, u64)] = &[("formats", 0, 1)];
+
+/// True when this host serves `need`.
+pub fn host_serves(need: &Capability) -> bool {
+    check_capability(need).is_ok()
+}
 
 /// Checks that the host serves `need`. The refusal says what to update.
 pub fn check_capability(need: &Capability) -> Result<(), PluginError> {

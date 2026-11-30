@@ -2,8 +2,9 @@
 //! carries those bytes, and the grant record that approves one hash. A new plugin is off until the user
 //! approves its exact hash; any change of a byte needs a new approval.
 //! Provenance: FIPS 180-4 SHA-256 (through the RustCrypto `sha2` crate); the approval model of CamCraft's
-//! plugin design (docs/decisions/plugins-1-types.md), which mirrors SolidCraft's published plugin
-//! documentation (MIT OR Apache-2.0); the framing and the code are written fresh.
+//! plugin design (docs/decisions/plugins-1-types.md), and the order of the hashed parts from SolidCraft's
+//! published runtime documentation (docs/plugin-runtime.md, "Consent and identity"; MIT OR Apache-2.0).
+//! The domain tag is CamCraft's own. The code is written fresh.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -13,16 +14,16 @@ use crate::{Limit, Limits, MAX_COMPONENT_BYTES, Manifest, PluginError, parse_man
 /// The first bytes of the hashed text. A new framing gets a new tag.
 const DOMAIN: &[u8] = b"camcraft-plugin-approval-v1\0";
 
-/// The approval hash of a package, as 64 lowercase hex digits. The hashed text is the domain tag,
-/// then for each of the manifest and the component its length (8 bytes, little-endian) and its bytes.
-/// The length prefixes make sure that no two different (manifest, component) pairs give the same text.
+/// The approval hash of a package, as 64 lowercase hex digits. The hashed text is the domain tag, the
+/// length of the manifest (8 bytes, little-endian), the manifest bytes and the component bytes: the order of
+/// the parts that SolidCraft's published runtime documentation gives. The component is the last part, so
+/// the manifest length is enough to make sure that no two (manifest, component) pairs give the same text.
 pub fn approval_hash(manifest: &[u8], component: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(DOMAIN);
-    for part in [manifest, component] {
-        hasher.update((part.len() as u64).to_le_bytes());
-        hasher.update(part);
-    }
+    hasher.update((manifest.len() as u64).to_le_bytes());
+    hasher.update(manifest);
+    hasher.update(component);
     hasher.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 

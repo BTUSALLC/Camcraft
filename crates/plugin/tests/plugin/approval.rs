@@ -37,6 +37,14 @@ fn one_changed_byte_changes_the_hash() {
 }
 
 #[test]
+fn the_framing_is_tag_manifest_length_manifest_component() {
+    // SHA-256 of `camcraft-plugin-approval-v1\0`, the manifest length as 8 bytes little-endian, the
+    // manifest bytes and the component bytes. The values were made with Python's hashlib, not with this crate.
+    assert_eq!(approval_hash(b"{}", b"\0asm"), "b51207335bb3e82fa61fff426e5fff712f4018dd63ef860b4aa5f40bed9686f5");
+    assert_eq!(approval_hash(b"", b""), "a7a0e95b379a7f295ea6e92e6137250b776598e4e071b45ce52d007d54055d75");
+}
+
+#[test]
 fn the_framing_separates_manifest_and_component() {
     // The same bytes, split at another place, must not give the same hash.
     assert_ne!(approval_hash(b"ab", b"c"), approval_hash(b"a", b"bc"));

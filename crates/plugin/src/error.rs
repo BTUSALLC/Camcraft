@@ -23,10 +23,12 @@ pub enum Limit {
     JsonSize,
     /// Size of `plugin.json`, in bytes.
     ManifestSize,
-    /// Size of one `source.read` chunk, in bytes.
+    /// Size of one `source.read` or `model.write` chunk, in bytes.
     ChunkSize,
-    /// Number of notes in one import result.
-    Notes,
+    /// Size of all the model bytes that one run writes, in bytes.
+    ModelSize,
+    /// Number of items in one loss report.
+    LossItems,
 }
 
 impl Limit {
@@ -41,8 +43,9 @@ impl Limit {
             Limit::ComponentSize => "component bytes",
             Limit::JsonSize => "JSON bytes",
             Limit::ManifestSize => "manifest bytes",
-            Limit::ChunkSize => "read chunk bytes",
-            Limit::Notes => "notes",
+            Limit::ChunkSize => "chunk bytes",
+            Limit::ModelSize => "model bytes",
+            Limit::LossItems => "loss report items",
         }
     }
 }
@@ -62,7 +65,7 @@ pub enum PluginError {
     /// A field of `plugin.json` is wrong. `field` is its path, for example `runtime.entries[0].kind`.
     #[error("plugin.json is not valid: {field}: {why}")]
     InvalidManifest { field: String, why: String },
-    /// The input of a run (the file, the parameters, the result of the plugin) is wrong.
+    /// The input of a run (the file, the options, the result of the plugin) is wrong.
     #[error("the input is not valid: {0}")]
     InvalidInput(String),
     /// A run went past one of its limits. `allowed` is the limit that applied.

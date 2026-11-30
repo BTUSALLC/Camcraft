@@ -1,5 +1,6 @@
-//! A strict reader for one JSON object of `plugin.json`: unknown fields are refused, and each refusal
-//! names the field by its path (`runtime.entries[0].kind`).
+//! A strict reader for one JSON object of `plugin.json`: unknown fields are refused, a field that only
+//! SolidCraft's manifest has is refused by name, and each refusal names the field by its path
+//! (`runtime.entries[0].kind`).
 //! Provenance: CamCraft's own manifest rules (docs/decisions/plugins-1-types.md); RFC 8259 JSON values.
 
 use serde_json::{Map, Value};
@@ -15,7 +16,21 @@ pub(crate) struct Fields<'a> {
 impl<'a> Fields<'a> {
     /// Refuses a field that is not in `known`.
     pub(crate) fn new(object: &'a Map<String, Value>, at: &str, known: &[&str]) -> Result<Fields<'a>, PluginError> {
+        Fields::with_host_only(object, at, known, &[])
+    }
+
+    /// Refuses a field of `host_only` by name ("this host does not run `ui`"): a field that SolidCraft's
+    /// manifest has and CamCraft does not run. Then refuses each other field that is not in `known`.
+    pub(crate) fn with_host_only(
+        object: &'a Map<String, Value>,
+        at: &str,
+        known: &[&str],
+        host_only: &[&str],
+    ) -> Result<Fields<'a>, PluginError> {
         let fields = Fields { object, at: at.to_string() };
+        if let Some(field) = object.keys().find(|key| host_only.contains(&key.as_str())) {
+            return Err(PluginError::manifest(fields.path(field), format!("this host does not run `{field}`")));
+        }
         if let Some(unknown) = object.keys().find(|key| !known.contains(&key.as_str())) {
             return Err(PluginError::manifest(fields.path(unknown), "unknown field"));
         }
@@ -77,6 +92,15 @@ impl<'a> Fields<'a> {
             return Err(PluginError::manifest(self.path(key), format!("must have 1 to {max} items")));
         }
         Ok(items)
+    }
+
+    /// An optional array of 0..=`max` items; empty when it is missing.
+    pub(crate) fn opt_array(&self, key: &str, max: usize) -> Result<&'a [Value], PluginError> {
+        match self.get(key) {
+            None => Ok(&[]),
+            Some(Value::Array(items)) if items.len() <= max => Ok(items),
+            Some(_) => Err(PluginError::manifest(self.path(key), format!("must be an array of at most {max} items"))),
+        }
     }
 
     /// An optional object, read with its own known fields.

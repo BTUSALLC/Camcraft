@@ -1,6 +1,6 @@
 //! A valid importer manifest parses to the values it has, with defaults where it has none.
 
-use camcraft_plugin::{Drawable, EntryKind, Limits, Version};
+use camcraft_plugin::{Drawable, EntryKind, Limits, ModelFormat, Slot, SlotKind, Version};
 use serde_json::json;
 
 use crate::{good, parse, with};
@@ -11,16 +11,19 @@ fn a_valid_importer_manifest_parses() {
     assert_eq!(m.id, "off-mesh");
     assert_eq!(m.name, "OFF mesh importer");
     assert_eq!(m.version, Version { major: 1, minor: 2, patch: 3 });
-    assert_eq!(m.min_host_version, Version { major: 0, minor: 27, patch: 0 });
+    assert_eq!(m.min_host_version, Some(Version { major: 0, minor: 27, patch: 0 }));
     assert_eq!(m.capabilities.len(), 1);
-    assert_eq!(m.capabilities[0].to_string(), "importer@0.1");
+    assert_eq!(m.capabilities[0].to_string(), "formats@0.1");
     assert_eq!(m.kind(), EntryKind::Importer);
     assert_eq!(m.runtime.module, "off_mesh.wasm");
     let entry = m.entry("off").expect("entry off");
     assert_eq!(entry.extensions, ["off", "noff"]);
     assert_eq!(entry.label, "OFF mesh");
     assert_eq!(entry.drawable, Drawable::Yes);
-    assert_eq!(entry.slots, vec![json!({ "kind": "menu", "name": "File" })]);
+    assert_eq!(entry.slots, [Slot { kind: SlotKind::Menu, name: "File".into(), label: None }]);
+    assert_eq!(entry.formats, [ModelFormat::Stl]);
+    assert!(!entry.file_first);
+    assert!(m.optional_capabilities.is_empty() && m.extensions.is_empty());
     assert!(m.runtime.permissions.input_folder);
     assert_eq!(m.runtime.limits, Limits::DEFAULT);
 }
@@ -76,7 +79,9 @@ fn the_host_version_check_refuses_an_older_host() {
 fn the_wit_file_is_the_published_package() {
     let line = camcraft_plugin::WIT.lines().find(|l| l.starts_with("package ")).expect("package line");
     assert_eq!(line, format!("package {};", camcraft_plugin::WIT_PACKAGE));
-    assert!(camcraft_plugin::WIT.contains("world importer-plugin"));
+    assert!(camcraft_plugin::WIT.contains("world importer-plugin {"));
+    assert!(!camcraft_plugin::WIT.contains("evaluate"), "the world has no evaluate interface");
+    assert_eq!(camcraft_plugin::IMPORTER_IMPORTS.len(), 6);
     for import in camcraft_plugin::IMPORTER_IMPORTS {
         let name = import.trim_start_matches("camcraft:plugin/").trim_end_matches("@0.1.0");
         assert!(camcraft_plugin::WIT.contains(&format!("interface {name} {{")), "{name}");

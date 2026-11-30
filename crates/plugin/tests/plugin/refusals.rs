@@ -25,14 +25,13 @@ fn missing_required_fields_are_named() {
         ("/id", "id"),
         ("/name", "name"),
         ("/version", "version"),
-        ("/min_host_version", "min_host_version"),
         ("/capabilities", "capabilities"),
         ("/runtime", "runtime"),
         ("/runtime/module", "runtime.module"),
         ("/runtime/entries", "runtime.entries"),
         ("/runtime/entries/0/kind", "runtime.entries[0].kind"),
         ("/runtime/entries/0/extensions", "runtime.entries[0].extensions"),
-        ("/runtime/entries/0/label", "runtime.entries[0].label"),
+        ("/runtime/entries/0/formats", "runtime.entries[0].formats"),
     ] {
         assert_eq!(field_of(pointer, None), field, "{pointer}");
     }
@@ -152,10 +151,16 @@ fn a_manifest_over_64_kib_is_refused_before_it_is_read() {
 
 #[test]
 fn refusal_texts_are_plain_english() {
+    let err = parse(&with("/runtime/entries/0/kind", Some(json!("panel")))).expect_err("refused");
+    assert_eq!(
+        err.to_string(),
+        "plugin.json is not valid: runtime.entries[0].kind: `panel` is not a kind that this CamCraft runs; \
+         the only kind is `importer`"
+    );
     let err = parse(&with("/runtime/entries/0/kind", Some(json!("exporter")))).expect_err("refused");
     assert_eq!(
         err.to_string(),
-        "plugin.json is not valid: runtime.entries[0].kind: `exporter` is not a kind that this CamCraft runs; \
+        "plugin.json is not valid: runtime.entries[0].kind: this host does not run `exporter` entries; \
          the only kind is `importer`"
     );
     let err = PluginError::LimitExceeded { limit: Limit::Fuel, allowed: 10_000_000 };

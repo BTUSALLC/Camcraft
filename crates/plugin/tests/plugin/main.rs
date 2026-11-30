@@ -1,13 +1,17 @@
 //! The one integration suite of `camcraft-plugin`: invented `plugin.json` texts in, a manifest or a named
-//! refusal out; the approval hash and the grant record.
+//! refusal out; the approval hash and the grant record; the loss report.
 //! Provenance: CamCraft's plugin design (docs/decisions/plugins-1-types.md); all fixtures are invented here.
-//! Gate map: covers camcraft_plugin::{approval, entry, error, fields, limits, manifest, version}.
+//! Gate map: covers camcraft_plugin::{approval, entry, error, fields, formats, json_scan, limits, loss, manifest, schema, version}.
 
 mod approval;
 mod capabilities;
+mod duplicates;
+mod host_only;
 mod limits;
+mod loss;
 mod manifest_ok;
 mod refusals;
+mod shape;
 
 use camcraft_plugin::{Manifest, PluginError, parse_manifest};
 use serde_json::{Value, json};
@@ -20,13 +24,14 @@ pub fn good() -> Value {
         "version": "1.2.3",
         "description": "Reads Object File Format meshes.",
         "min_host_version": "0.27.0",
-        "capabilities": ["importer@0.1"],
+        "capabilities": ["formats@0.1"],
         "runtime": {
             "module": "off_mesh.wasm",
             "entries": [{
                 "name": "off",
                 "kind": "importer",
                 "extensions": ["off", "noff"],
+                "formats": ["stl"],
                 "label": "OFF mesh",
                 "input_schema": {
                     "type": "object",
