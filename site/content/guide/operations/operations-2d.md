@@ -52,8 +52,9 @@ Blue shows the operation travel; dashed orange shows approach and retract; gray 
 
 A DXF profile belongs to a setup's stock; it is not a solid model. See
 [Place a DXF profile](@/guide/set-up/setups.md#place-a-dxf-profile).
-For 2D Chamfer, the whole profile or selected closed chains can drive
-an upright stock-only setup. See [2D Chamfer](#2d-chamfer) for side,
+For 2D Chamfer, generation from the whole profile or selected closed
+chains is supported on an upright stock-only setup. See
+[2D Chamfer](#2d-chamfer) for side,
 closure and verification requirements. A profile has no model top or
 bottom: use stock or fixed height references.
 
