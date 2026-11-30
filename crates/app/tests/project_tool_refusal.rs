@@ -33,15 +33,18 @@ fn saved() -> Value {
     serde_json::from_str(&text).expect("json")
 }
 
-/// The loader's refusal of `file` with T1's tool definition edited.
-fn refusal(edit: impl Fn(&mut Value)) -> String {
-    let mut file = saved();
-    let tool = file["entities"]
+fn saved_tool(file: &mut Value) -> &mut Value {
+    file["entities"]
         .as_array_mut()
         .and_then(|es| es.iter_mut().find(|e| e["name"] == "T1"))
         .map(|e| &mut e["tool"])
-        .expect("T1 in the file");
-    edit(tool);
+        .expect("T1 in the file")
+}
+
+/// The loader's refusal of the file with T1's tool definition edited.
+fn refusal(edit: impl Fn(&mut Value)) -> String {
+    let mut file = saved();
+    edit(saved_tool(&mut file));
     match project::open(&new_world(), &file.to_string()) {
         Err(ProjectError::Corrupt(msg)) => msg,
         other => panic!("expected a Corrupt refusal, got {other:?}"),
@@ -66,4 +69,26 @@ fn a_bad_milling_field_is_refused_by_tool_and_field() {
     assert!(!msg.contains("ToolDto"), "no debug dump: {msg}");
     let msg = refusal(|t| t["feed"] = json!(0.0));
     assert!(msg.contains("tool 'T1': feed 0 mm/min must be over 0"), "{msg}");
+}
+
+#[test]
+fn an_oversize_dovetail_corner_does_not_hide_an_independent_tool_error() {
+    let mut file = saved();
+    let tool = saved_tool(&mut file);
+    tool["kind"] = json!("dovetail");
+    tool["diameter"] = json!(19.05);
+    tool["flute_len"] = json!(9.525);
+    tool["shank_d"] = json!(8.0);
+    tool["shank_len"] = json!(30.0);
+    tool["tip_angle"] = json!(60.0);
+    tool["corner_r"] = json!(10.0);
+    project::open(&new_world(), &file.to_string()).expect("a dovetail over its corner limit can be repaired");
+
+    saved_tool(&mut file)["flute_len"] = json!(0.0);
+    match project::open(&new_world(), &file.to_string()) {
+        Err(ProjectError::Corrupt(msg)) => {
+            assert!(msg.contains("tool 'T1': flute length 0 mm must be over 0"), "{msg}");
+        }
+        other => panic!("expected a Corrupt refusal, got {other:?}"),
+    }
 }
