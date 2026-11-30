@@ -3097,6 +3097,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     stock_z_max: None,
                     tool: &tool,
                     holes: cross,
+                    // #4757: the operation's break-through, as the mill kernel reads it.
+                    through_clear: break_through.unwrap_or(drilling::THROUGH_CLEAR),
+                    break_through_from: *break_through_from,
                 };
                 {
                     // #1635: off the stock, the chain is the one a part
