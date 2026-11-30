@@ -22,7 +22,7 @@ use std::cell::Cell;
 
 use egui::{Align2, Color32, FontId, Painter, Pos2, Sense, Shape, Stroke, Ui, Vec2};
 
-use camcraft_app::units::{self, Unit};
+use camcraft_app::units::Unit;
 
 use super::model::ToolModel;
 use crate::egui_app::tool_model_view::tool_ground;
