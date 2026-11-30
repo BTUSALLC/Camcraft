@@ -75,7 +75,13 @@ fn a_rib_on_the_threading_line_is_refused() {
 fn a_rib_beside_the_run_out_line_still_passes() {
     let plain = wire_contour(&[], &cut_off(), &params(WireSide::Right, stock(None), 1.0)).unwrap();
     let beside = wire_contour(&[], &cut_off(), &params(WireSide::Right, stock(Some((70.0, 50.6, 100.0, 50.8))), 1.0)).unwrap();
-    assert_eq!(plain.moves, beside.moves);
+    // The run-out's bisection reads a different distance field, so the
+    // end points agree to rounding, not to the bit.
+    assert_eq!(plain.moves.len(), beside.moves.len());
+    for (a, b) in plain.moves.iter().zip(&beside.moves) {
+        assert!((a.from.x - b.from.x).abs() < 1e-9 && (a.from.y - b.from.y).abs() < 1e-9, "{a:?} {b:?}");
+        assert!((a.to.x - b.to.x).abs() < 1e-9 && (a.to.y - b.to.y).abs() < 1e-9, "{a:?} {b:?}");
+    }
     // A slanted plate edge: the wire stands inside the kerf at the run's
     // end (the lead piece) and still runs out.
     let slant = Region::new(vec![Loop::new(vec![Point2::new(0.0, 0.0), Point2::new(100.0, 0.0), Point2::new(100.0, 60.0), Point2::new(0.0, 40.0)]).unwrap()]).unwrap();
