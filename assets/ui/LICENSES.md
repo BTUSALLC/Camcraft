@@ -480,14 +480,11 @@ LICENSE (verbatim):
 
 ## SolidCraft UI kit (crates/ui - #655)
 
-`solidcraft-ui-kit` and `solidcraft-theme` come from
-https://github.com/qsmits/solidcraft, rev
-ca7e3ef05fd1962676f236646aea712679d48f25, as a git dependency. That is
-SolidCraft (https://github.com/tangency-labs/solidcraft) rev
-76270f287431560d5d62555e933b4ca63493c4a4 plus two changes to its vendored
-egui (MIT OR Apache-2.0): the `DragValue` focus-loss fix and the
-`egui_kittest` wgpu test adapter selector. Both are marked in the source and
-listed in its `vendor/README.md`. No source is copied into this repository. Decision: `docs/decisions/655-solidcraft-ui-kit.md`.
+`solidcraft-ui-kit` and `solidcraft-theme` come from SolidCraft
+(https://github.com/tangency-labs/solidcraft), rev
+93b055fe32389f43c3dcffe5593ed1097a174eed, unchanged, as a git dependency
+(the same rev as the egui family above, #658). No source is copied into this
+repository. Decision: `docs/decisions/655-solidcraft-ui-kit.md`.
 
 The kit and the theme are under the SolidCraft Brand and Interface Licence
 (`LICENSE-BRAND` in that repository), copyright (c) 2026 the SolidCraft

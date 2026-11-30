@@ -18,17 +18,19 @@ SolidCraft name, logo or app icon (3d): CamCraft does not use them.
 
 | Item | Source | Licence |
 |---|---|---|
-| `solidcraft-ui-kit` 0.49.1 | git `https://github.com/qsmits/solidcraft` (fork of `tangency-labs/solidcraft`), rev `ca7e3ef05fd1962676f236646aea712679d48f25`: upstream `76270f287431560d5d62555e933b4ca63493c4a4` plus two commits | `LICENSE-BRAND`, with permission (3a) |
-| `solidcraft-theme` 0.49.1 | same rev | `LICENSE-BRAND`, with permission (3a) |
-| the kit's other workspace crates (`solidcraft-ui-registry`, `-ui-text`, `-color`, `-viewport`, `-viewport-egui`, `-viewport-gpu`) | same rev, pulled in by the kit | MIT OR Apache-2.0 |
+| `solidcraft-ui-kit` 0.53.0 | git `https://github.com/tangency-labs/solidcraft` (upstream SolidCraft, no fork commits), rev `93b055fe32389f43c3dcffe5593ed1097a174eed` (head of `main` on 2026-11-30) | `LICENSE-BRAND`, with permission (3a) |
+| `solidcraft-theme` 0.53.0 | same rev | `LICENSE-BRAND`, with permission (3a) |
+| the kit's other workspace crates (`solidcraft-ui-registry`, `-ui-text`, `-color`, `-icon-svg`, `-panel-layout`, `-space-mouse`, `-viewport`, `-viewport-egui`, `-viewport-gpu`, `-window-gpu`) | same rev, pulled in by the kit | MIT OR Apache-2.0 |
 | SolidCraft's vendored solidcore (`solidcore`, `-convert`, `-record`, `-tess`) | same rev, pulled in by the viewport crates; a second copy beside camcraft-kernel's solidcore | Apache-2.0 |
 
 The egui 0.37 family, `egui_kittest`, winit and `egui_dock` are not part of
-this entry: decision `658-egui-037.md` records them. They come from the same
-rev, and the kit needs that patched egui tree (it reads
-`ViewportInfo::native_window`). The two commits on the fork rev (the
-`DragValue` focus-loss fix and the `egui_kittest` wgpu adapter selector) and
-the test harness that replaced the vendored `egui_dock` are described there.
+this entry: decision `658-egui-037.md` records them. The egui family and
+winit come from the same rev, and the kit needs that patched egui tree (it
+reads `ViewportInfo::native_window`). An earlier trial pinned the fork
+`qsmits/solidcraft` at `ca7e3ef0` (upstream `76270f28` plus two commits);
+decision 658 says why neither commit is needed now, where the `DragValue`
+focus-loss rule lives in CamCraft, and describes the test harness that
+replaced the vendored `egui_dock`.
 
 All SolidCraft items use the same rev. Root `Cargo.toml` takes the egui
 family through `[patch.crates-io]` with that git URL and rev (#658).
