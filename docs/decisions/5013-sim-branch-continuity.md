@@ -59,3 +59,41 @@ belongs to #4500, not to this fix.
 `cl::pose` and its calls are the whole change. A future replay that reads
 the controller's own joint words can replace this reconstruction without
 touching the rest of the timeline.
+
+## The rapid arm (rework round 3, 2026-11-30)
+
+**What was decided.** The branch-STATE rule is one rule too: a rapid
+that states an axis arms `has_posed` in the replay's walk
+(`sim::script`), exactly as the post's walk (`post::dump`) arms it for
+that rapid - the NC commands letters for a stated-axis rapid, a stated
+lean or the opening zeros of a stream that leans (#3300). The rapid's
+own seg letters stay the hold (the modal law: a rapid commands no angle
+the head turns through), so the home-at-the-start goldens and the
+ordinary replays keep every letter; only the next stated lean changes
+where it resolves. `verify::sweep::held_letters` threads the same arm,
+so the sweep law keeps walking the replay's own seg letters.
+
+Pinned both sides of the one rule: `a_stated_rapid_arms_the_next_lean_against_the_held_branch`
+(post record) and `a_stated_rapid_arms_the_branch_state_for_the_next_lean`
+(replay) walk the reviewer's exact path - upright rapid stating the Z
+column, zero-travel rapid stating the lean, feed with the same axis -
+and both end on A100 B-10, the branch nearest the letters the machine
+holds.
+
+**Why.** Before the arm, the post and the replay chose different
+branches for the same pose stream: the record wrote A100 B-10 (the
+rapid had armed the state) while the replay drew A80 B170 (its rapids
+armed nothing), so a verify could judge a branch the NC does not
+command.
+
+**What was considered and dropped.** Threading the post's full modal
+state (`tilted`/`commanded`/`leans` guards) into the replay's rapid arm:
+the two rules differ only where the difference is unobservable - a
+stream that never leans (no stated lean follows, so the arm reads
+nothing) or a rotary-commanded stream (where the replay's rotary feeds
+already arm the state, a pre-existing read that belongs to #4500's
+scope). Making the stated-axis rapid TURN in the replay (the post's
+letters for that rapid) would move the ordinary swarf-link replays,
+against the byte-identical bar. The arm-only rule gives the same next
+lean as the post's walk for every stated-axis shape, and moves no seg
+letters.

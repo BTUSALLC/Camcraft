@@ -118,7 +118,17 @@ pub(super) fn held_letters(path: &Toolpath) -> Vec<([f64; 3], [f64; 3])> {
         .iter()
         .map(|m| {
             let from = held;
-            let to = if m.kind == MoveKind::Rapid || !(m.from.is_finite() && m.to.is_finite()) {
+            let to = if !(m.from.is_finite() && m.to.is_finite()) {
+                held
+            } else if m.kind == MoveKind::Rapid {
+                // The same arm the replay's rapids give (#5013): a
+                // rapid that states an axis commands letters in the NC
+                // - a lean, or the opening zeros of a stream that leans
+                // (#3300) - so it arms the branch state; the hold
+                // itself stays, as the replay's own seg letters read.
+                if m.axis.is_some() {
+                    has_posed = true;
+                }
                 held
             } else {
                 let next = nearest_letters(

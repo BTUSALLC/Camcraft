@@ -219,3 +219,73 @@ fn a_pole_flip_commands_the_near_branch_letters() {
         out.program
     );
 }
+
+/// #5013 rework: the record and the replay resolve the SAME branch for
+/// the same pose stream. A rapid that states an axis commands letters
+/// in the NC - the opening zeros (#3300), then the stated lean - so it
+/// arms the branch state, and the next stated lean takes the branch
+/// nearest the letters the machine holds, not the canonical pair a
+/// rapid that armed nothing would leave. The replay's own pin
+/// (`a_stated_rapid_arms_the_branch_state_for_the_next_lean`, sim)
+/// walks this exact path and ends on the same letters.
+#[test]
+fn a_stated_rapid_arms_the_next_lean_against_the_held_branch() {
+    let lean = camcraft_post::cl::angles_to_axis([80.0, 170.0, 0.0]).expect("the letters state a direction");
+    let canonical = camcraft_post::cl::axis_to_angles(lean);
+    assert!(
+        (canonical[0] - 80.0).abs() < 1e-9 && (canonical[1] - 170.0).abs() < 1e-9,
+        "the test axis reads canonical A80 B170: {canonical:?}"
+    );
+    let near = camcraft_post::cl::nearest_letters(canonical, Some([0.0; 3]));
+    assert!(
+        (near[0] - 100.0).abs() < 1e-9 && (near[1] - (-10.0)).abs() < 1e-9,
+        "the other branch IS the nearer turn from home: {near:?}"
+    );
+    let path = Toolpath::new(vec![
+        Move::new(MoveKind::Rapid, p(0.0, 0.0, 50.0), p(0.0, 0.0, 20.0), None).with_axis([0.0, 0.0, 1.0]),
+        Move::new(MoveKind::Rapid, p(0.0, 0.0, 20.0), p(0.0, 0.0, 20.0), None).with_axis(lean),
+        Move::new(MoveKind::Feed, p(0.0, 0.0, 20.0), p(10.0, 0.0, 20.0), Some(500.0)).with_axis(lean),
+    ]);
+    let d = Dump {
+        op_name: "Lean1",
+        tool_number: 1,
+        tool_name: "BN-0600",
+        tool_diameter: 6.0,
+        rpm: 8000.0,
+        clearance_z: 20.0,
+        retract_z: 10.0,
+        top_z: 0.0,
+        wcs: 1,
+        ..Default::default()
+    };
+    let recs = post::dump(&path, &d);
+    let abc: Vec<[f64; 3]> = recs
+        .iter()
+        .filter_map(|r| match r {
+            cnc::Record::Move(m) => m.abc,
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        abc.len(),
+        3,
+        "the opening zeros, the stated rapid and the feed command letters: {abc:?}"
+    );
+    assert!(
+        abc[0].iter().all(|x| x.abs() < 1e-9),
+        "the opening states the zero angles: {:?}",
+        abc[0]
+    );
+    for (k, (read, want)) in abc[1].iter().zip(near).enumerate() {
+        assert!(
+            (read - want).abs() < 1e-9,
+            "the stated rapid takes the near branch at letter {k}: {read} != {want}"
+        );
+    }
+    for (k, (read, want)) in abc[2].iter().zip(near).enumerate() {
+        assert!(
+            (read - want).abs() < 1e-9,
+            "the feed keeps the armed branch at letter {k}: {read} != {want}"
+        );
+    }
+}

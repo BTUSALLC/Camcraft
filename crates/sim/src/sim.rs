@@ -631,7 +631,23 @@ pub fn script<'a>(
             // direction - vertical is the honest read of that too.
             let next = if m.is_finite() {
                 match m.kind {
-                    MoveKind::Rapid => held,
+                    MoveKind::Rapid => {
+                        // #5013: a rapid that states an axis commands
+                        // letters in the NC just as a stated cut does -
+                        // a lean, or the opening zeros of a stream that
+                        // leans (#3300) - so it arms the branch state
+                        // here too: the next stated lean resolves
+                        // against the branch the machine holds, the
+                        // same arm the post's walk gives that rapid.
+                        // The seg letters stay the hold (a rapid
+                        // commands no angle the head turns through), so
+                        // the home-at-the-start goldens and the
+                        // ordinary replays keep every letter.
+                        if m.axis.is_some() {
+                            has_posed = true;
+                        }
+                        held
+                    }
                     MoveKind::Feed | MoveKind::Plunge => {
                         // A cut that states no axis returns home; the
                         // nearest branch of home is home itself.
@@ -1325,6 +1341,56 @@ mod tests {
             assert!(
                 (read - want).abs() < 1e-9,
                 "the first posed move left the canonical reading at letter {k}: {read} != {want}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_stated_rapid_arms_the_branch_state_for_the_next_lean() {
+        // #5013 rework: the post's record and the replay must resolve
+        // the SAME branch for the same pose stream. The reviewer's
+        // path: an upright rapid that states the Z column (the opening
+        // zeros #3300 commands there), a zero-travel rapid that states
+        // a lean whose other branch is the nearer turn from home, then
+        // a feed with the same axis. The rapids arm the branch state
+        // (the NC commands letters for them), so the feed resolves
+        // against the held home - the same letters the record commands
+        // - instead of the canonical pair a rapid that armed nothing
+        // would leave.
+        let tr = Traverse::default();
+        let lean = crate::cl::angles_to_axis([80.0, 170.0, 0.0]).expect("the letters state a direction");
+        let canonical = crate::cl::axis_to_angles(lean);
+        assert!(
+            (canonical[0] - 80.0).abs() < 1e-9 && (canonical[1] - 170.0).abs() < 1e-9,
+            "the test axis reads canonical A80 B170: {canonical:?}"
+        );
+        let near = crate::cl::nearest_letters(canonical, Some([0.0; 3]));
+        assert!(
+            (near[0] - 100.0).abs() < 1e-9 && (near[1] - (-10.0)).abs() < 1e-9,
+            "the other branch IS the nearer turn from home: {near:?}"
+        );
+        let mut t = Toolpath::default();
+        t.moves.push(
+            Move::new(MoveKind::Rapid, p(0.0, 0.0, 50.0), p(0.0, 0.0, 20.0), None)
+                .with_axis([0.0, 0.0, 1.0]),
+        );
+        t.moves.push(
+            Move::new(MoveKind::Rapid, p(0.0, 0.0, 20.0), p(0.0, 0.0, 20.0), None).with_axis(lean),
+        );
+        t.moves.push(
+            Move::new(MoveKind::Feed, p(0.0, 0.0, 20.0), p(10.0, 0.0, 20.0), Some(1000.0))
+                .with_axis(lean),
+        );
+        let sc = script([("R", &t)], &tr);
+        // The rapids keep the hold the modal law reads, byte for byte.
+        assert_eq!(sc.segs[0].abc, ([0.0; 3], [0.0; 3]), "the upright rapid holds home: {:?}", sc.segs[0].abc);
+        assert_eq!(sc.segs[1].abc, ([0.0; 3], [0.0; 3]), "the stated rapid keeps the hold: {:?}", sc.segs[1].abc);
+        // The feed takes the branch nearest the letters the machine
+        // holds - the record commands the same branch for this stream.
+        for (k, (read, want)) in sc.segs[2].abc.1.iter().zip(near).enumerate() {
+            assert!(
+                (read - want).abs() < 1e-9,
+                "the feed left the armed branch at letter {k}: {read} != {want}"
             );
         }
     }
