@@ -1976,13 +1976,7 @@ pub struct State {
     /// not undoable, not saved; the ribbon's draw retires it when a
     /// machine or document change takes the section away.
     pub ribbon_more: Option<camcraft_app::operation::Section>,
-    /// The machine door's open flag (the ribbon law): same law as
-    /// `ribbon_more` - a frame fact, not a document fact, retired by
-    /// any choice or outside press; at most one dropdown is open at a
-    /// time, so the two toggles close each other.
-    pub ribbon_mode_open: bool,
-    /// The View door's open flag: the same dropdown law as
-    /// `ribbon_mode_open` (one door open at a time, a frame fact).
+    /// The View door's open flag. At most one ribbon dropdown is open.
     pub ribbon_view_open: bool,
     /// The Theme door's open flag (#441): the same dropdown law as
     /// `ribbon_view_open` - a frame fact, one door open at a time.
@@ -2512,7 +2506,6 @@ impl State {
             field_mode: None,
             stock_mesh: camcraft_app::stock_export::MeshCache::default(),
             ribbon_more: None,
-            ribbon_mode_open: false,
             ribbon_view_open: false,
             ribbon_theme_open: false,
             settings_open: false,

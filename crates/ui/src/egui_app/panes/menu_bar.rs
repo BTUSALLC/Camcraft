@@ -83,7 +83,7 @@ fn item(ui: &mut Ui, state: &mut State, c: Cmd) {
         Some(why) => why.to_owned(),
         None => tip.split('\t').next().unwrap_or_default().to_owned(),
     };
-    let text = text_of(c, state);
+    let text = text_of(c);
     let mut button = egui::Button::new(text.as_str());
     if let Some(k) = table::key_hint(c) {
         button = button.shortcut_text(k);

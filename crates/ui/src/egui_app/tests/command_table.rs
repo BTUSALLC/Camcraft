@@ -70,7 +70,7 @@ fn every_command_has_a_label_a_tip_and_an_enabled_rule() {
         all.extend(panes::menu_cmds(machine));
     }
     for c in all {
-        assert!(!panes::text_of(c, state).is_empty(), "{c:?}: no label");
+        assert!(!panes::text_of(c).is_empty(), "{c:?}: no label");
         assert!(!panes::tip_of(c, state).trim().is_empty(), "{c:?}: no tip");
         let _ = panes::enabled(c, state);
     }
