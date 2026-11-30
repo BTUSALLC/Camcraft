@@ -69,6 +69,21 @@ fn a_rib_on_the_threading_line_is_refused() {
     assert!(why.contains("crosses the stock"), "{why}");
 }
 
+/// A rib that starts closer to the run's end than the kerf offset (0.1 mm
+/// past the plate's edge, 0.2 mm wide) is a second body, not the wire's
+/// own kerf at the end: it is refused on each side and at both ends.
+#[test]
+fn a_rib_closer_than_the_kerf_offset_to_the_run_end_is_refused() {
+    let past_end = stock(Some((0.0, 50.1, 100.0, 50.3)));
+    for side in [WireSide::Right, WireSide::Left, WireSide::Centre] {
+        let why = wire_contour(&[], &cut_off(), &params(side, past_end.clone(), 1.0)).expect_err("refused").to_string();
+        assert!(why.contains("crosses the stock"), "{side:?}: {why}");
+    }
+    let before_start = stock(Some((0.0, -0.3, 100.0, -0.1)));
+    let why = wire_contour(&[], &cut_off(), &params(WireSide::Right, before_start, 1.0)).expect_err("refused").to_string();
+    assert!(why.contains("crosses the stock"), "{why}");
+}
+
 /// A rib beside the run-out line (it does not reach X60) changes nothing:
 /// the cut-off generates the same path as on the plain plate.
 #[test]
