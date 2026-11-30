@@ -17,8 +17,8 @@ use camcraft_app::units::Unit;
 
 use crate::state::ToolUi;
 
-use super::fields::{combo, num_feed_named, num_feed_row, num_named, num_plain_named, num_row};
-use super::layout::{named_by, prop_row};
+use super::fields::{combo, named, num_feed_named, num_feed_row, num_named, num_plain_named, num_row};
+use super::layout::prop_row;
 
 /// Append a row for the first material the table does not name yet,
 /// starting from the draft's running numbers; `false` when every
@@ -148,7 +148,7 @@ fn table_rows(ui: &mut Ui, t: &mut ToolUi, u: Unit, torch: bool, extra: Option<&
         if extra.is_some() {
             ui.label("");
         }
-        let material = ui.label("Material");
+        ui.label("Material");
         ui.label(if torch { "" } else { "Spindle rpm" });
         ui.label(format!("Feed ({})", u.feed_suffix()));
         ui.label("Stepdown");
@@ -181,7 +181,7 @@ fn table_rows(ui: &mut Ui, t: &mut ToolUi, u: Unit, torch: bool, extra: Option<&
                     Some(m) => {
                         let before = WorkMaterial::ALL.iter().position(|x| *x == m).unwrap_or(0);
                         let mut idx = before;
-                        named_by(ui, material.id, |ui| combo(ui, "material", &mut idx, &labels)); // #1119: named by its column
+                        combo(ui, "material", &mut idx, &labels);
                         if idx != before && let Some(m) = WorkMaterial::ALL.get(idx) {
                             row.material = Some(*m);
                         }

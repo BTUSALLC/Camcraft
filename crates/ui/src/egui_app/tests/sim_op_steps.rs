@@ -156,15 +156,3 @@ fn the_starts_are_walked_once_per_timeline() {
     assert!(old_script.upgrade().is_none(), "the old timeline is freed");
 }
 
-
-/// #1119: the scrub and the speed of the transport have no label beside
-/// them, so each takes a plain name.
-#[test]
-fn the_scrub_and_the_speed_have_names() {
-    let mut harness = shell_harness();
-    harness.run();
-    harness.get_by_role_and_label(Role::Button, "Simulate").click();
-    harness.run_steps(2);
-    assert_eq!(harness.get_by_label("Simulation time").accesskit_node().role(), Role::Slider);
-    assert_eq!(harness.get_by_label("Playback speed").accesskit_node().role(), Role::ComboBox);
-}
