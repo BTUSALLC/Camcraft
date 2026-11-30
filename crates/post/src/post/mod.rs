@@ -62,6 +62,7 @@ mod tool_change;
 pub mod trunnion_config;
 mod trunnion_ik;
 pub mod rotary_cap;
+pub mod arc_fit;
 pub mod arc_guard;
 pub mod section_mode;
 mod upright_after_tilt;
