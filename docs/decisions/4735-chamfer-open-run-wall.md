@@ -80,3 +80,15 @@ each ride branch of `chamfer_open.rs`. A trim in place of the refusal
 replaces the two calls. Closed chamfer loops (`chamfer_with_tolerance`)
 do not use the check: a closed loop has no run end, but a wall that stands
 within the tool's reach of a loop is not read here either.
+
+**Clip vertices (review round 3).** `cut` drops consecutive duplicate
+vertices within the graze tolerance. It also removes a duplicate at the
+closing edge. `inside` skips zero-length projected edges. A facet vertex on the clip plane can otherwise appear twice.
+The resulting zero-length edge makes the inside test report clear for a
+ride deep inside the facet piece.
+
+**Considered and dropped for the clip.** Removing duplicates alone leaves
+`inside` open to degenerate edges from other inputs. Skipping degenerate
+edges alone keeps duplicate vertices in each clipped piece. Both checks
+keep the clip and the distance test consistent. Changing the graze
+tolerance later requires the clip and inside pins to run again.

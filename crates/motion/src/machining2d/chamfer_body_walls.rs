@@ -85,7 +85,7 @@ pub(super) fn first_hit(
             if !r.is_finite() || r <= 0.0 {
                 continue;
             }
-            let piece = clip(&[t.a, t.b, t.c], s.lo, s.hi);
+            let piece = clip(&[t.a, t.b, t.c], s.lo, s.hi, graze);
             let flat: Vec<Point2> = piece.iter().map(|p| Point2::new(p.x, p.y)).collect();
             if meets(ride, &flat, r) {
                 let n = piece.len().max(1) as f64;
@@ -113,14 +113,19 @@ fn bounds(points: impl Iterator<Item = Point2>) -> Option<(Point2, Point2)> {
 }
 
 /// The part of the convex polygon `poly` with `lo <= z <= hi`.
-fn clip(poly: &[Point3], lo: f64, hi: f64) -> Vec<Point3> {
-    let below = cut(poly, |p| p.z - lo);
-    if hi.is_finite() { cut(&below, |p| hi - p.z) } else { below }
+fn clip(poly: &[Point3], lo: f64, hi: f64, graze: f64) -> Vec<Point3> {
+    let below = cut(poly, |p| p.z - lo, graze);
+    if hi.is_finite() {
+        cut(&below, |p| hi - p.z, graze)
+    } else {
+        below
+    }
 }
 
 /// Sutherland-Hodgman against one plane: keeps the points where `side`
-/// is not negative.
-fn cut(poly: &[Point3], side: impl Fn(&Point3) -> f64) -> Vec<Point3> {
+/// is not negative. Consecutive vertices within `graze` form one vertex,
+/// including the closing pair.
+fn cut(poly: &[Point3], side: impl Fn(&Point3) -> f64, graze: f64) -> Vec<Point3> {
     let mut out = Vec::with_capacity(poly.len() + 1);
     for (i, p) in poly.iter().enumerate() {
         let q = &poly[(i + 1) % poly.len()];
@@ -132,6 +137,13 @@ fn cut(poly: &[Point3], side: impl Fn(&Point3) -> f64) -> Vec<Point3> {
             let t = sp / (sp - sq);
             out.push(Point3::new(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t, p.z + (q.z - p.z) * t));
         }
+    }
+    let near = |a: &Point3, b: &Point3| {
+        (a.x - b.x).powi(2) + (a.y - b.y).powi(2) + (a.z - b.z).powi(2) <= graze * graze
+    };
+    out.dedup_by(|a, b| near(a, b));
+    while out.len() > 1 && near(&out[0], &out[out.len() - 1]) {
+        out.pop();
     }
     out
 }
@@ -165,7 +177,11 @@ fn inside(poly: &[Point2], p: Point2) -> bool {
     if area.abs() <= TINY {
         return false;
     }
-    (0..n).all(|i| cross(poly[i], poly[(i + 1) % n], p) * area > 0.0)
+    (0..n).all(|i| {
+        let (a, b) = (poly[i], poly[(i + 1) % n]);
+        let len2 = (a.x - b.x).powi(2) + (a.y - b.y).powi(2);
+        len2 <= TINY || cross(a, b, p) * area > 0.0
+    })
 }
 
 fn point_seg(p: Point2, a: Point2, b: Point2) -> f64 {
@@ -183,4 +199,72 @@ fn seg_seg(a: Point2, b: Point2, c: Point2, d: Point2) -> f64 {
         return 0.0;
     }
     point_seg(a, c, d).min(point_seg(b, c, d)).min(point_seg(c, a, b)).min(point_seg(d, a, b))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const GRAZE: f64 = 0.01;
+
+    #[test]
+    fn a_roof_vertex_on_the_clip_plane_still_hits_the_ride() {
+        let vertices = [
+            Point3::new(-20.0, -30.0, 9.946),
+            Point3::new(100.0, -3.0, 10.0),
+            Point3::new(-20.0, 50.0, 10.106),
+        ];
+        let ride = [
+            Point2::new(10.0, -1.0),
+            Point2::new(10.0, 0.0),
+            Point2::new(40.0, 0.0),
+            Point2::new(40.0, -1.0),
+        ];
+        for start in 0..3 {
+            let roof = Triangle::new(
+                vertices[start],
+                vertices[(start + 1) % 3],
+                vertices[(start + 2) % 3],
+            );
+            assert!(
+                first_hit(&[roof], &ride, 10.0, 9.0, 3.0, 1.0, GRAZE).is_some(),
+                "miss at vertex order {start}"
+            );
+        }
+    }
+
+    #[test]
+    fn cut_removes_consecutive_and_closing_vertices_within_graze() {
+        for delta in [0.0, GRAZE * 0.5] {
+            let poly = [
+                Point3::new(0.0, 0.0, 1.0),
+                Point3::new(delta, 0.0, 1.0),
+                Point3::new(2.0, 0.0, 1.0),
+                Point3::new(0.0, 2.0, 1.0),
+                Point3::new(0.0, delta, 1.0),
+            ];
+            let piece = cut(&poly, |p| p.z, GRAZE);
+            assert_eq!(piece.len(), 3, "duplicate at distance {delta}");
+            assert_eq!(piece, vec![poly[0], poly[2], poly[3]]);
+        }
+    }
+
+    #[test]
+    fn inside_skips_zero_length_edges_but_rejects_collapsed_polygons() {
+        let a = Point2::new(0.0, 0.0);
+        let b = Point2::new(2.0, 0.0);
+        let c = Point2::new(2.0, 2.0);
+        let d = Point2::new(0.0, 2.0);
+        for delta in [0.0, 1e-8] {
+            let mut poly = vec![a, Point2::new(delta, delta), b, c, d, a];
+            for _ in 0..2 {
+                assert!(inside(&poly, Point2::new(1.0, 1.0)));
+                assert!(!inside(&poly, Point2::new(3.0, 1.0)));
+                assert!(!inside(&poly, Point2::new(1.0, 0.0)));
+                poly.reverse();
+            }
+        }
+        assert!(!inside(&[a, a, a], a));
+        assert!(!inside(&[a, a, b, b], Point2::new(1.0, 0.0)));
+    }
 }
