@@ -67,6 +67,12 @@ pub(super) fn cutting_rows(ui: &mut Ui, t: &mut ToolUi, u: Unit, torch: bool) {
 /// the table's "Add material row" stays away.
 pub(super) struct Extra<'a> {
     pub lead: &'a dyn Fn(&mut Ui, &CuttingRow),
+    /// #4456: the cells of a line under each row, after a blank lead cell:
+    /// the index of the row among the speed-and-feed rows, the row.
+    pub under: &'a dyn Fn(&mut Ui, usize, &mut CuttingRow),
+    /// #4456: leave the Unknown row out of the table (the stock material
+    /// has its own row; the row stays in the draft).
+    pub hide_unknown: bool,
 }
 
 /// [`cutting_rows`], with the `extra` cells on each speed-and-feed row.
@@ -85,7 +91,14 @@ pub(super) fn cutting_rows_with(ui: &mut Ui, t: &mut ToolUi, u: Unit, torch: boo
     } else {
         egui::ScrollArea::horizontal()
             .id_salt("tool_cutting_table_scroll")
-            .show(ui, |ui| table(ui, t, u, torch, extra))
+            .show(ui, |ui| {
+                let remove = table(ui, t, u, torch, extra);
+                // #4456: the floating scroll bar must not cover the last line.
+                if extra.is_some() {
+                    ui.add_space(12.0);
+                }
+                remove
+            })
             .inner
     };
     if let Some(i) = remove
@@ -131,7 +144,7 @@ fn table_rows(ui: &mut Ui, t: &mut ToolUi, u: Unit, torch: bool, extra: Option<&
     let labels: Vec<&str> = keys.iter().skip(1).map(|m| material_label(*m)).collect();
     let mut remove = None;
     let columns = 6 + usize::from(extra.is_some());
-    egui::Grid::new("tool_cutting_table").num_columns(columns).striped(true).show(ui, |ui| {
+    egui::Grid::new("tool_cutting_table").num_columns(columns).striped(extra.is_none()).show(ui, |ui| {
         if extra.is_some() {
             ui.label("");
         }
@@ -142,10 +155,18 @@ fn table_rows(ui: &mut Ui, t: &mut ToolUi, u: Unit, torch: bool, extra: Option<&
         ui.label("Stepover");
         ui.label("");
         ui.end_row();
+        // The index of a speed-and-feed row among those rows (a hidden
+        // one counts), for the line under it.
+        let mut n = 0usize;
         for (i, row) in t.cutting.iter_mut().enumerate() {
             // #1521: a torch's thickness recipe is not a speed-and-feed
             // row. It rides the draft untouched until it has an editor.
             if row.is_recipe() {
+                continue;
+            }
+            let at = n;
+            n += 1;
+            if extra.is_some_and(|x| x.hide_unknown) && row.is_unknown() {
                 continue;
             }
             if let Some(x) = extra {
@@ -183,6 +204,11 @@ fn table_rows(ui: &mut Ui, t: &mut ToolUi, u: Unit, torch: bool, extra: Option<&
                 ui.label("");
             }
             ui.end_row();
+            if let Some(x) = extra {
+                ui.label("");
+                (x.under)(ui, at, row);
+                ui.end_row();
+            }
         }
     });
     remove

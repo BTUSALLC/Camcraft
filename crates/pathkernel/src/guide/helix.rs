@@ -17,7 +17,7 @@ use std::f64::consts::{PI, TAU};
 
 use camcraft_geometry::geo2d::RingClip;
 
-use super::cover::{ARC_SAG, Ask, Raw, check_step, check_tol, finish_arcs, geo, judge, planar};
+use super::cover::{ARC_SAG, Ask, Raw, check_step, check_tol, finish_arcs, geo, grown_center, judge, planar};
 use super::mark::{Mark, MarkKind};
 use super::rings::{MAX_RINGS, NO_RING, OFFSET_BELOW_CENTER, TOO_MANY_RINGS, WALL_STRIP_UNCUT, full_width};
 use super::{Circle, Curve, Family, GuideChoice, GuidePlanner, GuideSet, Hand, HelixChoice, Lead, RingsChoice};
@@ -151,14 +151,14 @@ pub(super) fn circle_rings(p: &PlanarRegion, c: &RingsChoice, circle: Circle, to
 }
 
 /// Checks that each ring is in the cutter-centre area grown by `margin`
-/// (the tolerance and the arc sagitta). The carrier polygon is clipped
+/// (the tolerance and the arc sagitta), less the grown keep-out (#4554). The carrier polygon is clipped
 /// exactly against the grown area: each chord is split at each boundary
 /// crossing, so no stretch outside escapes between two samples. [`fits`]
 /// reads only the area's own points, and [`judge`] reads only the uncut
 /// area: an area that is a small piece near the circle passes the two,
 /// while its full ring cuts the wall (#4553).
 fn contained(p: &PlanarRegion, raws: &[Raw], margin: f64) -> Result<(), Refusal> {
-    let inside = geo(p.center().offset(margin))?;
+    let inside = grown_center(p, margin)?;
     for raw in raws {
         // The stretches of the ring outside the grown area: none, or a refusal.
         let first_out = match geo(inside.clip_ring(&raw.pts, false))? {
@@ -179,7 +179,7 @@ fn helix(p: &PlanarRegion, h: &HelixChoice, tol: f64) -> Result<Verdict<GuideSet
     let circle = h.circle();
     let (c, rho) = (circle.center(), circle.radius());
     let n = chords(rho, tol);
-    let inside = geo(p.center().offset(tol + ARC_SAG))?;
+    let inside = grown_center(p, tol + ARC_SAG)?;
     if let Some(q) = polygon(c, rho, n).into_iter().find(|q| !in_area(&inside, *q)) {
         return Err(Refusal::new(Stage::Guide, HELIX_OUTSIDE).at(q).fix("use a smaller helix radius or a smaller tool"));
     }

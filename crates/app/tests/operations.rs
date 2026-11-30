@@ -6251,8 +6251,9 @@ fn rotary_offset_peels_the_wrap_ladder_and_verifies_clean() {
     // stepdown (the helper's) skips the window and the staircase law
     // - reading each column's stock off its own surface, the same one
     // pocket3d runs on block work - honestly leaves the whole step to
-    // the finishing kind. 0.5 lands levels at 6.0/5.5/5.0: a real
-    // ladder, floor one step under the skin.
+    // the finishing kind. 0.5 lands the leave-aware levels at
+    // 6.7/6.2/5.7; the 5.2 plane reads islands at 4.7 and cuts
+    // nothing. The ladder's top and bottom carry the radial leave.
     let mut params = rotary_offset_params(14.0, -14.0);
     if let OpParams::RotaryOffset { stepdown, .. } = &mut params {
         *stepdown = 0.5;
@@ -6298,10 +6299,12 @@ fn rotary_offset_peels_the_wrap_ladder_and_verifies_clean() {
     let t = c.path;
     radial_pose_law("RO1", &t, 2);
     // The ladder really DESCENDED: the skim ring's TIP stands on the
-    // 6.0 skin (its ball center one radius out - the M13 pivot law),
-    // the 5.5 level peels the neck column's band one infeed under it,
-    // and the floor ring - one step above the 5.0 neck surface - rides
-    // at tip rho 5.0. One plane's spread is not a rough.
+    // 6.0 skin plus the 0.5 leave (its ball center one radius out - the
+    // M13 pivot law), the 6.2 level peels the neck column's band one
+    // infeed under it, and the floor ring rides at tip rho 5.7. The
+    // 5.2 plane reads islands at 4.7, so it cuts nothing. The lowest
+    // tip keeps 0.7 mm over the 5.0 neck: never less than the leave.
+    // One plane's spread is not a rough.
     let (lo, hi) = t.moves.iter().filter(|m| m.kind != MoveKind::Rapid).fold(
         (f64::MAX, 0.0f64),
         |(lo, hi), m| {
@@ -6309,8 +6312,12 @@ fn rotary_offset_peels_the_wrap_ladder_and_verifies_clean() {
             (lo.min(rho), hi.max(rho))
         },
     );
-    assert!(hi > 5.9, "no ring at the skin (max rho {hi})");
-    assert!(lo < 5.6, "the ladder never left the skin: {lo}..{hi}");
+    let tol = 0.1; // the operation's tolerance
+    assert!(hi > 6.5, "no ring at the skin plus leave (max rho {hi})");
+    assert!(
+        lo >= 5.5 - tol && lo < 6.0,
+        "the ladder lost the radial leave below the skin: {lo}..{hi}"
+    );
     assert!(
         hi - lo > 0.5,
         "one plane of cut is not a ladder: {lo}..{hi}"
@@ -7586,6 +7593,42 @@ fn rotary_flow_refuses_a_flat_tool_and_nonsense_numbers_by_name() {
         matches!(mk(no_cone), Err(CommandError::Invalid(_))),
         "a 0 cone allows no lean at all"
     );
+}
+
+/// #4820: every Rotary Flow was refused at post by a proves-not Gouge
+/// at the first cut. The kind's depth law is None, so law (f) had no
+/// model and could not measure the band the radial guard had already
+/// proved. The pin reads the command's cached verdict and the post gate:
+/// the scan now measures the posed facets, the first cut is clean, and
+/// the program is not held.
+#[test]
+fn rotary_flow_posts_on_its_radial_verdict() {
+    use camcraft_app::cl::MoveKind;
+    use camcraft_app::posting;
+    use camcraft_app::verify::Warning;
+
+    let world = common::rotary_bar::world_for(common::rotary_bar::Kind::Flow);
+    let e = model::find_by_name(&world, "OP").expect("op");
+    let tp = model::toolpath_of(&world, &e).expect("cached");
+    let first_cut = tp
+        .path
+        .moves
+        .iter()
+        .position(|m| m.kind != MoveKind::Rapid)
+        .expect("a cut");
+    assert_eq!(status(&world, "OP"), OpStatus::Ok);
+    assert!(
+        !tp.warnings.iter().any(|w| matches!(w, Warning::Gouge { at } if *at == first_cut)),
+        "a proves-not Gouge at the first cut holds every flow: {:?}",
+        tp.warnings
+    );
+    assert!(
+        !tp.warnings.iter().any(|w| matches!(w, Warning::Gouge { .. })),
+        "the radial verdict stands, no cut may be convicted: {:?}",
+        tp.warnings
+    );
+    let gate = posting::verification_report(&world);
+    assert!(gate.problems.is_empty(), "the post gate holds the flow: {:?}", gate.problems);
 }
 
 #[test]
