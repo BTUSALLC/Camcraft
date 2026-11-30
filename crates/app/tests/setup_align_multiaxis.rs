@@ -140,7 +140,20 @@ fn generate_and_post(world: &World, h: &mut History, case: Case, tool: &str, src
         h.execute(world, ok(LoadMachine::from_file(world, &mch), "mount tilthead"));
     }
     assert!(!cached.warnings.iter().any(|w| w.blocks_post()), "{case:?}: blocking warnings {:?}", cached.warnings);
-    Ok((cached.path, ok(posting::post_setup_unwritten(world), &format!("{case:?}: post")).program, op))
+    // #4417: a wrap round a standing bar on the tilt head (A carries B)
+    // needs B past its travel on one joint branch; the post refuses the
+    // A flip inside the cut by name. Turned and baked must give the same
+    // words, so the refusal stands in for the program. Any other refusal
+    // fails the test.
+    let program = match posting::post_setup_unwritten(world) {
+        Ok(posted) => posted.program,
+        Err(e) => {
+            let e = format!("{e:?}");
+            assert!(e.contains("tilted cut has no continuous A/B joint branch"), "{case:?}: post: {e}");
+            format!("refused: {e}")
+        }
+    };
+    Ok((cached.path, program, op))
 }
 
 fn assert_same_path_and_post(kind: &str, a: &Toolpath, b: &Toolpath, nc_a: &str, nc_b: &str) {

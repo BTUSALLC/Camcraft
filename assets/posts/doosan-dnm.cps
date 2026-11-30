@@ -899,10 +899,8 @@ function rotariesToZero() {
   var turnsA = held.indexOf("A") >= 0;
   if (turnsA) ensureRotaryUnclamped();
   block(["G00"].concat(words));
-  if (turnsA) {
-    heldAWord = angleWord("A", 0);
-    ensureRotaryClamped();
-  }
+  if (turnsA) ensureRotaryClamped();
+  heldAWord = ""; // #950: the next A word (the next section's first) is released for, as on main
 }
 
 // #3540: the program ends upright too, so the operator unloads at zero
