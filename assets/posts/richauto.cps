@@ -456,6 +456,10 @@ function onParameter(name, value) {
   else if (name === "ToolDiameter" && has(value)) toolDia = Number(value);
   else if (name === "WorkOffset") {
     var n = String(value).trim().toUpperCase() === "G54" ? 1 : Number(value);
+    if (started && n !== curOffset) {
+      fail("work offset change from " + ni(curOffset) + " to " + String(value) + " needs ENDSECTION before a different work offset; RichAuto DSP A11 refuses an offset change inside an active section");
+      return;
+    }
     if (n >= 1 && n <= 6 && n === Math.floor(n)) {
       badOffset = null;
       curOffset = n;
@@ -512,8 +516,11 @@ function onRadiusCompensation() {
 }
 
 function onSection() {
+  if (started) {
+    fail("SECTION inside an active section needs ENDSECTION before a new section; RichAuto DSP A11 refuses a nested section");
+    return;
+  }
   sectionOpen = true;
-  started = false;
   xyUnknown = true;
   posKnown = startParamKnown;
   plane = 17;

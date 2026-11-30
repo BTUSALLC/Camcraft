@@ -168,6 +168,51 @@ fn a_legacy_stream_accepts_the_first_and_repeated_tool_without_a_stop() {
 }
 
 #[test]
+fn a_new_section_is_refused_while_the_previous_body_is_at_cutting_depth() {
+    let cut = "Rapid X 10000 Y 0 Z 5000\nPlunge X 10000 Y 0 Z 0 F 300000\n";
+    for header in [HEADER.to_owned(), HEADER.replace("SECTION\n", "")] {
+        for tool in ["TOOL 1 ROUTER", "TOOL 2 VBIT"] {
+            let stream = format!("{header}{cut}SECTION\n{tool}\nRapid X 20000 Y 0 Z 5000\nPlunge X 20000 Y 0 Z 0 F 300000\nENDSECTION\n");
+            let out = run_on(&manual_machine("manual"), &stream, &json!({"ReadT": true})).expect("runs");
+            warned(&out, &["SECTION inside an active section", "ENDSECTION"]);
+            assert!(out.program.contains("G1Z0.000F300.0"), "the first cut reaches depth: {}", out.program);
+            assert!(!out.program.contains("X20.000"), "second path must not run: {}", out.program);
+            assert!(!out.program.contains("M06"), "no tool change at cutting depth: {}", out.program);
+        }
+    }
+}
+
+#[test]
+fn a_work_offset_change_is_refused_during_each_active_body() {
+    let cut = "Rapid X 10000 Y 0 Z 5000\nPlunge X 10000 Y 0 Z 0 F 300000\n";
+    for header in [HEADER.to_owned(), HEADER.replace("SECTION\n", "")] {
+        for options in [Value::Null, json!({"ReadG54": true})] {
+            for next in [2, 6] {
+                let stream = format!("{header}{cut}PARAM WorkOffset {next}\nRapid X 20000 Y 0 Z 5000\nPlunge X 20000 Y 0 Z 0 F 300000\nENDSECTION\n");
+                let out = run(&stream, &options);
+                warned(&out, &[&format!("work offset change from 1 to {next}"), "ENDSECTION"]);
+                assert!(out.program.contains("G1Z0.000F300.0"), "the first cut reaches depth: {}", out.program);
+                assert!(!out.program.contains("X20.000"), "second path must not run: {}", out.program);
+                assert!(!bodies(&out.program).iter().any(|b| matches!(*b, "G55" | "G59")), "refused offset must not run: {}", out.program);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_repeated_work_offset_keeps_the_active_body() {
+    let first = program(CUT).replace("ENDSECTION\n", "").replace("SECTION\n", "");
+    for options in [Value::Null, json!({"ReadG54": true})] {
+        let stream = format!("{first}PARAM WorkOffset G54\nRapid X 20000 Y 0 Z 10000\nPlunge X 20000 Y 0 Z 0 F 300000\n");
+        let out = run(&stream, &options);
+        clean(&out);
+        assert!(out.program.contains("X20.000"), "same offset keeps the body: {}", out.program);
+        let expected = usize::from(options["ReadG54"] == true);
+        assert_eq!(bodies(&out.program).iter().filter(|b| **b == "G54").count(), expected, "{}", out.program);
+    }
+}
+
+#[test]
 fn a_second_tool_is_refused_unless_the_machine_and_the_option_agree() {
     // Machine manual, option off: the single-tool refusal, with the way out.
     let out = run_on(&manual_machine("manual"), &two_tools(), &Value::Null).expect("runs");
