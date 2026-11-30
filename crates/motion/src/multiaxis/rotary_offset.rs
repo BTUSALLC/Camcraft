@@ -303,7 +303,10 @@ fn develop_about(
     // top stayed at the stock skin, the next level would land on the part's
     // skin and leave nothing for the finish. Rapids ride the same shift.
     let leave = p.stock_to_leave.max(0.0);
-    q.top_z = rho_ref + leave;
+    // #4975: the shift moves the lattice, never a plane onto the skin. A
+    // whole stepdown of it would put the first plane at or over the stock
+    // skin, an air level (#2004), so only the part under one step stays.
+    q.top_z = rho_ref + lattice_lift(leave, p.stepdown);
     // The last plane reads its islands at `z - leave`, so it must not
     // reach below the work's own minimum radius: a plane under the whole
     // mesh reads as air and would cut the seam curtain down to the axis.
@@ -338,6 +341,19 @@ fn develop_about(
     let base = machining3d::pocket3d_air_split(&wrap, &one_lap, &rect, air_above, Some((period, 2.0 * pad)), &q)
         .map_err(GenError::without_ghost)?;
     Ok((base, Developed { ax, e1, e2, rho_ref, r }))
+}
+
+/// The ladder's lift over the stock skin (#4975): the radial leave less
+/// its whole stepdowns, so the lattice keeps the leave's offset and the
+/// first plane `top - stepdown` stays under the skin. A leave of exactly
+/// one or more stepdowns lifts nothing. A stepdown that is not a positive
+/// number keeps the leave; the ladder refuses that stepdown by name.
+fn lattice_lift(leave: f64, stepdown: f64) -> f64 {
+    if !(stepdown.is_finite() && stepdown > 0.0) {
+        return leave;
+    }
+    let whole = (leave / stepdown + 1e-9).floor();
+    (leave - whole * stepdown).max(0.0)
 }
 
 /// The wrap's footprint: one rectangle over the covered development
