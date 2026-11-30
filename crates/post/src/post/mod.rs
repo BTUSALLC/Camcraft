@@ -447,6 +447,19 @@ pub fn dump(t: &Toolpath, d: &Dump) -> Vec<Record> {
     // turns from a known angle. A stream that never leans stays silent.
     let leans = t.moves.iter().any(|m| m.rotary.is_none() && m.axis.is_some_and(|a| !crate::cl::is_vertical(&a)));
     let mut commanded = false;
+    // The branch the machine is holding, and whether any pose was
+    // commanded yet (#5013): the first stated lean keeps its canonical
+    // letters, a later stated pose takes the equivalent branch nearest
+    // the held letters - the ONE branch choice,
+    // `cl::pose::nearest_letters`, the same call `sim::script` replays,
+    // so the NC commands the letters the timeline turns. A machine
+    // turns the shortest path between COMMANDED letters: canonical
+    // letters that swing the long way round would command a turn no
+    // verdict judged. Home is where the control starts, so a program
+    // that never leaves the canonical branch writes every letter as
+    // before.
+    let mut held_letters = [0.0f64; 3];
+    let mut has_posed = false;
     // Threading cycles (issue #34) bracket their passes: THREAD before
     // the span's first move, THREAD END after its last. A record that
     // does not sit on these moves is not trusted and not written - the
@@ -547,11 +560,20 @@ pub fn dump(t: &Toolpath, d: &Dump) -> Vec<Record> {
             }
             (None, Some(a)) if !crate::cl::is_vertical(&a) => {
                 tilted = true;
-                Some(crate::cl::axis_to_angles(a))
+                let letters = crate::cl::nearest_letters(crate::cl::axis_to_angles(a), has_posed.then_some(held_letters));
+                has_posed = true;
+                held_letters = letters;
+                Some(letters)
             }
             (None, Some(_)) if tilted || (leans && !commanded) => {
                 tilted = false;
-                Some([0.0, 0.0, 0.0])
+                // The zeros are commanded letters: the machine holds
+                // them, so a later lean resolves against them - the
+                // same read a stated Z-column cut gets in the replay.
+                let letters = crate::cl::nearest_letters([0.0; 3], has_posed.then_some(held_letters));
+                has_posed = true;
+                held_letters = letters;
+                Some(letters)
             }
             _ => None,
         };

@@ -60,6 +60,47 @@ pub fn axis_to_angles(axis: [f64; 3]) -> [f64; 3] {
     [a, b, 0.0]
 }
 
+/// The branch of `canonical` nearest the letters `held`, letter by
+/// letter. `axis_to_angles` folds one axis onto two C=0 pairs, `(A, B)`
+/// and `(180 - A, B + 180)`, and reads B modulo 360. A controller keeps
+/// one branch and turns the short way; so do we, taking the candidate
+/// with the least letter travel. `None` (no branch in play - before the
+/// first posed move) keeps the canonical reading bit-for-bit, and a
+/// canonical pair with a non-finite letter passes through unchanged: a
+/// pose that is no direction resolves to no letters. The ONE branch
+/// choice (#5013): the replay (`sim::script`), every verdict law that
+/// lerps letters and the post record call this, so the letters the
+/// timeline turns, the letters the laws judge and the letters the NC
+/// commands are the same. Provenance: RS-274 A, B and C are independent
+/// linear addresses; the pair equivalence follows from `cl::pose`'s own
+/// composition.
+#[must_use]
+pub fn nearest_letters(canonical: [f64; 3], held: Option<[f64; 3]>) -> [f64; 3] {
+    let Some([ha, hb, hc]) = held else {
+        return canonical;
+    };
+    let [a, b, c] = canonical;
+    if ![a, b, c].iter().all(|x| x.is_finite()) {
+        return canonical;
+    }
+    let distance = |q: [f64; 3]| (q[0] - ha).abs() + (q[1] - hb).abs() + (q[2] - hc).abs();
+    let mut best = canonical;
+    let mut best_d = distance(canonical);
+    for (a0, b0) in [(a, b), (180.0 - a, b + 180.0)] {
+        for ka in -1..=1 {
+            for kb in -1..=1 {
+                let q = [a0 + 360.0 * f64::from(ka), b0 + 360.0 * f64::from(kb), c];
+                let d = distance(q);
+                if d < best_d {
+                    best = q;
+                    best_d = d;
+                }
+            }
+        }
+    }
+    best
+}
+
 /// The axis a commanded letter triple (degrees) holds, composed in the
 /// convention above. Re-normalized - the rotation product is unit to
 /// the last bit, and the vector contract says unit. None on a

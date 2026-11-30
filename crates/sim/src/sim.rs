@@ -24,8 +24,7 @@
 //! machine physically makes, so one document is one continuous
 //! timeline.
 
-use crate::cl::{ArcMove, Move, MoveKind, Toolpath};
-use crate::geometry::Point3;
+use crate::cl::{nearest_letters, ArcMove, Move, MoveKind, Toolpath};use crate::geometry::Point3;
 use serde_json::Value;
 use std::f64::consts::PI;
 /// Operation steps (#2608), so `camcraft_app::sim` re-exports them.
@@ -404,37 +403,6 @@ pub(crate) fn leg_frac(leg: f64, f: f64, secs: f64) -> f64 {
         return f;
     }
     (f * secs / leg).min(1.0)
-}
-
-/// The branch of `canonical` nearest the letters `held`, letter by
-/// letter. `cl::pose` folds one axis onto two C=0 pairs, `(A, B)` and
-/// `(180 - A, B + 180)`, and reads B modulo 360. A controller keeps one
-/// branch and turns the short way; so do we, taking the candidate with
-/// the least letter travel. `None` (before the first posed move) keeps
-/// the canonical reading bit-for-bit. Provenance: RS-274 A, B and C are
-/// independent linear addresses; the pair equivalence follows from
-/// `cl::pose`'s own composition.
-fn nearest_letters(canonical: [f64; 3], held: Option<[f64; 3]>) -> [f64; 3] {
-    let Some([ha, hb, hc]) = held else {
-        return canonical;
-    };
-    let [a, b, c] = canonical;
-    let distance = |q: [f64; 3]| (q[0] - ha).abs() + (q[1] - hb).abs() + (q[2] - hc).abs();
-    let mut best = canonical;
-    let mut best_d = distance(canonical);
-    for (a0, b0) in [(a, b), (180.0 - a, b + 180.0)] {
-        for ka in -1..=1 {
-            for kb in -1..=1 {
-                let q = [a0 + 360.0 * f64::from(ka), b0 + 360.0 * f64::from(kb), c];
-                let d = distance(q);
-                if d < best_d {
-                    best = q;
-                    best_d = d;
-                }
-            }
-        }
-    }
-    best
 }
 
 /// The tool axis at letters-fraction `g` of a segment's turn, by
@@ -1326,6 +1294,39 @@ mod tests {
             crate::cl::angles_to_axis(canonical).unwrap(),
             "the move still ends on the commanded pose"
         );
+    }
+
+    #[test]
+    fn the_first_posed_move_keeps_canonical_when_the_other_branch_is_nearer_home() {
+        // #5013 review finding 2, the guard pinned. With no branch in
+        // play yet, the canonical pair is read even where the OTHER
+        // branch is the nearer turn from home: canonical A80 B170 sits
+        // 250 letter-degrees out, its pair A100 B-10 only 110. The
+        // first reading stays canonical, so the home-at-the-start
+        // goldens never move.
+        let tr = Traverse::default();
+        let axis = crate::cl::angles_to_axis([80.0, 170.0, 0.0]).expect("the letters state a direction");
+        let canonical = crate::cl::axis_to_angles(axis);
+        assert!(
+            (canonical[0] - 80.0).abs() < 1e-9 && (canonical[1] - 170.0).abs() < 1e-9,
+            "the test axis reads canonical A80 B170: {canonical:?}"
+        );
+        let pair = crate::cl::nearest_letters(canonical, Some([0.0; 3]));
+        assert!(
+            (pair[0] - 100.0).abs() < 1e-9 && (pair[1] - (-10.0)).abs() < 1e-9,
+            "the other branch IS the nearer turn from home: {pair:?}"
+        );
+        let mut t = Toolpath::default();
+        t.moves.push(
+            Move::new(MoveKind::Feed, p(0.0, 0.0, 0.0), p(1.0, 0.0, 0.0), Some(600.0)).with_axis(axis),
+        );
+        let sc = script([("F", &t)], &tr);
+        for (k, (read, want)) in sc.segs[0].abc.1.iter().zip(canonical).enumerate() {
+            assert!(
+                (read - want).abs() < 1e-9,
+                "the first posed move left the canonical reading at letter {k}: {read} != {want}"
+            );
+        }
     }
 
     #[test]

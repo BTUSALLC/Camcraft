@@ -44,7 +44,7 @@
 //! literature; the ray geometry is [`super::rotary_geom`]'s (sources
 //! cited there). Our own design; no vendor source consulted.
 
-use crate::cl::{angles_to_axis, axis_to_angles, MoveKind, Toolpath};
+use crate::cl::{angles_to_axis, axis_to_angles, nearest_letters, MoveKind, Toolpath};
 use crate::geometry::{Point3, Triangle};
 
 use super::probe::{Atom, Cutter};
@@ -108,14 +108,30 @@ pub fn rotary_hits(
     // Letters; the first move starts on its own pose - the path holds
     // no record of the approach that brought the head there (the
     // post's own positioning before the first block), so no turn is
-    // invented for it.
+    // invented for it. Each stated axis takes the equivalent branch
+    // nearest the letters the path is holding - the ONE branch choice,
+    // `cl::pose::nearest_letters` (#5013) - the first stated pose
+    // keeping its canonical pair, as the replay keeps it.
     let mut held = path.moves.first().and_then(|m| m.axis).map_or([0.0, 0.0, 0.0f64], axis_to_angles);
+    let mut has_posed = path.moves.first().is_some_and(|m| m.axis.is_some());
     for (i, m) in path.moves.iter().enumerate() {
         if !(m.from.is_finite() && m.to.is_finite()) {
             continue; // the NonFinite law owns it
         }
         let from_pose = held;
-        let to_pose = m.axis.map_or(held, axis_to_angles);
+        let to_pose = match m.axis {
+            Some(axis) => {
+                let canonical = axis_to_angles(axis);
+                let next = if canonical.iter().all(|x| x.is_finite()) {
+                    nearest_letters(canonical, has_posed.then_some(held))
+                } else {
+                    canonical
+                };
+                has_posed = true;
+                next
+            }
+            None => held,
+        };
         let from = if i == 0 { m.from } else { at };
         let turns = from_pose != to_pose;
         let len = dist(from, m.to);

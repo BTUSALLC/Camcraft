@@ -21,7 +21,7 @@
 //! through a Z window that is the union (a superset) of the two
 //! endpoints' windows. This law names what meets steel in between.
 
-use crate::cl::{Move, MoveKind, Toolpath, axis_to_angles, normalize_axis};
+use crate::cl::{Move, MoveKind, Toolpath, axis_to_angles, nearest_letters, normalize_axis};
 use crate::geo2d::Point2;
 
 use super::rest::Steps;
@@ -87,20 +87,7 @@ pub(super) fn mid_turn_sweeps(
     // sweep; the three laws are pure, so asking early asks the same
     // answer the old lazy ask would have got.
     let mut reach: std::collections::HashMap<(u64, u64), (bool, Steps, bool)> = std::collections::HashMap::new();
-    // The held letters, exactly as `sim::script` threads them (the
-    // same modal law, the same canonical form): a path's first move
-    // turns FROM home - the cross-operation swing belongs to the
-    // document's replay timeline, not to one path's verdict, and the
-    // connector rapids between operations command no angle anyway.
-    let mut held = [0.0f64; 3];
-    for (i, m) in path.moves.iter().enumerate() {
-        let next = if m.kind == MoveKind::Rapid || !(m.from.is_finite() && m.to.is_finite()) {
-            held
-        } else {
-            m.axis
-                .and_then(normalize_axis)
-                .map_or([0.0; 3], axis_to_angles)
-        };
+    for (i, (m, (held, next))) in path.moves.iter().zip(held_letters(path)).enumerate() {
         if m.kind != MoveKind::Rapid
             && held != next
             && !shanked.contains(&i)
@@ -110,9 +97,41 @@ pub(super) fn mid_turn_sweeps(
         {
             warns.push(Warning::SweepHit { at: i, part });
         }
-        held = next;
     }
     warns
+}
+
+/// The (from, to) letters of every move, threaded EXACTLY as
+/// `sim::script` threads them (the same modal law, the same branch
+/// choice, `cl::pose::nearest_letters`): a path's first move turns FROM
+/// home - the cross-operation swing belongs to the document's replay
+/// timeline, not to one path's verdict - the connector rapids between
+/// operations command no angle anyway, and each stated axis takes the
+/// equivalent branch nearest the letters the path is holding, the
+/// first stated pose keeping its canonical pair (#5013). Home is
+/// where the replay's own first seg starts, so for a single path these
+/// are the replay timeline's own seg letters.
+pub(super) fn held_letters(path: &Toolpath) -> Vec<([f64; 3], [f64; 3])> {
+    let mut held = [0.0f64; 3];
+    let mut has_posed = false;
+    path.moves
+        .iter()
+        .map(|m| {
+            let from = held;
+            let to = if m.kind == MoveKind::Rapid || !(m.from.is_finite() && m.to.is_finite()) {
+                held
+            } else {
+                let next = nearest_letters(
+                    m.axis.and_then(normalize_axis).map_or([0.0; 3], axis_to_angles),
+                    has_posed.then_some(held),
+                );
+                has_posed = true;
+                next
+            };
+            held = to;
+            (from, to)
+        })
+        .collect()
 }
 
 /// Does the swing's reachable set meet steel? `Some(true)`: part

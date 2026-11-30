@@ -229,7 +229,9 @@ fn judged(path: &Toolpath, facets: &[Triangle], cutter: &Cutter, law: &SolidLaw,
     // The pose along each move by the modal rule (M13.7, mid-move):
     // a move whose pose CHANGES is also judged at the poses between
     // its ends, interval by interval; every other move pays nothing.
-    let poses = midpose::poses(path);
+    // The letters lerp branch-continuous as the replay holds them
+    // (#5013).
+    let letters = midpose::letter_poses(path);
     let reach = atoms.iter().map(|a| a.z1).fold(0.0, f64::max);
     let stopped = super::fine_bore::stopped_rapids(path, cutter.radius, cutter.shank_radius);
     let mut out = Vec::new();
@@ -241,10 +243,10 @@ fn judged(path: &Toolpath, facets: &[Triangle], cutter: &Cutter, law: &SolidLaw,
             continue; // the NonFinite law owns it
         }
         let axis = m.axis.and_then(normalize_axis).filter(|a| !is_upright(a));
-        let mid = poses
+        let mid = letters
             .get(i)
-            .and_then(|&(f, t)| midpose::change(f, t))
-            .map(|(a, b)| midpose::intervals(m, a, b, reach, ARC_SAG))
+            .filter(|p| p.0 != p.1)
+            .map(|&(la, lb)| midpose::intervals(m, la, lb, reach, ARC_SAG))
             .unwrap_or_default();
         let grow_mid = if m.arc.is_some() { ARC_SAG } else { 0.0 };
         let mut hits = |set: &[Atom], allow: f64| {

@@ -56,7 +56,7 @@
 //! design; no vendor source consulted.
 
 use super::upright::is_upright;
-use crate::cl::{MoveKind, Toolpath};
+use crate::cl::{axis_to_angles, angles_to_axis, nearest_letters, normalize_axis, MoveKind, Toolpath};
 use crate::fixture::{FixtureBox, FIXTURE_HIT_TOL};
 use crate::fixture_mesh::band_clear_of_box;
 use crate::geometry::Point3;
@@ -150,17 +150,40 @@ pub(super) fn sweep(
     stack.retain(|&(_, lo, hi, r)| hi - lo > 0.0 || !(lo.is_finite() && hi.is_finite() && r.is_finite()));
     let reach = stack.iter().map(|e| e.2).fold(0.0f64, |a, b| if b.is_finite() { a.max(b) } else { a });
     let tol = if chord_tol.is_finite() && chord_tol > 0.0 { chord_tol } else { 0.01 };
-    let upright = |a: Option<[f64; 3]>| a.is_none_or(|a| is_upright(&a));
-    let mut held: Option<[f64; 3]> = path.moves.first().and_then(|m| m.axis);
+    // Upright, read off the letters: no axis a NaN pair rebuilds, so a
+    // corrupt stated pose fails toward the tilted (enclosing) reading,
+    // as the axis always did.
+    let upright = |l: [f64; 3]| angles_to_axis(l).is_some_and(|a| is_upright(&a));
+    // The held letters, branch-continuous (#5013): the first move
+    // starts on its own stated pose, each later stated pose takes the
+    // equivalent branch nearest the held letters - the ONE branch
+    // choice, `cl::pose::nearest_letters`, the same call the replay
+    // and the post record make.
+    let mut held = path.moves.first().and_then(|m| m.axis).map_or([0.0, 0.0, 0.0f64], axis_to_angles);
+    let mut has_posed = path.moves.first().is_some_and(|m| m.axis.is_some());
     for (i, m) in path.moves.iter().enumerate() {
         let from_pose = held;
-        let to_pose = m.axis.or(held);
-        held = to_pose;
+        let to_pose = match m.axis {
+            Some(axis) => match normalize_axis(axis) {
+                Some(unit) => {
+                    let next = nearest_letters(axis_to_angles(unit), has_posed.then_some(held));
+                    has_posed = true;
+                    next
+                }
+                // Stated but no direction: the move fails closed, the
+                // hold carries.
+                None => [f64::NAN; 3],
+            },
+            None => held,
+        };
+        if to_pose.iter().all(|x| x.is_finite()) {
+            held = to_pose;
+        }
         if (m.kind == MoveKind::Rapid) != rapids || (upright(from_pose) && upright(to_pose)) {
             continue;
         }
-        let a = from_pose.unwrap_or([0.0, 0.0, 1.0]);
-        let b = to_pose.unwrap_or([0.0, 0.0, 1.0]);
+        let a = from_pose;
+        let b = to_pose;
         let hit = |part: FixturePart| Verdict::Hit(if rapids { FixturePart::Rapid } else { part });
         // A move that is nowhere has no intervals: it fails closed on
         // the first band, as the NaN capsule did (no band: no steel).

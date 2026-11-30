@@ -45,7 +45,7 @@
 use std::slice;
 
 use super::upright::is_upright;
-use crate::cl::{Move, Toolpath};
+use crate::cl::{axis_to_angles, nearest_letters, normalize_axis, Move, Toolpath};
 use crate::fixture::{FixtureBox, FIXTURE_HIT_TOL};
 use crate::fixture_mesh::{FixtureMesh, MeshedFixture};
 use crate::geometry::Point3;
@@ -219,7 +219,8 @@ pub fn mesh_refined(
 /// One move's pose and spindle C by the modal rule (the posed sweep's
 /// reading: a move stating none keeps the one held coming in), plus
 /// the C the PREVIOUS move stated when it ends where this one starts -
-/// the only C a turning move is known to start from.
+/// the only C a turning move is known to start from - and the
+/// branch-continuous letters the mid-move turn lerps between (#5013).
 #[derive(Clone, Copy, Debug)]
 struct MovePose {
     from: Option<[f64; 3]>,
@@ -227,21 +228,46 @@ struct MovePose {
     from_c: Option<f64>,
     to_c: Option<f64>,
     prev_c: Option<f64>,
+    la: [f64; 3],
+    lb: [f64; 3],
 }
 
 fn move_poses(path: &Toolpath) -> Vec<MovePose> {
     let mut held: Option<[f64; 3]> = path.moves.first().and_then(|m| m.axis);
     let mut held_c: Option<f64> = path.moves.first().and_then(|m| m.rotary);
+    // The held letters, branch-continuous (#5013): the first stated
+    // pose keeps its canonical pair, a later one takes the equivalent
+    // branch nearest the held letters - the ONE branch choice,
+    // `cl::pose::nearest_letters`, the same call the replay makes.
+    let mut held_l = held.map_or([0.0f64; 3], axis_to_angles);
+    let mut has_posed = held.is_some();
     let mut prev: Option<&Move> = None;
     path.moves
         .iter()
         .map(|m| {
             let (from, from_c) = (held, held_c);
+            let la = held_l;
             held = m.axis.or(held);
             held_c = m.rotary.or(held_c);
+            let lb = match m.axis {
+                Some(axis) => match normalize_axis(axis) {
+                    Some(unit) => {
+                        let next = nearest_letters(axis_to_angles(unit), has_posed.then_some(held_l));
+                        has_posed = true;
+                        next
+                    }
+                    // Stated but no direction: the move fails closed,
+                    // the hold carries.
+                    None => [f64::NAN; 3],
+                },
+                None => held_l,
+            };
+            if lb.iter().all(|x| x.is_finite()) {
+                held_l = lb;
+            }
             let prev_c = prev.filter(|p| p.to == m.from).and_then(|p| p.rotary);
             prev = Some(m);
-            MovePose { from, to: held, from_c, to_c: held_c, prev_c }
+            MovePose { from, to: held, from_c, to_c: held_c, la, lb, prev_c }
         })
         .collect()
 }
@@ -272,7 +298,7 @@ fn judge(
     if up(pose.from) && up(pose.to) {
         return judge_move(mesh, m, steel, rapids);
     }
-    mesh_posed::judge_posed(mesh, m, (pose.from, pose.to), steel, rapids, if fixed { axis } else { None })
+    mesh_posed::judge_posed(mesh, m, (pose.la, pose.lb), steel, rapids, if fixed { axis } else { None })
 }
 
 /// A struck band's report, named the way law (d2) names it since #424:
