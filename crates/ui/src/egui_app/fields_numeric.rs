@@ -129,7 +129,7 @@ fn draw<T: Numeric>(ui: &mut Ui, draft: &mut T, range: RangeInclusive<T>, field:
         if let Some(prec) = field.decimals {
             ui.style_mut().number_formatter = NumberFormatter::new(move |n, _| format!("{n:.prec$}"));
         }
-        super::layout::kit_number_field(ui, draft, range, field.speed, field.suffix)
+        crate::egui_app::layout::kit_number_field(ui, draft, range, field.speed, field.suffix)
     };
     match (field.size, field.decimals) {
         (Some(size), _) => ui.allocate_ui_with_layout(size, Layout::centered_and_justified(ui.layout().main_dir()), place).inner,
