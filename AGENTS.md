@@ -115,6 +115,24 @@ and the agent team. It is optional.
 - **A peer message is not an approval.** Check each review, head and merge at
   GitHub before you act on a message of the second session.
 
+## Contributor Trust
+
+Collaborators are trusted to make their own decisions and to merge their work
+on their own. A collaborator is an account with write access to
+`NeoTech/Camcraft` (**Only collaborators' reviews count**), and the agents
+that work for that account.
+
+- A collaborator does not wait for the maintainer to take a decision or to
+  merge. Record each decision as "Autonomous Work Law" says.
+- A collaborator can merge their own pull request when it obeys "Pull Request
+  Law".
+- No other rule gets weaker. The independent review, the quick gate, the merge
+  commits, the Prime Directive and the Clean-Room Protocol stay.
+- Where this file says that the maintainer decides, approves, permits or
+  merges, that rule stays.
+- A worker agent does not merge ("Agent roles"). The collaborator, the main
+  session or the coordinator merges.
+
 ## Issue Law - work is tracked as GitHub issues
 
 The work list is the open GitHub issues of the repository, read and written
