@@ -17,8 +17,18 @@ fn negative_cycle_dwell_is_refused_with_its_line() {
     assert!(msg.contains("line 4"), "{msg}");
 }
 
+fn dwell_of(p: &str) -> f64 {
+    let recs = cnc::parse(&stream(p)).expect("non-negative dwell parses");
+    recs.iter()
+        .find_map(|r| match r {
+            cnc::Record::Cycle(c) => Some(c.dwell),
+            _ => None,
+        })
+        .expect("a cycle record")
+}
+
 #[test]
 fn zero_and_positive_cycle_dwell_still_parse() {
-    assert!(cnc::parse(&stream("0")).is_ok());
-    assert!(cnc::parse(&stream("500")).is_ok());
+    assert_eq!(dwell_of("0"), 0.0);
+    assert_eq!(dwell_of("500"), 0.5);
 }
