@@ -6,7 +6,7 @@ use egui::{DragValue, Id, Response, Ui, Vec2};
 
 /// A focused numeric buffer can contain a change that is not in the draft yet.
 pub(in crate::egui_app) fn editing(ui: &Ui) -> bool {
-    ui.data(|d| d.get_temp::<Id>(Id::new("active_numeric_edit")))
+    ui.data(|d| d.get_temp::<Id>(Id::unique("active_numeric_edit")))
         .is_some_and(|id| ui.memory(|m| m.has_focus(id)))
 }
 
@@ -44,7 +44,7 @@ pub(in crate::egui_app) fn add(ui: &mut Ui, value: DragValue<'_>, size: Option<V
     };
     ui.data_mut(|d| d.insert_temp(edit_key, response.id));
     if response.has_focus() {
-        ui.data_mut(|d| d.insert_temp(Id::new("active_numeric_edit"), response.id));
+        ui.data_mut(|d| d.insert_temp(Id::unique("active_numeric_edit"), response.id));
     }
     let key = response.id.with("numeric_refusal");
     if let Some(valid) = parsed.get() {

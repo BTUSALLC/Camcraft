@@ -154,7 +154,7 @@ pub(super) fn button(ui: &mut Ui, icons: Option<&IconSet>) -> Response {
         }
         None => ui.small_button("Report an issue"),
     };
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Report an issue"));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Report an issue"));
     resp
 }
 
@@ -178,7 +178,7 @@ pub(crate) fn window(ctx: &Context, state: &mut State) {
     if !state.report_open {
         return;
     }
-    let id = Id::new("report-issue");
+    let id = Id::unique("report-issue");
     let folded = ctx.data(|d| d.get_temp::<bool>(id.with("collapsed"))).unwrap_or(false);
     let mut open = true;
     let mut filed: Option<ReportKind> = None;

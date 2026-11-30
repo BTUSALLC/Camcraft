@@ -157,7 +157,7 @@ pub(crate) fn tool_library_window(ctx: &egui::Context, state: &mut State) {
     // One window frame for all windows (#4797); the panels give their own margins.
     let frame = super::window_chrome::frame(ctx).inner_margin(0.0);
     super::window_chrome::window(ctx, TITLE)
-        .id(Id::new("tool-library"))
+        .id(Id::unique("tool-library"))
         .title_bar(false)
         .frame(frame)
         .collapsible(false)
