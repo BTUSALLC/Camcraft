@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use camcraft_gcode::{parse_with, Dialect, ParseOptions, ReferencePositions};
+use camcraft_gcode::{Dialect, ParseOptions, ReferencePositions};
 use camcraft_sim::cl::Move;
 use camcraft_sim::geometry::Point3;
 
@@ -16,7 +16,8 @@ pub struct Section {
     pub tool: Option<u32>,
     /// 1 = G54 .. 6 = G59.
     pub offset: u8,
-    /// The machine position of the offset (`--wcs`), or `None`.
+    /// The machine position of the offset while the section ran: the
+    /// `--wcs` value or a program `G10 L2` value, or `None`.
     pub origin: Option<[f64; 3]>,
     /// The moves in the frame of the section's work offset, in mm.
     pub moves: Vec<Move>,
@@ -85,39 +86,67 @@ fn g_words(line: &str) -> Vec<f64> {
     out
 }
 
+/// [`read_with`] with no passive M codes.
+///
+/// # Errors
+/// The parser's line-numbered refusal, as text.
+pub fn read(text: &str, dialect: Dialect, wcs: &BTreeMap<u8, [f64; 3]>, start: Option<[f64; 3]>) -> Result<Program, String> {
+    read_with(text, dialect, wcs, start, &[])
+}
+
 /// Parse `text` with `dialect`. `wcs` maps the offsets that the run
 /// knows to their machine positions. G28 and G30 return to machine
 /// zero, the reference point of a control that states no other.
 /// `start` is the tool tip before the first move, in its work frame.
-pub fn read(text: &str, dialect: Dialect, wcs: &BTreeMap<u8, [f64; 3]>, start: Option<[f64; 3]>) -> Result<Program, String> {
+/// `passive_m` lists the machine M codes that move no axis (`--passive-m`,
+/// #4723).
+///
+/// # Errors
+/// The parser's line-numbered refusal, as text.
+pub fn read_with(
+    text: &str,
+    dialect: Dialect,
+    wcs: &BTreeMap<u8, [f64; 3]>,
+    start: Option<[f64; 3]>,
+    passive_m: &[u16],
+) -> Result<Program, String> {
+    // The parse below gets the caller's passive M codes.
+    let parse_with = |text: &str, options: &ParseOptions| {
+        camcraft_gcode::parse_with(text, &ParseOptions { passive_m: passive_m.to_vec(), ..options.clone() })
+    };
     let mut references = ReferencePositions {
         g28: Some(Point3::ZERO),
         g30: Some(Point3::ZERO),
+        // An offset with no `--wcs` uses this shared default so that the
+        // parse completes; each move that depends on it is marked to skip
+        // below. It is not a known origin: a G10 L2 of the active offset
+        // after a move is refused when no `--wcs` gives the old origin (#4722).
+        g53_origin: Some(Point3::ZERO),
         ..ReferencePositions::default()
     };
-    // An offset with no `--wcs` gets a stand-in origin so that the parse
-    // completes; each move that depends on it is marked to skip below.
+    // Each `--wcs` value is a known origin of its offset.
     for (i, slot) in references.wcs_origins.iter_mut().enumerate() {
         let n = u8::try_from(i + 1).unwrap_or(u8::MAX);
-        let at = wcs.get(&n).copied().unwrap_or([0.0; 3]);
+        let Some(at) = wcs.get(&n).copied() else { continue };
         *slot = Some(Point3::new(at[0], at[1], at[2]));
     }
-    let parsed = parse_with(text, &ParseOptions { dialect, references }).map_err(|e| e.to_string())?;
+    let parsed = parse_with(text, &ParseOptions { dialect, references, ..Default::default() }).map_err(|e| e.to_string())?;
     let source: Vec<&str> = text.lines().collect();
     let words_at = |line: usize| source.get(line.wrapping_sub(1)).map(|l| g_words(l)).unwrap_or_default();
     let mut sections = Vec::with_capacity(parsed.sections.len());
     // The end of the last move is a point that this run cannot know.
     let mut end_unknown = false;
-    let mut last_offset: Option<u8> = None;
+    let mut last_frame: Option<(u8, Option<[f64; 3]>)> = None;
     for s in parsed.sections {
         let offset = s.work_offset.number();
-        let origin = wcs.get(&offset).copied();
-        // A change of offset after motion moves the cursor by the two
+        // The origin that the parser used: `--wcs` or a program G10 L2.
+        let origin = s.work_origin.map(|o| [o.x, o.y, o.z]);
+        // A change of frame after motion moves the cursor by the two
         // origins; with one of them unknown, the next start is unknown.
-        if last_offset.is_some_and(|o| o != offset && (origin.is_none() || !wcs.contains_key(&o))) {
+        if last_frame.is_some_and(|(o, at)| (o, at) != (offset, origin) && (origin.is_none() || at.is_none())) {
             end_unknown = true;
         }
-        last_offset = Some(offset);
+        last_frame = Some((offset, origin));
         let mut skip = Vec::with_capacity(s.toolpath.moves.len());
         for line in &s.move_lines {
             let reference = words_at(*line).iter().any(|g| [28.0, 30.0, 53.0].contains(g));

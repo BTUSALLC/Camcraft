@@ -4,8 +4,9 @@
 //! these files had to be re-pathed, and the app re-exports the whole
 //! tree so UI and integration paths compile untouched.
 //!
-//! What is NOT here, and why: the STL/OBJ importers and the import facade
-//! (the design note keeps that seam in app; since #917 the STEP and
+//! What is NOT here, and why: the import facade
+//! (the design note keeps that seam in app; since #3639 the STL and OBJ
+//! readers are here, in `mesh_read`; since #917 the STEP and
 //! Solidcraft meshing through the solidcore kernel is here, in `step` and
 //! `solidcraft`) and the flecs singleton glue for units (crate::units in
 //! app - the enum itself moved to geometry::units at R0).
@@ -24,6 +25,7 @@ pub mod hole_pattern;
 pub mod boundary_chains;
 pub mod dxf;
 pub mod dxf_profile;
+mod dxf_profile_units;
 pub mod nesting;
 pub mod profile_derive;
 pub mod profile_mesh;
@@ -35,6 +37,8 @@ pub mod solidcraft;
 pub mod source_faces;
 #[cfg(not(target_arch = "wasm32"))]
 mod kernel_import;
+// #3639: the STL and OBJ mesh file readers.
+pub mod mesh_read;
 pub mod step;
 pub mod step_csys;
 #[cfg(not(target_arch = "wasm32"))]

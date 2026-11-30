@@ -68,10 +68,11 @@ itself, a missing block and too many copies are refused by name. A
 damaged file that hides an MPOLYGON or a 3D surface record in a section
 without geometry is refused, not read without that record.
 
-**Current limit:** a 2D operation can name a profile, but generation from
-the chains is not available yet. Generate refuses by name and writes no
-toolpath. A 3D operation needs a solid model. Model-top and model-bottom
-heights have no value for a profile; use stock or fixed references.
+**Current limit:** 2D Contour, Trace, Engrave, Slot, 2D Pocket, 2D
+Adaptive and 2D Offset generate from picked chains or layers. Other 2D
+kinds refuse by name and write no toolpath. A 3D operation needs a solid
+model. Model-top and model-bottom heights have no value for a profile;
+use stock or fixed references.
 
 **Breaking file change:** profiles require project format version 71 or
 later. A build that reads only version 70 or earlier refuses a newer file
@@ -115,10 +116,11 @@ refused by name. The setup must have stock.
 The result appears with the other **DXF profiles** on the Stock page.
 Use **Profile X**, **Profile Y**, **Profile angle (deg)** and
 **Place profile** to move it as described above. Insertion is one undo
-step. Saving the project keeps the closed shapes. The current profile
-generation limit above also applies to outline text: an operation can
-name it as its source, but generation from its chains is not available
-in this release. It does not produce a machinable text toolpath yet.
+step. Saving the project keeps the closed shapes. An operation can name
+outline text as its source. The generation rules above apply to it. A 2D
+Pocket, Adaptive or Offset clears the picked closed chains of the
+letters. A letter's inner loop (for example in "O") is an island only
+when it is picked too.
 
 ## Linked models
 

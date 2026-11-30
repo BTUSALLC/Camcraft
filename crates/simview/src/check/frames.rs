@@ -8,15 +8,17 @@ use camcraft_sim::geo2d::Point2;
 use camcraft_sim::geometry::Point3;
 
 /// The shift from the frame of `to` into the frame of `base`, each an
-/// (offset, origin) pair: zero for the same offset, the difference of
-/// the origins where both are given, else `None`.
+/// (offset, origin) pair: the difference of the origins where both are
+/// given, zero for the same offset with no origin given, else `None`.
+/// A program `G10 L2` can give one offset two origins (#4722): then the
+/// offset number alone does not give the frame.
 #[must_use]
 pub fn shift(base: (u8, Option<[f64; 3]>), to: (u8, Option<[f64; 3]>)) -> Option<[f64; 3]> {
-    if base.0 == to.0 {
-        return Some([0.0; 3]);
+    match (base.1, to.1) {
+        (Some(b), Some(t)) => Some([t[0] - b[0], t[1] - b[1], t[2] - b[2]]),
+        (None, None) if base.0 == to.0 => Some([0.0; 3]),
+        _ => None,
     }
-    let (b, t) = (base.1?, to.1?);
-    Some([t[0] - b[0], t[1] - b[1], t[2] - b[2]])
 }
 
 /// `mv` moved by `d`.

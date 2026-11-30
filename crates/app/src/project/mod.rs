@@ -213,6 +213,8 @@ mod swing_note;
 mod units_migrate;
 mod validate;
 use validate::*;
+// #4779: placement and unique names, over all rows.
+mod row_checks;
 mod wcs_migrate;
 // #342: the v53 -> v54 one-WCS-per-setup rung.
 mod wcs_one;
@@ -226,6 +228,7 @@ mod setup_options_dto;
 pub use setup_options_dto::SetupPostOptionsDto;
 // #316: setup links (v56), checked before any world write.
 mod setup_links;
+mod part_in_spindle_wire;
 // #368: a tool's modelled body on file (v57).
 mod tool_body_wire;
 pub use tool_body_wire::{body_to_dto, stated_body, HolderRefDto, ToolBodyDto};

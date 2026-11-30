@@ -52,10 +52,13 @@ Blue shows the operation travel; dashed orange shows approach and retract; gray 
 
 A DXF profile belongs to a setup's stock; it is not a solid model. See
 [Place a DXF profile](@/guide/set-up/setups.md#place-a-dxf-profile).
-A 2D operation can name the profile as its source, but **generation from
-its chains is not available yet**. Generate refuses by name and leaves no
-toolpath. Import a solid model for a job you need to machine now. A
-profile has no model top or bottom: use stock or fixed height references.
+A 2D operation can name the profile as its source. **2D Contour, Trace,
+Engrave, Slot, 2D Pocket, 2D Adaptive and 2D Offset generate from picked
+chains or layers.** Other 2D kinds refuse by name and leave no toolpath.
+A whole profile is refused as the source of 2D Pocket, Adaptive and
+Offset. Pick its closed chains or a layer. Import a solid model for a job
+you need to machine now. A profile has no model top or bottom: use stock
+or fixed height references.
 
 ## Face
 
@@ -215,6 +218,15 @@ and creates one per row.
 **Picks:** a floor face or a closed edge chain; an open chain is refused
 for an include or exclude boundary.
 
+On a DXF profile, pick closed chains or a layer of the profile. A chain
+inside another picked chain of the same profile is an island. Chains of
+different profiles never make islands in each other. A picked loop of one
+profile that lies around an island of another profile clears that island
+too. Open chains and partly overlapping chains are refused by name when
+you pick them. A pocket on DXF chains takes no tilt. Clear the tilt. Set
+the heights from the stock, because a DXF profile has no model heights.
+2D Adaptive and 2D Offset take the same picks.
+
 | Tab | Setting | Default |
 |---|---|---|
 | Passes | Strategy | Auto (Zigzag, Waterline, Adaptive, Offset rings); Auto takes Waterline for a round outline, Zigzag otherwise |
@@ -336,7 +348,8 @@ run deeper and faster than a fixed stepover allows. Choose it over Pocket
 for hard materials or deep roughing; it is Pocket's machinery with the
 spacing set by the load.
 
-**Picks:** as Pocket.
+**Picks:** as Pocket. On a DXF profile, the picks and refusals of 2D
+Pocket apply.
 
 | Tab | Setting | Default |
 |---|---|---|
@@ -412,6 +425,8 @@ wanted rather than a constant load.
 **Picks:** as Pocket. **Settings:** Stepover 3, Stepdown 5, Stock to leave
 0, Entry Helix radius 1.
 
+On a DXF profile, 2D Offset takes the same picks as 2D Pocket.
+
 **Known issue in 0.26.0:** **Inside** and **Outside** on 2D Offset can
 produce ramped linear cuts and lifts instead of the intended level rings.
 Inspect these paths before posting; use **Auto** if this affects the job.
@@ -425,11 +440,12 @@ This release note applies until a build with the fixes ships.
 
 **Pass starts at** (Passes tab) sets where each level starts:
 
-- **Auto** cuts the rings from the middle of the area outward. This is
-  the order that 2D Offset always cut.
+- **Auto** cuts the rings of a closed pocket from the middle of the area
+  outward. This is the order that 2D Offset always cut. Round a part,
+  **Auto** selects Inside or Outside (see below).
 - **Outside** starts at the outer edge of the area and works in. Each
-  ring follows the outer edge, one stepover in from the ring before, and
-  ends where it meets the part. The part wall comes last. With an
+  ring is one stepover in from the ring before. The part wall comes
+  last. With an
   Outside containment, the outer edge is the stock edge: each level
   starts outside the stock and ends on the part wall. Use it to stop
   full-width slots in the stock.
@@ -453,6 +469,32 @@ This release note applies until a build with the fixes ships.
 - If the rings from the start side would leave material standing, that
   area is cut in the **Auto** order instead, and a **Pass start** warning
   says how much area the rings would have left.
+
+Where the area goes round a part (an Outside containment), Auto, Inside
+and Outside cut the same rings. The rings are offsets of the part,
+clipped to the area that the tool centre can reach. Where the rings from
+two sides of the part merge, fill rings at a smaller step cut the band
+between them. The choice changes only the start side and the ring order:
+
+- **Inside** cuts the part wall first and works out.
+- **Outside** cuts the same rings in the opposite order. The outer edge
+  is first and the part wall is last. No ring stops on the part wall.
+- **Auto** selects Outside when the stock is known and the outer edge of
+  the area is in air all round. In each other case it selects Inside.
+
+Each cut of the full tool width is named on the path. Read these notes
+before you post.
+
+**Approach distance** (**Lead in / Lead out** tab, group **Approach**)
+applies when **Pass starts at** is **Inside** or **Outside**. It is the
+distance outside the stock edge at which the tool goes down to the cut
+depth, in air, before it moves in to the first cut. The default is 2 mm,
+and zero is permitted. The row is hidden for Auto. 2D Pocket and 2D
+Adaptive have the same row. An edit is one undo step, and the project
+file keeps the value. Agents set it as
+`links.approach.approach_distance` with `edit_operation` or
+`add_operation`. A negative value is refused by name: "the approach
+distance outside the stock must be zero or a positive length in mm".
 
 **Do not touch** (Geometry tab, **Boundaries**): pick faces or edge chains
 to protect from every cut, plunge, ramp, helix, keep-down and rapid link
