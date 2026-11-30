@@ -93,10 +93,10 @@ fn an_open_cut_off_whose_run_out_crosses_a_rib_of_stock_never_posts() {
     let dir = tempfile::tempdir().expect("a temp folder");
     let out = dir.path().join("camcraft-wire-run-out-rib.nc");
     let posted = posting::post_script(&world, &out, cps(WIRE));
-    let why = generated.expect_err("a run-out through the rib is refused at generation");
-    assert!(why.contains("wire's run-out near") && why.contains("crosses the stock"), "{why}");
     assert!(posted.is_err(), "nothing posts for the refused op: {:?}", posted.map(|p| p.program));
     assert!(!out.exists(), "no NC text is written");
+    let why = generated.expect_err("a run-out through the rib is refused at generation");
+    assert!(why.contains("wire's run-out near") && why.contains("crosses the stock"), "{why}");
 }
 
 /// The same cut-off with the rib beside its run-out line (it stops short
