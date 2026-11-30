@@ -71,6 +71,40 @@ fn a_cross_drill_op_runs_clean_in_the_document() {
     assert!((blind_floor - 5.0).abs() < 1e-9, "blind floor at x = {blind_floor}");
 }
 
+/// The flute must reach the same through depth as the generated chain.
+#[test]
+fn a_cross_through_hole_checks_flute_reach_past_the_drill_point() {
+    use camcraft_app::drilling::BreakThroughFrom;
+
+    let (world, mut history) = bar_stock_world("mill-turn");
+    let mut drill = catalog_tool("DR-0400");
+    // The hole is 30 mm deep. Tip needs 31 mm with the clearance;
+    // FullDiameter needs another 1.2017 mm for the 118 degree point.
+    drill.flute_len = 31.5;
+    history.execute(&world, AddTool::new(&world, "reach-drill", drill).expect("reach drill"));
+    let mut op = Operation {
+        tool: "reach-drill".into(),
+        src: SrcRef::Entity("bar".into()),
+        params: cross_params(vec![cross(Point3::new(15.0, 0.0, -10.0), nx(), 2.0, -30.0, true)], None),
+        stamp: None,
+        setup: None,
+        area: Default::default(),
+        coolant: Default::default(),
+        after: Default::default(),
+        suppressed: false,
+    };
+    let refused = operation::generate(&world, &op, "").expect_err("the point exceeds the flute reach");
+    let why = refused.to_string();
+    assert!(why.contains("cross hole 0 at (15.000, 0.000, -10.000)"), "the refusal names the hole: {why}");
+    assert!(why.contains("tool reach-drill's flute reaches 31.500 mm"), "the refusal names the flute limit: {why}");
+    assert!(why.contains("the shank feeds into uncut stock (a collision)"), "the refusal names the reach collision: {why}");
+
+    let OpParams::Drill { break_through_from, .. } = &mut op.params else { unreachable!("drill fixture") };
+    *break_through_from = BreakThroughFrom::Tip;
+    let tip = operation::generate(&world, &op, "");
+    assert!(tip.is_ok(), "the same flute reaches the Tip depth: {:?}", tip.err());
+}
+
 #[test]
 fn the_station_change_traverses_outside_the_silhouette() {
     // Two holes on different stations (X and Y): every rapid either

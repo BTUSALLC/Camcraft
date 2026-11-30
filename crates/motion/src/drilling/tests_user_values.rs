@@ -97,7 +97,7 @@ fn audit_f3_cross_user_peck_kept() {
 /// F7 (#4756): the radial chain has no cycle record and no dwell move, so
 /// a dwell cannot be posted. It is refused by name. It is not dropped.
 #[test]
-fn audit_f7_cross_dwell_honoured() {
+fn audit_f7_cross_dwell_refused() {
     let tool = drill_tool(10.0);
     let hs = [cross_x(15.0, -5.0, false)];
     let mut p = radial(&tool, &hs, CycleChoice::Drill);
