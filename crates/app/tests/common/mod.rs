@@ -11,6 +11,7 @@
 
 pub mod bore;
 pub mod cl_read;
+pub mod contact;
 pub mod engine_consumers;
 pub mod engine_fixtures;
 pub mod g76;
