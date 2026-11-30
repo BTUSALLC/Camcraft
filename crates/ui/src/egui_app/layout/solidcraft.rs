@@ -1,81 +1,47 @@
-//! The form seam's SolidCraft adapter (#655, decisions 4601 and
-//! 655-solidcraft-ui-kit): the seam's checkbox, buttons and dropdowns draw
-//! with SolidCraft's kit components. Each kit control draws under a scoped
-//! SolidCraft token set that is filled from CamCraft's live theme (fills,
-//! border, hover, accent, ink, label size, corner), so the controls take
-//! CamCraft's palette and no theme is published to the kit. Names stay
-//! CamCraft's: a kit control outside a kit row reports an empty label,
+//! The form seam's SolidCraft adapter (#655, decision
+//! 655-solidcraft-full-look): the seam's checkbox, buttons and dropdowns
+//! draw with SolidCraft's kit components. The theme is
+//! installed once for the whole shell (`theme::apply_to` publishes it to the
+//! kit), so the controls draw with the kit's own tokens as they are. Names
+//! stay CamCraft's: a kit control outside a kit row reports an empty label,
 //! which is cleared here so the row's `labelled_by` name holds.
 //! Provenance: our own adapter over SolidCraft's public kit and theme APIs
 //! (used with the maintainers' permission, LICENSE-BRAND 3a, decision 655).
 
 use egui::{Response, Ui, Vec2, WidgetText};
-use solidcraft_theme::{Tokens, scoped_panel_tokens};
 use solidcraft_ui_kit::Button;
 
 use super::form::check_row_with;
-use crate::egui_app::{contrast, theme};
-
-/// SolidCraft's tokens with CamCraft's live theme on the parts that a
-/// seam control paints: the control fill and border, the hover, the
-/// accent and the ink on it, the text ink, the label size and the corner.
-fn kit_tokens(ui: &Ui) -> Tokens {
-    let cam = theme::current();
-    let mut tokens = if contrast::light_ground(cam.ink) { Tokens::light() } else { Tokens::dark() };
-    let stroke = ui.visuals().widgets.inactive.bg_stroke;
-    tokens.control_fill = cam.field_bg;
-    tokens.control_border = stroke.color;
-    tokens.borders.control = Some(stroke);
-    tokens.borders.bevel = None;
-    tokens.hover = cam.field_hover;
-    tokens.selected_bg = cam.field_active;
-    tokens.selected_ink = cam.text;
-    tokens.form_primary = cam.accent_hover;
-    tokens.form_primary_fill = cam.accent;
-    tokens.on_accent = contrast::on_fill(cam.accent);
-    tokens.form_ink = cam.text;
-    tokens.font_label = cam.font_label;
-    tokens.space_14 = ui.spacing().icon_width;
-    tokens.radius_sm = cam.radius_widget.min((0.3 * tokens.space_14).round() as u8);
-    tokens
-}
-
-/// Run `add` with the kit drawing in CamCraft's palette ([`kit_tokens`]).
-pub(crate) fn kit_scope<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    let _palette = scoped_panel_tokens(kit_tokens(ui));
-    add(ui)
-}
 
 pub(crate) fn solidcraft_check_row(ui: &mut Ui, label: &str, value: &mut bool) -> Response {
-    check_row_with(ui, label, value, |ui, value| kit_scope(ui, |ui| solidcraft_ui_kit::checkbox(ui, "", value)))
+    check_row_with(ui, label, value, |ui, value| solidcraft_ui_kit::checkbox(ui, "", value))
 }
 
 /// A checkbox with its own caption.
 pub(crate) fn kit_checkbox(ui: &mut Ui, value: &mut bool, label: impl Into<WidgetText>) -> Response {
     let label: WidgetText = label.into();
-    kit_scope(ui, |ui| solidcraft_ui_kit::checkbox(ui, label.text(), value))
+    solidcraft_ui_kit::checkbox(ui, label.text(), value)
 }
 
 /// A button: normal or small, greyed out while `enabled` is false.
 pub(crate) fn kit_button(ui: &mut Ui, enabled: bool, small: bool, label: impl Into<WidgetText>) -> Response {
     let kind = if small { Button::Small } else { Button::Normal };
-    kit_scope(ui, |ui| ui.add_enabled_ui(enabled, |ui| solidcraft_ui_kit::button(ui, label, kind)).inner)
+    ui.add_enabled_ui(enabled, |ui| solidcraft_ui_kit::button(ui, label, kind)).inner
 }
 
 /// The kit's primary button (the accent fill) while `enabled`, else its
 /// normal button greyed out.
 pub(crate) fn kit_primary(ui: &mut Ui, enabled: bool, label: &str) -> Response {
     let kind = if enabled { Button::Primary } else { Button::Normal };
-    kit_scope(ui, |ui| ui.add_enabled_ui(enabled, |ui| solidcraft_ui_kit::button(ui, label, kind)).inner)
+    ui.add_enabled_ui(enabled, |ui| solidcraft_ui_kit::button(ui, label, kind)).inner
 }
 
 /// The kit's dropdown at `width` over `names`.
 pub(crate) fn kit_dropdown(ui: &mut Ui, id: &str, selected: &mut usize, names: &[&str], width: f32) -> Response {
     let h = ui.spacing().interact_size.y;
-    let r = kit_scope(ui, |ui| {
-        ui.allocate_ui(Vec2::new(width, h), |ui| solidcraft_ui_kit::dropdown(ui, id, selected, names))
-            .inner
-    });
+    let r = ui
+        .allocate_ui(Vec2::new(width, h), |ui| solidcraft_ui_kit::dropdown(ui, id, selected, names))
+        .inner;
     clear_empty_name(&r);
     r
 }
@@ -83,7 +49,7 @@ pub(crate) fn kit_dropdown(ui: &mut Ui, id: &str, selected: &mut usize, names: &
 /// Paint the kit's input bevel on a native field (inch lens fields keep
 /// egui's `DragValue` with their own formatter).
 pub(crate) fn kit_bevel(ui: &Ui, r: &Response) {
-    kit_tokens(ui).input_bevel(ui, r);
+    solidcraft_theme::Tokens::get().input_bevel(ui, r);
 }
 
 fn clear_empty_name(r: &Response) {

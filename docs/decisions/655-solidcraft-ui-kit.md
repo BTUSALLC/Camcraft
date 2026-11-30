@@ -20,6 +20,7 @@ SolidCraft name, logo or app icon (3d): CamCraft does not use them.
 |---|---|---|
 | `solidcraft-ui-kit` 0.49.1 | git `https://github.com/qsmits/solidcraft` (fork of `tangency-labs/solidcraft`), rev `ca7e3ef05fd1962676f236646aea712679d48f25`: upstream `76270f287431560d5d62555e933b4ca63493c4a4` plus two commits | `LICENSE-BRAND`, with permission (3a) |
 | `solidcraft-theme` 0.49.1 | same rev | `LICENSE-BRAND`, with permission (3a) |
+| `solidcraft-look` 0.49.1 (IBM Plex faces only) | same rev | `LICENSE-BRAND`, with permission (3a); the faces OFL 1.1 |
 | the kit's other workspace crates (`solidcraft-ui-registry`, `-ui-text`, `-color`, `-viewport`, `-viewport-egui`, `-viewport-gpu`) | same rev, pulled in by the kit | MIT OR Apache-2.0 |
 | SolidCraft's vendored solidcore (`solidcore`, `-convert`, `-record`, `-tess`) | same rev, pulled in by the viewport crates; a second copy beside camcraft-kernel's solidcore | Apache-2.0 |
 
@@ -32,8 +33,9 @@ the test harness that replaced the vendored `egui_dock` are described there.
 
 All SolidCraft items use the same rev. Root `Cargo.toml` takes the egui
 family through `[patch.crates-io]` with that git URL and rev (#658).
-`crates/ui/Cargo.toml` takes the kit and the theme. Change the rev in all
-places in one commit.
+`crates/ui/Cargo.toml` takes the kit, the theme and the look (#659,
+`655-solidcraft-full-look.md`). `crates/ui-kit/Cargo.toml` takes the theme
+for the skin. Change the rev in all places in one commit.
 
 **Why a git rev.** The repository is public, so a git dependency gives
 contributors, CI runners and the cut runner the same source without a
@@ -62,12 +64,10 @@ path dependencies of #4601 (`../solidcraft/...` and the untracked
   kit's input bevel (decision 4603: the kit number field has no commit
   policy).
 
-Each kit control draws under a scoped SolidCraft token set
-(`solidcraft_theme::scoped_panel_tokens`). The adapter fills it from
-CamCraft's live theme: control fill, border, hover, selection, accent, the
-ink on the accent (`contrast::on_fill`), text ink, label size and corner
-radius. So the kit controls take CamCraft's palette, and nothing is
-published to the kit. A kit control outside a kit row reports an empty
+Since the SolidCraft skin (#659, `655-solidcraft-full-look.md`)
+`theme::apply_to` publishes the theme to the kit, and the kit controls draw
+with SolidCraft's own tokens. (The first step, #4601/#4602, drew them under
+a scoped token set filled from CamCraft's classic palette.) A kit control outside a kit row reports an empty
 label. The adapter clears it, so the row's `labelled_by` name holds.
 
 **Dropped.**
@@ -84,10 +84,10 @@ label. The adapter clears it, so the row's `labelled_by` name holds.
   stays in `camcraft-ui` (decision 4601).
 
 **Notices.** `assets/ui/LICENSES.md` has the "SolidCraft UI kit" section:
-the brand licence notice and the kit's other crates. The patched egui family
+the brand licence notice, the kit's other crates and the IBM Plex OFL text. The patched egui family
 is in its #658 subsection.
 
-**Cost to change later.** One rev in the root and `crates/ui` manifests and
-a `cargo update`. Removal of the kit: drop the two `crates/ui` dependencies
+**Cost to change later.** One rev in three manifests (root, `crates/ui`,
+`crates/ui-kit`) and a `cargo update`. Removal of the kit: drop the two `crates/ui` dependencies
 and the `layout/solidcraft.rs` adapter, and route the seam helpers back to
 egui's widgets; the native form rows stay as the fallback.
