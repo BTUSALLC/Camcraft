@@ -151,7 +151,8 @@ on the setup issue.
 - **Review.** The request carries the ownership record URL, the base and the
   exact head
   ([the ownership guard](../issue-claims/references/ownership.md)). The
-  reviewer takes `coor lease take review --pr <n>` too, and releases it after
+  reviewer takes `coor lease take review --pr <n>` too (with the `coor`
+  queue it takes a review slot instead, AGENTS.md "Review slots"), and releases it after
   the review is posted. Exit code 4 means that a different agent holds the
   lock: do not review then. The lease does not replace the ownership guard of
   this repository. The reviewer reads the record before its work, reads the

@@ -259,7 +259,7 @@ line or setting.
 
 In this repository, the queue needs a deployed broker and a newer `coor`.
 Check `coor --help` for `coor queue`. If it is absent, use the `review` lock as before.
-`AGENTS.md` permits one PR review at a time until it changes. If they differ, `AGENTS.md` is correct.
+`AGENTS.md` ("Review slots", "Merge queue") has the repository rules. If they differ, `AGENTS.md` is correct.
 
 Use `coor queue --help` for each option. Read the current PR head and base
 from GitHub. A head in these commands must be the full 40 digit SHA.
