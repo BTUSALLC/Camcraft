@@ -265,9 +265,12 @@ pub(super) fn points_grid(ui: &mut Ui, u: Unit, points: &mut [SpunPoint], editab
                 ui.end_row();
                 for (i, p) in points.iter_mut().enumerate() {
                     ui.label(format!("{}", i + 1));
-                    let _ = len_cell(ui, u, &mut p.z);
-                    let _ = len_cell(ui, u, &mut p.r);
-                    let _ = len_cell(ui, u, &mut p.arc);
+                    // #1119: a table cell has no row label; each carries
+                    // its point and column as its accessible name.
+                    let at = i + 1;
+                    let _ = super::fields::named(len_cell(ui, u, &mut p.z), &format!("Point {at} height"));
+                    let _ = super::fields::named(len_cell(ui, u, &mut p.r), &format!("Point {at} radius"));
+                    let _ = super::fields::named(len_cell(ui, u, &mut p.arc), &format!("Point {at} arc"));
                     if i + 1 < n && ui.small_button("+").on_hover_text("insert a point after this one").clicked() {
                         insert = Some(i);
                     } else if i + 1 >= n {
@@ -285,10 +288,10 @@ pub(super) fn points_grid(ui: &mut Ui, u: Unit, points: &mut [SpunPoint], editab
 }
 
 /// A compact unit-lens length cell (the `fields::num` law, narrower).
-/// Returns the cell's response, so a caller can name it (egui_kittest 0.37).
+/// Inside an open property row the row's label names it (#1119).
 pub(super) fn len_cell(ui: &mut Ui, u: Unit, v: &mut f64) -> egui::Response {
     let w = [54.0, ui.spacing().interact_size.y];
-    if u == Unit::Millimeters {
+    let r = if u == Unit::Millimeters {
         ui.add_sized(w, egui::DragValue::new(v).speed(0.1))
     } else {
         let mut d = units::to_display(*v, u);
@@ -297,7 +300,8 @@ pub(super) fn len_cell(ui: &mut Ui, u: Unit, v: &mut f64) -> egui::Response {
             *v = units::from_display(d, u);
         }
         r
-    }
+    };
+    super::layout::name_by_row(ui, r)
 }
 
 /// The flat side view: the cutter, neck and shank outline and the
