@@ -39,6 +39,9 @@
 9. The tool library window gets one new category under "Hole making":
    "Reamers, counterbores". The tool editor gets four rows: "Lead angle
    (deg)", "Front diameter", "Pilot diameter", "Pilot length".
+10. The NC and document stock simulations refuse a reamer with a lead
+    chamfer by name. Their playback paths refuse it too. A reamer with a
+    square front remains supported.
 
 **Why**
 
@@ -49,9 +52,10 @@
   face of a cone.
 - The simulation and the gouge check read one cylinder of the cutting
   diameter from the tool tip (the same as a tap and a boring bar).
-  - For a reamer the cylinder is the envelope. The lead chamfer is inside
-    it. At the bottom of a blind hole the simulation removes the chamfer
-    ring that the real tool leaves. This is the same reading as a tap.
+  - For a reamer with a square front the cylinder is the exact tool.
+    A lead chamfer needs a front radius and an offset above the tip. The
+    available simulation shapes do not carry these values, so they refuse
+    this shape.
   - For a counterbore without a pilot the cylinder is the exact tool.
   - For a piloted counterbore the cylinder is wrong: it cuts the pilot
     length too deep at the full diameter. A wrong simulation is worse than
@@ -63,6 +67,9 @@
 
 **Considered and dropped**
 
+- A flat cylinder for a chamfered reamer. Dropped: it removes the chamfer
+  ring that the real tool leaves and understates the remaining stock.
+  Full outline support is deferred beyond this review fix.
 - New fields `lead_len`, `pilot_d`, `pilot_len` on `Tool`. Dropped: see
   "Why". The cost to change later is one field move in `hole_kinds`, the
   DTOs and a file version step.

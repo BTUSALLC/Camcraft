@@ -101,3 +101,13 @@ fn the_hole_kinds_are_no_mill_meridian() {
         assert!(t.meridian().is_err(), "{:?} is cut by a hole cycle, not a mill sweep", t.kind);
     }
 }
+
+#[test]
+fn simulation_refuses_a_lead_chamfer_but_keeps_square_front_tools() {
+    let chamfered = reamer(90.0, 9.0);
+    assert!(simulation_refusal(&chamfered).is_some_and(|why| why.contains("lead chamfer")));
+    assert_eq!(cycle_refusal(&chamfered), None, "generation keeps its reaming cycle");
+    for t in [reamer(0.0, 0.0), counterbore(0.0, 0.0), base(ToolKind::EndMill)] {
+        assert_eq!(simulation_refusal(&t), None);
+    }
+}

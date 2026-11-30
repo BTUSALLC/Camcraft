@@ -58,7 +58,7 @@ fn world(radius: f64, floor: f64) -> (World, History) {
         SetStock::new(&world, StockShape::Box { dx: 40.0, dy: 40.0, dz: 10.0 }, Default::default()).expect("stock"),
     );
     let tools = [
-        (REAMER, tool("DR-0600", json!({ "kind": "reamer", "tip_angle": 90.0, "tip_diameter": 5.4, "flutes": 6 }))),
+        (REAMER, tool("DR-0600", json!({ "kind": "reamer", "tip_angle": 0.0, "tip_diameter": 0.0, "flutes": 6 }))),
         (COUNTERBORE, tool("EM-1000-4FL", json!({ "kind": "counterbore", "diameter": 11.0 }))),
         (
             PILOTED,
@@ -103,7 +103,7 @@ fn generate(world: &World, h: &mut History, tool: &str, p: OpParams) -> Result<T
 }
 
 #[test]
-fn a_reamer_reams_a_drilled_hole_on_auto_and_simulates() {
+fn a_square_front_reamer_reams_a_drilled_hole_on_auto_and_simulates() {
     let (world, mut h) = world(3.0, 0.0);
     let t = generate(&world, &mut h, REAMER, drill(hole(3.0, 0.0), None, 0.0)).expect("a reamer reams");
     assert_eq!(t.cycles.len(), 1);
@@ -113,6 +113,7 @@ fn a_reamer_reams_a_drilled_hole_on_auto_and_simulates() {
     assert_eq!((g[0].kind, g[0].feed), (MoveKind::Plunge, Some(100.0)), "feed in");
     assert_eq!((g[1].kind, g[1].feed), (MoveKind::Feed, Some(100.0)), "feed out at the same feed");
     camcraft_app::stock_sim::simulate_document(&world).expect("the reaming program simulates");
+    camcraft_app::stock_play::PlaySeed::gather(&world, false, 4096.0).expect("square front playback");
 }
 
 #[test]
@@ -167,7 +168,7 @@ fn a_counterbore_wider_than_the_hole_needs_a_stated_depth() {
 fn a_changed_lead_or_pilot_makes_the_cached_path_stale() {
     use camcraft_app::commands::ChangeTool;
     let status = |world: &World| camcraft_app::operation::status_of(world, &model::find_by_name(world, "OP").expect("op"));
-    // The reamer's front diameter is the tool's shape: 5.4 to 5.0 mm.
+    // Change the square-front reamer to a lead chamfer with a 5.0 mm front.
     let (world, mut h) = world(3.0, 0.0);
     generate(&world, &mut h, REAMER, drill(hole(3.0, 0.0), None, 0.0)).expect("a reamer reams");
     let narrower = tool("DR-0600", json!({ "kind": "reamer", "tip_angle": 90.0, "tip_diameter": 5.0, "flutes": 6 }));
@@ -186,4 +187,23 @@ fn a_piloted_counterbore_is_refused_by_name() {
     let (world, mut h) = world(5.5, 6.0);
     let err = generate(&world, &mut h, PILOTED, drill(hole(5.5, 6.0), None, 0.0)).expect_err("refused");
     assert!(err.contains("pilot"), "{err}");
+}
+
+#[test]
+fn a_chamfered_reamer_is_refused_by_document_simulation_and_playback() {
+    let (world, mut h) = world(3.0, 0.0);
+    let name = "RM-0600-LEAD";
+    h.execute(
+        &world,
+        AddTool::new(&world, name, tool(REAMER, json!({ "tip_angle": 90.0, "tip_diameter": 5.4 })))
+            .expect("a sane chamfered reamer"),
+    );
+    generate(&world, &mut h, name, drill(hole(3.0, 0.0), None, 0.0)).expect("the reaming cycle generates");
+    let verdict = camcraft_app::stock_sim::simulate_document(&world)
+        .expect_err("a cylinder would remove material below the lead chamfer");
+    let playback = camcraft_app::stock_play::PlaySeed::gather(&world, false, 4096.0)
+        .expect_err("playback must not remove the chamfer's remaining stock");
+    for why in [verdict, playback] {
+        assert!(why.contains("OP") && why.contains(name) && why.contains("lead chamfer"), "{why}");
+    }
 }

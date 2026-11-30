@@ -60,7 +60,7 @@ const SWEPT: &[ToolKind] = &[
     ToolKind::Taper,
     ToolKind::ThreadMill,
     ToolKind::ThreadMillSingle,
-    // #3573: a reamer and a counterbore sweep their body cylinder.
+    // #3573: square-front reamers and unpiloted counterbores sweep a cylinder.
     ToolKind::Reamer,
     ToolKind::Counterbore,
 ];
@@ -164,6 +164,9 @@ pub(super) fn atom(t: &NcTool) -> Result<Atom, String> {
     let tool = &t.tool;
     // #3573: one cylinder from the tip would cut a pilot's length too deep.
     if let Some(why) = camcraft_tools::hole_kinds::cycle_refusal(tool) {
+        return Err(format!("T{} '{}': {why}", t.number, t.name));
+    }
+    if let Some(why) = camcraft_tools::hole_kinds::simulation_refusal(tool) {
         return Err(format!("T{} '{}': {why}", t.number, t.name));
     }
     let cone_of = |what: &str| -> Result<f64, String> {

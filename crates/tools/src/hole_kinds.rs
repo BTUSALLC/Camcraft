@@ -124,6 +124,17 @@ pub(crate) fn outline(t: &Tool, p: &mut Vec<(f64, f64)>) -> bool {
     false
 }
 
+/// Why a stock simulation cannot represent this hole tool, or `None`.
+/// A full cylinder removes the material below a reamer's lead chamfer.
+#[must_use]
+pub fn simulation_refusal(t: &Tool) -> Option<String> {
+    lead(t).map(|_| {
+        "a chamfered reamer is not simulated yet: the stock model does not read the lead chamfer - \
+         use a reamer with a square front"
+            .to_string()
+    })
+}
+
 /// Why a hole cycle cannot cut with this tool, or `None`. A piloted
 /// counterbore is refused: the simulation and the gouge check read one
 /// cylinder from the tip, so they would cut the pilot's length too deep.
