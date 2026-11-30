@@ -12,6 +12,7 @@ mod loss;
 mod manifest_ok;
 mod refusals;
 mod shape;
+mod sniff;
 
 use camcraft_plugin::{Manifest, PluginError, parse_manifest};
 use serde_json::{Value, json};

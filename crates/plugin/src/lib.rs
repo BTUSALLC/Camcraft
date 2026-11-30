@@ -29,6 +29,12 @@ pub use manifest::{MAX_CAPABILITIES, Manifest, Permissions, Runtime, parse_manif
 pub use schema::{Drawable, MAX_SCHEMA_PROPERTIES, drawable};
 pub use version::{Capability, HOST_CAPABILITIES, Version, check_capability, host_serves};
 
+/// True for a valid plugin id: 1 to 64 lowercase letters, digits and hyphens, with no hyphen at the start
+/// or the end. A host can use an id as a folder name only after this check.
+pub fn is_plugin_id(text: &str) -> bool {
+    fields::is_slug(text, 64)
+}
+
 /// The WIT text of the `camcraft:plugin` package.
 pub const WIT: &str = include_str!("../wit/plugin.wit");
 /// The WIT package and its version.

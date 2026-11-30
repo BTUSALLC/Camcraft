@@ -788,6 +788,8 @@ dependencies = [
  "camcraft-gcode",
  "camcraft-geometry",
  "camcraft-motion",
+ "camcraft-plugin",
+ "camcraft-plugin-wasm",
  "camcraft-post",
  "camcraft-sim",
  "camcraft-tools",
@@ -805,6 +807,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "url",
+ "wat",
  "web-time",
 ]
 

@@ -13,4 +13,6 @@
 mod native;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use native::{FileSource, ImportOutput, LogLevel, LogLine, MemorySource, RunControl, Source, run_importer};
+pub use native::{
+    FileSource, ImportOutput, LogLevel, LogLine, MemorySource, RunControl, Source, check_component, run_importer,
+};

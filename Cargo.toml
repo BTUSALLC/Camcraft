@@ -22,6 +22,7 @@ camcraft-pathkernel = { path = "crates/pathkernel" }
 camcraft-gpu = { path = "crates/gpu" }
 camcraft-ui-kit = { path = "crates/ui-kit" }
 camcraft-plugin = { path = "crates/plugin" }
+camcraft-plugin-wasm = { path = "crates/plugin-wasm" }
 
 # ECS - alpha bindings, hard-pinned; expect churn on bumps.
 # flecs_alerts is NOT optional: flecs_ecs_sys 0.2.1's bindings.rs references

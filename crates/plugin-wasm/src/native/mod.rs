@@ -12,7 +12,7 @@ mod run;
 mod source;
 
 pub use output::{ImportOutput, LogLevel, LogLine};
-pub use run::{RunControl, run_importer};
+pub use run::{RunControl, check_component, run_importer};
 pub use source::{FileSource, MemorySource, Source};
 
 /// The generated bindings of `crates/plugin/wit/plugin.wit`, world `importer-plugin`. Each host function

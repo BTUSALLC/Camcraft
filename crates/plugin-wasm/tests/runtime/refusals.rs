@@ -83,3 +83,24 @@ fn an_unknown_entry_is_refused() {
     let result = run_importer(&package, &grant, mesh_file(), "other", "{}", &RunControl::default());
     assert!(matches!(result, Err(PluginError::InvalidInput(_))), "{result:?}");
 }
+
+#[test]
+fn the_install_check_refuses_what_a_run_refuses_and_runs_no_code() {
+    use camcraft_plugin_wasm::check_component;
+    // A good importer passes the check. A body that traps also passes: the check compiles, it never runs.
+    let (package, _) = approved(json!({}), with_body(GOOD_BODY));
+    assert_eq!(check_component(&package), Ok(()));
+    let (package, grant) = approved(json!({}), with_body("unreachable"));
+    assert_eq!(check_component(&package), Ok(()));
+    assert!(matches!(run(&package, &grant), Err(PluginError::Trap(_))), "the same component traps when it runs");
+    // A network import, an import outside the WIT, a core module and a missing export are refused.
+    let (package, _) = approved(json!({}), component("(import \"wasi:sockets/tcp@0.2.0\" (instance))", "", "unreachable"));
+    assert!(matches!(check_component(&package), Err(PluginError::PermissionDenied(_))));
+    let (package, _) = approved(json!({}), component("(import \"wasi:filesystem/types@0.2.0\" (instance))", "", "unreachable"));
+    assert!(matches!(check_component(&package), Err(PluginError::Unsupported(_))));
+    let core = wat::parse_str("(module)").expect("core module");
+    let package = Package::new(manifest(json!({})), core).expect("package");
+    assert!(matches!(check_component(&package), Err(PluginError::InvalidInput(_))));
+    let package = Package::new(manifest(json!({})), wat::parse_str("(component)").expect("component")).expect("package");
+    assert!(matches!(check_component(&package), Err(PluginError::Unsupported(_))));
+}

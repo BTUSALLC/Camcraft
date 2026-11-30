@@ -58,7 +58,7 @@ const TOOLS: &[Tool] = &[
 ];
 
 /// Every row: this table, then the setup furniture's (#181), then the
-/// part placement (#716), ..., then operation names and order (#45), then the DXF profiles (#1862).
+/// part placement (#716), the plugins, ..., then operation names and order (#45), then the DXF profiles (#1862).
 pub(super) fn all() -> impl Iterator<Item = &'static Tool> {
     TOOLS
         .iter()
@@ -72,6 +72,7 @@ pub(super) fn all() -> impl Iterator<Item = &'static Tool> {
         .chain(super::wcs_tools::TOOLS)
         .chain(super::wcs_flip_tools::TOOLS)
         .chain(super::model_tools::TOOLS)
+        .chain(super::plugin_tools::TOOLS)
         .chain(super::model_link_tools::TOOLS)
         .chain(super::vouch_tools::TOOLS)
         .chain(super::vise_tools::TOOLS)

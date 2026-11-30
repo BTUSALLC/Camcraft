@@ -73,6 +73,20 @@ pub fn run_importer(
     })
 }
 
+/// The install check of a component: it must be a WebAssembly component, it may import only the
+/// interfaces of the WIT file (a network interface is `PermissionDenied`) and it must export the importer.
+/// The component is compiled and its imports are read; no plugin code runs, and no approval is needed.
+pub fn check_component(package: &Package) -> Result<(), PluginError> {
+    let engine = engine(&Limits::DEFAULT)?;
+    let component = compile(&engine, package)?;
+    imports::check(&engine, &component)
+}
+
+fn compile(engine: &Engine, package: &Package) -> Result<Component, PluginError> {
+    Component::new(engine, package.component_bytes())
+        .map_err(|e| PluginError::InvalidInput(format!("the plugin is not a valid WebAssembly component: {e}")))
+}
+
 fn engine(limits: &Limits) -> Result<Engine, PluginError> {
     let stack = usize::try_from(limits.stack_kib.saturating_mul(1024)).unwrap_or(usize::MAX);
     let mut config = Config::new();
@@ -101,8 +115,7 @@ fn run(
     // The WIT `json` type is a `String` in the bindings.
     let options = options.to_string();
     let engine = engine(limits)?;
-    let component = Component::new(&engine, package.component_bytes())
-        .map_err(|e| PluginError::InvalidInput(format!("the plugin is not a valid WebAssembly component: {e}")))?;
+    let component = compile(&engine, package)?;
     imports::check(&engine, &component)?;
     let mut linker: Linker<State> = Linker::new(&engine);
     ImporterPlugin::add_to_linker::<State, HasSelf<State>>(&mut linker, |state| state)

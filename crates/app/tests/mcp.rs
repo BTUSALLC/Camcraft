@@ -9,7 +9,8 @@
 //! app::cli, app::tool_library, app::commands (tool_import),
 //! app::operation (detect_holes, #312), app::mcp::pockets (detect_pockets, #35),
 //! app::pattern_folder, app::commands::pattern_folder, app::mcp::pattern_tools (#3012),
-//! app::commands::face_to_size, app::mcp::face_to_size_tools (#3196).
+//! app::commands::face_to_size, app::mcp::face_to_size_tools (#3196),
+//! app::plugin, app::mcp::plugin_tools, app::cli_plugin (WebAssembly importer plugins).
 
 mod common;
 #[path = "mcp/add_tool_spindle_warning.rs"]
@@ -71,6 +72,16 @@ mod trochoid_pass_start;
 // #3406: part-in-spindle mode and table stations.
 #[path = "mcp/part_in_spindle.rs"]
 mod part_in_spindle;
+// WebAssembly importer plugins: the MCP tools and the CLI lane (docs/decisions/plugins-3-app.md).
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "mcp/plugin_fixture.rs"]
+mod plugin_fixture;
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "mcp/plugins.rs"]
+mod plugins;
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "mcp/plugin_cli.rs"]
+mod plugin_cli;
 
 use camcraft_app::mcp::{self, Server};
 

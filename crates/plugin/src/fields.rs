@@ -128,12 +128,17 @@ pub(crate) fn text_value(value: &Value, path: &str, max: usize) -> Result<String
 /// A name of 1..=`max` lowercase letters, digits and hyphens, with no hyphen at the start or the end.
 pub(crate) fn slug(value: &Value, path: &str, max: usize) -> Result<String, PluginError> {
     let text = value.as_str().ok_or_else(|| PluginError::manifest(path, "must be a string"))?;
-    let chars_ok = text.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
-    if text.is_empty() || text.len() > max || !chars_ok || text.starts_with('-') || text.ends_with('-') {
+    if !is_slug(text, max) {
         return Err(PluginError::manifest(
             path,
             format!("must be 1 to {max} lowercase letters, digits and hyphens, with no hyphen at the start or end"),
         ));
     }
     Ok(text.to_string())
+}
+
+/// True for 1..=`max` lowercase letters, digits and hyphens, with no hyphen at the start or the end.
+pub(crate) fn is_slug(text: &str, max: usize) -> bool {
+    let chars_ok = text.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+    !text.is_empty() && text.len() <= max && chars_ok && !text.starts_with('-') && !text.ends_with('-')
 }
