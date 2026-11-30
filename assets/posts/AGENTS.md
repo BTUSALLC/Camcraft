@@ -66,7 +66,14 @@ reverse-spindle thread section by name (fanuc-lathe.cps and tormach-lathe.cps se
 script voices a `PARAM LiveTool` section - C-axis live-tool work, the
 stream's X Y Z the part-frame tip and C the stated spindle angle - and
 without it the engine refuses such a section by name (only
-fanuc-lathe.cps sets it); `coolantModes = true` says the script reads `PARAM
+fanuc-lathe.cps sets it); `partInSpindle = true` (#4486) says the script
+writes a `PARAM PartInSpindle` section - the mill spindle holds the stock
+and the section's tool stands on the table: the stock's `G43 H<PartInSpindle>`,
+the station's `WorkOffset`, the spindle word of `PARAM TableStationSpindle`
+(`M3` / `M4`), no tool change, and X as a radius (the engine lays the
+section onto the XZ meridian and mirrors a `+X` station before the script
+reads it, `crates/post/src/post/table_station.rs`) - and without it the
+engine refuses such a section by name (only tormach.cps sets it); `coolantModes = true` says the script reads `PARAM
 Coolant` (#150) - without it the engine refuses a section asking Off,
 Mist or Through tool by name, since the script would post its own
 flood. Every shipped post sets it. `afterModes = true` says the script

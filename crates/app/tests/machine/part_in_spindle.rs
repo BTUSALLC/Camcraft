@@ -286,7 +286,7 @@ fn the_collets_rpm_is_required_and_enforced_and_the_post_is_refused_by_name() {
         lines.iter().any(|l| l.contains("F1: turns the work at 3000 rpm (G97)") && l.contains("2000 rpm")),
         "the collet's rating is enforced on the mill: {lines:?}"
     );
-    // No post section voices the table stations yet: refused by name, never milled.
+    // T97 has no table station (#4486): refused by name, never milled.
     assert!(lines.iter().any(|l| l.contains("Setup1") && l.contains("part-in-spindle")), "{lines:?}");
 }
 
@@ -321,3 +321,6 @@ fn the_mode_and_stations_round_trip_in_the_project_file() {
 
 #[path = "part_in_spindle/review_pins.rs"]
 mod review_pins;
+
+#[path = "part_in_spindle/post_section.rs"]
+mod post_section;

@@ -140,6 +140,9 @@ pub fn run_program_with(
     // #1386: Explain G-code on a script that states no comment form is
     // refused by name here, before any hook runs.
     let explain_form = super::explain::form(&mut s, options)?;
+    // #4486: a part-in-spindle section is checked, and a +X table
+    // station mirrored in X, before any other frame pass reads it.
+    let records = super::table_station::apply(records, &mut s)?;
     // #1649 / #2476: mirror each flipped WCS section and express its yaw
     // in that frame. The rotation below then gives R(-yaw') F = F R(-yaw).
     let records = super::wcs_flip::apply(records, &s)?;

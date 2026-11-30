@@ -1,0 +1,147 @@
+//! The post section of a part-in-spindle setup (#4486): the stock's
+//! `G43 H`, one work offset and one spindle word for each table station,
+//! X in radius by the station's side, no tool change; a tool with no
+//! station is refused by name.
+//! Gate map (M4.4): covers app::part_in_spindle, app::posting, post::post::table_station.
+use super::*;
+
+const GOLDEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/nc/tormach/part_in_spindle_stations.nc");
+const LEFT: &str = "TURN-LEFT";
+const RIGHT: &str = "TURN-RIGHT";
+
+/// The bar on a mill that states its safe Z, in part-in-spindle mode
+/// with a rated collet, and two fixed-rpm inserts in the library.
+fn bench() -> (World, History) {
+    let world = new_world();
+    let mut h = History::default();
+    // A 32 mm long bar of stock; the part ends 2 mm below its free end,
+    // so the facing cut removes stock only.
+    let at = Location { pos: Point3::new(0.0, 0.0, -16.0), ..Location::default() };
+    let stock = SetStock::new(&world, camcraft_app::stock::StockShape::Cylinder { diameter: 12.0, height: 32.0 }, at);
+    h.execute(&world, stock.expect("bar stock"));
+    let part = revolve(&[(0.0, -16.0), (6.0, -16.0), (6.0, 2.0), (5.0, 2.0), (5.0, 14.0), (0.0, 14.0)], 16, 0.0);
+    h.execute(&world, ImportModel::from_mesh("bar", part));
+    let mill = Machine {
+        model: "TestBench mill".into(),
+        vendor: "Camcraft Testbench".into(),
+        kind: Some("mill".into()),
+        spindle_min: Some(100.0),
+        spindle_max: Some(10000.0),
+        safe_retract_z: Some(0.0),
+        ..Default::default()
+    };
+    h.execute(&world, LoadMachine::new(&world, "mill.mch".into(), Some(mill)).expect("mill with a safe Z"));
+    h.execute(&world, CreateSetup::new(&world, None, None).expect("Setup1"));
+    h.execute(&world, SetPartInSpindle::new(&world, "Setup1", Some(holding())).expect("mode on"));
+    h.execute(&world, SetSetupWorkholdingRpm::new(&world, "Setup1", Some(4000.0)).expect("collet rating"));
+    for name in [LEFT, RIGHT] {
+        let mut tool = catalog().into_iter().find(|(n, _)| *n == INSERT).map(|(_, t)| t).expect("insert");
+        tool.rpm = 3000.0;
+        tool.turning = None;
+        h.execute(&world, AddTool::new(&world, name, tool).expect("fixed-rpm insert"));
+    }
+    (world, h)
+}
+
+fn face(world: &World, h: &mut History, name: &str, tool: &str) {
+    h.execute(world, create(world, name, tool, facing()).expect("turning is admitted"));
+    h.execute(world, GenerateOperation::new(world, name).expect("generate"));
+}
+
+fn post(world: &World, tag: &str) -> Result<String, String> {
+    let out = std::env::temp_dir().join(format!("camcraft-4486-{tag}-{}.nc", std::process::id()));
+    let posted = posting::post_script(world, &out, TORMACH_MILL);
+    let _ = std::fs::remove_file(&out);
+    posted.map(|p| p.program)
+}
+
+/// The program's lines from the comment that names `op` to its `M5`.
+fn section<'a>(text: &'a str, op: &str) -> Vec<&'a str> {
+    let lines: Vec<&str> = text.lines().collect();
+    let from = lines.iter().position(|l| l.starts_with('(') && l.contains(op)).unwrap_or_else(|| panic!("no {op} in\n{text}"));
+    let len = lines[from..].iter().position(|l| *l == "M5").unwrap_or_else(|| panic!("{op} never stops in\n{text}"));
+    lines[from..from + len].to_vec()
+}
+
+/// The value of each `letter` word on the section's motion lines.
+fn words(lines: &[&str], letter: char) -> Vec<f64> {
+    lines
+        .iter()
+        .filter(|l| l.starts_with("G0 ") || l.starts_with("G1 "))
+        .flat_map(|l| l.split(' '))
+        .filter_map(|w| w.strip_prefix(letter))
+        .map(|v| v.parse::<f64>().unwrap_or_else(|_| panic!("{letter}{v} is no number")))
+        .collect()
+}
+
+#[test]
+fn a_part_in_spindle_program_posts_through_the_mill_post_with_its_station_words() {
+    let (world, mut h) = bench();
+    let right = TableStation { side: ApproachSide::PlusX, spindle: SpindleDir::M4, ..station(RIGHT, 3) };
+    h.execute(&world, SetTableStation::put(&world, "Setup1", station(LEFT, 2)).expect("-X station"));
+    h.execute(&world, SetTableStation::put(&world, "Setup1", right).expect("+X station"));
+    face(&world, &mut h, "F1", LEFT);
+    face(&world, &mut h, "F2", RIGHT);
+    let lines = gate(&world);
+    assert!(lines.is_empty(), "the program gate passes a setup the post section can write: {lines:?}");
+    let text = post(&world, "stations").expect("the part-in-spindle program posts");
+
+    // The stock is the spindle's one length offset, and no tool is changed.
+    let first = text.lines().position(|l| l == "G43 H255").unwrap_or_else(|| panic!("no G43 H255 in\n{text}"));
+    let after = |w: &str| text.lines().skip(first).any(|l| l.split(' ').any(|x| x == w));
+    assert!(!text.lines().any(|l| l.split(' ').any(|w| w == "M6")), "no tool change:\n{text}");
+    assert!(!after("G49"), "nothing cancels the stock's length offset between stations:\n{text}");
+    let (f1, f2) = (section(&text, "F1"), section(&text, "F2"));
+    for (sec, offset, spindle) in [(&f1, "G55", "S3000 M3"), (&f2, "G56", "S3000 M4")] {
+        assert!(sec.contains(&"G43 H255"), "the stock's length offset: {sec:?}");
+        assert!(sec.iter().any(|l| l.split(' ').any(|w| w == offset)), "the station's own work offset {offset}: {sec:?}");
+        assert!(sec.contains(&spindle), "the station's spindle word {spindle}: {sec:?}");
+        assert!(!sec.iter().any(|l| l.split(' ').any(|w| w == "G54")), "never the setup's own offset: {sec:?}");
+    }
+    // X is the radius, signed by the station's side: the same facing cut
+    // reads +r from the -X station and -r from the +X station, Z alike.
+    let (x1, x2) = (words(&f1, 'X'), words(&f2, 'X'));
+    // The cut starts 0.5 mm outside the 6 mm bar radius and passes the
+    // centre by the insert's 0.8 mm nose: a radius word, never a diameter.
+    let (lo, hi) = x1.iter().fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(*x), hi.max(*x)));
+    assert_eq!((lo, hi), (-0.8, 6.5), "-X station: X = +r, in radius: {x1:?}");
+    assert_eq!(x2, x1.iter().map(|x| if *x == 0.0 { 0.0 } else { -x }).collect::<Vec<_>>(), "+X station: X = -r");
+    assert_eq!(words(&f1, 'Z'), words(&f2, 'Z'), "Z is the same on each side");
+    assert!(words(&f1, 'Y').iter().all(|y| *y == 0.0), "the tools stand on the X axis: {f1:?}");
+
+    if std::env::var_os("WRITE_GOLDEN").is_some() {
+        std::fs::write(GOLDEN, &text).expect("write golden");
+    }
+    assert_eq!(text, std::fs::read_to_string(GOLDEN).expect("golden present"), "{GOLDEN} drifted");
+}
+
+#[test]
+fn a_tool_with_no_table_station_is_refused_by_name() {
+    let (world, mut h) = bench();
+    h.execute(&world, SetTableStation::put(&world, "Setup1", station(LEFT, 2)).expect("-X station"));
+    face(&world, &mut h, "F1", LEFT);
+    face(&world, &mut h, "F2", RIGHT);
+    let named = |l: &str| l.contains("F2") && l.contains(RIGHT) && l.contains("Setup1") && l.contains("no table station");
+    let lines = gate(&world);
+    assert!(lines.iter().any(|l| named(l)), "the gate names the operation, the tool and the setup: {lines:?}");
+    assert!(!lines.iter().any(|l| l.contains("F1")), "the tool with a station is not refused: {lines:?}");
+    let why = post(&world, "no-station").err().unwrap_or_default();
+    assert!(named(&why), "nothing is posted: {why}");
+    // The stream door refuses it too: a caller that skips the gate gets no section.
+    let stream = posting::stream_records(&world).err().unwrap_or_default();
+    assert!(named(&stream), "{stream}");
+}
+
+#[test]
+fn a_mill_post_that_does_not_voice_the_mode_is_refused_by_name() {
+    let (world, mut h) = bench();
+    h.execute(&world, SetTableStation::put(&world, "Setup1", station(LEFT, 2)).expect("-X station"));
+    face(&world, &mut h, "F1", LEFT);
+    let out = std::env::temp_dir().join(format!("camcraft-4486-plain-{}.nc", std::process::id()));
+    let plain = TORMACH_MILL.replace("partInSpindle = true;", "");
+    let why = posting::post_script(&world, &out, &plain).err().unwrap_or_default();
+    let wrote = out.exists();
+    let _ = std::fs::remove_file(&out);
+    assert!(!wrote, "nothing is written");
+    assert!(why.contains("F1") && why.contains("partInSpindle") && why.contains("mill spindle"), "{why}");
+}
