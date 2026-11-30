@@ -14,7 +14,7 @@
 //! -- --ignored`).
 
 mod common;
-#[path = "common/rotary_contact.rs"]
+#[path = "operations/rotary_contact.rs"]
 mod rotary_contact;
 
 use flecs_ecs::prelude::World;
