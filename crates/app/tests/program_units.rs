@@ -129,7 +129,11 @@ fn same_program_in_inch(stem: &str, g: &str, mm: &str, inch: &str, (mm_word, inc
                 (Some((lx, vx)), Some((ly, vy))) if lx == ly && LENGTHS.contains(lx) => {
                     let want = vx / 25.4;
                     // mm is rounded to 0.0005 before the divide, inch to 0.00005.
-                    assert!((vy - want).abs() <= 0.0005 / 25.4 + 0.00005 + 1e-9, "{stem} on {g}: {x} -> {y} (want {want:.5})");
+                    // #4656: these posts take a centre word from the written
+                    // start, so the rounding of the start (0.00005) adds to it.
+                    let from_written_start = matches!(lx, 'I' | 'J' | 'K') && matches!(stem, "tormach" | "linuxcnc");
+                    let slack = if from_written_start { 0.00005 } else { 0.0 };
+                    assert!((vy - want).abs() <= 0.0005 / 25.4 + 0.00005 + slack + 1e-9, "{stem} on {g}: {x} -> {y} (want {want:.5})");
                 }
                 (Some(('F', vx)), Some(('F', vy))) => {
                     let want = vx / 25.4;
