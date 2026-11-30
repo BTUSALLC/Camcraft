@@ -127,6 +127,11 @@ impl Pocket3DParams {
                 self.tool_diameter * 0.5
             )));
         }
+        // #4976: the flute length the tip's arc stands in, laid over too.
+        let f = self.links.approach.tool_flute;
+        if f.is_nan() || f < 0.0 {
+            return Err(GenError::Invalid(format!("the tool's flute length {f} mm must not be negative")));
+        }
         if self.top_z < self.bottom_z {
             return Err(GenError::Invalid("cut top below cut bottom".into()));
         }

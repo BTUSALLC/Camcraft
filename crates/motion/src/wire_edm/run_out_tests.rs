@@ -106,3 +106,122 @@ fn a_rib_beside_the_run_out_line_still_passes() {
         wire_contour(&[], &run, &params(side, slant.clone(), 1.0)).unwrap_or_else(|e| panic!("{side:?}: {e}"));
     }
 }
+
+/// The wire centre's X on the X60 cut-off for each side (kerf offset
+/// 0.125 + 0.04 = 0.165 mm; +Y travel puts Right at +X).
+fn wire_x(side: WireSide) -> f64 {
+    match side {
+        WireSide::Right => 60.165,
+        WireSide::Left => 59.835,
+        _ => 60.0,
+    }
+}
+
+/// A second body 5 mm wide beside the run-out line, its near face `gap`
+/// from the wire centre on the +X (`plus`) or -X side, from 0.6 mm past
+/// the plate's edge to Y55. The wire centre never enters it.
+fn beside(side: WireSide, gap: f64, plus: bool) -> Region {
+    let x = wire_x(side);
+    let (x0, x1) = if plus { (x + gap, x + gap + 5.0) } else { (x - gap - 5.0, x - gap) };
+    stock(Some((x0, 50.6, x1, 55.0)))
+}
+
+/// #4974: a body whose face stands 0.1 mm from the wire centre - closer
+/// than the 0.165 mm kerf offset - is burnt 0.065 mm deep by the kerf.
+/// Refused by name on each side, with the body on either side of the line.
+#[test]
+fn a_body_beside_the_run_out_within_the_kerf_offset_is_refused_by_name() {
+    for side in [WireSide::Right, WireSide::Left, WireSide::Centre] {
+        for plus in [true, false] {
+            let why = wire_contour(&[], &cut_off(), &params(side, beside(side, 0.1, plus), 1.0))
+                .expect_err("a kerf that burns a second body never generates")
+                .to_string();
+            assert!(
+                why.contains("wire's kerf beside the run-out near") && why.contains("closer to the run-out line than the kerf offset"),
+                "{side:?} plus={plus}: {why}"
+            );
+        }
+    }
+}
+
+/// #4974: the same body beside the threading line (below the plate).
+#[test]
+fn a_body_beside_the_threading_line_within_the_kerf_offset_is_refused() {
+    for plus in [true, false] {
+        let x = wire_x(WireSide::Right);
+        let (x0, x1) = if plus { (x + 0.1, x + 5.1) } else { (x - 5.1, x - 0.1) };
+        let body = stock(Some((x0, -5.0, x1, -0.6)));
+        let why = wire_contour(&[], &cut_off(), &params(WireSide::Right, body, 1.0)).expect_err("refused").to_string();
+        assert!(why.contains("wire's kerf beside the run-out near"), "plus={plus}: {why}");
+    }
+}
+
+/// #4974: a sliver thinner than the kerf offset that lies wholly inside
+/// the kerf band (0.05 to 0.10 mm from the wire centre) crosses neither
+/// the centre line nor the band's two rims; it is still refused.
+#[test]
+fn a_sliver_wholly_inside_the_kerf_band_is_refused() {
+    let x = wire_x(WireSide::Centre);
+    let sliver = stock(Some((x + 0.05, 50.6, x + 0.10, 50.9)));
+    let why = wire_contour(&[], &cut_off(), &params(WireSide::Centre, sliver, 1.0)).expect_err("refused").to_string();
+    assert!(why.contains("wire's kerf beside the run-out near"), "{why}");
+}
+
+/// #4974: a body whose near face is a saw of 600 points inside the kerf
+/// band is more than the band check judges; it is refused by name, never
+/// passed unjudged.
+#[test]
+fn more_outline_points_in_the_kerf_band_than_the_check_judges_is_refused() {
+    let x = wire_x(WireSide::Centre);
+    let mut saw = vec![Point2::new(x + 5.0, 55.0), Point2::new(x + 5.0, 50.6)];
+    saw.extend((0..600).map(|i| Point2::new(x + if i % 2 == 0 { 0.05 } else { 0.06 }, 50.6 + 4.4 * f64::from(i) / 599.0)));
+    let rect = Loop::new(vec![Point2::new(0.0, 0.0), Point2::new(100.0, 0.0), Point2::new(100.0, 50.0), Point2::new(0.0, 50.0)]).unwrap();
+    let body = Region::new(vec![rect, Loop::new(saw).unwrap()]).unwrap();
+    let why = wire_contour(&[], &cut_off(), &params(WireSide::Centre, body, 1.0)).expect_err("refused").to_string();
+    assert!(why.contains("600 stock outline points inside its kerf band") && why.contains("too many to judge"), "{why}");
+}
+
+/// #4974: a body whose face stands exactly one kerf offset from the wire
+/// centre is touched by the kerf's rim and not cut: it still generates,
+/// on each side and with the body on either side of the line.
+#[test]
+fn a_body_exactly_one_kerf_offset_beside_the_run_out_still_passes() {
+    for side in [WireSide::Right, WireSide::Left, WireSide::Centre] {
+        for plus in [true, false] {
+            wire_contour(&[], &cut_off(), &params(side, beside(side, 0.165, plus), 1.0)).unwrap_or_else(|e| panic!("{side:?} plus={plus}: {e}"));
+        }
+    }
+}
+
+/// #4974 review: a second body just past a slanted plate edge, its face
+/// 0.1 mm from the Centre wire. The band line on that side starts inside
+/// the second body, not in the plate that the run leaves, so its lead
+/// piece is judged: the kerf burns 0.065 mm of the body. Refused by name.
+#[test]
+fn a_second_body_past_a_slanted_edge_inside_the_kerf_band_is_refused() {
+    let edge = |x: f64| 40.0 + 0.2 * x;
+    let plate = Loop::new(vec![Point2::new(0.0, 0.0), Point2::new(100.0, 0.0), Point2::new(100.0, 60.0), Point2::new(0.0, 40.0)]).unwrap();
+    let body = Loop::new(vec![Point2::new(55.0, edge(55.0) + 0.01), Point2::new(59.9, edge(59.9) + 0.01), Point2::new(59.9, 55.0), Point2::new(55.0, 55.0)]).unwrap();
+    let run = vec![vec![Point2::new(60.0, 0.0), Point2::new(60.0, edge(60.0))]];
+    let why = wire_contour(&[], &run, &params(WireSide::Centre, Region::new(vec![plate, body]).unwrap(), 1.0)).expect_err("refused").to_string();
+    assert!(why.contains("wire's kerf beside the run-out near") && why.contains("closer to the run-out line than the kerf offset"), "{why}");
+}
+
+/// #4974 review: a wall of the plate itself that starts at the run's end
+/// and runs along the run-out line, its face 0.1 mm from the Centre wire.
+/// The sideways step from the run's end crosses the wall's face, so the
+/// band line's lead piece is judged and the burnt wall is refused.
+#[test]
+fn a_wall_of_the_same_stock_beside_the_run_out_inside_the_kerf_band_is_refused() {
+    let plate = Loop::new(vec![
+        Point2::new(0.0, 0.0),
+        Point2::new(100.0, 0.0),
+        Point2::new(100.0, 55.0),
+        Point2::new(60.1, 55.0),
+        Point2::new(60.1, 50.0),
+        Point2::new(0.0, 50.0),
+    ])
+    .unwrap();
+    let why = wire_contour(&[], &cut_off(), &params(WireSide::Centre, Region::new(vec![plate]).unwrap(), 1.0)).expect_err("refused").to_string();
+    assert!(why.contains("wire's kerf beside the run-out near") && why.contains("closer to the run-out line than the kerf offset"), "{why}");
+}
