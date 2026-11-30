@@ -27,6 +27,7 @@ pub use waterjet::waterjet_refusals;
 mod laser;
 pub use laser::laser_refusals;
 mod rows;
+mod stated_travel;
 mod swing;
 pub use swing::{turns_work, work_length_refusals, WORK_LENGTHS};
 mod tooling;
