@@ -20,6 +20,8 @@ mod row_name;
 mod form;
 mod scroll_gutter;
 mod solidcraft;
+// #655: the two icons that the kit paints inside its controls.
+mod kit_icons;
 /// #2339: the saved panel arrangements - the dock's JSON, the start load.
 pub(crate) mod setups;
 // #2516: Tab, Shift+Tab and Enter over the pane's value fields.
