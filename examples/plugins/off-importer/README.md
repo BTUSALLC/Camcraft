@@ -15,6 +15,10 @@ own checks, as it reads an STL file.
 - Option `scale` (a number over 0, default 1) multiplies each coordinate.
 - A broken file is refused with `invalid-input` and the field, for
   example `faces[2]: vertex index 9 is out of range (8 vertices)`.
+- Limits in `plugin.json`: 10,000,000,000 fuel, 60 s, 256 MiB, 4,096 host
+  calls. The default fuel of 10,000,000 is not enough for a mesh of a few
+  hundred faces: the text read and the STL text write cost fuel for each
+  number. With these limits a 20,000-triangle file imports in about 0.2 s.
 
 This crate is not part of the main workspace (it has its own
 `[workspace]`). The main build and the gate do not build it.

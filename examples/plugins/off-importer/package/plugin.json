@@ -23,7 +23,7 @@
         "slots": [{ "kind": "menu", "name": "File" }]
       }
     ],
-    "limits": { "memory_mib": 256, "host_calls": 4096 },
+    "limits": { "fuel": 10000000000, "deadline_ms": 60000, "memory_mib": 256, "host_calls": 4096 },
     "permissions": { "net": false, "input_folder": false }
   }
 }
