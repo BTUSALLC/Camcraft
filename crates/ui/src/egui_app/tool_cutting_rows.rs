@@ -17,7 +17,7 @@ use camcraft_app::units::Unit;
 
 use crate::state::ToolUi;
 
-use super::fields::{combo, named, num_feed_named, num_feed_row, num_named, num_plain_named, num_row};
+use super::fields::{combo, num_feed_named, num_feed_row, num_named, num_plain_named, num_row};
 use super::layout::prop_row;
 
 /// Append a row for the first material the table does not name yet,

@@ -15,7 +15,7 @@ use camcraft_app::model;
 use crate::state::{CommandKind, State};
 
 use super::fields::{combo_owned, num_feed_named, num_named};
-use super::layout::prop_grid;
+use super::layout::{grid_row, prop_grid};
 
 /// The group title, pinned by the page tests.
 pub(crate) const GROUP: &str = "Face to size";
@@ -95,11 +95,11 @@ pub(super) fn group_body(ui: &mut Ui, state: &mut State) {
     }
     let mut set_stock = d.spec.stock.is_some();
     prop_grid(ui, "stock_face_to_size_grid", |ui| {
-        ui.label("Tool");
-        let mut idx = tools.iter().position(|t| *t == d.spec.tool).unwrap_or(0);
-        combo_owned(ui, "face_to_size_tool", &mut idx, &tools);
-        d.spec.tool = tools.get(idx).cloned().unwrap_or_default();
-        ui.end_row();
+        grid_row(ui, "Facing tool", |ui| {
+            let mut idx = tools.iter().position(|t| *t == d.spec.tool).unwrap_or(0);
+            combo_owned(ui, "face_to_size_tool", &mut idx, &tools);
+            d.spec.tool = tools.get(idx).cloned().unwrap_or_default();
+        });
         ui.label("");
         ui.checkbox(&mut set_stock, SET_STOCK);
         ui.end_row();
