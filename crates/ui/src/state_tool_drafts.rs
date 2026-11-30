@@ -98,7 +98,9 @@ impl State {
     }
 
     /// Each draft of the open editor with unapplied edits, by the name of
-    /// its Apply button, in the order of the tabs.
+    /// its Apply button, in the order of the tabs. The footer reads the
+    /// holder, body and stack drafts as of the previous frame (the page
+    /// draw mirrors them after the footer); the lag is one frame at most.
     #[must_use]
     pub(crate) fn unapplied_drafts(&self) -> Vec<&'static str> {
         let mut out = Vec::new();

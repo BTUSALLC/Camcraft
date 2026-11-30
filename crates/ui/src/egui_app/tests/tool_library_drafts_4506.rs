@@ -68,10 +68,25 @@ fn an_unapplied_custom_outline_disables_duplicate() {
     h.run_steps(2);
     assert!(!duplicate_enabled(&h), "a Custom flip that is not applied disables Duplicate");
     assert!(drafts(&h).iter().any(|d| d.contains("holder")), "{:?}", drafts(&h));
+    click_disabled_duplicate(&mut h, TOOL);
+    assert!(holder(&mut h).custom, "the Custom draft is kept");
     h.state_mut().state.with_library_draft(|st, _| st.queue_apply_tool_profile());
     h.run_steps(3);
     assert!(drafts(&h).is_empty(), "after Apply profile the draft is the tool: {:?}", drafts(&h));
     assert!(duplicate_enabled(&h), "after Apply profile Duplicate is enabled");
+}
+
+/// Cancel drops an unapplied holder draft: the editor opened again on the
+/// tool has no unapplied draft and Duplicate is enabled.
+#[test]
+fn cancel_drops_the_draft_and_duplicate_is_enabled_again() {
+    let mut h = window();
+    pick(&mut h, "BT30 ER20");
+    assert!(!duplicate_enabled(&h), "a holder pick disables Duplicate");
+    click_window_button(&mut h, crate::egui_app::tool_library_dialog::frame::CANCEL);
+    open_in_window(&mut h, TOOL);
+    assert!(drafts(&h).is_empty(), "after Cancel no draft is unapplied: {:?}", drafts(&h));
+    assert!(duplicate_enabled(&h), "after Cancel Duplicate is enabled");
 }
 
 /// An imported body that is not applied disables Duplicate and stays in
