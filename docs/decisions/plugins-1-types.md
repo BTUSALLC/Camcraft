@@ -27,7 +27,8 @@ The crate has:
     `runtime.listeners`, `runtime.ribbon_groups`, `runtime.ui`, `runtime.data_format`, the entry fields
     `dialog_hook`, `job`, `model_group`, `needs_plugin_data`, a slot's `model_group`, the kinds `command`
     and `exporter`, and an `effect` other than `open`. A package that uses one of them is never run with
-    that part dropped.
+    that part dropped. One exception: an empty `runtime.commands` list is accepted, because it asks for
+    no app command, so that a ported importer can keep `"commands": []`. A list with items is refused.
   - Top level: `id` (1 to 64 lowercase letters, digits and hyphens, no hyphen at the start or the end),
     `name` (1 to 80 characters), `version` (strict `major.minor.patch`), `description` (optional, at most
     240), `min_host_version` (optional, strict `major.minor.patch`: the oldest CamCraft version),
@@ -60,7 +61,9 @@ The crate has:
     `properties`, and each name is one of its properties, one time.
   - `runtime.limits`: `fuel`, `memory_mib`, `deadline_ms`, `host_calls`, `stack_kib`. Defaults:
     10,000,000 fuel, 64 MiB, 5,000 ms, 256 host calls, 512 KiB. Importer ceilings: 10^12 fuel,
-    4,096 MiB, 600,000 ms, 1,048,576 host calls, 1,024 KiB. A value over the ceiling is
+    4,096 MiB, 600,000 ms, 1,048,576 host calls, 16,384 KiB. The stack ceiling is 16 MiB because
+    SolidCraft's published notes say that a real decoder needed about 16 MiB of stack; the default stays
+    512 KiB. A value over the ceiling is
     `OverCeiling { limit, requested, allowed }`. A value of 0 is refused.
   - Hard limits: component 64 MiB, JSON in or out 1 MiB, manifest 64 KiB (checked before the parse),
     one `source.read` or `model.write` chunk 1 MiB, model bytes 256 MiB in all, 4,096 loss report items.
@@ -78,7 +81,7 @@ The crate has:
   `deny_unknown_fields`. `Grant::allows(hash)` is true only for the exact hash. `Grant::effective`
   refuses another plugin id, a changed package, a granted limit over the manifest's value
   (`OverCeiling`) and an input folder that the manifest does not ask for. A new plugin has no grant, so it
-  is off until the user approves its exact hash (design decision 9.4).
+  is off until the user approves its exact hash.
 - `PluginError`: permission-denied, invalid-manifest {field, why}, invalid-input, limit-exceeded
   {limit, allowed}, over-ceiling, trap, cancelled, unsupported, import-failed. Each `Display` text is
   plain English, for example `limit exceeded: fuel 10000000`.
@@ -103,15 +106,15 @@ The crate has:
 | Capability names | `formats@0.2`, `commands`, `evaluate`, ... | `formats@0.1` only | Only the importer world is served. |
 | `min_host_version` | the oldest SolidCraft | the oldest CamCraft | Each host reads its own version. |
 | Schema annotations | `x-solidcraft-*` | `x-camcraft-*` | Each host names its own. A SolidCraft annotation is kept and named, not read. |
-| Command, exporter, UI, storage, shader, theme and update parts | run | refused by name | CamCraft v1 runs importers only (design decision 9.1, 9.4). Refusal by name prevents a silent drop. |
-| An empty `runtime.commands` | required in an importer | refused by name | An importer runs no app commands, so the field has no use here. A port removes the line. |
+| Command, exporter, UI, storage, shader, theme and update parts | run | refused by name | CamCraft v1 runs importers only, and it has no updates from GitHub releases. Refusal by name prevents a silent drop. |
+| `runtime.commands` | the app commands that the plugin may run | an empty list is accepted; a list with items is refused by name | An importer runs no app commands. A ported importer can keep `"commands": []`. |
 | `clock.now` | the host's clock | milliseconds since the run started | An importer needs only times for its own measurements; the date tells it nothing that it needs. |
 | Approval hash tag | SolidCraft's own tag | `camcraft-plugin-approval-v1\0` | The order of the parts is the same. The tag value is not in SolidCraft's published documentation, so the two hosts give different hashes for one package. An approval stays per host. |
 | Limits | fuel, memory, deadline, host calls, stack; `stack_kib` optional | the same names; each limit optional, with CamCraft's defaults and ceilings | CamCraft keeps the defaults and ceilings of slice 1. |
 | Duplicate keys | not documented | refused by path | See above. |
 
-**Why one leaf crate.** The design note (sections 1-5, 7, 9 and 11) puts the manifest, the limits, the
-errors and the approval in one leaf crate, so that the review of the types is separate from the review of
+**Why one leaf crate.** The manifest, the limits, the errors and the approval are in one leaf crate, so
+that the review of the types is separate from the review of
 the WebAssembly runtime (slice 2), and so that `app` can read a manifest without a runtime. The parse is a
 field-by-field walk over `serde_json::Value` and not a `#[serde(deny_unknown_fields)]` struct, because the
 refusal must name the field by its path; serde's error text does not give the path as data.
@@ -126,8 +129,8 @@ duplicate-key walk uses only its public `DeserializeSeed`, `Visitor`, `MapAccess
 
 **Considered and dropped.**
 
-- Use SolidCraft's WIT and manifest unchanged (design note section 10): dropped on
-  2026-11-30 (section 11). CamCraft owns its contract.
+- Use SolidCraft's WIT and manifest unchanged: dropped on 2026-11-30. The two projects have different
+  owners, and CamCraft's maintainer accepts CamCraft's contract first. CamCraft owns its contract.
 - A depend on SolidCraft's `craft-plugin` crate: dropped. Its WIT and payloads are SolidCraft designs.
 - `serde_json` with the `preserve_order` feature for the property order: dropped. It changes the map
   type for each crate of the workspace, and it does not find duplicate keys.

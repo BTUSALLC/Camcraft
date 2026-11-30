@@ -41,7 +41,8 @@ impl Limits {
                 memory_mib: 4_096,
                 deadline_ms: 600_000,
                 host_calls: 1_048_576,
-                stack_kib: 1_024,
+                // 16 MiB: SolidCraft's published note says that a real decoder needed about 16 MiB of stack.
+                stack_kib: 16_384,
             },
         }
     }

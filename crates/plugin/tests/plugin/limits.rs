@@ -19,12 +19,14 @@ fn limits_in_the_manifest_replace_the_defaults() {
 fn a_limit_over_the_ceiling_is_refused_with_its_values() {
     let ceiling = Limits::ceiling(EntryKind::Importer);
     assert_eq!(ceiling.deadline_ms, 600_000);
+    // 16 MiB of guest stack: a real decoder needed about that much in SolidCraft's measurement.
+    assert_eq!(ceiling.stack_kib, 16_384);
     let cases = [
         ("deadline_ms", Limit::Deadline, 600_001, ceiling.deadline_ms),
         ("fuel", Limit::Fuel, ceiling.fuel + 1, ceiling.fuel),
         ("memory_mib", Limit::Memory, 4_097, ceiling.memory_mib),
         ("host_calls", Limit::HostCalls, ceiling.host_calls + 1, ceiling.host_calls),
-        ("stack_kib", Limit::Stack, 1_025, ceiling.stack_kib),
+        ("stack_kib", Limit::Stack, 16_385, ceiling.stack_kib),
     ];
     for (name, limit, requested, allowed) in cases {
         let result = parse(&with("/runtime/limits", Some(json!({ name: requested }))));

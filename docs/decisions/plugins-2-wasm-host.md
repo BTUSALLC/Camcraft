@@ -18,8 +18,11 @@ The order of one run:
    refused before the component is read.
 2. The entry must be an importer entry of the manifest. The options must be one JSON object of at most
    1 MiB.
-3. A new engine (fuel, epoch interruption, the stack limit of the grant) compiles the component. A core
-   module or bytes that are not a component are `InvalidInput`.
+3. A new engine (fuel, epoch interruption, the stack limit of the grant) compiles the component.
+   wasmtime refuses a `max_wasm_stack` over its `async_stack_size` (2 MiB by default) also when async
+   support is off, so the engine sets `async_stack_size` to the stack limit plus 4 MiB. No async stack is
+   made; the value only lets a grant of more than 2 MiB (up to the importer ceiling of 16 MiB) through.
+   A core module or bytes that are not a component are `InvalidInput`.
 4. Each import is checked by name before the link. Only the six interfaces of the world are let through
    (types, log, control, clock, source, model). A network interface (`wasi:sockets`, `wasi:http`, a name
    with `fetch`) is `PermissionDenied`; any other import (WASI files, another version, another package)
@@ -97,10 +100,11 @@ that the kernel does not reach the two crates.
 - The format of the model bytes found in this crate: left to the app adapter (slice 3), which owns the
   import path that reads them.
 
-**Tests.** 32 tests in `crates/plugin-wasm/tests/runtime/` (one directory suite), on hand-written
+**Tests.** 33 tests in `crates/plugin-wasm/tests/runtime/` (one directory suite), on hand-written
 components: a good importer (model, loss report, log, progress, file name), the clock, errors of the plugin
 (unsupported, invalid-input with its field, cancelled), a trap, fuel, the deadline, a cancel, memory (the
-default and a narrower grant), the host-call count, the stack (the granted size and the default), the
+default and a narrower grant), the host-call count, the stack (the granted size, the default and a 16 MiB
+grant), the
 options, the model chunk and the model size, no model, the loss report (not valid, over 1 MiB, too many
 items), a stale approval, network and other imports, a core module, no export, an unknown entry, the
 `source` paths and the `input_folder` grant, and `FileSource` on disk with links. Each safety check was

@@ -74,12 +74,16 @@ pub fn run_importer(
 }
 
 fn engine(limits: &Limits) -> Result<Engine, PluginError> {
+    let stack = usize::try_from(limits.stack_kib.saturating_mul(1024)).unwrap_or(usize::MAX);
     let mut config = Config::new();
+    // wasmtime refuses a `max_wasm_stack` over `async_stack_size` (2 MiB by default) also without async
+    // support. No async stack is made here; the value only lets a grant of more than 2 MiB through.
     config
         .wasm_component_model(true)
         .consume_fuel(true)
         .epoch_interruption(true)
-        .max_wasm_stack(usize::try_from(limits.stack_kib.saturating_mul(1024)).unwrap_or(usize::MAX));
+        .async_stack_size(stack.saturating_add(HOST_STACK_BYTES))
+        .max_wasm_stack(stack);
     Engine::new(&config).map_err(|e| PluginError::Unsupported(format!("the WebAssembly engine cannot start: {e}")))
 }
 

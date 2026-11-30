@@ -20,7 +20,7 @@ fn solidcraft_only_fields_are_refused_by_name() {
         ("/shaders", json!([]), "shaders"),
         ("/themes", json!([]), "themes"),
         ("/updates", json!({ "github": "a/b" }), "updates"),
-        ("/runtime/commands", json!([]), "runtime.commands"),
+        ("/runtime/commands", json!(["model.add"]), "runtime.commands"),
         ("/runtime/listeners", json!([]), "runtime.listeners"),
         ("/runtime/ribbon_groups", json!([]), "runtime.ribbon_groups"),
         ("/runtime/ui", json!({}), "runtime.ui"),
@@ -78,5 +78,20 @@ fn other_unknown_fields_stay_unknown() {
     ] {
         let (field, why) = host_only(pointer, json!([]));
         assert_eq!((field.as_str(), why.as_str()), (path, "unknown field"), "{pointer}");
+    }
+}
+
+#[test]
+fn an_empty_commands_list_is_accepted_so_that_a_port_can_keep_it() {
+    // An importer ported from SolidCraft can keep `"commands": []`: it asks for no app command.
+    let m = parse(&with("/runtime/commands", Some(json!([])))).expect("an empty commands list runs no command");
+    assert!(m.entry("off").is_some());
+    for (value, why) in [
+        (json!(["model.add"]), "this host does not run `commands`"),
+        (json!({}), "this host does not run `commands`"),
+        (json!(null), "this host does not run `commands`"),
+    ] {
+        let (field, got) = host_only("/runtime/commands", value.clone());
+        assert_eq!((field.as_str(), got.as_str()), ("runtime.commands", why), "{value}");
     }
 }

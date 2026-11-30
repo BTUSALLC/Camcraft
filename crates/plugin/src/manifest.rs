@@ -99,7 +99,8 @@ const TOP_FIELDS: [&str; 9] = [
 /// Top-level fields of SolidCraft's manifest that this host does not run.
 const TOP_HOST_ONLY: [&str; 3] = ["shaders", "themes", "updates"];
 const RUNTIME_FIELDS: [&str; 4] = ["module", "entries", "limits", "permissions"];
-/// `runtime` fields of SolidCraft's manifest that this host does not run.
+/// `runtime` fields of SolidCraft's manifest that this host does not run. An empty `commands` list is
+/// accepted: it asks for nothing.
 const RUNTIME_HOST_ONLY: [&str; 5] = ["commands", "listeners", "ribbon_groups", "ui", "data_format"];
 const PERMISSION_FIELDS: [&str; 2] = ["net", "input_folder"];
 
@@ -187,6 +188,19 @@ fn runtime(top: &Fields<'_>, orders: &KeyOrders) -> Result<Runtime, PluginError>
         .required("runtime")?
         .as_object()
         .ok_or_else(|| PluginError::manifest("runtime", "must be an object"))?;
+    // An empty `commands` list asks for no app command, so a port from SolidCraft can keep it.
+    let without_commands;
+    let object = match object.get("commands") {
+        Some(Value::Array(items)) if items.is_empty() => {
+            without_commands = {
+                let mut copy = object.clone();
+                copy.remove("commands");
+                copy
+            };
+            &without_commands
+        }
+        _ => object,
+    };
     let runtime = Fields::with_host_only(object, "runtime", &RUNTIME_FIELDS, &RUNTIME_HOST_ONLY)?;
     let module = module(&runtime)?;
     let entries = parse_entries(&runtime, orders)?;

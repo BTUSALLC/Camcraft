@@ -99,6 +99,21 @@ fn the_stack_limit_is_the_granted_one() {
 }
 
 #[test]
+fn an_importer_can_be_granted_16_mib_of_stack() {
+    // A recursion 100,000 calls deep: about 4.7 MiB of stack (about 48 bytes for each call). It is over
+    // the old ceiling of 1,024 KiB, and it fits in the new importer ceiling of 16,384 KiB.
+    let down = "(func $down (param i32) (result i32) (if (result i32) (i32.eqz (local.get 0)) (then (i32.const 0)) \
+                (else (i32.add (i32.const 1) (call $down (i32.sub (local.get 0) (i32.const 1)))))))";
+    let module = format!("{}\n{down}", good_data());
+    let body = format!("(drop (call $down (i32.const 100000))) {WRITE_MODEL} (i32.const 1024)");
+    let (package, grant) = approved(json!({ "stack_kib": 16384 }), component("", &module, &body));
+    let got = run(&package, &grant).map(|_| ());
+    assert_eq!(got, Ok(()), "100,000 calls fit in 16,384 KiB");
+    let (package, grant) = approved(json!({ "stack_kib": 1024 }), component("", &module, &body));
+    assert_eq!(run(&package, &grant).map(|_| ()), Err(PluginError::LimitExceeded { limit: Limit::Stack, allowed: 1024 }));
+}
+
+#[test]
 fn deep_recursion_is_a_stack_limit() {
     let module = format!("{}\n(func $deep (param i32) (result i32) (call $deep (i32.add (local.get 0) (i32.const 1))))", good_data());
     let (package, grant) = approved(json!({}), component("", &module, "(drop (call $deep (i32.const 0))) (i32.const 1024)"));
