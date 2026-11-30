@@ -59,6 +59,7 @@ use super::retip::{along, radial_at, tip_of};
 use super::{rotary_ends, rotary_links, rotary_pick};
 use super::tilt::{command_axis, AxisControl};
 
+mod contact;
 mod flat;
 mod gaps;
 mod halves;
