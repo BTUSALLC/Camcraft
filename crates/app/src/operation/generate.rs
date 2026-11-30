@@ -2714,7 +2714,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             )?;
             (region, path)
         }
-        OpParams::TrochoidalSlot { a, b, width, .. } => {
+        OpParams::TrochoidalSlot { a, b, width, picks, .. } => {
             let tp = super::trochoid_op::trochoid_params(
                 &params,
                 d,
@@ -2741,7 +2741,21 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             } else if matches!(src, SrcRef::Selection(_)) {
                 super::slot_fit::refuse_unfit_slot(params.kind().info().label, *a, *b, *width, &region)?;
             }
-            let path = machining2d::trochoidal_slot(&[*a, *b], &tp)?;
+            // Judge reach and report pick coordinates in the authored frame.
+            // The resulting direction then orders the generation-frame ends.
+            let (pick_a, pick_b, picks) = match yaw_ctx.as_ref().map(|(_, saved)| &saved.params) {
+                Some(OpParams::TrochoidalSlot { a, b, picks, .. }) => (*a, *b, picks),
+                _ => (*a, *b, picks),
+            };
+            let starts_at_a = machining2d::trochoidal_slot_starts_at_a(pick_a, pick_b, &tp, picks)?;
+            if !picks.is_empty() && !tool.center_cutting {
+                return Err(GenError::Invalid(format!(
+                    "{} - the Trochoidal Slot's picked entry needs a centre-cutting tool for its bore",
+                    camcraft_motion::approach::CENTER_CUT_REFUSAL
+                )));
+            }
+            let chain = if starts_at_a { [*a, *b] } else { [*b, *a] };
+            let path = machining2d::trochoidal_slot(&chain, &tp)?;
             (region, path)
         }
         // The engrave twin (M2.4 B) shares the trace's machinery: the
