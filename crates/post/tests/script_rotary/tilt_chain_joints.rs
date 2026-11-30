@@ -279,7 +279,13 @@ fn machine_check_and_posts_use_serialized_pose_for_branch_selection() {
     let mch = parse_mch(&with_travel(&head, 119.9995, 120.0)).expect("tilthead parses");
     // Without stream rounding, principal A ≈ 119.99927 fits. After
     // serialization the principal word is A120., which does not fit.
-    let path = leaning(10.0, 95.8428);
+    // A rapid states the pose first, so the feed starts from a known angle.
+    let axis = pose_axis(10.0, 95.8428);
+    let origin = Point3 { x: 0.0, y: 0.0, z: 0.0 };
+    let path = Toolpath::new(vec![
+        Move::new(MoveKind::Rapid, origin, origin, None).with_axis(axis),
+        Move::new(MoveKind::Feed, origin, Point3 { x: 10.0, y: 0.0, z: 0.0 }, Some(100.0)).with_axis(axis),
+    ]);
     // Each name is stated: the serializer writes a PARAM for each, and the
     // stream reader refuses a PARAM with an empty value.
     let stream = cnc::serialize(&dump(&path, &Dump {

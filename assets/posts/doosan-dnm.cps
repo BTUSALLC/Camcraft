@@ -861,6 +861,7 @@ function onToolChange(number, name) {
   toolWait = true;
   tcpmOn = false;
   lastA = null; lastB = null; lastC = null; // #950: never assume A0 - the first A after this is written
+  heldAWord = ""; // #950: and the brake is released for it
   rotaryAClamped = true;
 }
 
@@ -1046,6 +1047,7 @@ function endPreamble() {
   tcpmLeft = tcpmOn;
   tcpmOn = false;
   lastA = null; lastB = null; lastC = null; // #950: never assume A0 - the first A after this is written
+  heldAWord = ""; // #950: and the brake is released for it
 }
 
 function onSection() { seatKnown = false; startPreamble(); }
