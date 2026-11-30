@@ -13,7 +13,13 @@
   `main` side of `fields::combo`, so the "Material" name of #4617 was lost
   and its `named` import became unused. This PR names the combo again
   without a change to `fields::combo` (PR #4173 changes that function),
-  and removes the unused import.
+  and removes the unused import;
+- the transport slider and speed combo: "Simulation time" and "Playback
+  speed" again. The same merge removed these names of #4617.
+
+`fields::combo_with_missing` ends its name call with a semicolon. Without
+it `camcraft-ui` does not compile on `main` (#5018). The fix PR of #5018
+makes the same change; whichever merges second resolves it trivially.
 
 The frame tests of `boundary.rs` move to `boundary_frame_tests.rs`
 (`#[path]`), so that `boundary.rs` goes below 400 lines.
@@ -25,9 +31,6 @@ The frame tests of `boundary.rs` move to `boundary_frame_tests.rs`
 - The text box of the shortcut test scaffold in `tests.rs`
   (`file_keys_queue_their_commands`): it is test code, not app UI, and
   six open PRs change `tests.rs`. The egui 0.37 PR names it.
-- The "Simulation time" slider and the "Playback speed" combo in
-  `shell.rs`: the same merge removed their names. PR #4238 changes
-  `shell.rs`, so they wait for a later slice.
 - `layout::grid_row` of PR #4617 for the DXF profile rows: `named_by` gives the
   same names with a smaller diff.
 
