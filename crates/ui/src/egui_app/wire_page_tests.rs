@@ -331,3 +331,24 @@ fn open_cut_hides_the_agie_statements_for_another_wire_post() {
         assert!(h.query_by_label(row).is_some(), "{row} is missing for the Agie post");
     }
 }
+
+/// #5038: the Taper angle and Tab count fields, clicked in and left by
+/// Tab without typing, keep the draft's bits and add no history step.
+#[test]
+fn wire_number_fields_left_untouched_keep_the_draft() {
+    use crate::egui_app::tests::untouched_fields::{Leave, click_in_and_out};
+    for (tab, label) in [(super::super::op_tabs::SEC_GEO, "Taper angle"), (super::super::op_tabs::SEC_PASSES, "Tab count")] {
+        let mut h = wire_page();
+        if let OpParams::WireContour(w) = &mut h.state_mut().op_ui.params {
+            w.taper_deg = 1.234_567_891_234;
+            w.tabs = Some(camcraft_app::operation::WireTabs { count: Some(3), ..Default::default() });
+        }
+        h.state_mut().op_tab = tab;
+        h.run_steps(3);
+        let before = (draft(&h).taper_deg.to_bits(), draft(&h).tabs.as_ref().and_then(|t| t.count));
+        let done = h.state().history.done_len();
+        click_in_and_out(&mut h, label, 0, Leave::Tab, "");
+        assert_eq!((draft(&h).taper_deg.to_bits(), draft(&h).tabs.as_ref().and_then(|t| t.count)), before, "{label}: draft");
+        assert_eq!(h.state().history.done_len(), done, "{label}: history");
+    }
+}

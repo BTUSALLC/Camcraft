@@ -61,11 +61,11 @@ path dependencies of #4601 (`../solidcraft/...` and the untracked
 - The action bar's primary and secondary verbs and the tool library's
   primary button: kit buttons. Destructive verbs keep the colour-vision
   danger ink.
-- The seam's number fields (`num*`, `int_range_row`, `value_with_unit`):
-  `solidcraft_ui_kit::number_field` under CamCraft's commit policy
-  (`fields_numeric`, decision 4603). Text rows and the configured
-  `drag_row` fields stay egui's `TextEdit` and `DragValue` with the kit's
-  input bevel.
+- The seam's number fields (`num*`, `int_range_row`, `value_with_unit`)
+  and the direct ones (`drag_row`, `drag_sized_row` and the page fields
+  of #5038): `solidcraft_ui_kit::number_field` under CamCraft's commit
+  policy (`fields_numeric`, decision 4603). Text rows stay egui's
+  `TextEdit` with the kit's input bevel.
 
 Since the SolidCraft skin (#659, `655-solidcraft-full-look.md`)
 `theme::apply_to` publishes the theme to the kit, and the kit controls draw

@@ -8,7 +8,7 @@
 //! ComboBox, the vendored egui 0.36 docs; number fields since #4603 are
 //! SolidCraft's kit number field); no vendor material involved.
 
-pub(super) use egui::{DragValue, Ui};
+pub(super) use egui::Ui;
 pub(super) use flecs_ecs::prelude::World;
 
 #[path = "fields_numeric.rs"]

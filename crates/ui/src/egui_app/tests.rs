@@ -191,6 +191,11 @@ mod ma_deburr_page;
 mod radial_step_field;
 mod auto_input_manual;
 mod numeric_commit;
+// #5038: number fields left without typing write nothing.
+pub(super) mod untouched_fields;
+mod untouched_fields_ops;
+mod untouched_fields_setup;
+mod untouched_fields_tools;
 // #1509: 2D Adaptive's Method choice on the Passes tab.
 mod adaptive_method;
 mod pass_start;

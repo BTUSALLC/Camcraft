@@ -22,12 +22,18 @@ pub(in crate::egui_app) struct Field<'s> {
     pub decimals: Option<usize>,
     /// The field's size; `None` keeps the layout's size.
     pub size: Option<Vec2>,
+    /// At most this many decimals in the shown text (egui's
+    /// `max_decimals`); `None` keeps egui's count from the speed.
+    pub max_decimals: Option<usize>,
+    /// Keep a stored value outside `range` until the user edits it
+    /// (egui's `clamp_existing_to_range(false)`).
+    pub preserve: bool,
 }
 
 impl Field<'_> {
     /// A field with egui's number text at the layout's size.
     pub(in crate::egui_app) fn new(speed: f64) -> Self {
-        Field { speed, suffix: "", decimals: None, size: None }
+        Field { speed, suffix: "", decimals: None, size: None, max_decimals: None, preserve: false }
     }
 }
 
@@ -123,18 +129,26 @@ pub(in crate::egui_app) fn add<T: Numeric>(ui: &mut Ui, value: &mut T, range: Ra
 }
 
 /// The kit field at `field`'s size, with the fixed-decimal text of the
-/// inch lens. The kit reads its text format from the style.
+/// inch lens or a decimal cap. The kit reads its text format from the style.
 fn draw<T: Numeric>(ui: &mut Ui, draft: &mut T, range: RangeInclusive<T>, field: Field<'_>) -> Response {
+    let styled = field.decimals.is_some() || field.max_decimals.is_some();
     let place = |ui: &mut Ui| {
         if let Some(prec) = field.decimals {
             ui.style_mut().number_formatter = NumberFormatter::new(move |n, _| format!("{n:.prec$}"));
+        } else if let Some(max) = field.max_decimals {
+            ui.style_mut().number_formatter =
+                NumberFormatter::new(move |n, d| egui::emath::format_with_decimals_in_range(n, (*d.start()).min(max)..=max));
         }
-        crate::egui_app::layout::kit_number_field(ui, draft, range, field.speed, field.suffix)
+        if field.preserve {
+            crate::egui_app::layout::kit_number_field_preserving(ui, draft, range, field.speed, field.suffix)
+        } else {
+            crate::egui_app::layout::kit_number_field(ui, draft, range, field.speed, field.suffix)
+        }
     };
-    match (field.size, field.decimals) {
+    match (field.size, styled) {
         (Some(size), _) => ui.allocate_ui_with_layout(size, Layout::centered_and_justified(ui.layout().main_dir()), place).inner,
-        (None, Some(_)) => ui.scope(place).inner,
-        (None, None) => place(ui),
+        (None, true) => ui.scope(place).inner,
+        (None, false) => place(ui),
     }
 }
 
