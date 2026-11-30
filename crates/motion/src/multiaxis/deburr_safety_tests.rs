@@ -4,6 +4,7 @@ use crate::finishing3d::{DeburrEdges, UnreachableEdges};
 use crate::geometry::{Point3, Triangle, cube};
 use crate::multiaxis::DeburrAxisMode;
 use crate::multiaxis::multiaxis_deburr;
+use crate::multiaxis::avoid::Shank;
 
 fn brick() -> Vec<Triangle> {
     cube(Point3::ZERO, Point3::new(40.0, 40.0, 10.0))
@@ -187,4 +188,33 @@ fn an_unsafe_entry_refuses_by_name_when_skipping_is_disabled() {
         format!("{err:?}").contains("multi-axis deburr") && format!("{err:?}").contains("Refuse"),
         "{err:?}"
     );
+}
+
+/// Lowest point of a cylinder band of the posed tool, relative to the
+/// tip, independently of the guard: its lower rim at the low side.
+fn band_bottom(axis: [f64; 3], from: f64, radius: f64) -> f64 {
+    from * axis[2] - radius * (1.0 - axis[2] * axis[2]).max(0.0).sqrt()
+}
+
+#[test]
+fn a_wide_shank_on_a_tilted_pose_stays_above_the_raised_bottom() {
+    // #3568: a shank wider than the cone reaches below the cone's
+    // lowest point when the axis tilts. The bottom guard held only
+    // the cone, so the shank went 0.4 mm below the window here.
+    let mut p = params(DeburrAxisMode::Axis5, 45.0);
+    p.base.top_z = 10.0;
+    p.base.bottom_z = 6.0;
+    p.base.clearance_z = 40.0;
+    let sh = Shank { flute_len: 8.0, shank_r: 6.0, shank_len: 2.0, holder_r: 4.0, holder_len: 20.0 };
+    p.shank = Some(sh);
+    let path = run(&brick(), &p).expect("the high portion of the brick still cuts");
+    let tilted: Vec<_> = feeds(&path).filter(|(_, axis)| axis[2] < 0.99).collect();
+    assert!(!tilted.is_empty(), "a clear vertical edge must still cut: {:?}", path.notes);
+    for (tip, axis) in tilted {
+        let low = band_bottom(axis, sh.flute_len, sh.shank_r).min(band_bottom(axis, sh.flute_len + sh.shank_len, sh.holder_r));
+        assert!(
+            tip.z + low >= p.base.bottom_z - 1e-8,
+            "the shank or holder is below the bottom: {tip:?} {axis:?} low {low}"
+        );
+    }
 }
