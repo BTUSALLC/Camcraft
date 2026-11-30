@@ -296,9 +296,10 @@ fn the_belt_range_is_named_and_a_stray_tool_number_is_refused() {
 
 /// Tormach documents G84 for PathPilot: the tap posts as G84 with the
 /// stream's pitch-times-rpm feed (in inches per minute on an inch
-/// machine) and no P - PathPilot sizes the bottom dwell itself.
+/// machine). #4518: a dwell the cycle states posts as P (seconds), never
+/// dropped; with no P PathPilot sizes the bottom dwell itself.
 #[test]
-fn a_tap_posts_g84_with_its_feed_and_no_dwell_word() {
+fn a_tap_posts_g84_with_its_feed_and_its_dwell_word() {
     let cps = read("assets/posts/tormach.cps");
     // A tap marker carrying its synthesized feed: 1270 mm/min = 50 in/min.
     let stream =
@@ -312,8 +313,8 @@ fn a_tap_posts_g84_with_its_feed_and_no_dwell_word() {
         .find(|l| l.starts_with("G84"))
         .unwrap_or_else(|| panic!("{}", out.program));
     assert!(
-        !g84.split(' ').any(|w| w.starts_with('P')),
-        "no dwell word, even with a dwell asked: {g84}"
+        g84.split(' ').any(|w| w == "P0.5"),
+        "the 0.5 s dwell asked posts as P0.5: {g84}"
     );
     assert!(
         g84.split(' ').any(|w| w == "F50"),
