@@ -157,3 +157,45 @@ fn audit_f6_through_rest_warned() {
     let full = drill(&p).unwrap();
     assert!(axial_warnings(&mesh, &full, 3.0, 0.01, 1.0 + drill_point_length(&tool).unwrap()).is_empty());
 }
+
+/// A sub-ULP peck must refuse instead of allocating moves without end.
+/// The child process lets the parent kill a regressed loop on timeout.
+#[test]
+fn tiny_entered_peck_without_depth_progress_is_refused() {
+    const CHILD: &str = "CAMCRAFT_TINY_PECK_PIN_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        let tool = drill_tool(10.0);
+        let hs = [Hole { xy: Point2::new(0.0, 0.0), radius: 5.0, entry_z: 100.0, floor_z: 99.0, through: false, stepped: false }];
+        for cycle in [CycleChoice::Peck, CycleChoice::Deep] {
+            let mut p = axial(&tool, &hs, 100.0, cycle);
+            p.bottom_z = Some(100.0 - 1e-12);
+            p.peck = 1e-15;
+            let err = drill(&p).expect_err("a peck that rounds to zero must refuse");
+            assert!(matches!(err, GenError::Invalid(ref message) if message.contains("a peck makes no progress")), "{err:?}");
+        }
+        return;
+    }
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "drilling::tests_user_values::tiny_entered_peck_without_depth_progress_is_refused"])
+        .env(CHILD, "1")
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("start the isolated tiny-peck pin");
+    let deadline = Instant::now() + Duration::from_secs(1);
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            let output = child.wait_with_output().expect("read the tiny-peck pin result");
+            assert!(status.success(), "the isolated tiny-peck pin failed: {status}");
+            assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed; 0 failed"), "the child must execute the tiny-peck pin");
+            break;
+        }
+        if Instant::now() >= deadline {
+            child.kill().expect("stop the regressed peck loop");
+            child.wait().expect("reap the tiny-peck pin");
+            panic!("a tiny entered peck must return a named refusal without a hang");
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}

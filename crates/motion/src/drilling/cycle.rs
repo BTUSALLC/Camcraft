@@ -155,7 +155,11 @@ pub fn drill(p: &CycleParams) -> Result<Toolpath, GenError> {
                         p.r_z
                     };
                     b.push(MoveKind::Rapid, Point3::new(h.xy.x, h.xy.y, up), None);
-                    t = (t - step).max(bottom);
+                    let next = (t - step).max(bottom);
+                    if next >= t {
+                        return Err(GenError::Invalid("peck plan unusable: a peck makes no progress".into()));
+                    }
+                    t = next;
                 }
                 if kind == CycleKind::Peck {
                     b.push(MoveKind::Rapid, Point3::new(h.xy.x, h.xy.y, p.r_z), None);

@@ -62,3 +62,20 @@ for each value closes the class in the two kernels.
   again. `break_through_from: Tip` gives the old depth.
 - When the posts get a radial dwell, remove the two dwell refusals
   (`cross.rs`, `types/dwell.rs`) and their pins together.
+
+**Review fixes: peck progress and radial controls**
+
+The mill peck loop refuses a step when the next depth does not satisfy
+`next < t`. This rule matches the radial loop. A finite positive peck can
+round to no movement even when the peck count is within the budget. The
+refusal keeps that input from causing a loop without end.
+
+The through-depth controls apply when the operation has an axial or radial
+through hole. The turning-only axial restriction stays in effect. The help
+text describes the radial depth that the kernel now uses.
+
+A new minimum peck or a clamp was considered and dropped. Either would
+change an entered peck. The progress check refuses only a step that cannot
+move the depth. Leaving radial controls disabled was also dropped because
+the radial kernel now reads those values. A later change must keep the
+kernel rule, the UI state and their tests in agreement.
