@@ -193,8 +193,24 @@ fn picked_start_posts_compensation_on_straight_leads() {
             .iter()
             .position(|line| *line == "G1 G40 X20. Y38. Z-2. F500.")
             .unwrap_or_else(|| panic!("{mode}: expected G40 on the lead-out:\n{program}"));
-        let seam_line = format!("G1 X20. Y{lead_y}. Z-2. F500.");
-        assert!(cancel > 0 && lines[cancel - 1] == seam_line, "{mode}: cancel follows the return to the pick:\n{program}");
+        let expected_contour = if wear {
+            [
+                "G1 X40. Y30. Z-2. F500.",
+                "G2 X40. Y10. Z-2. I0. J-10. F500.",
+                "G1 X0. Y10. Z-2. F500.",
+                "G2 X0. Y30. Z-2. I0. J10. F500.",
+                "G1 X20. Y30. Z-2. F500.",
+            ]
+        } else {
+            [
+                "G1 X40. Y27. Z-2. F500.",
+                "G2 X40. Y13. Z-2. I0. J-7. F500.",
+                "G1 X0. Y13. Z-2. F500.",
+                "G2 X0. Y27. Z-2. I0. J7. F500.",
+                "G1 X20. Y27. Z-2. F500.",
+            ]
+        };
+        assert_eq!(lines.get(engage + 1..cancel), Some(expected_contour.as_slice()), "{mode}: posted contour blocks\n{program}");
         assert_eq!(program.split_whitespace().filter(|&word| word == "G41").count(), 1, "{mode}:\n{program}");
         assert!(!program.split_whitespace().any(|word| word == "G42"), "{mode}:\n{program}");
         assert_eq!(program.split_whitespace().filter(|&word| word == "G40").count(), 2, "{mode}: preamble and lead-out:\n{program}");
