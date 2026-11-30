@@ -204,7 +204,9 @@ fn split(a: Point3, b: Point3, keeps: &dyn Fn(Point3) -> bool, step: f64) -> Vec
     if !(len.is_finite() && step.is_finite() && step > 0.0 && len > step) {
         return vec![(a, b)];
     }
-    let n = ((len / step).ceil() as usize).clamp(1, 4096);
+    // The cap is far over a real chord (65 m at a 1 mm step); a chord
+    // longer than it is read at a coarser step.
+    let n = ((len / step).ceil() as usize).clamp(1, 65_536);
     let at = |i: usize| {
         let t = i as f64 / n as f64;
         Point3::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t)
@@ -283,7 +285,9 @@ fn over_bottom(base: &Toolpath, touch: &Contact, r: f64, bottom: f64, tol: f64) 
         });
         contact >= lim
     };
-    kept(base, &keeps, f64::INFINITY)
+    // Read along each chord, not at its ends only (#4866): between two
+    // kept ends the ball can pass a wall under the Bottom.
+    kept(base, &keeps, touch.step())
 }
 
 /// Half B's path in half A's frame: the frames share the axis line

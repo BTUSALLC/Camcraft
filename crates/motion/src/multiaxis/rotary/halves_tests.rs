@@ -142,6 +142,25 @@ fn a_pass_far_from_every_facet_reads_the_radial_contact() {
     assert!(cuts(&over_bottom(&pass(10.0, -20.0), &Contact::of(&bad, 5.0, 0.01), 5.0, -10.9, 0.01)));
 }
 
+/// #4866 review: the two ends of a pass touch flats at the Bottom, and
+/// its middle touches a wall 5 mm under it. The filter reads along the
+/// pass, not at its two ends only: the middle goes, the two ends stay.
+#[test]
+fn a_wall_under_the_bottom_between_two_kept_ends_is_dropped() {
+    let p = |x: f64, y: f64, z: f64| Point3::new(x, y, z);
+    let mut model = quad(p(-2.0, 0.0, -10.0), p(-2.0, 20.0, -10.0), p(3.0, 20.0, -10.0), p(3.0, 0.0, -10.0));
+    model.extend(quad(p(17.0, 0.0, -10.0), p(17.0, 20.0, -10.0), p(22.0, 20.0, -10.0), p(22.0, 0.0, -10.0)));
+    model.extend(quad(p(5.0, 5.0, -20.0), p(15.0, 5.0, -20.0), p(15.0, 5.0, -10.0), p(5.0, 5.0, -10.0)));
+    let touch = Contact::of(&model, 5.0, 0.01);
+    let feed = Move::new(MoveKind::Feed, p(0.0, 10.0, -20.0), p(20.0, 10.0, -20.0), Some(100.0));
+    let got = over_bottom(&Toolpath::new(vec![feed]), &touch, 5.0, -10.0, 0.01);
+    let feeds: Vec<&Move> = got.moves.iter().filter(|m| m.kind == MoveKind::Feed).collect();
+    let on_wall = |m: &&Move| m.from.x.min(m.to.x) < 15.0 && m.from.x.max(m.to.x) > 5.0;
+    assert!(!feeds.iter().any(on_wall), "a cut over the wall under the Bottom was kept: {feeds:?}");
+    assert!(feeds.iter().any(|m| m.from.x.min(m.to.x) < 1.0), "the cut on the first flat was dropped: {feeds:?}");
+    assert!(feeds.iter().any(|m| m.from.x.max(m.to.x) > 19.0), "the cut on the second flat was dropped: {feeds:?}");
+}
+
 /// Through the generator: the flat under the bar, at the Bottom, is
 /// cut out to both of its sides, not only under the axis.
 #[test]

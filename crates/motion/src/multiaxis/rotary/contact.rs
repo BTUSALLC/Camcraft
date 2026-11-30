@@ -23,6 +23,7 @@ const MAX_REFS: usize = 4_000_000;
 pub(super) struct Contact<'a> {
     facets: &'a [Triangle],
     reach: f64,
+    r: f64,
     origin: [f64; 2],
     cell: [f64; 2],
     side: usize,
@@ -36,7 +37,7 @@ impl<'a> Contact<'a> {
     pub(super) fn of(facets: &'a [Triangle], r: f64, tol: f64) -> Contact<'a> {
         let pad = (4.0 * tol).max(0.05 * r);
         let reach = if r.is_finite() && pad.is_finite() && r > 0.0 { r + pad.max(0.0) } else { 0.0 };
-        let mut index = Contact { facets, reach, origin: [0.0; 2], cell: [1.0; 2], side: 0, cells: Vec::new() };
+        let mut index = Contact { facets, reach, r: if reach > 0.0 { r } else { 0.0 }, origin: [0.0; 2], cell: [1.0; 2], side: 0, cells: Vec::new() };
         let boxes: Vec<Option<[f64; 4]>> = facets.iter().map(span).collect();
         let (lo, hi) = boxes.iter().flatten().fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(l, h), b| {
             ([l[0].min(b[0]), l[1].min(b[2])], [h[0].max(b[1]), h[1].max(b[3])])
@@ -69,6 +70,17 @@ impl<'a> Contact<'a> {
             }
         }
         index
+    }
+
+    /// The spacing to read [`Contact::height`] at along a pass (#4866).
+    /// A ball that touches a facet at one point of the pass reads that
+    /// facet at each point within `sqrt(reach^2 - r^2)` of it: readings
+    /// that close cannot step over a surface the ball touches between
+    /// them. Infinite for an empty index: the radial fallback changes
+    /// at most once along a chord.
+    pub(super) fn step(&self) -> f64 {
+        let s = (self.reach * self.reach - self.r * self.r).max(0.0).sqrt();
+        if self.side > 0 && s.is_finite() && s > 0.0 { s } else { f64::INFINITY }
     }
 
     /// The cell ranges the box `[x0, x1, y0, y1]` reaches.

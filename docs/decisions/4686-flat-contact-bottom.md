@@ -17,6 +17,17 @@ kept. One rule, the nearest model point, closes the two cases and each
 surface between them. It is the same reading that the reach notes
 (`gaps::unreached`) already use for the surface.
 
+**Read along the pass (#4866 review).** The contact can change more than
+once along one chord: two ends on flats at the Bottom, a wall under the
+Bottom between them. `over_bottom` reads the contact every
+`sqrt(reach^2 - r^2)` along each chord (`Contact::step`). A facet that the
+ball touches at a point of the pass is within the reach of the nearest
+reading, so no reading steps over it. A chord with more than one change is
+cut into its kept pieces. The cap of the readings for one chord rises from
+4 096 to 65 536, so a real chord is never read at a coarser step. Dropped:
+reading at the two ends only (the defect), and a fixed step such as the
+pass spacing (it does not follow the reach).
+
 **Considered and dropped.**
 - Keep each pass whose ball top is at the Bottom or over it. This keeps the
   flat, but it also keeps passes that cut up to one ball radius under the
