@@ -212,6 +212,21 @@ fn a_neck_that_the_taper_closes_is_refused() {
     }
 }
 
+/// #4794: the lower neck sides do not cross, but their 4 nm gap is
+/// within PATH_TOL. The distance fallback must refuse this near touch.
+#[test]
+fn a_neck_with_nonadjacent_sides_within_path_tolerance_is_refused() {
+    let angle = 3.0_f64.to_radians();
+    let half = 12.0 * angle.tan() - 0.165 / angle.cos() + 0.000002;
+    let p = WireParams { sharp_corners: true, ..params(WireSide::Punch, (-30.0, 5.0)) };
+    let err = outcome(&[lobes(half)], &p, &taper(-3.0, WireCorner::Mitre))
+        .expect_err("the lower neck sides are only 4 nm apart");
+    assert!(
+        err.contains("leans the wire path through itself") && err.contains("Z-12.000") && err.contains("cut through the punch"),
+        "{err}"
+    );
+}
+
 /// #4794, the cone rule on each side. A corner that the taper narrows
 /// makes a loop in the lower path. The loop is in the waste for a punch
 /// and in the product for a die: the die is refused at the corner, by
