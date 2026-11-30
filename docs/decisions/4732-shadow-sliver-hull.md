@@ -29,6 +29,26 @@ from a keep-out region (Prime Directive).
   loops that are not known to be convex, and the refusal is correct for
   them.
 
+**Recorded paths that moved.** The old ring had a second fault that gave
+no refusal: a sliver ring that was counterclockwise in millimetres could
+be clockwise on the grid. `union_all` then read it as negative material.
+On `fig8.step`, 50 to 66 facet shadows at each level did this. The new
+keep-out region contains the old one, is about 1e-5 mm^2 larger (of
+6847 mm^2), and has fewer vertices. The fig8 paths that follow that
+boundary keep their levels and their cut length (within 0.003 mm) and move
+by 0.011 mm at most, where the arc fit reads the cleaner boundary. Four
+goldens that agree with `main` were recorded again:
+`kernel_pocket2d_fig8_waterline_auto.cl`, `offset2d_fig8_auto.cl`,
+`offset2d_fig8_outside.cl`, `offset2d_fig8_outside_arc.cl`. Six other fig8
+goldens are stale on `main` without this change (#4610, #4574). They were
+not recorded again here: those issues own that check.
+
+**The wedge fixture is beside its test.** A STEP file in
+`testdata/models` needs a pinned row in the kernel's `step_agreement`
+bench, and that row holds a recorded reading of a reader that is no
+longer in the workspace. The block pins only the section sweep, so it is
+in `crates/geometry/tests/slice_shadow_sliver/`.
+
 **Limits.** A shadow that is narrower than 1 nm everywhere adds no loop.
 It has no area on the grid, and the grid is the resolution of each region.
 A facet with a coordinate that is not finite or is out of range is skipped
