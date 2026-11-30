@@ -17,7 +17,10 @@ use super::*;
 /// same PR, and every cache a project saved under the old number reads
 /// Stale once and clears on regenerate. A refactor whose output stays
 /// byte-identical does not bump it.
-pub const GENERATOR_OUTPUT_VERSION: u64 = 1;
+/// 2 (#2443): Auto chose a drill cycle from the depth below the R plane,
+/// not the depth in material, so a shallow hole under a tall R plane got
+/// a peck cycle; a cache with the old cycle reads Stale.
+pub const GENERATOR_OUTPUT_VERSION: u64 = 2;
 
 #[must_use]
 /// `setup` is the operation's declared setup (M3.2 A): the stock entity,
@@ -127,6 +130,11 @@ fn stamp_at(
         h.write(b"first-traverse-declared-3100");
     }
     let w = |h: &mut std::hash::DefaultHasher, v: f64| h.write(&v.to_bits().to_le_bytes());
+    // #3406: turning the part changes generation and verification,
+    // including the axial Drill law. A mode edit invalidates the cache.
+    if crate::part_in_spindle::of(world, setup).is_some() {
+        h.write(crate::part_in_spindle::work_kind(world, setup).word().as_bytes());
+    }
     super::stamp_tool::write(world, tool_name, params, &mut h)?;
     if let OpParams::WireContour(op) = params {
         super::wire_op::stamp_condition(world, setup, tool_name, op, &mut h);
