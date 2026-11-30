@@ -5996,37 +5996,21 @@ fn rotary_parallel_generates_radial_axes_and_verifies_clean() {
         .filter(|m| !on_clearance(m))
         .collect();
     // The Bottom bound of both halves: every feed and plunge touches the
-    // bar at or over the Bottom in world z (tolerance 0.1). The touch is
-    // the model point nearest the ball center (#4686, #4983): the bar is
-    // a 16-gon, so a ball on a facet touches it at the foot of the
-    // facet's normal, not at the posed tip (the radial foot, which is
-    // the touch only on a truly round bar). A cut whose ball stands
-    // more than the tolerance off the bar touches nothing and has no
-    // touch to bound. The bound reads half A's cuts under the axis
+    // bar at or over the Bottom in world z (tolerance 0.1), at the bar
+    // point nearest the ball center (#4686, #4983; the 16-gon bar is not
+    // touched at the posed tip). It reads half A's cuts under the axis
     // plane that the two-half filter keeps as well as half B's. A
     // per-half reading in each half's own frame cannot fail here (over
     // the axis plane `low` >= -3, under it B's `-cz - 3` > -3), so it is
-    // not asserted; this bound, the counts and the sector check below
-    // are the bounds.
-    let bar = laid_mesh().facets;
-    let (mut over, mut under, mut touching) = (0usize, 0usize, 0usize);
+    // not asserted; this bound, the counts and the sector check are.
+    let (bar, mut over, mut touching) = (laid_mesh().facets, 0usize, 0usize);
     for m in &cuts {
         let (y, z) = center(m);
-        if z >= 0.0 {
-            over += 1;
-        } else {
-            under += 1;
-        }
-        let (q, d) = common::contact::nearest(&bar, Point3::new(m.to.x, y, z)).expect("the bar has facets");
-        if d <= 3.0 + 0.1 {
-            touching += 1;
-            assert!(
-                q.z >= -4.0 - 0.1 - 1e-6,
-                "a cut touches the bar under the Bottom, at z {} ({d} from the ball center): {m:?}",
-                q.z
-            );
-        }
+        over += usize::from(z >= 0.0);
+        let touch = common::contact::touches_over(&bar, Point3::new(m.to.x, y, z), 3.0, 0.1, -4.0);
+        touching += usize::from(touch.unwrap_or_else(|e| panic!("{e}: {m:?}")));
     }
+    let under = cuts.len() - over;
     assert!(touching * 10 >= cuts.len() * 9, "the Bottom bound read only {touching} cuts that touch the bar (of {})", cuts.len());
     assert!(over > 20 && under > 20, "both halves cut: {over} over the axis plane, {under} under it");
     // #2970: the passes go all the way round - every 30-degree sector

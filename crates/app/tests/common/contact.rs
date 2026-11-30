@@ -85,3 +85,20 @@ pub fn nearest(facets: &[Triangle], centre: Point3) -> Option<(Point3, f64)> {
     }
     best.map(|(q, d)| (Point3::new(q[0], q[1], q[2]), d))
 }
+
+/// The Bottom bound on one ball of radius `r` about `centre`: the ball
+/// touches the model (stands at most `tol` off it) at the nearest model
+/// point, and that point is at or over `bottom - tol` in z. Ok(true) for
+/// a touch over the bound, Ok(false) for a ball that touches nothing (it
+/// has no touch to bound), Err naming the touch for one under the bound
+/// or for an empty model.
+pub fn touches_over(facets: &[Triangle], centre: Point3, r: f64, tol: f64, bottom: f64) -> Result<bool, String> {
+    let (q, d) = nearest(facets, centre).ok_or("the model has no facets")?;
+    if d > r + tol {
+        return Ok(false);
+    }
+    if q.z < bottom - tol - 1e-6 {
+        return Err(format!("the ball touches the model under the Bottom, at z {} ({d} from the ball center)", q.z));
+    }
+    Ok(true)
+}
