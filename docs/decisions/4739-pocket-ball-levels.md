@@ -20,7 +20,10 @@ The note does not hold the post. Why, by the Prime Directive:
   Corners, fillets and slots narrower than the tool stay for a smaller
   tool. A held post for each such level would refuse legal programs.
 - The silent wrong result was the silence. The note removes it: the path
-  states what it did not cut, and where.
+  states what it did not cut, and where. The op page shows the note as a
+  warning line of its status banner (`OK · N moves · 1 warning`), as it
+  shows the "waterlines off" note of a finish. The banner line does not
+  hold the post either.
 - The same rule is already used: the "Do not touch" ladder notes the
   levels that it blocked, and an all-air finish has a note, not a
   warning.
