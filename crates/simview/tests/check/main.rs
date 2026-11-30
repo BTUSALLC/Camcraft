@@ -7,6 +7,7 @@ mod catalog;
 mod cl_cmd;
 mod exits;
 mod findings;
+mod g10_frame;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -55,3 +56,6 @@ G0 X-30. Y0. Z10.\nG0 Z2.\nG1 Z-2. F300.\nG1 X30. F600.\n{extra}G0 Z10.\nM5\nM30
 /// The stock and tool arguments that fit [`program`].
 pub const STOCK: &str = "-40,-20,-10,40,20,0";
 pub const TOOLS: &str = "T1=10:flute=20:holder=40x50";
+
+// #4723: the `--passive-m` flag.
+mod passive_m;
