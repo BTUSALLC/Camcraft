@@ -55,6 +55,7 @@ mod donate;
 pub(crate) mod home;
 // #2428: top-band Settings dropdown and startup update-available notice.
 mod settings_drop;
+pub(crate) mod settings_window;
 mod update_notice;
 mod machine_page;
 mod tool_list_page;
@@ -125,6 +126,8 @@ mod vouch_row;
 // #1094: the stock page's raw-stock-only checkbox.
 mod raw_stock_row;
 mod stock_material_row;
+// #3196: face a block to height from numbers.
+mod stock_face_to_size;
 // #371: the tool editor's Body section and its picking preview.
 mod tool_body_assembly_page;
 mod tool_body_lathe_page;
@@ -146,13 +149,15 @@ mod tool_form_mill_row;
 // #898: the tool editor's catalog rows (part number, vendor, ...).
 mod tool_catalog_rows;
 mod tool_settings;
+mod guided_tool;
 // #3930: a saved tool's Properties summary and its "Edit in tool library" door.
 mod tool_summary;
 // #2014: the tool Properties' label-left property grid and its groups.
 mod tool_settings_grid;
 // #3892: the tool library window (U1 of #3663).
 mod tool_library_dialog;
-mod tool_preview;
+pub(crate) use tool_library_dialog::assembly_group::{clamp_result, clamp_text};
+pub(crate) mod tool_preview;
 // #890: the tool editor's per-material cutting data.
 mod tool_cutting_rows;
 mod tool_turning_row;
@@ -212,6 +217,8 @@ mod probe_page;
 // #670: the Plasma Profile's page.
 mod plasma_page;
 mod waterjet_page;
+// #4081: the Laser Profile's page.
+mod laser_page;
 mod wire_page;
 // #541: the Sinker Burn's fields.
 mod sinker_page;
