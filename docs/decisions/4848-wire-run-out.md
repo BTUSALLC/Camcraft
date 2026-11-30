@@ -6,9 +6,12 @@ enters-stock check of #4763. Each piece is wholly inside or wholly outside
 the stock, and it is judged at seven interior points (the midpoint is
 one). Two thresholds apply:
 
-- The piece that starts within the kerf offset of the run's end may stand
-  up to the kerf offset deep. This is the wire's own kerf at the end. It
-  is the old law, unchanged ("would cut into the stock past the run's end").
+- Only the piece that holds the run's end (it starts within `EDGE_TOL` of
+  the wire's end point) may stand up to the kerf offset deep. This is the
+  wire's own kerf at the end. It is the old law, unchanged ("would cut
+  into the stock past the run's end"). A piece that starts later, also
+  closer than the kerf offset, is stock that the wire meets again (the
+  pre-review of PR #4858 found this case: a rib 0.1 mm past the end).
 - Every other piece may not enter the stock (more than `EDGE_TOL`). A
   piece of this kind is stock that the wire meets again after it left the
   run's end, for example a rib or a wall of a stock-from-model. It is
