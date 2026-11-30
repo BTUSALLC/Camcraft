@@ -34,6 +34,7 @@ mod bore_core;
 mod bore_helix;
 mod chamfer;
 mod chamfer_body;
+mod chamfer_body_walls;
 mod chamfer_open;
 mod chamfer_ride;
 mod chamfer_side;

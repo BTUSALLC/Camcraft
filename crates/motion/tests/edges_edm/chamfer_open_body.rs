@@ -9,7 +9,7 @@
 //! from the open side at X0 into the wall at X20.
 
 use camcraft_motion::geo2d::{Loop, Point2, Region};
-use camcraft_motion::geometry::{cube, Point3};
+use camcraft_motion::geometry::{cube, Point3, Triangle};
 use camcraft_motion::machining2d::{
     chamfer_open_runs, chamfer_open_runs_with_body, ChamferBody, ChamferParams, GenError,
 };
@@ -52,7 +52,7 @@ fn params(minimum_cone_radius: f64) -> ChamferParams {
 
 /// A 6 mm chamfer mill over the step: its 3 mm body, read in the wall's band.
 fn body() -> ChamferBody {
-    ChamferBody { radius: 3.0, heights: vec![10.01, 15.0, 19.99] }
+    ChamferBody { radius: 3.0, heights: vec![10.01, 15.0, 19.99], walls: Vec::new() }
 }
 
 fn shelf_edge(to_x: f64) -> Vec<Vec<Point2>> {
@@ -85,7 +85,7 @@ fn an_open_chamfer_run_within_the_body_reach_of_a_wall_refuses() {
     assert!(why.contains("ends at a wall"), "{why}");
     assert!(why.contains("at Z 15.000"), "the full radius convicts, above the cone: {why}");
     // The cone alone, just above the top plane, is 1.01 mm wide: clear.
-    let low = ChamferBody { radius: 3.0, heights: vec![10.01] };
+    let low = ChamferBody { radius: 3.0, heights: vec![10.01], walls: Vec::new() };
     assert!(chamfer_open_runs_with_body(&shelf_edge(18.0), &params(0.0), &step, &low).is_ok());
 }
 
@@ -107,10 +107,10 @@ fn an_open_chamfer_run_with_a_tip_offset_into_a_wall_refuses() {
 
 #[test]
 fn a_body_with_no_radius_refuses_by_name() {
-    let none = ChamferBody { radius: 0.0, heights: vec![15.0] };
+    let none = ChamferBody { radius: 0.0, heights: vec![15.0], walls: Vec::new() };
     let why = err(chamfer_open_runs_with_body(&shelf_edge(16.9), &params(0.0), &step, &none));
     assert!(why.contains("the chamfer tool's radius must be positive"), "{why}");
-    let nan = ChamferBody { radius: f64::NAN, heights: vec![15.0] };
+    let nan = ChamferBody { radius: f64::NAN, heights: vec![15.0], walls: Vec::new() };
     assert!(chamfer_open_runs_with_body(&shelf_edge(16.9), &params(0.0), &step, &nan).is_err());
 }
 
@@ -123,7 +123,65 @@ fn the_body_reads_each_band_of_the_model_above_the_top_plane() {
     for (got, want) in over.heights.iter().zip([10.01, 15.0, 19.99]) {
         assert!((got - want).abs() < 1e-9, "{:?}", over.heights);
     }
+    // The four sides and the top reach above Z10; the bottom does not.
+    assert_eq!(over.walls.len(), 10, "{:?}", over.walls);
     // Nothing of the model stands above its own top: nothing is read.
-    assert!(ChamferBody::over(&facets, 20.0, 3.0).heights.is_empty());
+    let top = ChamferBody::over(&facets, 20.0, 3.0);
+    assert!(top.heights.is_empty() && top.walls.is_empty());
     assert!(ChamferBody::over(&[], 10.0, 3.0).heights.is_empty());
+}
+
+/// The reviewer's case on #4838: above Z10 the wall leans away from the
+/// run, from X19.5 at Z10 to X24.5 at Z20. Its section at Z is
+/// X(19.5 + 0.5 (Z - 10))..40.
+fn sloped(z: f64) -> Result<Option<Region>, GenError> {
+    Ok(if z <= 10.0 {
+        Some(rect(0.0, 0.0, 40.0, 30.0))
+    } else if z <= 20.0 {
+        Some(rect(19.5 + 0.5 * (z - 10.0), 0.0, 40.0, 30.0))
+    } else {
+        None
+    })
+}
+
+/// The mesh of [`sloped`]: a block to Z10, and the leaning wall on it.
+fn sloped_mesh() -> Vec<Triangle> {
+    let mut facets = cube(Point3::new(0.0, 0.0, 0.0), Point3::new(40.0, 30.0, 10.0)).facets.to_vec();
+    let p = |x: f64, y: f64, z: f64| Point3::new(x, y, z);
+    let quad = |f: &mut Vec<Triangle>, a: Point3, b: Point3, c: Point3, d: Point3| {
+        f.push(Triangle::new(a, b, c));
+        f.push(Triangle::new(a, c, d));
+    };
+    for y in [0.0, 30.0] {
+        quad(&mut facets, p(19.5, y, 10.0), p(40.0, y, 10.0), p(40.0, y, 20.0), p(24.5, y, 20.0));
+    }
+    quad(&mut facets, p(19.5, 0.0, 10.0), p(24.5, 0.0, 20.0), p(24.5, 30.0, 20.0), p(19.5, 30.0, 10.0));
+    quad(&mut facets, p(24.5, 0.0, 20.0), p(40.0, 0.0, 20.0), p(40.0, 30.0, 20.0), p(24.5, 30.0, 20.0));
+    quad(&mut facets, p(40.0, 0.0, 10.0), p(40.0, 30.0, 10.0), p(40.0, 30.0, 20.0), p(40.0, 0.0, 20.0));
+    facets
+}
+
+#[test]
+fn a_sloped_wall_between_the_sampled_heights_refuses() {
+    // The run stops at X18. The sampled heights 10.01, 15 and 19.99 all
+    // pass: the wall is 1.5, 4 and 6.5 mm away, and the tool 1.01, 3
+    // and 3 mm wide. At Z12 the wall is 2.5 mm away and the tool 3 mm.
+    let body = ChamferBody::over(&sloped_mesh(), 10.0, 3.0);
+    assert_eq!(body.heights.len(), 3, "one band: {:?}", body.heights);
+    let sampled = ChamferBody { walls: Vec::new(), ..body.clone() };
+    assert!(chamfer_open_runs_with_body(&shelf_edge(18.0), &params(0.0), &sloped, &sampled).is_ok());
+    let why = err(chamfer_open_runs_with_body(&shelf_edge(18.0), &params(0.0), &sloped, &body));
+    assert!(why.contains("ends at a wall"), "{why}");
+    let why = err(chamfer_open_runs_with_body(&shelf_edge(18.0), &params(0.5), &sloped, &body));
+    assert!(why.contains("ends at a wall"), "the tip-offset ride too: {why}");
+}
+
+#[test]
+fn a_run_clear_of_a_sloped_wall_keeps_its_path() {
+    // The closest approach is at Z12: X19.5 + 1 - 3 = X17.5. A run that
+    // stops at X17.2 is clear at each height.
+    let body = ChamferBody::over(&sloped_mesh(), 10.0, 3.0);
+    let checked = chamfer_open_runs_with_body(&shelf_edge(17.2), &params(0.0), &sloped, &body).expect("clear");
+    let plain = chamfer_open_runs(&shelf_edge(17.2), &params(0.0), &sloped).expect("plain");
+    assert_eq!(checked.moves, plain.moves);
 }

@@ -16,12 +16,31 @@ of the run, and no check read the model above the top plane. The run
 generated with no finding, and only the program gate saw the gouge. The
 Prime Directive wants the refusal at generation, by name.
 
-**Heights that are read.** Each facet is linear in Z between two vertex
-heights. `ChamferBody::over` reads each such band above the top plane at
-its two ends (0.01 mm inside) and at its middle. A prismatic model has few
-bands. A model with more reads than 96 is read at 96 evenly spread
-heights: a feature thinner than the gap between two reads can be missed
-there. The program gate stays the second judge for that case.
+**Heights that are read.** The check has two parts.
+
+- *Sections at sampled heights.* `ChamferBody::over` reads each band
+  between two vertex heights above the top plane at its two ends (0.01 mm
+  inside) and at its middle, to 96 heights at most. These reads find a
+  tool that is inside the model.
+- *Facets at each height* (review of PR #4838). Samples alone miss a
+  sloped wall that meets the tool between two reads: a wall that leans
+  away from the run can be clear at Z10.01, Z15 and Z19.99 and still cut
+  at Z12. So `ChamferBody` also keeps each facet that reaches above the
+  top plane. Each facet is cut into Z slabs. Over the cone the slabs are
+  thin (the radius grows 0.05 mm at most in one slab, 512 slabs at most).
+  Above the cone one slab has the full radius. The slab's largest radius
+  is held against the distance from the ride to the facet piece. The
+  check is conservative: it can refuse up to one slab's radius growth
+  early, and it never passes a piece that the tool meets. When no facet
+  comes near the tool at any height, the inside or outside state cannot
+  change between heights, so the sampled sections and the facets together
+  prove clearance.
+- *Dropped: refuse when the samples are too far apart.* The sections give
+  no slope. A distance between samples cannot prove clearance.
+- *Dropped: the tool at the band's top radius against the union of the
+  two end sections.* A section between two heights is not inside the
+  union of the end sections in general (a thin tilted wall moves across
+  the gap).
 
 **Considered and dropped.**
 
