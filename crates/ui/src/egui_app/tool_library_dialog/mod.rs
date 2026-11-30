@@ -381,10 +381,15 @@ fn tabs(ui: &mut Ui, state: &mut State, tab: &mut ToolEditorTab, col_h: f32, not
         .id_salt("tool_library_editor")
         .auto_shrink([false, false])
         .max_height((col_h - 44.0).max(80.0))
-        .show(ui, |ui| match *tab {
-            ToolEditorTab::Tool => shape = tool_tab::draw(ui, state),
-            ToolEditorTab::Recipes => recipes_tab::draw(ui, state),
-            ToolEditorTab::Details => details_tab::draw(ui, state),
+        .show(ui, |ui| {
+            // egui 0.37's scroll bar takes clicks over the right edge of the
+            // content: keep the flush-right check boxes clear of it (#3384).
+            crate::egui_app::layout::keep_scroll_gutter(ui, 120.0);
+            match *tab {
+                ToolEditorTab::Tool => shape = tool_tab::draw(ui, state),
+                ToolEditorTab::Recipes => recipes_tab::draw(ui, state),
+                ToolEditorTab::Details => details_tab::draw(ui, state),
+            }
         });
     shape
 }
