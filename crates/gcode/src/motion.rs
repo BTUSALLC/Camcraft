@@ -16,6 +16,13 @@ impl<'a> Interpreter<'a> {
         let allow_h = b.length_op == Some(LengthOp::Apply);
 
         if b.cycle_cancel {
+            // G80 and the cycle codes are all in group 09: two of them on one block is a modal conflict.
+            if matches!(b.group1, Some(Group1G::Cycle(_))) {
+                return Err(GcodeError::InvalidModal {
+                    line,
+                    message: "G80 and a canned cycle on one block are both group 09".to_string(),
+                });
+            }
             self.cancel_cycle_group();
         }
 

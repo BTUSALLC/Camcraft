@@ -120,3 +120,41 @@ fn g80_clears_the_cycle_state() {
     let e = fanuc(&format!("{ISSUE}N50 G81 X40. Y10.\n"));
     assert!(matches!(e, Err(GcodeError::InvalidCycle { line: 5, .. })), "{e:?}");
 }
+
+/// Every canned-cycle code that this parser runs: G80 and each of them are both in group 09.
+const CYCLE_CODES: [&str; 8] = ["G73", "G81", "G82", "G83", "G84", "G85", "G86", "G89"];
+
+#[test]
+fn g80_and_a_canned_cycle_on_one_block_refuse_by_line_in_both_orders() {
+    // Two codes of one modal group on one block: the block must not drill, so it is refused.
+    for code in CYCLE_CODES {
+        let extra = match code {
+            "G73" | "G83" => " Q1.",
+            "G82" | "G89" => " P1.",
+            _ => "",
+        };
+        let words = format!("X10. Y10. Z-3. R1. F100.{extra}");
+        // The same block without G80 is a good cycle, so the refusal below is for the G80.
+        let start = "G21 G90 G0 Z5. S1000 M3\n";
+        assert_eq!(fanuc_ok(&format!("{start}{code} {words}\n")).sections[0].toolpath.cycles.len(), 1, "{code}");
+        for block in [format!("{code} G80 {words}"), format!("G80 {code} {words}")] {
+            let e = fanuc(&format!("{start}{block}\n"));
+            assert!(matches!(e, Err(GcodeError::InvalidModal { line: 2, .. })), "{block}: {e:?}");
+        }
+    }
+}
+
+#[test]
+fn g80_with_g1_g2_and_g3_on_one_block_still_moves() {
+    let base = "G21 G90\nG0 X0 Y0 Z5.\nG1 Z4. F200.\nG81 X10. Y10. Z-3. R1.\n";
+    let p = fanuc_ok(&format!("{base}G80 G1 X5.\n"));
+    let feed = (MoveKind::Feed, Point3::new(10.0, 10.0, 4.0), Point3::new(5.0, 10.0, 4.0), Some(200.0));
+    assert_eq!(one_move(&p, 5), feed);
+    assert_eq!(p.final_modal.motion, MotionMode::Linear);
+    for (code, mode) in [("G2", MotionMode::ArcCw), ("G3", MotionMode::ArcCcw)] {
+        let p = fanuc_ok(&format!("{base}{code} G80 X10. Y0. I0. J-5.\n"));
+        assert_eq!(p.sections[0].toolpath.cycles.len(), 1, "{code}");
+        assert_eq!(p.final_modal.motion, mode, "{code}");
+        assert_eq!(moves_of_line(&p, 5).last().map(|m| m.to), Some(Point3::new(10.0, 0.0, 4.0)), "{code}");
+    }
+}
