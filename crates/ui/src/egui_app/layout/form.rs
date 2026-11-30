@@ -224,7 +224,8 @@ pub fn value_with_unit(ui: &mut Ui, v: &mut f64, unit: &str, speed: f64) -> Resp
     if !unit.is_empty() {
         dv = dv.suffix(format!(" {unit}"));
     }
-    let r = ui.add_sized(Vec2::new(CTRL_W, ui.spacing().interact_size.y), dv);
+    let size = Vec2::new(CTRL_W, ui.spacing().interact_size.y);
+    let r = super::super::fields::numeric::add(ui, dv, Some(size));
     name_by_row(ui, r)
 }
 
