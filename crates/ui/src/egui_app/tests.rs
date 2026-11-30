@@ -477,7 +477,8 @@ fn shortcuts_only(ui: &mut egui::Ui, st: &mut State) {
 /// reachable - imgui's io.WantTextInput gate mirrored by `typing`).
 fn shortcuts_with_field(ui: &mut egui::Ui, st: &mut State) {
     let mut scratch = String::new();
-    ui.add(egui::TextEdit::singleline(&mut scratch).desired_width(80.0))
+    // egui_kittest 0.37 refuses an unnamed field; the fixture names it.
+    super::fields::named(ui.add(egui::TextEdit::singleline(&mut scratch).desired_width(80.0)), "Scratch")
         .request_focus();
     panes::shortcuts(ui, st);
 }
