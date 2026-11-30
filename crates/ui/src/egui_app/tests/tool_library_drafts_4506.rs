@@ -128,6 +128,12 @@ fn an_unapplied_stack_draft_disables_duplicate() {
     let kept = h.state().state.tool_library.as_ref().and_then(|v| v.stack.as_ref()).map(|s| s.links.clone());
     assert_eq!(kept.as_ref(), Some(&links), "the stack draft is kept");
     click_window_button(&mut h, stack::APPLY);
+    {
+        let st = &h.state().state;
+        let stored = model::find_by_name(&st.world, A).and_then(|e| ta::assembly_of(&st.world, &e)).map(|a| a.0);
+        let d = st.tool_library.as_ref().and_then(|v| v.stack.clone());
+        eprintln!("DBG doc={} stored={stored:?} draft={d:?}", st.doc_version);
+    }
     assert!(drafts(&h).is_empty(), "after Apply stack the draft is the tool: {:?}", drafts(&h));
     assert!(duplicate_enabled(&h), "after Apply stack Duplicate is enabled");
 }
