@@ -198,6 +198,13 @@ impl Server {
         self.env.user_posts = Some(dir);
     }
 
+    /// #4688: let `save_post_script` write post files. The person who
+    /// starts the headless server opts in (`mcp --allow-post-save`): a
+    /// post script decides the G-code, and no gate reads its text.
+    pub fn allow_post_save(&mut self) {
+        self.env.post_save = true;
+    }
+
     /// One wire line in, at most one wire line out (notifications get
     /// no answer). Unparseable text is a JSON-RPC parse error, not a
     /// crash: the session goes on reading.

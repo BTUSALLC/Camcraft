@@ -263,6 +263,8 @@ pub fn answer_live_with(
             last_value: Value::Null,
             selection: options.selection.clone(),
             user_posts: None,
+            // The live gate asks the user before each post file write.
+            post_save: true,
         },
         // The live bridge answers one line at a time: no background lane.
         bg: None,
