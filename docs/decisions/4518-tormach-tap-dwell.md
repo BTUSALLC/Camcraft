@@ -55,3 +55,10 @@ states this.
 
 **Cost to change later.** Three lines in `onCycle` of `tormach.cps` and the
 golden `crates/post/tests/golden/tap_dwell/tormach.nc`.
+
+**Review fix: test file split.** The three tool-change and face-job tests
+move to `crates/app/tests/tormach_post/tool_changes.rs`. The parent keeps
+the post-format and unit tests. This domain boundary keeps both files
+under 400 lines. The child uses the parent helpers. We dropped a helper
+copy and a new test binary because neither is needed. The ten test names
+and their assertions stay the same. A later move changes module paths only.
