@@ -36,6 +36,7 @@ use crate::geometry::Point3;
 use crate::machining2d::GenError;
 
 use super::ring::{dist, pt_ring};
+use super::run_out::{run_out_cut, RunOutCut};
 use crate::sheet::open::offset;
 use crate::sheet::Voice;
 use super::{laws, WireParams, WireSide, MIN_LEAD};
@@ -309,21 +310,29 @@ fn run_out(stock: &Region, from: Point2, dir: Point2, target: f64, k: f64, z: f6
             }
         }
     }
+    // #4848: exact - split at every stock edge crossing, each piece judged
+    // at its own points; the 256 samples stay as a second witness.
     let samples = 256u32;
-    for j in 0..=samples {
-        let q = along(hi * f64::from(j) / f64::from(samples));
-        if depth(stock, q) > k + EDGE_TOL {
-            return Err(at(
-                format!(
-                    "the wire's run-out near X{:.3} Y{:.3} would cut into the stock past the run's end - extend the run straight out past the stock's edge",
-                    q.x, q.y
-                ),
-                q,
-                z,
-            ));
-        }
+    let sampled = (0..=samples).map(|j| along(hi * f64::from(j) / f64::from(samples))).find(|&q| depth(stock, q) > k + EDGE_TOL);
+    match (run_out_cut(stock, from, along(hi), k, |q| depth(stock, q)), sampled) {
+        (Some(RunOutCut::Crosses(q, d)), _) => Err(at(
+            format!(
+                "the wire's run-out near X{:.3} Y{:.3} crosses the stock ({d:.3} mm inside) after it leaves the run's end - the wire would cut stock the run does not cut; extend the run straight out past that stock, or clear the run-out line",
+                q.x, q.y
+            ),
+            q,
+            z,
+        )),
+        (Some(RunOutCut::PastEnd(q)), _) | (None, Some(q)) => Err(at(
+            format!(
+                "the wire's run-out near X{:.3} Y{:.3} would cut into the stock past the run's end - extend the run straight out past the stock's edge",
+                q.x, q.y
+            ),
+            q,
+            z,
+        )),
+        (None, None) => Ok(along(hi)),
     }
-    Ok(along(hi))
 }
 
 fn notes(p: &WireParams, t0: Point2, t1: Point2) -> Vec<String> {

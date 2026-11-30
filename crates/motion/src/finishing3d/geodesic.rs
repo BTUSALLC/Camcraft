@@ -162,8 +162,9 @@ fn resting(c: Point3, p: &Finish3DParams, r: f64, sups: &SupSet) -> bool {
         return false;
     }
     let tip = c.z - r;
-    // The window is exact (#4755): the tolerance below is the facet
-    // currency, never slack on the programmed floor or ceiling.
+    // The floor is exact (#4755): the tolerance below is the facet
+    // currency, never slack on the programmed floor. Top keeps the
+    // crease pair's rule (#4973).
     if below_floor(tip, p) || above_ceiling(tip, p) || c.z > p.clearance_z + r {
         return false;
     }

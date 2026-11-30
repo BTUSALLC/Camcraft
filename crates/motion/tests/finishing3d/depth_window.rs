@@ -1,7 +1,8 @@
 //! #4755: the crease pair (Corner, Pencil) and Geodesic keep the
 //! programmed depth window exactly. The tolerance is the surface fit's
-//! currency; it is never slack that lets a tip below `bottom_z` (or a
-//! Geodesic tip above `top_z`). Provenance: the audit's cases (#4653
+//! currency; it is never slack that lets a tip below `bottom_z`. Top
+//! keeps its own rule (#4973): a tip may stand up to `tolerance` over
+//! `top_z`, never more. Provenance: the audit's cases (#4653
 //! F5, F6) on our own fixtures, per the Clean-Room Protocol.
 //!
 //! Gate map (M4.4): covers camcraft_motion::finishing3d (depth window law).
@@ -95,6 +96,14 @@ fn assert_keeps_floor(what: &str, got: Result<Toolpath, impl std::fmt::Debug>) {
     }
 }
 
+/// What a pass cuts keeps Top + tolerance (#4973).
+fn assert_keeps_top(what: &str, got: Result<Toolpath, impl std::fmt::Debug>) {
+    let Ok(t) = got else { return };
+    if let Some((_, hi)) = tip_span(&t) {
+        assert!(hi <= TOP + TOL + 1e-9, "{what}: highest tip at z {hi}, above Top {TOP} + tol {TOL}");
+    }
+}
+
 #[test]
 fn av_f5_corner_below_bottom_z() {
     // The audit's case (#4653 F5): the crease is 0.15 mm under Bottom,
@@ -116,26 +125,15 @@ fn av_f6_geodesic_below_bottom_z() {
 
 #[test]
 fn geodesic_above_top_z() {
-    // The ceiling half of the same window: a pad 0.15 mm over Top.
-    let got = geodesic(&pad(TOP + 0.15), &params(FinishPattern::Geodesic, Some(1.0)));
-    let Ok(t) = got else { return };
-    if let Some((_, hi)) = tip_span(&t) {
-        assert!(hi <= TOP + 1e-9, "geodesic: highest tip at z {hi}, above the programmed top {TOP}");
-    }
-}
-
-/// What a pass cuts keeps the ceiling.
-fn assert_keeps_top(what: &str, got: Result<Toolpath, impl std::fmt::Debug>) {
-    let Ok(t) = got else { return };
-    if let Some((_, hi)) = tip_span(&t) {
-        assert!(hi <= TOP + 1e-9, "{what}: highest tip at z {hi}, above the programmed top {TOP}");
-    }
+    // The Top rule (#4973): a pad 0.1 mm past Top + tolerance.
+    assert_keeps_top("geodesic", geodesic(&pad(TOP + TOL + 0.1), &params(FinishPattern::Geodesic, Some(1.0))));
 }
 
 #[test]
 fn corner_and_pencil_above_top_z() {
-    // The ceiling half for the crease pair: a crease 0.15 mm over Top.
-    let f = crease(TOP + 0.15);
+    // The Top rule for the crease pair (#4973): a crease 0.1 mm past
+    // Top + tolerance.
+    let f = crease(TOP + TOL + 0.1);
     assert_keeps_top("corner", corner(&f, &params(FinishPattern::Corner, None)));
     assert_keeps_top("pencil", pencil(&f, &params(FinishPattern::Pencil, None)));
 }

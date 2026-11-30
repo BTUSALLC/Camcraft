@@ -87,10 +87,10 @@ pub(super) fn rests(c: Point3, na: Point3, nb: Point3, p: &Finish3DParams, r: f6
     if !c.is_finite() {
         return false;
     }
-    // Tip keeps the window: the locus never cuts below the floor or
-    // above the top the op programmed (exact: the tolerance is no
-    // slack on them, #4755), and never centers above the clearance
-    // plane.
+    // Tip keeps the window: the locus never cuts below the floor the
+    // op programmed (exact: the tolerance is no slack on it, #4755),
+    // never above its Top (#4973, as Geodesic: `above_ceiling`), and
+    // never centers above the clearance plane.
     let tip = c.z - r;
     if below_floor(tip, p) || above_ceiling(tip, p) || c.z > p.clearance_z {
         return false;

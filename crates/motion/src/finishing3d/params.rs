@@ -286,16 +286,18 @@ pub(super) const BLEND_MZ: f64 = 0.866_025_403_784_438_7;
 /// Accept contact within this much bite.
 pub(super) const TOUCH_EPS: f64 = 1e-7;
 
-/// The programmed depth window, one rule for every reader (#4755):
-/// a tip keeps `[bottom_z, top_z]` to the float skin `TOUCH_EPS` only,
-/// the same floor `support_at` keeps. The tolerance is the surface
-/// fit's currency, never slack on the floor or the ceiling the user
-/// programmed.
+/// The programmed floor, one rule for every reader (#4755): a tip
+/// keeps `bottom_z` to the float skin `TOUCH_EPS` only, the same floor
+/// `support_at` keeps. The tolerance is the surface fit's currency,
+/// never slack on the floor the user programmed.
 pub(super) fn below_floor(tip: f64, p: &Finish3DParams) -> bool {
     tip < p.bottom_z - TOUCH_EPS
 }
 
-/// The ceiling half of the window rule above.
+/// The programmed Top, one rule for the crease pair and Geodesic: a
+/// tip may stand up to `tolerance` over `top_z` (#4973, recorded in
+/// `docs/decisions/4973-crease-top.md`). Slack over Top is air, not a
+/// bite; the floor above is exact on purpose.
 pub(super) fn above_ceiling(tip: f64, p: &Finish3DParams) -> bool {
-    tip > p.top_z + TOUCH_EPS
+    tip > p.top_z + p.tolerance
 }

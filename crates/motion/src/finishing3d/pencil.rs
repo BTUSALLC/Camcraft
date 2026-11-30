@@ -27,8 +27,8 @@
 //!   facet, touching the solid at exactly `r`, and both contact feet
 //!   standing on real facets - the Prime Directive's three
 //!   questions, asked of every sample. The center's tip also keeps
-//!   the programmed window: nothing here cuts below `bottom_z` or
-//!   above `top_z` (exact, #4755).
+//!   the programmed window: nothing here cuts below `bottom_z`
+//!   (exact, #4755) or more than `tolerance` above `top_z` (#4973).
 //! - **The band decides who cuts.** `Corner` (self-reference) cuts
 //!   where the corner's own band `r / tan(theta/2)` beats the
 //!   tolerance - a near-coplanar meeting has nothing to clean; where
