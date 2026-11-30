@@ -3,8 +3,6 @@
 //! post_tools, job), app::operation (area_sketch, job, generate).
 //! Provenance: synthetic ASCII DXF fixtures and planar geometry.
 
-use std::path::Path;
-
 use camcraft_app::mcp::Server;
 use serde_json::{json, Map, Value};
 
@@ -118,13 +116,12 @@ fn over_mcp_a_picked_pocket_generates_verifies_and_posts() {
     );
 
     let generated = c.ok("generate", json!({ "name": "Pocket" }));
-    assert!(!generated["generated"].is_null(), "generate reports the operation: {generated}");
+    assert_eq!(generated["generated"][0]["status"], json!("ok"), "{generated}");
     let report = c.ok("verify", json!({}));
     assert_eq!(report["ok"], json!(true), "a generated pocket passes verify: {report}");
 
-    let cps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/posts/fanuc.cps").display().to_string();
     let nc = dir.join("pocket.nc");
-    c.ok("post", json!({ "output": nc.display().to_string(), "post": cps }));
+    c.ok("post", json!({ "output": nc.display().to_string(), "post": "Fanuc" }));
     assert!(nc.exists(), "the post wrote the NC file");
 }
 
@@ -139,13 +136,15 @@ fn over_mcp_an_open_chain_pick_is_refused_by_name() {
     let list = c.ok("list_features", json!({ "model": "open", "kinds": ["chains"] }));
     let open = chain_on(&list, "open");
     c.ok("add_operation", json!({ "kind": "2D Pocket", "tool": TOOL, "source": "open", "name": "Pocket", "params": pocket_params() }));
-    c.ok(
+
+    let why = c.refused(
         "set_operation_geometry",
         json!({ "operation": "Pocket", "picks": [{ "model": "open", "id": open }] }),
     );
+    assert!(why.contains("is an open chain, and a pocket needs closed chains"), "{why}");
 
     let why = c.refused("generate", json!({ "name": "Pocket" }));
-    assert!(why.contains("is an open chain, and a pocket needs closed chains"), "{why}");
+    assert!(why.contains(". Pick closed chains or a layer to pocket"), "{why}");
     let report = c.ok("verify", json!({}));
     assert_eq!(report["ok"], json!(false), "an operation with no toolpath never passes the post gate");
 }

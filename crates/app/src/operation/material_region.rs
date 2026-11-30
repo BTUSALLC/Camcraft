@@ -204,7 +204,7 @@ fn region_turn_core(
 /// a vanished source in `region_of`.
 #[must_use]
 pub fn chains_of(world: &World, op: &Operation) -> Vec<Vec<Point2>> {
-    // A sketch area has no open runs; its region is the closed chains.
+    // A sketch area has no open runs. Its region is the closed chains.
     if super::area_sketch::is_sketch_area(world, &op.src, &op.params) {
         return Vec::new();
     }

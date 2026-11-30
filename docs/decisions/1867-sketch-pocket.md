@@ -6,6 +6,8 @@ Nesting is measured by shared area. A chain inside another picked chain of the s
 
 Partly overlapping chains are refused by name. Open chains are refused by name. A pocket on DXF chains takes no tilt.
 
+These refusals come at the pick. The area door (`area_gate`) reads the same resolver when an operation is created, edited or given picks. Generate refuses again as a backstop. A whole profile as the source can be created, and Generate refuses it with a pick hint.
+
 The region is built by depth. Outer areas are added. Islands are removed. Areas inside an island are added back.
 
 A sketch source gives no permission to cut a kept part. The selection has no part facets, so the keep check judges every part of the setup at generation. The stock simulation gives a sketch pocket no credit. The post re-judges a part added after generation. Tests in `contour_dxf_sketch/sketch_area_kept.rs` pin this.
