@@ -1906,6 +1906,8 @@ pub struct State {
     /// anti-aliasing, kept in the same per-user view file.
     pub line_width: camcraft_app::view::LineWidth,
     pub antialias: camcraft_app::view::Antialias,
+    /// #4563: the zoom of the whole UI, kept in the same per-user view file.
+    pub ui_scale: camcraft_app::view::UiScale,
     /// #2958: the sample counts the graphics device offers for the 3D
     /// targets, set by the windowed shell at bring-up. Headless and the
     /// browser keep WebGPU's guaranteed pair, 1 and 4.
@@ -2522,6 +2524,7 @@ impl State {
             show_gizmo_names: true,
             line_width: camcraft_app::view::LineWidth::default(),
             antialias: camcraft_app::view::Antialias::default(),
+            ui_scale: camcraft_app::view::UiScale::default(),
             samples_offered: crate::viewport::GUARANTEED_SAMPLES.to_vec(),
             show_all_paths: false,
             display: DisplayMode::default(),

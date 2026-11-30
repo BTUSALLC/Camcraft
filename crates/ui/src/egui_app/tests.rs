@@ -279,6 +279,8 @@ mod home_page;
 // #2428: startup update check, Settings dropdown toggle, and title-bar notice.
 mod update_check;
 mod settings_window;
+// #4563: the UI scale setting and its Ctrl+Plus / Ctrl+Minus / Ctrl+0 keys.
+mod ui_scale;
 mod window_chrome;
 // #1431: the browser build's Save, Save As and Post as downloads; the rest refused by name.
 mod browser_files;

@@ -101,6 +101,7 @@ pub(crate) fn shell_layout(
     // chip hovers then own it until the pointer moves on.
     state.geo_hover_drawn = state.geo_hover.take();
     state.geo_row_marked.clear();
+    super::ui_scale::frame(ui.ctx(), state);
     panes::shortcuts(ui, state);
     // #1450: a model file dropped on the window goes through Model's import;
     // #2950: a drop with a machine or post file goes to those lists instead.

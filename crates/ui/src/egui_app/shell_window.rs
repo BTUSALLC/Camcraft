@@ -273,7 +273,7 @@ impl Shell {
         // The View3D pipelines are built per candidate: an adapter that
         // cannot build them fails like one that cannot configure, and the
         // next adapter is tried (the "Intel never renders" path).
-        let scale = window.scale_factor().clamp(0.1, 8.0);
+        let scale = super::view_pass::shell_scale(window.scale_factor(), self.state.ui_scale.factor());
         let (vw, vh) = super::view_pass::target_extent(self.viewport_points, scale);
         // View3D renders into its OWN texture (Rgba8Unorm, the format
         // egui's native-texture registration demands), decoupled from the

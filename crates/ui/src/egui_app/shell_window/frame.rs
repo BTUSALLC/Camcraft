@@ -12,7 +12,7 @@ use egui_wgpu::wgpu;
 use egui_wgpu::{Renderer, ScreenDescriptor};
 
 use super::super::shell::*;
-use super::super::{icons, view_pass, world};
+use super::super::{icons, ui_scale, view_pass, world};
 use super::{eye_boot, resize_frame_deadline, Shell};
 
 
@@ -105,7 +105,9 @@ impl Shell {
 
         view_pass::sync_scene(view, device, queue, &scene, scene_digest);
 
-        let scale = window.scale_factor().clamp(0.1, 8.0);
+        // #4563: the user's UI scale reaches egui before this frame starts.
+        ui_scale::apply(egui_ctx, state.ui_scale);
+        let scale = view_pass::shell_scale(window.scale_factor(), state.ui_scale.factor());
         let mut raw_input = winit_state.take_egui_input(window);
         // #1696: pictures the capture read-back finished arrive as egui's
         // own Screenshot event, so the door that asked can match its token.
@@ -209,7 +211,7 @@ impl Shell {
         // Pass 2: egui over the surface.
         let sd = ScreenDescriptor {
             size_in_pixels: [conf.width, conf.height],
-            pixels_per_point: scale as f32,
+            pixels_per_point: full_output.pixels_per_point,
         };
         let mut buffer_encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("egui-shell-buffers"),
