@@ -13,7 +13,7 @@ use camcraft_app::world::new_world;
 
 use serde_json::{Value, json};
 
-const GUIDE: &str = include_str!("../../../examples/guide-workholding.camproj");
+const GUIDE: &str = include_str!("../../../../examples/guide-workholding.camproj");
 
 fn doc() -> Value {
     serde_json::from_str(GUIDE).expect("the guide file is JSON")
