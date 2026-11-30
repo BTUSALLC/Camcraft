@@ -179,3 +179,28 @@ fn a_tapered_open_run_is_refused_by_name_not_closed_across_the_part() {
     let zero = WireTaper { angle_deg: 0.0, ..taper };
     assert_eq!(wire_contour_tapered(&[], &chains, &p, &zero).unwrap().moves, wire_contour(&[], &chains, &p).unwrap().moves);
 }
+
+/// #4763: stock narrower than any fixed sample spacing is still entered.
+#[test]
+fn open_run_enters_thin_stock_between_samples() {
+    let pts = vec![Point2::new(1.0, 0.0), Point2::new(4.0, 0.0), Point2::new(4.0, 20.0), Point2::new(1.0, 20.0)];
+    let stock = Region::new(vec![Loop::new(pts).unwrap()]).unwrap();
+    for side in [WireSide::Right, WireSide::Left] {
+        let p = WireParams { stock: Some(stock.clone()), ..params(side) };
+        let path = wire_contour(&[], &run(&[(0.0, 10.0), (80.0, 10.0)]), &p).unwrap();
+        assert!(path.moves.iter().any(|m| m.from.x < 4.0 && m.to.x > 1.0));
+    }
+}
+
+/// #4763: a run that only touches the stock's edge, or passes beside it,
+/// still cuts nothing and is refused by name.
+#[test]
+fn open_run_beside_thin_stock_still_refused() {
+    let pts = vec![Point2::new(1.0, 0.0), Point2::new(4.0, 0.0), Point2::new(4.0, 20.0), Point2::new(1.0, 20.0)];
+    let stock = Region::new(vec![Loop::new(pts).unwrap()]).unwrap();
+    let p = WireParams { stock: Some(stock), ..params(WireSide::Left) };
+    for y in [25.0, 20.0] {
+        let why = format!("{:?}", wire_contour(&[], &run(&[(0.0, y), (80.0, y)]), &p).unwrap_err());
+        assert!(why.contains("never enters the stock"), "{y}: {why}");
+    }
+}
