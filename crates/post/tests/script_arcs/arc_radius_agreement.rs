@@ -163,6 +163,10 @@ fn check(stem: &str, machine: &Value, stream: &str, unit: &str, lathe: bool, tol
     if found.len() < N * 9 / 10 {
         return Some(format!("{stem} {unit}: only {} of {N} witnesses are arc blocks", found.len()));
     }
+    // A zero written radius is no arc, whatever the gap (PR #4850 review).
+    if let Some(a) = found.iter().find(|a| a.r_start <= 1e-7 || a.r_end <= 1e-7) {
+        return Some(format!("{stem} {unit}: a zero written radius in `{}`", a.line));
+    }
     let (gap, line) = worst_gap(&found);
     (gap > tol + 1e-9).then(|| {
         format!("{stem} {unit}: the written radii differ by {gap:.6} (limit {tol:.6}) in `{line}`, start {:?}", found.iter().find(|a| a.line == line).map(|a| a.start))
@@ -245,10 +249,35 @@ fn arc_centre_fit_reads_the_written_start_and_closes_the_radii() {
           // No centre within two steps closes radii that the stream states 94 um apart.
           writeln("apart " + fit([1, 0], [0.9, 0.1], [0, 0]));
           writeln("no-centre " + fit([1, 0], [0, 1], [NaN, 0]));
+          // The centre is 0.4 um from the start on each axis: the increments round
+          // to I0 J0. A zero start radius is no arc, though the gap (1.4 um) is
+          // inside the limit. The centre moves one step (PR #4850 review).
+          writeln("zero-start " + fit([1, 0], [1.001, 0.001], [1.0004, 0.0004]));
         }
     "#;
     let out = engine::run(cps, &Value::Null, "").expect("the rule script runs");
-    assert_eq!(out.program, "written-start ok I-0.999 J0.000\nmoved ok I-1.000 J0.001\napart apart I-0.998 J-0.002\nno-centre none\n");
+    assert_eq!(
+        out.program,
+        "written-start ok I-0.999 J0.000\nmoved ok I-1.000 J0.001\napart apart I-0.998 J-0.002\nno-centre none\nzero-start ok I0.001 J0.000\n"
+    );
+}
+
+/// PR #4850 review: in G20, a major arc smaller than one output step put
+/// its centre words at `I0 J0`. That is a zero start radius with a gap
+/// inside the limit. Each written radius of the block must be above zero.
+#[test]
+fn a_sub_step_inch_arc_never_writes_a_zero_radius() {
+    let mill = json!({"name": "ARC MILL", "spindleMax": 12000, "safeRetractZ": 0});
+    let tiny = [Arc { start: (10000, 5000), end: (10002, 5005), centre: (10001, 5002), ccw: true }];
+    for stem in ["tormach", "linuxcnc"] {
+        let (program, warnings) = post(stem, &mill, &mill_stream(&tiny), "inch");
+        assert!(warnings.is_empty(), "{stem}: {warnings:?}\n{program}");
+        let found = arcs(&program, false);
+        assert_eq!(found.len(), 1, "{stem}: one arc block:\n{program}");
+        let a = &found[0];
+        assert!(a.r_start > 1e-7 && a.r_end > 1e-7, "{stem}: a zero radius in `{}`", a.line);
+        assert!((a.r_start - a.r_end).abs() <= 0.0002 + 1e-9, "{stem}: radii apart in `{}`", a.line);
+    }
 }
 
 /// An arc that the stream states with radii 50 um apart: no near centre
