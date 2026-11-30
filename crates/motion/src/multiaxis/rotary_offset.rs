@@ -295,9 +295,18 @@ fn develop_about(
 
     // The ladder in wrap space, run by pocket3d's own entry guards.
     let mut q = *p;
-    q.top_z = rho_ref;
-    q.bottom_z = rho_min.max(0.0);
-    q.clearance_z = rho_ref + p.stepdown + r;
+    // #4620: the developed height is a RADIUS, so the ladder's top is the
+    // stock skin plus the radial allowance, and every plane below it keeps
+    // its own allowance through the ladder's `z - leave` island law. If the
+    // top stayed at the stock skin, the next level would land on the part's
+    // skin and leave nothing for the finish. Rapids ride the same shift.
+    let leave = p.stock_to_leave.max(0.0);
+    q.top_z = rho_ref + leave;
+    // The last plane reads its islands at `z - leave`, so it must not
+    // reach below the work's own minimum radius: a plane under the whole
+    // mesh reads as air and would cut the seam curtain down to the axis.
+    q.bottom_z = rho_min.max(0.0) + leave;
+    q.clearance_z = q.top_z + p.stepdown + r;
     q.retract_z = None;
     if q.top_z < q.bottom_z {
         return Err(GenError::Empty(
