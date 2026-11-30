@@ -10,6 +10,8 @@
 //! WCS, a machine that is not a mill, a posed move.
 
 mod checks;
+#[cfg(test)]
+mod checks_tests;
 mod frame;
 mod fidelity;
 mod tools;
