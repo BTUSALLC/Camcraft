@@ -63,11 +63,17 @@
     winding. The pose is carried as machine XYZ with the work datum added,
     so a datum change between sections keeps the physical pose. The move
     into the section is subdivided from there.
-  - After a 3-axis pose (tool axis +Z) of a section that the pass left
-    alone, the move into the section is subdivided from that tip.
-  - After a tilted pose that the pass did not solve, the section is
-    refused by name. The script posts that pose, so the pass does not know
-    the machine A and C there.
+  - After a pose with stated A, B and C all zero (or absent) of a
+    section that the pass left alone, the move into the section is
+    subdivided from that tip.
+  - Each other unsolved pose is refused by name (B1, latest review of
+    PR #4991). The script posts that pose, so the pass does not know the
+    machine A and C there. A vertical tool axis does not establish C:
+    an indexed A0 C90 pose must not start a solver at C0.
+    Dropped: accept each vertical tool axis as a 3-axis pose. A full
+    turn about A or B and each C rotation also leave that axis vertical.
+    Dropped: seed C from the unsolved stream. Its posted XYZ is not
+    established as the machine XYZ for that C.
   - The first move of a section is always posted, also when it repeats
     the carried pose. It positions the machine for the section.
 

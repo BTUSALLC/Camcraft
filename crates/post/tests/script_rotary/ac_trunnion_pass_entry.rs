@@ -127,3 +127,20 @@ fn a_section_after_a_tilted_pose_that_the_pass_did_not_solve_is_refused() {
     };
     assert!(why.contains("operation TILT") && why.contains("the machine pose there is not known"), "{why}");
 }
+
+#[test]
+fn an_unsolved_entry_requires_all_stated_rotary_angles_to_be_zero() {
+    // These rotations leave the tool axis vertical. They do not establish
+    // the machine pose that an unseeded solver assumes.
+    for abc in [[0.0, 0.0, 90.0], [360.0, 0.0, 0.0], [0.0, 360.0, 0.0], [0.0, 0.0, 360.0], [0.0, 0.0, -0.001]] {
+        let top = [0.0, 0.0, 40.0];
+        let end = [5.0, 0.0, 40.0];
+        let indexed = section("IDX", "3+2 indexed", &[("Rapid", top, abc), ("Feed", end, abc)]);
+        let tilt = section("TILT", SIM, &[("Rapid", end, [30.0, 0.0, 90.0]), ("Feed", [5.0, 0.0, 30.0], [30.0, 0.0, 90.0])]);
+        let why = match post(&[indexed, tilt]) {
+            Err(PostError::Refused(why)) => why,
+            other => panic!("expected a refusal for unsolved angles {abc:?}, got {other:?}"),
+        };
+        assert!(why.contains("operation TILT") && why.contains("the machine pose there is not known"), "{abc:?}: {why}");
+    }
+}

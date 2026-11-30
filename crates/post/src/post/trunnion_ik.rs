@@ -95,14 +95,14 @@ enum Start {
     /// the machine A and C.
     Solved { abs: [f64; 3], a: f64, c: f64 },
     /// The last move of a section that the pass left alone: the stream's
-    /// tool tip and part-frame tool axis (`None` if not finite).
-    Stream { tip: [f64; 3], axis: Option<[f64; 3]> },
+    /// tool tip and stated rotary angles (absent angles mean zero).
+    Stream { tip: [f64; 3], abc: [f64; 3] },
 }
 
 /// The last move of a section that the pass posts unchanged.
 fn stream_end(chunk: &[Record]) -> Option<Start> {
     chunk.iter().rev().find_map(|r| match r {
-        Record::Move(m) => Some(Start::Stream { tip: [m.x, m.y, m.z], axis: angles_to_axis(m.abc.unwrap_or([0.0; 3])) }),
+        Record::Move(m) => Some(Start::Stream { tip: [m.x, m.y, m.z], abc: m.abc.unwrap_or([0.0; 3]) }),
         _ => None,
     })
 }
@@ -118,12 +118,12 @@ fn entry(start: Option<Start>, cfg: &AcTrunnionConfig) -> Result<(Option<Machine
             let p = forward_part(cfg, m).map_err(|e| e.to_string())?;
             Ok((Some(m), Some((p.tip, p.axis))))
         }
-        // A 3-axis pose: the solver finds the same untilted machine pose.
-        Some(Start::Stream { tip, axis: Some(axis) }) if same((tip, axis), (tip, [0.0, 0.0, 1.0])) => {
-            Ok((None, Some((tip, axis))))
+        // A vertical tool axis alone does not establish the table's C.
+        Some(Start::Stream { tip, abc }) if abc == [0.0; 3] => {
+            Ok((None, Some((tip, [0.0, 0.0, 1.0]))))
         }
-        Some(Start::Stream { tip, axis }) => Err(format!(
-            "the section starts after a tilted move (tip {tip:?}, tool axis {axis:?}) of a section that the non-RTCP AC trunnion pass did not solve; the machine pose there is not known - end that section on a 3-axis pose, or post with RTCP"
+        Some(Start::Stream { tip, abc }) => Err(format!(
+            "the section starts after a rotated move (tip {tip:?}, rotary angles {abc:?}) of a section that the non-RTCP AC trunnion pass did not solve; the machine pose there is not known - end that section with A, B and C all zero, or post with RTCP"
         )),
     }
 }
