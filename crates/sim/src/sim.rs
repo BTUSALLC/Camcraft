@@ -406,6 +406,37 @@ pub(crate) fn leg_frac(leg: f64, f: f64, secs: f64) -> f64 {
     (f * secs / leg).min(1.0)
 }
 
+/// The branch of `canonical` nearest the letters `held`, letter by
+/// letter. `cl::pose` folds one axis onto two C=0 pairs, `(A, B)` and
+/// `(180 - A, B + 180)`, and reads B modulo 360. A controller keeps one
+/// branch and turns the short way; so do we, taking the candidate with
+/// the least letter travel. `None` (before the first posed move) keeps
+/// the canonical reading bit-for-bit. Provenance: RS-274 A, B and C are
+/// independent linear addresses; the pair equivalence follows from
+/// `cl::pose`'s own composition.
+fn nearest_letters(canonical: [f64; 3], held: Option<[f64; 3]>) -> [f64; 3] {
+    let Some([ha, hb, hc]) = held else {
+        return canonical;
+    };
+    let [a, b, c] = canonical;
+    let distance = |q: [f64; 3]| (q[0] - ha).abs() + (q[1] - hb).abs() + (q[2] - hc).abs();
+    let mut best = canonical;
+    let mut best_d = distance(canonical);
+    for (a0, b0) in [(a, b), (180.0 - a, b + 180.0)] {
+        for ka in -1..=1 {
+            for kb in -1..=1 {
+                let q = [a0 + 360.0 * f64::from(ka), b0 + 360.0 * f64::from(kb), c];
+                let d = distance(q);
+                if d < best_d {
+                    best = q;
+                    best_d = d;
+                }
+            }
+        }
+    }
+    best
+}
+
 /// The tool axis at letters-fraction `g` of a segment's turn, by
 /// `cl::pose`'s own composition: the letters interpolate linearly
 /// (each rotary runs its own stroke - the straight line between two
@@ -561,6 +592,9 @@ pub fn script<'a>(
     // connectors - the same modal law the post writes A/B/C words by
     // and `verify` reads an unposed move as vertical with.
     let mut held = [0.0f64; 3];
+    // No branch is held until a move states a pose; the first reading
+    // stays canonical, so the home-at-the-start goldens do not move.
+    let mut has_posed = false;
     for (name, t) in ops {
         let Some(path_start) = t.start() else {
             continue; // an empty path contributes no time and no name
@@ -630,10 +664,17 @@ pub fn script<'a>(
             let next = if m.is_finite() {
                 match m.kind {
                     MoveKind::Rapid => held,
-                    MoveKind::Feed | MoveKind::Plunge => m
-                        .axis
-                        .and_then(crate::cl::normalize_axis)
-                        .map_or([0.0; 3], crate::cl::axis_to_angles),
+                    MoveKind::Feed | MoveKind::Plunge => {
+                        // A cut that states no axis returns home; the
+                        // nearest branch of home is home itself.
+                        let canonical = m
+                            .axis
+                            .and_then(crate::cl::normalize_axis)
+                            .map_or([0.0; 3], crate::cl::axis_to_angles);
+                        let next = nearest_letters(canonical, has_posed.then_some(held));
+                        has_posed = true;
+                        next
+                    }
                 }
             } else {
                 held
@@ -1185,6 +1226,106 @@ mod tests {
         assert!(close(sc.segs[2].abc.0, [0.0, 60.0, 0.0]));
         assert_eq!(sc.segs[2].abc.1, [0.0; 3], "home is home, exactly");
         assert!((sc.segs[2].secs - 1.2).abs() < 1e-9, "the way home was the slow leg");
+    }
+
+    #[test]
+    fn posed_replay_takes_the_near_branch_through_the_poles() {
+        // #5013. Two posed moves either side of a pole: the tool turns
+        // end over end, and the canonical B of the second move is the
+        // mirror of the first. The controller keeps B modal and sweeps
+        // A; a fresh canonical reading would sweep B the other way and
+        // drive the replayed tool through the Z column.
+        let tr = Traverse {
+            rot: [
+                RotRate {
+                    normal: Some(1000.0),
+                    rapid: None,
+                },
+                RotRate {
+                    normal: Some(1000.0),
+                    rapid: None,
+                },
+                RotRate::default(),
+            ],
+            ..Default::default()
+        };
+        let axis1 = crate::cl::normalize_axis([0.001, 1.0, 0.0]);
+        let axis2 = crate::cl::normalize_axis([-0.001, -1.0, 0.0]);
+        let (Some(axis1), Some(axis2)) = (axis1, axis2) else {
+            panic!("the test axes must state a direction");
+        };
+        let (canonical1, canonical2) = (
+            crate::cl::axis_to_angles(axis1),
+            crate::cl::axis_to_angles(axis2),
+        );
+        assert!(
+            (canonical1[1] - canonical2[1]).abs() > 170.0,
+            "the two canonical B readings must be opposite branches"
+        );
+        let mut t = Toolpath::default();
+        t.moves.push(
+            Move::new(MoveKind::Feed, p(0.0, 0.0, 0.0), p(10.0, 0.0, 0.0), Some(1000.0))
+                .with_axis(axis1),
+        );
+        t.moves.push(
+            Move::new(MoveKind::Feed, p(10.0, 0.0, 0.0), p(20.0, 0.0, 0.0), Some(1000.0))
+                .with_axis(axis2),
+        );
+        let sc = script([("R", &t)], &tr);
+        // The first frame is canonical, exactly as before this fix.
+        assert!((sc.segs[0].abc.1[0] - canonical1[0]).abs() < 1e-12);
+        assert!((sc.segs[0].abc.1[1] - canonical1[1]).abs() < 1e-12);
+        // The second ends on the branch the first held: B stays modal.
+        assert!(
+            (sc.segs[1].abc.1[1] - sc.segs[0].abc.1[1]).abs() < 1e-9,
+            "the replay changed B branch: {:?} -> {:?}",
+            sc.segs[0].abc.1,
+            sc.segs[1].abc.1
+        );
+        // Rebuild the SAME commanded axis from the non-canonical letters.
+        let rebuilt = crate::cl::angles_to_axis(sc.segs[1].abc.1);
+        assert!(rebuilt.is_some_and(|v| v[0] * axis2[0] + v[1] * axis2[1] + v[2] * axis2[2] > 1.0 - 1e-9));
+        // Every replayed frame of the second move stays off the Z
+        // column. The branch-flipped lerp would put it at Z at midway.
+        let start = sc.cum[0];
+        for k in 1..20 {
+            let q = sc.at(start + sc.segs[1].secs * k as f64 / 20.0);
+            assert!(
+                q.axis[2].abs() < 0.05,
+                "the replay swung through Z at sample {k}: {:?}",
+                q.axis
+            );
+        }
+    }
+
+    #[test]
+    fn first_posed_frame_keeps_the_canonical_letters() {
+        // The first reconstruction has no previous branch to follow,
+        // so it reads the canonical pair and nothing else (the goldens
+        // and the home-at-the-start law depend on it).
+        let tr = Traverse::default();
+        let axis = crate::cl::normalize_axis([0.001, 1.0, 0.0]);
+        let Some(axis) = axis else {
+            panic!("the test axis must state a direction");
+        };
+        let canonical = crate::cl::axis_to_angles(axis);
+        let mut t = Toolpath::default();
+        t.moves.push(
+            Move::new(MoveKind::Feed, p(0.0, 0.0, 0.0), p(1.0, 0.0, 0.0), Some(600.0)).with_axis(axis),
+        );
+        let sc = script([("F", &t)], &tr);
+        assert_eq!(sc.segs[0].abc.0, [0.0; 3], "home at the start of the program");
+        for (k, (read, want)) in sc.segs[0].abc.1.iter().zip(canonical).enumerate() {
+            assert!(
+                (read - want).abs() < 1e-12,
+                "frame {k} left the canonical reading"
+            );
+        }
+        assert_eq!(
+            sc.at(sc.total).axis,
+            crate::cl::angles_to_axis(canonical).unwrap(),
+            "the move still ends on the commanded pose"
+        );
     }
 
     #[test]
