@@ -210,6 +210,14 @@ Foundation; it includes data derived from the WHATWG Encoding Standard,
 under the BSD 3-Clause text below). Retained as a licence condition, same
 posture as the egui notice.
 
+`helpers.c` (wasmtime 48.0.8, `src/runtime/vm/helpers.c`, 50 lines) is the
+one C source file in this tree that the wasmtime build compiles: its build
+script builds it with the `cc` crate into the static library
+`wasmtime-helpers` on Linux and macOS (not on Windows). It holds a weak-symbol
+check for libunwind and debug-builtin entry points that this build does not
+turn on. It is part of the wasmtime crate and under the same licence,
+Apache-2.0 WITH LLVM-exception; it carries no separate notice of its own.
+
 --- LLVM Exceptions to the Apache 2.0 License (wasmtime, Cranelift) ----
 
 As an exception, if, as a result of your compiling your source code, portions
