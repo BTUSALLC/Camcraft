@@ -222,8 +222,9 @@ fn a_window_too_narrow_for_the_helix_is_refused_by_name_before_planning() {
     println!("narrow window notes: {:?}", dev.notes);
     assert!(!dev.notes.iter().any(|n| n.contains("does not fit the area")), "the planner narrowed a helix: {:?}", dev.notes);
     // #2004: the r7 skin level is gone (its tip stood on the stock skin,
-    // air); the 5.0 level is the same band and carries the refusal.
-    let tag = ring_tag(5.0);
+    // air). #4620: the wrap's levels now carry the 0.5 radial leave, so
+    // the same band is cut one leave higher, at 5.5.
+    let tag = ring_tag(5.5);
     assert!(
         dev.notes.iter().any(|n| n.contains(NARROW_HELIX) && n.contains("radius 1.000 asked, 0.900 fits") && n.ends_with(&tag)),
         "the skin band is refused for the narrowed helix, by name: {:?}",
@@ -231,12 +232,14 @@ fn a_window_too_narrow_for_the_helix_is_refused_by_name_before_planning() {
     );
     let over = planner_overloads(&dev.notes);
     assert!(over.is_empty(), "the planner's own load reading broke the law: {over:?}");
-    let reads = read_levels(&dev, 7.0, 0.0, p.stepdown);
+    // #4620: the ladder's first plane is the stock's radius plus the
+    // 0.5 leave, so the reader's lattice starts there.
+    let reads = read_levels(&dev, 7.5, 0.0, p.stepdown);
     for r in &reads {
-        println!("radius {:.3}: {} planar moves ({} arcs), rings {}", r.rho, r.moves, r.arcs, r.ringed(7.0));
+        println!("radius {:.3}: {} planar moves ({} arcs), rings {}", r.rho, r.moves, r.arcs, r.ringed(7.5));
     }
-    assert!(reads.iter().any(|r| (r.rho - 5.0).abs() < 1e-6 && r.moves > 0 && r.arcs == 0), "rings cut the band");
-    assert!(!reads.iter().any(|r| (r.rho - 7.0).abs() < 1e-6 && r.moves > 0), "no level on the r7 skin (#2004)");
+    assert!(reads.iter().any(|r| (r.rho - 5.5).abs() < 1e-6 && r.moves > 0 && r.arcs == 0), "rings cut the band");
+    assert!(!reads.iter().any(|r| (r.rho - 7.5).abs() < 1e-6 && r.moves > 0), "no level on the r7 skin (#2004)");
     assert_refusals_named(&reads, 7.0);
 }
 
@@ -327,15 +330,17 @@ fn offset_rings_on_the_wrap_are_the_program_they_always_were() {
         Ok(t) => t,
         Err(e) => panic!("rings: {e}"),
     };
-    // #2004: no cut stands on the r6.2 stock skin (the bar is r6 at
-    // most, so that level was air); the levels under it are unchanged.
-    let on_skin = t
+    // #2004: the r6.2 stock skin was an air level. #4620: it is now the
+    // first material level, at the stock skin plus the 0.5 leave, and it
+    // cuts only the r5 neck - no tip reaches the r6 round skin there.
+    let on_round = t
         .moves
         .iter()
         .filter(|m| m.kind != camcraft_motion::cl::MoveKind::Rapid)
         .filter(|m| (m.to.x.hypot(m.to.y) - 6.2).abs() < 1e-6)
+        .filter(|m| m.to.z <= 2.0)
         .count();
-    assert_eq!(on_skin, 0, "a cut on the r6.2 skin is air");
+    assert_eq!(on_round, 0, "a cut on the round skin stands at the stock level");
     let got = digest(&t);
     println!("rings digest {got:?}");
     assert_eq!(got, GOLDEN_RINGS, "the OffsetRings wrap program moved");
@@ -350,7 +355,8 @@ fn offset_rings_on_the_wrap_are_the_program_they_always_were() {
 /// Issue #2004: re-pinned without the air level on the r6.2 skin (the
 /// program was (5263, 11592310142122113043) with it).
 /// Issue #3671: re-pinned with feed height clearance on inter-level rapids.
-const GOLDEN_RINGS: (usize, u64) = (2387, 3_362_882_240_517_259_677);
+/// Issue #4620: re-pinned with the 0.5 radial leave on the wrap's ladder.
+const GOLDEN_RINGS: (usize, u64) = (2449, 13_397_860_636_595_667_853);
 
 /// Issue #983: the level reader reads the ladder's own planes only. A
 /// microlift on the 5.0 level lifts to 5.6 and its down ramp passes a

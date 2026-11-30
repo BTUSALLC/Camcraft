@@ -63,6 +63,7 @@ mod machine_page;
 mod tool_list_page;
 mod stock_page;
 mod stock_profiles;
+mod stock_quick_op;
 mod dxf_units_dialog;
 mod dxf_drop;
 mod op_source;
@@ -177,6 +178,7 @@ mod wcs_footer;
 // #343: a setup's own node pages (settings, machine, post, fixtures, tools).
 mod agie_inspection;
 mod setup_pages;
+mod guided_setup;
 mod setup_settings_page;
 mod setup_post_page;
 mod setup_rotary_page;

@@ -33,8 +33,9 @@
 //! Refused by name, never trimmed: a taper on an open run (#1109,
 //! which has no ring to lean), a taper the machine does not state a
 //! maximum for, an angle (or a corner's lean) above that maximum, a
-//! corner too sharp to lean, a side the lean folds over, and a start
-//! hole or a lead that is clear on the top plane only (#4762, `planes`).
+//! corner too sharp to lean, a side the lean folds over, a start hole
+//! or a lead that is clear on the top plane only (#4762, `planes`), and
+//! a path that the lean moves through itself (#4794, `crossing`).
 
 use super::{notes, wire_contour, WireParams};
 use crate::cl::{MoveKind, PathBuilder, Toolpath};
@@ -42,6 +43,7 @@ use crate::geo2d::{Loop, Point2};
 use crate::geometry::Point3;
 use crate::machining2d::GenError;
 
+mod crossing;
 mod planes;
 
 /// The sharpest turn (as `1 + n1.n2`) a leaning corner may make: a
