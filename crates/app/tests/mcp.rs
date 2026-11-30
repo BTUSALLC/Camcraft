@@ -34,6 +34,8 @@ mod mcp_open;
 // #3449: every accepted field of a kind, optional ones and enum words.
 #[path = "mcp/hole_pattern.rs"]
 mod hole_pattern;
+#[path = "mcp/nested_unknown_keys.rs"]
+mod nested_unknown_keys;
 #[path = "mcp/op_type_fields.rs"]
 mod op_type_fields;
 // #4081: the Laser Profile over MCP.
