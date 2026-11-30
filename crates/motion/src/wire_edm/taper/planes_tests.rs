@@ -171,3 +171,87 @@ fn a_section_between_the_planes_is_judged() {
     // lead meets the first point of each and crosses nothing.
     assert!(judge(&cut(-5.0)).is_ok());
 }
+
+/// The lobed profile of #4762 and #4794: two 10 x 20 lobes joined by a
+/// neck `2 * half` wide between X-10 and X10.
+fn lobes(half: f64) -> Loop {
+    poly(&[
+        (-20.0, -10.0),
+        (-10.0, -10.0),
+        (-10.0, -half),
+        (10.0, -half),
+        (10.0, -10.0),
+        (20.0, -10.0),
+        (20.0, 10.0),
+        (10.0, 10.0),
+        (10.0, half),
+        (-10.0, half),
+        (-10.0, 10.0),
+        (-20.0, 10.0),
+    ])
+}
+
+/// #4794, the issue's own case: a punch with a 0.8 mm neck, narrowed 3
+/// degrees downward over 12 mm. The start hole and its lead are clear on
+/// every plane. On the programmed plane the two sides of the neck have
+/// changed places (the top paths are 1.130 mm apart, the lean is 0.629 mm
+/// each), so the wire cuts through the neck there.
+#[test]
+fn a_neck_that_the_taper_closes_is_refused() {
+    let p = WireParams { sharp_corners: true, ..params(WireSide::Punch, (-30.0, 5.0)) };
+    for corner in [WireCorner::Mitre, WireCorner::Cone] {
+        let got = outcome(&[lobes(0.4)], &p, &taper(-3.0, corner));
+        let err = got.expect_err("the neck is cut through on the lower plane");
+        assert!(
+            err.contains("leans the wire path through itself") && err.contains("Z-12.000") && err.contains("cut through the punch"),
+            "{corner:?}: {err}"
+        );
+        // The control: a 4 mm neck stays open on every plane, and cuts.
+        let got = outcome(&[lobes(2.0)], &p, &taper(-3.0, corner));
+        assert!(got.is_ok(), "{corner:?}: {got:?}");
+    }
+}
+
+/// #4794, the cone rule on each side. A corner that the taper narrows
+/// makes a loop in the lower path. The loop is in the waste for a punch
+/// and in the product for a die: the die is refused at the corner, by
+/// name, and the punch cuts.
+#[test]
+fn a_cone_corner_loop_is_cut_in_the_waste_and_refused_in_the_product() {
+    let sharp = [rect(-20.0, -10.0, 20.0, 10.0)];
+    let cone = taper(-3.0, WireCorner::Cone);
+    let punch = WireParams { sharp_corners: true, ..params(WireSide::Punch, (-30.0, 0.0)) };
+    let got = outcome(&sharp, &punch, &cone);
+    assert!(got.is_ok(), "a punch's narrowed corner loops in the waste: {got:?}");
+    let die = WireParams { sharp_corners: true, ..params(WireSide::Die, (0.0, 0.0)) };
+    let err = outcome(&sharp, &die, &cone).expect_err("a die's narrowed corner loops in the product");
+    assert!(
+        err.contains("the cone corner rule turns the leaning wire back over its own path") && err.contains("Z-12.000") && err.contains("into the die"),
+        "{err}"
+    );
+    // The lean of 12 mm * tan 3 degrees turned a quarter: 0.6289 mm deep.
+    assert!(err.contains("0.6289 mm"), "{err}");
+    // The controls: the mitre rule lays no loop, and a die that the taper
+    // widens downward opens its corners.
+    for t in [taper(-3.0, WireCorner::Mitre), taper(3.0, WireCorner::Cone)] {
+        let got = outcome(&sharp, &die, &t);
+        assert!(got.is_ok(), "{t:?}: {got:?}");
+    }
+}
+
+/// #4794, the other pair: a corner that turns the other way (an inside
+/// corner of a punch) loops when the taper widens the profile downward.
+/// There the loop is in the punch, and in a die's slug.
+#[test]
+fn a_cone_loop_at_an_inside_corner_of_a_punch_is_refused() {
+    let wide = [lobes(2.0)];
+    let cone = taper(3.0, WireCorner::Cone);
+    let punch = WireParams { sharp_corners: true, ..params(WireSide::Punch, (-30.0, 5.0)) };
+    let err = outcome(&wide, &punch, &cone).expect_err("the loop is in the punch");
+    assert!(err.contains("the cone corner rule turns the leaning wire back over its own path") && err.contains("into the punch"), "{err}");
+    let got = outcome(&wide, &punch, &taper(3.0, WireCorner::Mitre));
+    assert!(got.is_ok(), "the mitre rule lays no loop: {got:?}");
+    let die = WireParams { sharp_corners: true, ..params(WireSide::Die, (-16.0, 5.0)) };
+    let got = outcome(&wide, &die, &cone);
+    assert!(got.is_ok(), "the loop is in the die's slug: {got:?}");
+}
