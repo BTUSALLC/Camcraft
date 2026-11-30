@@ -15,7 +15,7 @@ use camcraft_app::{model, setup, sketch};
 use crate::state::{CommandKind, State};
 
 use super::fields::{num, num_plain, numeric};
-use super::layout::prop_grid;
+use super::layout::{named_by, prop_grid};
 
 /// The door's label (also what the structural tests read).
 pub(crate) const ADD_LABEL: &str = "Add DXF profile…";
@@ -55,14 +55,14 @@ fn profile_row(ui: &mut Ui, state: &mut State, name: &str) {
         super::stock_quick_op::recipe_fields(ui, state, name, entity.0, recipe);
     }
     prop_grid(ui, &format!("stock_profile_grid_{name}"), |ui| {
-        ui.label("Profile X");
-        num(ui, u, &mut draft[0]);
+        let x = ui.label("Profile X");
+        named_by(ui, x.id, |ui| num(ui, u, &mut draft[0]));
         ui.end_row();
-        ui.label("Profile Y");
-        num(ui, u, &mut draft[1]);
+        let y = ui.label("Profile Y");
+        named_by(ui, y.id, |ui| num(ui, u, &mut draft[1]));
         ui.end_row();
-        ui.label("Profile angle (deg)");
-        num_plain(ui, &mut draft[2]);
+        let a = ui.label("Profile angle (deg)");
+        named_by(ui, a.id, |ui| num_plain(ui, &mut draft[2]));
         ui.end_row();
     });
     if draft == placed {

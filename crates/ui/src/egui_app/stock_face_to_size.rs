@@ -14,7 +14,7 @@ use camcraft_app::model;
 
 use crate::state::{CommandKind, State};
 
-use super::fields::{combo_owned, named, num_feed_named, num_named};
+use super::fields::{combo_owned, num_feed_named, num_named};
 use super::layout::prop_grid;
 
 /// The group title, pinned by the page tests.
@@ -97,8 +97,7 @@ pub(super) fn group_body(ui: &mut Ui, state: &mut State) {
     prop_grid(ui, "stock_face_to_size_grid", |ui| {
         ui.label("Tool");
         let mut idx = tools.iter().position(|t| *t == d.spec.tool).unwrap_or(0);
-        // A name of its own: the quick-op group above has a "Tool" combo too.
-        named(combo_owned(ui, "face_to_size_tool", &mut idx, &tools), "Face to size tool");
+        super::fields::named(combo_owned(ui, "face_to_size_tool", &mut idx, &tools), "Facing tool");
         d.spec.tool = tools.get(idx).cloned().unwrap_or_default();
         ui.end_row();
         ui.label("");

@@ -35,6 +35,14 @@
 //! target only grows as the plane rises): the superset law that the
 //! entry arms read holds as it does for the flat law.
 //!
+//! ## A flute shorter than the corner (#4976)
+//!
+//! The arc is the tool only inside the flute. With a flute length
+//! `f < c` the body stands from the height `f`, and its bottom edge,
+//! offset by the leave, reaches down to `f - s`. A band whose top is
+//! over `f - s` takes the full guard `r + s`: the body is never wider
+//! than that in this law, so the bound again only refuses room.
+//!
 //! The flat law stays the answer wherever it leaves room. Only a level
 //! that the flat law finds empty is read again by the tip, so every
 //! level that cut before keeps its moves.
@@ -75,7 +83,10 @@ pub(super) fn center(
     if !flat.is_empty() || c.is_nan() || c <= 0.0 {
         return Ok(flat);
     }
-    let band = Band { facets, footprint, z, r, c, s: p.stock_to_leave, a: axial_leave.max(0.0) };
+    // #4976: the arc ends at the flute; over it the guard is full.
+    let flute = p.links.approach.tool_flute;
+    let full_from = if flute < c { flute - p.stock_to_leave } else { f64::INFINITY };
+    let band = Band { facets, footprint, z, r, c, s: p.stock_to_leave, a: axial_leave.max(0.0), full_from };
     band.center(target)
 }
 
@@ -88,6 +99,8 @@ struct Band<'a> {
     c: f64,
     s: f64,
     a: f64,
+    /// The tip height over which the guard is the full `r + s`.
+    full_from: f64,
 }
 
 impl Band<'_> {
@@ -100,18 +113,19 @@ impl Band<'_> {
         let steps = (span / FIT_STEP).ceil();
         let n = if steps.is_finite() && steps >= 1.0 { (steps as usize).min(MAX_SAMPLES) } else { 1 };
         let u = |k: usize| u0 + span * k as f64 / n as f64;
+        // The tip height of the guard radius `(r - c) + uk`.
+        let height = |uk: f64| self.c - (cs * cs - uk * uk).max(0.0).sqrt();
         // The top band first: it holds the full radius, so a level that
         // the flat law refused for walls alone is refused after one read.
         let mut out: Option<Region> = None;
         for k in (0..n).rev() {
-            let guard = (self.r - self.c) + u(k + 1);
+            let top = u(k + 1);
+            let guard = if height(top) > self.full_from { self.r + self.s } else { (self.r - self.c) + top };
             let read;
             let at = if k == 0 {
                 target
             } else {
-                let uk = u(k);
-                let t = self.c - (cs * cs - uk * uk).max(0.0).sqrt();
-                read = level_target(self.facets, self.footprint, self.z + t)?;
+                read = level_target(self.facets, self.footprint, self.z + height(u(k)))?;
                 &read
             };
             let term = at.offset(-guard)?;
