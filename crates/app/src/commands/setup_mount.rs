@@ -37,6 +37,18 @@ fn write(world: &World, setup: &str, edit: impl FnOnce(&mut SetupDef)) {
     }
 }
 
+pub(super) fn validate_machine(machine: &Machine) -> Result<(), CommandError> {
+    if let Some(r) = crate::machine::tooling_refusal(machine) {
+        return Err(CommandError::Invalid(format!("machine {r}")));
+    }
+    if !machine.is_sane() {
+        return Err(CommandError::Invalid(
+            "machine states a limit that cannot be meant".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
 /// Refuse a mount that would invalidate a setup's spindle mode.
 pub(super) fn spindle_mode_mount_error(setup: &str, kind: machine::Kind) -> CommandError {
     CommandError::Invalid(format!(
@@ -63,17 +75,8 @@ impl SetSetupMachine {
         next: Option<(String, Option<Machine>)>,
     ) -> Result<Self, CommandError> {
         let def = def_of(world, setup)?;
-        if let Some((_, Some(m))) = &next
-            && let Some(r) = crate::machine::tooling_refusal(m)
-        {
-            return Err(CommandError::Invalid(format!("machine {r}")));
-        }
-        if let Some((_, Some(m))) = &next
-            && !m.is_sane()
-        {
-            return Err(CommandError::Invalid(
-                "machine states a limit that cannot be meant".to_owned(),
-            ));
+        if let Some((_, Some(m))) = &next {
+            validate_machine(m)?;
         }
         let next = next.map(|(path, machine)| MachineDef { path, machine });
         if def.part_in_spindle.is_some() {

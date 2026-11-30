@@ -2708,14 +2708,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         }
         // #1444: the undercut's Z moves stand at its entry station only.
         OpParams::SlotUndercut(op) => {
-            let path = super::slot_undercut_op::generate(
-                op,
-                &tool_name,
-                &tool,
-                hl.clearance,
-                hl.retract,
-                req_z(hl.bottom, "Bottom of Part Z")?,
-            )?;
+            let path = super::slot_undercut_op::generate(op, &tool_name, &tool, &hl, &cutter)?;
             let region = region_for_job(
                 &mut picked_region,
                 &mut section_z,
@@ -4070,6 +4063,14 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                         | OpParams::RotaryContour { .. }
                         | OpParams::RotaryParallel { .. }
                         | OpParams::RotaryOffset { .. }
+                        // #4820: the flow band rides these same posed
+                        // facets - its depth law is None, so without
+                        // this arm law (f) has no model and reports a
+                        // proves-not Gouge at the first cut on every
+                        // program. The scan lifts each center along
+                        // the move's own axis (`scan::center_segments_tagged`),
+                        // so it measures the band the radial guard proved.
+                        | OpParams::RotaryFlow { .. }
                         | OpParams::MultiAxisRough { .. }
                         | OpParams::Flow5D { .. }
                         // The chain rides the model: the scan

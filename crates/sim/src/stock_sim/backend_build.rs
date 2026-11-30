@@ -79,7 +79,11 @@ impl Stock {
                         }
                         let facets = stock_mesh(shape)
                             .ok_or_else(|| StockError::Invalid("cylinder stock meshed empty - the field refuses instead of guessing".into()))?;
-                        Ok(Stock::Field(SdfField::from_mesh(&facets, cell, band)?))
+                        // #4047: closed-form distance, as the block's
+                        // (#633). A mesh seed scan met its per-facet cell
+                        // budget on the long cap facets of a round over
+                        // about 1000 cells, a refusal the column never says.
+                        Ok(Stock::Field(SdfField::from_prism(&facets, cell, band)?))
                     }
                     S::FromModel { .. } => Err(StockError::Invalid(
                         "model stock builds from its facets: Dexel::from_facets".into(),

@@ -255,7 +255,7 @@ fn layout_page_operation() {
 fn layout_page_setups() {
     let _g = snapshot_guard();
     let h = page(UiTarget::Setups);
-    assert_page_layout(&h, "Setups", &["Setup1", "Carry stock and WCS over", "Export setup sheets…"]);
+    assert_page_layout(&h, "Setups", &["Setup1", "Carry stock and WCS over", "Guided setup…", "Export setup sheets…"]);
 }
 
 #[test]
