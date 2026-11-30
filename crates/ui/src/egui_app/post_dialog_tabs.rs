@@ -4,7 +4,7 @@
 
 use camcraft_app::schema::{BetweenSetups, EndUnits, ThreadingOutput};
 use camcraft_app::{model, operation, posting, setup, setup_post_options};
-use egui::{ComboBox, RichText, TextEdit, Ui, WidgetInfo, Role};
+use egui::{ComboBox, RichText, Role, TextEdit, Ui, WidgetInfo};
 
 use super::colorvision::text_inks;
 use super::fields;

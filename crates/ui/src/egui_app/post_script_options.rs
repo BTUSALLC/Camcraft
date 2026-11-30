@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use camcraft_app::post::options::{DeclaredOption, OptionKind, OptionValue};
 use camcraft_app::{posting, setup_post_options};
-use egui::{ComboBox, DragValue, TextEdit, Ui, WidgetInfo, Role};
+use egui::{ComboBox, DragValue, Role, TextEdit, Ui, WidgetInfo};
 
 use super::fields;
 use super::layout::{check_row, group, hint, prop_row_hint};
