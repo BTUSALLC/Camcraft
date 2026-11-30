@@ -150,6 +150,9 @@ pub fn run_program_with(
     // #374: an inverted machine axis - the one place the stream is
     // mirrored into the controller's frame, or refused by name.
     let records = super::invert::apply(records, mch, &s)?;
+    // #3590: a simultaneous 5-axis section on a non-RTCP AC trunnion posts
+    // pre-compensated machine X Y Z A C and a G93 F per block (opt-in).
+    let (records, trunnion) = super::trunnion_ik::apply(records, mch, &mut s)?;
     // #3477: a section that opens upright after a tilted section, on a
     // script that does not declare the return - refused by name below.
     let upright = super::upright_after_tilt::refusal(&mut s, &records)?;
@@ -397,6 +400,9 @@ pub fn run_program_with(
                     // A chord must retain the complete move's Z change for
                     // posts that refuse a non-planar cut before writing XY.
                     p.insert("OriginalZChange".into(), json!(m.z - pos.2));
+                    if let Some(Some(extra)) = trunnion.get(i) {
+                        p.extend(extra.clone());
+                    }
                     s.set_properties(&merged(&base, &p, at))?;
                     s.set_current(at.0, at.1, at.2)?;
                     let cmd = p.get("command").cloned().unwrap_or(Value::Null);
