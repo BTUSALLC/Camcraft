@@ -236,7 +236,7 @@ pub(super) fn radial_row(
         let echo = radial_echo(world, setup, src.as_ref(), stated, title, h);
         let label = if h.source == RadialSource::Absolute { "Radius" } else { "Offset" };
         prop_row(ui, label, |ui| {
-            ui.add(Label::new(RichText::new(echo).weak()).selectable(false));
+            readout(ui, RichText::new(echo).weak());
             num(ui, u, &mut h.offset);
         });
     });

@@ -278,7 +278,7 @@ pub(super) fn combo_with_missing(ui: &mut Ui, id: &str, idx: &mut usize, names: 
             ui.selectable_value(idx, i, *n);
         }
     });
-    super::layout::name_by_row(ui, r.response)
+    super::layout::name_by_row(ui, r.response);
 }
 
 /// Same, for owned name lists (tool/source lists built per frame).
