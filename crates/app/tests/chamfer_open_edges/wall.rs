@@ -33,10 +33,27 @@ fn stepped() -> Mesh {
     Mesh::from_facets(f)
 }
 
+/// A shelf with a 2 mm riser parallel to its front edge, `gap` mm behind it.
+fn parallel_riser(gap: f64) -> Mesh {
+    let mut f = Vec::new();
+    let lower = [(0.0, 0.0), (40.0, 0.0), (40.0, gap), (40.0, 30.0), (0.0, 30.0), (0.0, gap)];
+    walls(&lower, 0.0, 10.0, true, &mut f);
+    walls(&rect(0.0, gap, 40.0, 30.0), 10.0, 12.0, true, &mut f);
+    cap(&rect(0.0, 0.0, 40.0, gap), None, 0.0, false, &mut f);
+    cap(&rect(0.0, gap, 40.0, 30.0), None, 0.0, false, &mut f);
+    cap(&rect(0.0, 0.0, 40.0, gap), None, 10.0, true, &mut f);
+    cap(&rect(0.0, gap, 40.0, 30.0), None, 12.0, true, &mut f);
+    Mesh::from_facets(f)
+}
+
 fn world() -> World {
+    world_with_mesh(stepped())
+}
+
+fn world_with_mesh(mesh: Mesh) -> World {
     let world = new_world();
     let mut h = History::default();
-    h.execute(&world, ImportModel::from_mesh("part", stepped()));
+    h.execute(&world, ImportModel::from_mesh("part", mesh));
     h.execute(
         &world,
         SetStock::new(&world, StockShape::FromModel { source: "part".into() }, Default::default()).expect("stock"),
@@ -96,6 +113,35 @@ fn an_open_chamfer_run_clear_of_the_wall_still_generates() {
     // The left shelf edge (X0): open at both ends, the riser 20 mm away.
     let left = rim_edge(&w, |q| q[0].abs() < 1e-9);
     let (path, warnings) = chamfer(&w, left).expect("the run in air generates");
+    assert!(warnings.is_empty(), "the clear run is clean: {warnings:?}");
+    assert_eq!(path.breaks.len(), 1, "one selected edge, one break");
+    assert!(
+        path.moves.iter().any(|m| m.kind == MoveKind::Feed && (m.to.z - 9.0).abs() < 1e-9),
+        "the cone rides the corner depth"
+    );
+}
+
+#[test]
+fn a_parallel_riser_at_two_mm_refuses_with_the_full_tool_radius() {
+    let w = world_with_mesh(parallel_riser(2.0));
+    let front = rim_edge(&w, |q| q[1].abs() < 1e-9);
+    let why = match chamfer(&w, front) {
+        Ok((path, warnings)) => panic!(
+            "the run 2 mm from the riser generated {} move(s) with warnings {warnings:?}; it must refuse",
+            path.moves.len()
+        ),
+        Err(why) => why,
+    };
+    assert!(why.contains("chamfer tool"), "{why}");
+    assert!(why.contains("within the tool's 3.000 mm radius"), "{why}");
+    assert!(why.contains("smaller tool"), "{why}");
+}
+
+#[test]
+fn a_parallel_riser_at_four_mm_still_generates() {
+    let w = world_with_mesh(parallel_riser(4.0));
+    let front = rim_edge(&w, |q| q[1].abs() < 1e-9);
+    let (path, warnings) = chamfer(&w, front).expect("the run 4 mm from the riser generates");
     assert!(warnings.is_empty(), "the clear run is clean: {warnings:?}");
     assert_eq!(path.breaks.len(), 1, "one selected edge, one break");
     assert!(
