@@ -262,7 +262,11 @@ fn title(ui: &Ui, text: &str) -> RichText {
 /// The primary button: filled with the theme's accent while enabled.
 fn primary(ui: &mut Ui, label: &str, enabled: bool) -> egui::Response {
     // #655: the SolidCraft kit's primary button while enabled.
-    super::super::layout::kit_primary(ui, enabled, label)
+    if enabled {
+        super::super::layout::kit_primary(ui, true, label)
+    } else {
+        super::super::layout::kit_button(ui, false, false, label)
+    }
 }
 
 /// Why the tool editor's draft cannot be applied (a torch that states a

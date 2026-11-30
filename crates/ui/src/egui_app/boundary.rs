@@ -314,8 +314,8 @@ fn do_not_touch_ui(ui: &mut Ui, state: &mut State, u: units::Unit, acts: &mut Ve
         list_row(ui, RichText::new(why).small().weak());
         return;
     }
-    // #655: wraps, so the pick button stays in the pane at SolidCraft's
-    // wider type.
+    // #655: wraps, so the pick button stays in the pane with the kit's
+    // wider buttons and SolidCraft's wider type.
     ui.horizontal_wrapped(|ui| {
         list_row(ui, "Clearance");
         num(ui, u, &mut state.op_ui.area.do_not_touch.clearance);
