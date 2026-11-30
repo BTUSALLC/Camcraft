@@ -59,8 +59,8 @@ fn model_control(tag: &str, side: Side) -> String {
     op.src = SrcRef::Selection(vec![top_pick(&world, "left-solid", 10.0), top_pick(&world, "right-solid", 10.0)]);
     op.area = area;
     if let OpParams::Chamfer2D { side: s, minimum_cone_radius, .. } = &mut op.params { *s = side; *minimum_cone_radius = 0.6; }
-    let refusal = operation::generate(&world, &op, "Boundary control").err()
-        .expect("model chamfer must retain the default-Boundary-settings door").to_string();
+    let refusal = operation::generate(&world, &op, "Boundary control")
+        .expect_err("model chamfer must retain the default-Boundary-settings door").to_string();
     assert!(refusal.contains("cone") && refusal.contains("ride cannot be offset or clipped"), "{refusal}");
     std::fs::remove_dir_all(dir).expect("remove fixture");
     refusal
@@ -89,8 +89,8 @@ fn boundary_edits_match_model_chamfer_refusal_while_contour_keeps_survivor() {
             assert!(!warnings.iter().any(|warning| warning.blocks_post()), "{warnings:?}");
             assert_only_right(&path);
         }
-        let sketch_refusal = operation::generate(&world, &op, "Boundary control").err()
-            .expect("sketch chamfer must retain the model-source Boundary-settings door").to_string();
+        let sketch_refusal = operation::generate(&world, &op, "Boundary control")
+            .expect_err("sketch chamfer must retain the model-source Boundary-settings door").to_string();
         assert_eq!(sketch_refusal, model_refusal, "source kind must not weaken the cone Boundary door");
         assert!(model::toolpath_of(&world, &entity).is_none(), "a refused chamfer must not cache a partial path");
         std::fs::remove_dir_all(dir).expect("remove fixture");

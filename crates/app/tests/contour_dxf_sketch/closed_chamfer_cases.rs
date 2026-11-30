@@ -196,7 +196,7 @@ fn sketch_chamfer_keeps_existing_cone_and_clearance_refusals() {
         let entity = model::find_by_name(&world, "Break").expect("operation");
         let mut operation = model::operation_of(&world, &entity).expect("operation");
         operation.params = params;
-        let message = operation::generate(&world, &operation, "Break").err().expect("invalid cone/clearance refuses").to_string();
+        let message = operation::generate(&world, &operation, "Break").expect_err("invalid cone/clearance refuses").to_string();
         assert!(message.to_lowercase().contains(cause), "{message}");
         std::fs::remove_dir_all(dir).expect("remove fixture");
     }

@@ -21,7 +21,7 @@ fn assert_keep_blocks_normal_post(world: &World, history: &mut History) {
     let finding = finding.expect("typed stock-source chamfer gouge finding");
     assert!(finding.blocks_post(), "a StockChamferGouge finding must block posting: {finding:?}");
     posting::post_set(world, &camcraft_app::schema::PostRef::Named("Haas".into()));
-    let refused = posting::post_setup_unwritten(world).err().expect("normal post must reject the kept-part gouge");
+    let refused = posting::post_setup_unwritten(world).expect_err("normal post must reject the kept-part gouge");
     eprintln!("existing keep refusal: {refused}");
 }
 
