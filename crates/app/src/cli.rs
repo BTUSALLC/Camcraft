@@ -25,7 +25,7 @@ camcraft-cli - CamCraft headless batch lane (clean-room)
 USAGE:
     camcraft-cli script   <job.js|job.camscript>
     camcraft-cli process  <job.camproj> [-o <out.nc>] [--cps <name|file.cps>]
-    camcraft-cli mcp      [--connect <host:port>]
+    camcraft-cli mcp      [--allow-post-save | --connect <host:port>]
     camcraft-cli help
     camcraft-cli version
     camcraft-cli <command> --help    the flags of one command
@@ -93,13 +93,16 @@ Exit: 0 stood, 1 refused, 2 usage.
 ";
 
 const MCP_USAGE: &str = "\
-camcraft-cli mcp [--connect <host:port> | reference | prompt]
+camcraft-cli mcp [--allow-post-save | --connect <host:port> | reference | prompt]
 
     a Model Context Protocol server on stdio (JSON-RPC 2.0): an AI agent
     drives one headless document through tools. Stdout carries the
     protocol, so --help prints here and does not start the server.
 
 OPTIONS:
+    --allow-post-save       let the agent save post scripts (.cps) in the
+                            user posts folder; without it save_post_script
+                            is refused, as a post script writes the G-code
     --connect <host:port>   bridge stdio to a running app started with
                             --mcp-port (the agent drives the open window)
     reference               print the Markdown tool reference, generated
@@ -356,8 +359,11 @@ fn lane_process(args: &[String]) -> i32 {
 /// may print on stdout; a broken pipe or unreadable input ends the
 /// session with exit 1 and the reason on stderr.
 fn lane_mcp(args: &[String]) -> i32 {
+    let mut server = crate::mcp::Server::new();
     match args {
         [] => {}
+        // #4688: the person who starts the server opts in to post file writes.
+        [flag] if flag == "--allow-post-save" => server.allow_post_save(),
         // #1947: the generated agent docs, from the same tool table.
         [word] if word == "reference" => {
             print!("{}", crate::mcp::catalog::reference_markdown());
@@ -378,12 +384,12 @@ fn lane_mcp(args: &[String]) -> i32 {
             };
         }
         _ => {
-            eprintln!("camcraft-cli: mcp takes no arguments, --connect <host:port>, reference or prompt");
+            eprintln!("camcraft-cli: mcp takes no arguments, --allow-post-save, --connect <host:port>, reference or prompt");
             return 2;
         }
     }
     // #3035: the stdin reader runs on its own thread, so it takes a Send handle.
-    match crate::mcp::serve(std::io::BufReader::new(std::io::stdin()), std::io::stdout().lock()) {
+    match crate::mcp::serve_with(server, std::io::BufReader::new(std::io::stdin()), std::io::stdout().lock()) {
         Ok(()) => 0,
         Err(e) => {
             eprintln!("camcraft-cli: mcp session ended: {e}");

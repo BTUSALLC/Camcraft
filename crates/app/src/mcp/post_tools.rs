@@ -48,7 +48,7 @@ const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "save_post_script",
-        description: "Save a post script as a .cps file in the user posts folder (CAMCRAFT_POSTS, else the per-user data folder camcraft/posts). file is a plain file name, never a path. The script must load and run before it is saved. An existing file is replaced only with overwrite: true. The write is atomic. Returns the path, which select_post and preview_post take.",
+        description: "Save a post script as a .cps file in the user posts folder (CAMCRAFT_POSTS, else the per-user data folder camcraft/posts). file is a plain file name, never a path. The script must load and run before it is saved. An existing file is replaced only with overwrite: true. The write is atomic. Returns the path, which select_post and preview_post take. A headless server saves only when it was started with --allow-post-save; a live app asks the user first.",
         schema: s_save_post_script,
         run: save_post_script,
     },
@@ -235,7 +235,13 @@ fn preview_post(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> 
     })
 }
 
+/// The refusal of a post file write in a session without the opt-in (#4688).
+const POST_SAVE_REFUSED: &str = "save_post_script: refused - this session was not started with the opt-in to write post scripts (camcraft-cli mcp --allow-post-save); a post script decides the G-code that CamCraft writes";
+
 fn save_post_script(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
+    if !env.post_save {
+        return Err(POST_SAVE_REFUSED.into());
+    }
     let file = req_str(a, "file")?;
     let source = req_str(a, "source")?;
     let overwrite = match a.get("overwrite") {

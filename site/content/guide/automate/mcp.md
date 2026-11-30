@@ -356,6 +356,9 @@ the script in the user posts folder (`CAMCRAFT_POSTS`, or the per-user
 data folder `camcraft/posts`). The file name must be a plain name. An
 existing file is replaced only with `"overwrite": true`. In a live app
 session, the app asks you before `save_post_script` and `select_post`.
+A headless server (`camcraft-cli mcp`) refuses `save_post_script` unless
+you start it with `--allow-post-save`. A post script decides the G-code,
+and no check reads its text.
 
 ### Agie nominal inspection
 
