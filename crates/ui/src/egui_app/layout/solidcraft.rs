@@ -95,8 +95,21 @@ pub(crate) fn kit_number_field<T: egui::emath::Numeric>(
     r
 }
 
-/// Paint the kit's input bevel on a native field (text rows and the
-/// configured `drag_row` fields, which stay egui's `DragValue`).
+/// [`kit_number_field`] that keeps a stored value outside `range` until
+/// the user edits it (the kit's `number_field_preserving`).
+pub(crate) fn kit_number_field_preserving<T: egui::emath::Numeric>(
+    ui: &mut Ui,
+    value: &mut T,
+    range: std::ops::RangeInclusive<T>,
+    speed: f64,
+    suffix: &str,
+) -> Response {
+    let r = kit_scope(ui, |ui| solidcraft_ui_kit::number_field_preserving(ui, value, range, speed, suffix));
+    clear_empty_name(&r);
+    r
+}
+
+/// Paint the kit's input bevel on a native field (text rows).
 pub(crate) fn kit_bevel(ui: &Ui, r: &Response) {
     kit_tokens(ui).input_bevel(ui, r);
 }
