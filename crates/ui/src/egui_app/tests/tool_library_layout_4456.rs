@@ -166,3 +166,37 @@ fn the_docked_lists_keep_their_last_columns_in_the_window() {
     let used = library_window(&h).get_by_label("Used by").rect();
     assert!(win.expand(1.0).contains_rect(used), "the Used by head {used:?} is in the window {win:?}");
 }
+
+/// #4456: the short visible help of the editor, group by group, and the
+/// Recipes tab's help line.
+#[test]
+fn the_editor_groups_have_a_visible_help_line() {
+    use crate::egui_app::tool_library_dialog::{assembly_group, help};
+    let mut h = shell_harness();
+    h.run_steps(2);
+    let (a, _) = two_tools(&mut h);
+    open_in_window(&mut h, &a);
+    for line in [help::CUTTER_HELP, help::SHANK_HELP, help::ASSEMBLY_HELP] {
+        assert!(library_window(&h).query_all_by_label(line).next().is_some(), "the Tool tab shows {line:?}");
+    }
+    assert!(library_window(&h).query_all_by_label(assembly_group::HEADING).next().is_some());
+    super::tool_library_editor::click_window_button(&mut h, TAB);
+    assert!(library_window(&h).query_all_by_label(help::RECIPES_HELP).next().is_some(), "the Recipes tab shows its help");
+}
+
+/// #4456: an unapplied edit says what Apply does to the operations; after
+/// Apply the operations that use the tool read stale, and the hint says so.
+#[test]
+fn an_edit_says_that_operations_need_regeneration() {
+    let mut h = shell_harness();
+    h.run_steps(2);
+    let name = seeded_in_holder(&mut h);
+    open_in_window(&mut h, &name);
+    let has = |h: &H, part: &str| library_window(h).query_all_by_label_contains(part).next().is_some();
+    assert!(!has(&h, "Apply changes this tool"), "a clean draft has no Apply hint");
+    assert!(has(&h, "Regenerate all stale"), "the holder change left the operation stale: the hint says so");
+    let typed = draft(&mut h).diameter + 0.5;
+    draft(&mut h).diameter = typed;
+    h.run_steps(2);
+    assert!(has(&h, "Apply changes this tool."), "an unapplied edit says what Apply does");
+}

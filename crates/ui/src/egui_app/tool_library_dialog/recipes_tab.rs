@@ -66,6 +66,7 @@ fn rows(ui: &mut Ui, state: &mut State) {
     let stock = camcraft_app::stock_material::in_force(&state.world, active.as_deref());
     let named = stock.is_some_and(|m| names_material(&state.tool_ui.cutting, m));
     note(ui, &explanation(stock, named));
+    super::help::show(ui, super::help::RECIPES_HELP);
     let lead = |ui: &mut Ui, row: &CuttingRow| {
         if is_marked(row, stock, named) {
             ui.label(RichText::new(STAR).color(ui.visuals().text_color()))

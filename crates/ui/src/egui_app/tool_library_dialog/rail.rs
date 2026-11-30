@@ -7,7 +7,7 @@
 
 use egui::Ui;
 
-use crate::state::{ComponentGroup, State, group_of};
+use crate::state::{ComponentGroup, ErrorScope, State, ToolSource, group_of};
 use camcraft_app::tool_numbers;
 
 /// What the user picked in the rail this frame.
@@ -73,4 +73,25 @@ pub(super) fn draw(ui: &mut Ui, state: &mut State) -> Option<Pick> {
             }
         });
     pick
+}
+
+/// Do what the rail was asked (#4457). A draft with unapplied edits stays
+/// until Apply or Cancel; a library tool shows in the My library list.
+pub(super) fn apply(state: &mut State, pick: Option<Pick>) {
+    match pick {
+        Some(Pick::List) => state.close_tool_in_library(),
+        Some(Pick::Tool(_) | Pick::Library(_)) if state.library_draft_changed() => {
+            state.refuse(ErrorScope::Tool, "this tool has unapplied edits: Apply or Cancel before you open another tool".to_owned());
+        }
+        Some(Pick::Tool(name)) => state.open_tool_in_library(&name),
+        Some(Pick::Library(id)) => {
+            state.close_tool_in_library();
+            if let Some(v) = state.tool_library.as_mut() {
+                v.source = ToolSource::Library;
+                v.components.group = None;
+                v.components.selected = Some(id);
+            }
+        }
+        None => {}
+    }
 }

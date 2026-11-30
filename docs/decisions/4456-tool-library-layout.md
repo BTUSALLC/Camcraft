@@ -25,3 +25,13 @@ the clipped and overlapping labels at any window width.
 They have the Catalog source already, and the list would be long. A
 switch prompt with a discard choice. Keeping the draft and naming the
 two explicit actions reuses the footer and adds no second discard path.
+
+**Decided (help text):** The tool editor has one short help line under the
+CUTTER, SHANK and assembly headings and on the Recipes tab. The headings
+have a tooltip with the detail. A hint line over the rows says how many
+operations use the open tool: with an unapplied edit, what Apply does
+("will need regeneration"); after Apply, how many read stale. The count
+reads the operations' own status (`operation::status_of`) for the
+operations whose tool is the open tool, kept for one document version. No
+new stale mechanism. It does not say which operations; the browser tree
+and "Regenerate all stale" in the status bar do.

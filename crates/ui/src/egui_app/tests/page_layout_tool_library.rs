@@ -341,7 +341,10 @@ fn layout_window_holder_form() {
     let (apply, cancel, dup) = (rect(frame::APPLY), rect(frame::CANCEL), rect(frame::DUPLICATE));
     assert!(dup.right() <= cancel.left() && cancel.right() <= apply.left(), "Duplicate, Cancel, Apply from the left");
     assert!(apply.top() > nose.bottom(), "the footer stands below the fields");
-    for r in [apply, scale, nose] {
+    // #4457: the rail of holders by taper stands left of the fields and under the way back.
+    let rail = rect(holder_form::rail::HEADING);
+    assert!(rail.right() < taper.left() && rail.top() > back.bottom(), "the rail {rail:?} stands left of the fields {taper:?}");
+    for r in [apply, scale, nose, rail] {
         assert!(win.expand(1.0).contains_rect(r), "{r:?} stays in the window {win:?}");
     }
 }
