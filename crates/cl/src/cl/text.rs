@@ -323,9 +323,9 @@ pub fn from_text(text: &str) -> Result<Toolpath, TextError> {
     }
     let mut t = Toolpath::new(moves);
     t.cycles = cycles;
-    if let Some((sig, _)) = open.first() {
-        return Err(TextError { line: text.lines().count(), why: format!("{} is never closed", sig.start_line().trim_start_matches("; ")) });
-    }
+    // An open signal span needs a lit torch (`signal_record`), and TORCH
+    // OFF refuses one still open: a span left open here is a torch never
+    // put out, refused just below.
     if let Some(span) = lit {
         return Err(TextError { line: text.lines().count(), why: format!("torch C{} is never put out", span.contour) });
     }
