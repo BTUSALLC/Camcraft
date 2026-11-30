@@ -228,4 +228,6 @@ mod nest_part_tests;
 #[cfg(test)]
 mod picks_tests;
 #[cfg(test)]
+mod refusal_tests;
+#[cfg(test)]
 mod tests;

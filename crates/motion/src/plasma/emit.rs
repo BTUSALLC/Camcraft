@@ -77,7 +77,19 @@ fn plan_closed(c: &Contour, p: &PlasmaParams, ask: Ask, forbidden: Option<&Regio
         let mut lit = vec![Piece::Line(s)];
         lit.extend(ride(&walk));
         let tail = match ask.exit {
-            None => along(&walk, p.overburn),
+            None => {
+                // #4768: `along` stops at the end of the walk, so an
+                // overburn longer than one lap would be cut short with no
+                // word. Refuse it by name instead.
+                let lap: f64 = walk.windows(2).map(|w| (w[1].x - w[0].x).hypot(w[1].y - w[0].y)).sum();
+                if p.overburn > lap + 1e-9 {
+                    return Err(invalid(format!(
+                        "{label} (a small hole) walks {lap:.3} mm all round, shorter than its {:.3} mm overburn - shorten the overburn, or cut it with the normal rule",
+                        p.overburn
+                    )));
+                }
+                along(&walk, p.overburn)
+            }
             Some(q) => {
                 // The overburn keeps its law: the torch goes off at the
                 // exit, and the exit stands at or past the overburn.
