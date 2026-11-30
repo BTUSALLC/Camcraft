@@ -49,8 +49,9 @@ pub(super) struct Cut<'a> {
 /// Judge every section of `cut` below the top plane.
 ///
 /// # Errors
-/// A start hole on the product side of a section's path, or a lead that
-/// crosses a section's path - each by name, at the place.
+/// A start hole on the product side of a section's path, a lead that
+/// crosses a section's path, or a section's path that crosses itself
+/// (`crossing`) - each by name, at the place.
 pub(super) fn judge(cut: &Cut) -> Result<(), GenError> {
     // The closing repeat of the first point is not a ring vertex.
     let Some((_, ring)) = cut.lean.split_last() else {
@@ -69,7 +70,10 @@ pub(super) fn judge(cut: &Cut) -> Result<(), GenError> {
         let u = f64::from(i) / f64::from(SECTIONS);
         section.clear();
         section.extend(ring.iter().zip(&tops).map(|(&(lo, _), top)| Point2::new(top.x + u * (lo.x - top.x), top.y + u * (lo.y - top.y))));
-        judge_section(cut, &section, cut.top_z - u * cut.height)?;
+        let z = cut.top_z - u * cut.height;
+        judge_section(cut, &section, z)?;
+        // #4794: and the section's path against itself.
+        super::crossing::judge(cut, &section, &tops, z)?;
     }
     Ok(())
 }
@@ -150,7 +154,7 @@ fn winding(ring: &[Point2], q: Point2) -> i32 {
 }
 
 /// How far `q` stands from the segment `a b`.
-fn seg_dist(q: Point2, a: Point2, b: Point2) -> f64 {
+pub(super) fn seg_dist(q: Point2, a: Point2, b: Point2) -> f64 {
     let (dx, dy) = (b.x - a.x, b.y - a.y);
     let l2 = dx * dx + dy * dy;
     let t = if l2 > 0.0 { (((q.x - a.x) * dx + (q.y - a.y) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
@@ -159,7 +163,7 @@ fn seg_dist(q: Point2, a: Point2, b: Point2) -> f64 {
 
 /// Whether the closed segments `p q` and `a b` share a point - a touch
 /// counts, so a lead that only grazes the path is refused, never cut.
-fn meet(p: Point2, q: Point2, a: Point2, b: Point2) -> bool {
+pub(super) fn meet(p: Point2, q: Point2, a: Point2, b: Point2) -> bool {
     let (d1, d2, d3, d4) = (orient(p, q, a), orient(p, q, b), orient(a, b, p), orient(a, b, q));
     if ((d1 > 0.0 && d2 < 0.0) || (d1 < 0.0 && d2 > 0.0)) && ((d3 > 0.0 && d4 < 0.0) || (d3 < 0.0 && d4 > 0.0)) {
         return true;

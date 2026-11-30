@@ -7588,6 +7588,42 @@ fn rotary_flow_refuses_a_flat_tool_and_nonsense_numbers_by_name() {
     );
 }
 
+/// #4820: every Rotary Flow was refused at post by a proves-not Gouge
+/// at the first cut. The kind's depth law is None, so law (f) had no
+/// model and could not measure the band the radial guard had already
+/// proved. The pin reads the command's cached verdict and the post gate:
+/// the scan now measures the posed facets, the first cut is clean, and
+/// the program is not held.
+#[test]
+fn rotary_flow_posts_on_its_radial_verdict() {
+    use camcraft_app::cl::MoveKind;
+    use camcraft_app::posting;
+    use camcraft_app::verify::Warning;
+
+    let world = common::rotary_bar::world_for(common::rotary_bar::Kind::Flow);
+    let e = model::find_by_name(&world, "OP").expect("op");
+    let tp = model::toolpath_of(&world, &e).expect("cached");
+    let first_cut = tp
+        .path
+        .moves
+        .iter()
+        .position(|m| m.kind != MoveKind::Rapid)
+        .expect("a cut");
+    assert_eq!(status(&world, "OP"), OpStatus::Ok);
+    assert!(
+        !tp.warnings.iter().any(|w| matches!(w, Warning::Gouge { at } if *at == first_cut)),
+        "a proves-not Gouge at the first cut holds every flow: {:?}",
+        tp.warnings
+    );
+    assert!(
+        !tp.warnings.iter().any(|w| matches!(w, Warning::Gouge { .. })),
+        "the radial verdict stands, no cut may be convicted: {:?}",
+        tp.warnings
+    );
+    let gate = posting::verification_report(&world);
+    assert!(gate.problems.is_empty(), "the post gate holds the flow: {:?}", gate.problems);
+}
+
 #[test]
 fn multiaxis_contour_quiet_shank_moves_nothing() {
     // Opt-in means EXACTLY opt-in at the chain's seam too: the catalog
