@@ -161,6 +161,32 @@ fn a_wall_under_the_bottom_between_two_kept_ends_is_dropped() {
     assert!(feeds.iter().any(|m| m.from.x.max(m.to.x) > 19.0), "the cut on the second flat was dropped: {feeds:?}");
 }
 
+/// #4866 review, round 2: a wall 0.3 mm wide stands between two
+/// samples of the nearest-point reading, and the flats at each sample
+/// hide it there. The swept ball touches it at z = -15, under the
+/// Bottom at -10: that stretch goes, and the cuts on the flats stay.
+#[test]
+fn a_short_wall_between_two_samples_is_dropped() {
+    let p = |x: f64, y: f64, z: f64| Point3::new(x, y, z);
+    let mut model = quad(p(-2.0, 0.0, -10.0), p(-2.0, 20.0, -10.0), p(0.5, 20.0, -10.0), p(0.5, 0.0, -10.0));
+    model.extend(quad(p(1.0, 0.0, -10.0), p(1.0, 20.0, -10.0), p(22.0, 20.0, -10.0), p(22.0, 0.0, -10.0)));
+    model.extend(quad(p(0.6, 5.0, -20.0), p(0.9, 5.0, -20.0), p(0.9, 5.0, -10.0), p(0.6, 5.0, -10.0)));
+    let touch = Contact::of(&model, 5.0, 0.01);
+    // The samples of the reading do not land on the wall.
+    let n = (20.0 / touch.step()).ceil();
+    assert!((1..n as usize).all(|i| !(0.55..=0.95).contains(&(20.0 * i as f64 / n))), "a sample lands on the wall");
+    let feed = Move::new(MoveKind::Feed, p(0.0, 10.0, -20.0), p(20.0, 10.0, -20.0), Some(100.0));
+    let got = over_bottom(&Toolpath::new(vec![feed]), &touch, 5.0, -10.0, 0.01);
+    let feeds: Vec<&Move> = got.moves.iter().filter(|m| m.kind == MoveKind::Feed).collect();
+    let over = |m: &&Move, x: f64| m.from.x.min(m.to.x) <= x && m.from.x.max(m.to.x) >= x;
+    assert!(!feeds.iter().any(|m| over(m, 0.75)), "a cut over the short wall under the Bottom was kept: {feeds:?}");
+    assert!(feeds.iter().any(|m| over(m, 10.0)), "the cut on the long flat was dropped: {feeds:?}");
+    // The ball at each kept end clears the wall: no kept stretch reaches it.
+    for m in &feeds {
+        assert!(touch.clear(Point3::new(m.from.x, 10.0, -15.0), Point3::new(m.to.x, 10.0, -15.0), -10.01), "{m:?}");
+    }
+}
+
 /// Through the generator: the flat under the bar, at the Bottom, is
 /// cut out to both of its sides, not only under the axis.
 #[test]

@@ -9,7 +9,7 @@
 //! (Ericson, Real-Time Collision Detection, 2005) and a uniform grid
 //! are textbook geometry.
 
-use crate::finishing3d::closest_pt_tri;
+use crate::finishing3d::{closest_pt_tri, seg_tri};
 use crate::geometry::{Point3, Triangle};
 
 /// Cells per side of the grid at most, and the facet references it may
@@ -17,6 +17,13 @@ use crate::geometry::{Point3, Triangle};
 /// unbounded one.
 const MAX_SIDE: usize = 64;
 const MAX_REFS: usize = 4_000_000;
+
+/// How far past `r` a model point still counts as touched by the ball
+/// in [`Contact::clear`]: the rounding of the distance solve, no more.
+/// A point under the Bottom one tolerance below a touch at the Bottom
+/// stands `r + tol^2 / 2r` away, so a wider slack drops cuts the
+/// Bottom permits.
+const SLACK: f64 = 1e-9;
 
 /// The facets of the model in the laid frame, binned over x and y, and
 /// the reach a touching ball's centre stands within.
@@ -72,12 +79,13 @@ impl<'a> Contact<'a> {
         index
     }
 
-    /// The spacing to read [`Contact::height`] at along a pass (#4866).
-    /// A ball that touches a facet at one point of the pass reads that
-    /// facet at each point within `sqrt(reach^2 - r^2)` of it: readings
-    /// that close cannot step over a surface the ball touches between
-    /// them. Infinite for an empty index: the radial fallback changes
-    /// at most once along a chord.
+    /// The spacing to read [`Contact::height`] at along a pass (#4866):
+    /// `sqrt(reach^2 - r^2)`, the run over which a facet the ball
+    /// touches stays a candidate. A nearer facet can still hide it at
+    /// each sample, so the spacing alone proves nothing: the samples
+    /// place the cut ends, and [`Contact::clear`] proves each kept
+    /// stretch between them. Infinite for an empty index: the radial
+    /// fallback changes at most once along a chord.
     pub(super) fn step(&self) -> f64 {
         let s = (self.reach * self.reach - self.r * self.r).max(0.0).sqrt();
         if self.side > 0 && s.is_finite() && s > 0.0 { s } else { f64::INFINITY }
@@ -122,6 +130,60 @@ impl<'a> Contact<'a> {
         }
         best.map(|(_, z)| z)
     }
+
+    /// Whether a ball of radius `r` that moves from the centre `p` to
+    /// the centre `q` stays clear of every model point under `lim`: no
+    /// part of a facet under `lim` stands within `r` of the segment
+    /// (#4866). The test is exact over the whole segment (the segment
+    /// to triangle distance), so no sample spacing can step over a
+    /// short wall. A ball wholly over `lim` and an empty index are
+    /// clear; a centre that is not a number is not.
+    pub(super) fn clear(&self, p: Point3, q: Point3, lim: f64) -> bool {
+        if ![p.x, p.y, p.z, q.x, q.y, q.z, lim].iter().all(|v| v.is_finite()) {
+            return false;
+        }
+        if p.z.min(q.z) - self.r >= lim {
+            return true;
+        }
+        let d = self.r + SLACK;
+        let Some((is, js)) = self.cells_of(&[p.x.min(q.x) - d, p.x.max(q.x) + d, p.y.min(q.y) - d, p.y.max(q.y) + d]) else {
+            return true;
+        };
+        for i in is {
+            for j in js.clone() {
+                for n in self.cells.get(i * self.side + j).into_iter().flatten() {
+                    let Some(t) = self.facets.get(*n as usize) else { continue };
+                    if under(t, lim).iter().any(|u| seg_tri(p, q, u) <= d) {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
+    }
+}
+
+/// The part of the facet `t` at or under the height `lim`, as at most
+/// two facets (one plane clip of a triangle, Sutherland-Hodgman). Empty
+/// when no corner stands under `lim`.
+fn under(t: &Triangle, lim: f64) -> Vec<Triangle> {
+    let ps = [t.a, t.b, t.c];
+    if !ps.iter().any(|p| p.z < lim) {
+        return Vec::new();
+    }
+    let mut poly: Vec<Point3> = Vec::with_capacity(4);
+    for k in 0..3 {
+        let (u, v) = (ps[k], ps[(k + 1) % 3]);
+        let (iu, iv) = (u.z <= lim, v.z <= lim);
+        if iu {
+            poly.push(u);
+        }
+        if iu != iv {
+            let s = (lim - u.z) / (v.z - u.z);
+            poly.push(Point3::new(u.x + (v.x - u.x) * s, u.y + (v.y - u.y) * s, lim));
+        }
+    }
+    (1..poly.len().saturating_sub(1)).filter_map(|k| Some(Triangle::new(*poly.first()?, *poly.get(k)?, *poly.get(k + 1)?))).collect()
 }
 
 /// The x and y extent of a facet, `[x0, x1, y0, y1]`; None for a facet

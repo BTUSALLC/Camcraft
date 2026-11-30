@@ -20,13 +20,31 @@ surface between them. It is the same reading that the reach notes
 **Read along the pass (#4866 review).** The contact can change more than
 once along one chord: two ends on flats at the Bottom, a wall under the
 Bottom between them. `over_bottom` reads the contact every
-`sqrt(reach^2 - r^2)` along each chord (`Contact::step`). A facet that the
-ball touches at a point of the pass is within the reach of the nearest
-reading, so no reading steps over it. A chord with more than one change is
-cut into its kept pieces. The cap of the readings for one chord rises from
-4 096 to 65 536, so a real chord is never read at a coarser step. Dropped:
-reading at the two ends only (the defect), and a fixed step such as the
-pass spacing (it does not follow the reach).
+`sqrt(reach^2 - r^2)` along each chord (`Contact::step`). A chord with more
+than one change is cut into its kept pieces. The cap of the readings for one
+chord rises from 4 096 to 65 536, so a real chord is never read at a coarser
+step. Dropped: reading at the two ends only (the defect), and a fixed step
+such as the pass spacing (it does not follow the reach).
+
+**Prove each kept stretch (#4866 review, round 2).** The step alone proves
+nothing: a nearer flat can hide a short wall at each sample (a wall 0.3 mm
+wide between two samples 1.54 mm apart). So each kept stretch between two
+samples is also proved whole. `Contact::clear` clips each facet to the part
+under the Bottom and takes the exact segment to triangle distance
+(`finishing3d::seg_tri`, Ericson 5.1) from the stretch of ball centres. A
+part within one ball radius means that the swept ball touches the model
+under the Bottom. Such a stretch keeps only its clear ends, found by
+bisection: a clear stretch from a kept end only grows until the ball meets
+the obstacle. The slack over the radius is 1e-9 mm. Dropped:
+- A finer fixed step. No finite step closes the case: the wall can be
+  narrower than any step.
+- Drop each centre whose ball comes within `r + e` of a point under the
+  Bottom, with a step of `e`. A point one tolerance under a touch at the
+  Bottom stands only `r + tol^2 / 2r` away, so any useful `e` drops passes
+  that the Bottom permits (the wall pin at Bottom -12 goes red).
+- A Lipschitz bound on the difference of the two nearest distances. Along
+  a pass parallel to a wall the difference stays near zero, so the bound
+  refines the pass to micrometres without a decision.
 
 **Considered and dropped.**
 - Keep each pass whose ball top is at the Bottom or over it. This keeps the
