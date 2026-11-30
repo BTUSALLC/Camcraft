@@ -62,6 +62,12 @@ Our native unit-lens fields are the same `DragValue`, so they get the fix
 too. `untouched_contour_plunge_feed_keeps_its_bits_{metric,imperial}` and
 `untouched_contour_stock_to_leave_keeps_its_bits_{metric,imperial}` pin it.
 
+Superseded (2026-11-30): the pin moved to upstream SolidCraft
+`93b055fe` (no fork commits). Upstream fixed the rounding in its kit
+number fields only (#24233, #24241); its vendored `DragValue` is stock.
+CamCraft keeps the same rule in `fields_numeric.rs` (decision 658), so
+the native fields and the four `untouched_*` tests are unchanged.
+
 Chosen: keep the native Plunge feed field for now. Reason: the swap to the
 kit control is now a look-and-layout change, not a correctness fix. It
 still needs the layout checks above (1280×720, 1366×768, focus ring, named
