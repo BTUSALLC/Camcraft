@@ -491,6 +491,12 @@ function onToolChange(number, name) {
     else fail("single-tool RichAuto DSP A11 refuses mid-program " + change + (manual ? "; set the post option ReadT when the pendant is set to Read T" : ""));
     return;
   }
+  if (started && n !== curTool) {
+    // A legacy stream can select another tool without ending the body.
+    // Refuse it: manualChange() requires the section-end safety steps.
+    fail("tool change from T" + ni(curTool) + " to T" + ni(n) + " needs ENDSECTION before a different tool; RichAuto DSP A11 refuses a tool change inside an active section");
+    return;
+  }
   if (firstTool === null) firstTool = n;
   curTool = n;
   toolName = clean(name);

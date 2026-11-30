@@ -146,6 +146,28 @@ fn a_repeated_tool_number_writes_no_stop() {
 }
 
 #[test]
+fn a_legacy_stream_refuses_each_different_tool_after_motion() {
+    let first = program(CUT).replace("ENDSECTION\n", "").replace("SECTION\n", "");
+    for (tools, next) in [("TOOL 2 VBIT\n", 2), ("TOOL 1 ROUTER\nTOOL 3 BALL\n", 3)] {
+        let stream = format!("{first}{tools}Rapid X 20000 Y 0 Z 10000\nPlunge X 20000 Y 0 Z 0 F 300000\n");
+        let out = run_on(&manual_machine("manual"), &stream, &json!({"ReadT": true})).expect("runs");
+        warned(&out, &[&format!("tool change from T1 to T{next}"), "ENDSECTION"]);
+        assert!(!out.program.contains("X20.000"), "second path must not run: {}", out.program);
+        assert!(!out.program.contains("M06"), "refused tool must not run: {}", out.program);
+    }
+}
+
+#[test]
+fn a_legacy_stream_accepts_the_first_and_repeated_tool_without_a_stop() {
+    let first = program(CUT).replace("ENDSECTION\n", "").replace("SECTION\n", "");
+    let stream = format!("{first}TOOL 1 ROUTER\nRapid X 20000 Y 0 Z 10000\nPlunge X 20000 Y 0 Z 0 F 300000\n");
+    let out = run_on(&manual_machine("manual"), &stream, &json!({"ReadT": true})).expect("posts");
+    clean(&out);
+    assert!(out.program.contains("X20.000"), "second path must run: {}", out.program);
+    assert!(!out.program.contains("M06"), "first and repeated tool need no stop: {}", out.program);
+}
+
+#[test]
 fn a_second_tool_is_refused_unless_the_machine_and_the_option_agree() {
     // Machine manual, option off: the single-tool refusal, with the way out.
     let out = run_on(&manual_machine("manual"), &two_tools(), &Value::Null).expect("runs");

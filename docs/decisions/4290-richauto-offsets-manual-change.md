@@ -15,6 +15,8 @@
   on. Each other case with a second tool is refused by name.
 - The first tool of a program writes no change. A repeated tool number writes
   no change.
+- A different tool after motion needs `ENDSECTION` first. The post refuses
+  the change if the body is still active, including a legacy stream.
 - Inch output was not added. The dead inch check in the post was removed. The
   engine still refuses an inch document before any hook runs
   (`programUnits = "mm"`).
@@ -35,6 +37,8 @@
 - The plain `manual` mode is declared, not `manual-retract-top`. The post has
   no machine-coordinate retract (no G53). It retracts to the clearance plane
   of the operation at the section end, as before.
+- The manual change needs the retract and spindle stop at the section end.
+  A legacy tool record alone does not supply these steps.
 - A one-tool program on a manual machine was refused by the engine before.
   Now it posts, and its text is equal to the default output.
 - #1907 found that G21 prevents scale errors on the A11, and no inch program
@@ -43,6 +47,8 @@
 
 **Considered and dropped**
 
+- An automatic section end at a legacy tool change: this would require a
+  choice about the retract and the next section. Refusal avoids that choice.
 - An `M00` after `T<n>M06`: the audit (#4130) did not confirm that the A11
   reads `M00`. An unknown word can alarm the control.
 - The bit change from the machine file alone, without the option: it is not
