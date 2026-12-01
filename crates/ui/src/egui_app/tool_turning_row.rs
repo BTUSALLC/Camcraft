@@ -103,7 +103,6 @@ fn turning_value(
     let field = super::fields::numeric::Field {
         suffix,
         max_decimals: Some(decimals),
-        preserve: true,
         ..super::fields::numeric::Field::new(speed)
     };
     if drag_row(ui, &mut shown, 0.0..=upper, field).changed() {

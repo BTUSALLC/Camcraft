@@ -5,7 +5,7 @@ the form seam draws with `solidcraft_ui_kit::number_field` at the
 upstream pin `93b055fe` (decision 658). That is `num`, `num_feed`,
 `num_narrow`, `num_by`, `num_named`, `num_feed_named`, `num_plain*`,
 `num_unit*`, `int_range_row` and `layout::value_with_unit`, in mm and
-through the inch lens. The adapter is `layout::kit_number_field`. The
+through the inch lens. The adapter is `layout::kit_number_field_preserving`. The
 commit policy stays CamCraft's, in `fields_numeric.rs`.
 
 **Why now.** Upstream SolidCraft fixed the blocker of the first
@@ -73,10 +73,10 @@ orient, sheet job, workholding), machine axis chain, machine editor,
 post option, fixture accessory, mesh repair, viewport snap and tool
 library (recipe speeds, holder, component gauge, stack) pages. Each
 calls `fields_numeric::add`; there is no second copy of the rule. Each
-field keeps its units, range, speed, suffix and accessible name. Two
-egui options have a `Field` equivalent: `max_decimals` (through the
-style's number formatter) and `clamp_existing_to_range(false)` (the
-kit's `number_field_preserving`, for the turning tool values). The
+field keeps its units, range, speed, suffix and accessible name. One
+egui option has a `Field` equivalent: `max_decimals` (through the
+style's number formatter). Each field draws with
+`clamp_existing_to_range(false)` (see "Out-of-range stored values"). The
 spindle speed and the rotary nose-to-axis rows keep their own drag
 draft; a drag that ends where it began sends no command. Before this,
 each of the 23 decimal sites wrote its rounded display text back when it
@@ -93,11 +93,55 @@ for each page: the value bits and the command history do not change).
   state: a second copy of a rule that the kit now owns.
 - `whole_number_field` for the counts: it adds step arrows, a look
   change that no issue asked for.
-- `number_field_preserving` for the lens fields: the seam fields have no
-  range, so the idle clamp does not apply. (The turning tool values use
-  it: they had `clamp_existing_to_range(false)` before.)
+- A `preserve` flag for each site (the first form of this change): only
+  the turning tool values set it. The other ranged sites clamped a stored
+  value on draw. "Out-of-range stored values" below replaces the flag.
 - A second commit rule for the direct fields: they call the seam's
   `fields_numeric::add`.
+
+### Out-of-range stored values (pre-review of 2026-12-01)
+
+**Chosen.** A draw never writes a value. Each seam number field draws
+with the kit's `number_field_preserving` (egui
+`clamp_existing_to_range(false)`). A stored value outside the field's
+range (from a project file, a theme or an older build) shows as it is.
+When the user edits it (a drag, an arrow step, typed text or an
+AccessKit value), `fields_numeric::add` clamps the edit to the range.
+An edit that clamps back to the stored bits writes nothing. The
+per-site `Field::preserve` flag is gone: the rule holds for the class.
+
+**Why.** "Everything Is a Command": a draw must not change a value. The
+kit's default `number_field` (egui's default
+`clamp_existing_to_range(true)`) clamps a stored value inside the draw.
+The seam then saw a moved draft without focus and committed it on the
+first frame, with no user action.
+
+**Red first.** Two class pins on the code before this change
+(`4406d38ee`, winbuild, log
+`gate-logs/solidcraft-r4/redfirst-pr3-4406d38ee.log`):
+
+- `an_out_of_range_draft_value_is_kept_when_drawn` (wire taper 60 deg,
+  range -45..45): FAILED, the draft became 45.
+- `out_of_range_snap_steps_are_kept_when_drawn` (rotate snap 400 deg,
+  range 0.1..360): FAILED, the value became 360.
+
+**Main's behaviour: an existing behaviour, not a regression.** Main
+(egui 0.36.2) calls `DragValue` with the default
+`clamp_existing_to_range(true)` at these sites (`wire_page.rs:242`
+`drag_row(.., DragValue::new(taper_deg).range(-45.0..=45.0))`, the snap
+steps in `viewport_bar_controls.rs`). egui's `DragValue::ui` clamps the
+value and calls `set` when it differs from the old value
+(`drag_value.rs` 534-545 in 0.36.2), then marks the response changed.
+So main also wrote the clamped value on the first draw. This change
+fixes that old behaviour for every seam field.
+
+**Dropped.**
+
+- `preserve: true` only at the sites that load from a file: a per-site
+  patch, and the next ranged site would repeat the bug.
+- Detect "the kit clamped an unfocused, undragged value" after the draw:
+  the draw must then still clamp, and an AccessKit value or an arrow step
+  is hard to tell from a clamp.
 
 ### History: the first evaluation (2026-11-28/29)
 

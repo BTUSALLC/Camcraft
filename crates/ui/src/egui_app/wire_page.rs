@@ -24,7 +24,7 @@ use camcraft_app::operation::{
 
 #[cfg(test)]
 #[path = "wire_page_tests.rs"]
-mod tests;
+pub(super) mod tests;
 
 const SIDES: [&str; 5] = [
     "Die - the wire runs inside the profile",

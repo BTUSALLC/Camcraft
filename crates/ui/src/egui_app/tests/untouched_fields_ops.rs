@@ -122,3 +122,64 @@ fn post_script_number_options_left_untouched_keep_their_values() {
         assert_eq!(h.state().1, 0, "{title}: no change reported");
     }
 }
+
+/// #5038: the wire page's Taper angle and Tab count fields, clicked in
+/// and left by Tab without typing, keep the draft's bits and add no
+/// history step.
+#[test]
+fn wire_number_fields_left_untouched_keep_the_draft() {
+    use super::super::wire_page::tests::{draft, wire_page};
+    for (tab, label) in [(super::super::op_tabs::SEC_GEO, "Taper angle"), (super::super::op_tabs::SEC_PASSES, "Tab count")] {
+        let mut h = wire_page();
+        if let OpParams::WireContour(w) = &mut h.state_mut().op_ui.params {
+            w.taper_deg = 1.234_567_891_234;
+            w.tabs = Some(camcraft_app::operation::WireTabs { count: Some(3), ..Default::default() });
+        }
+        h.state_mut().op_tab = tab;
+        h.run_steps(3);
+        let before = (draft(&h).taper_deg.to_bits(), draft(&h).tabs.as_ref().and_then(|t| t.count));
+        let done = h.state().history.done_len();
+        click_in_and_out(&mut h, label, 0, Leave::Tab, "");
+        assert_eq!((draft(&h).taper_deg.to_bits(), draft(&h).tabs.as_ref().and_then(|t| t.count)), before, "{label}: draft");
+        assert_eq!(h.state().history.done_len(), done, "{label}: history");
+    }
+}
+
+/// A draw never writes a value: a stored value outside the field's range
+/// (from a file or an older build) shows as it is. Only an edit by the
+/// user clamps it. Class pin 1: a ranged draft field (wire taper, -45..45).
+#[test]
+fn an_out_of_range_draft_value_is_kept_when_drawn() {
+    use super::super::wire_page::tests::{draft, wire_page};
+    let mut h = wire_page();
+    if let OpParams::WireContour(w) = &mut h.state_mut().op_ui.params {
+        w.taper_deg = 60.0;
+    }
+    h.state_mut().op_tab = super::super::op_tabs::SEC_GEO;
+    let done = h.state().history.done_len();
+    h.run_steps(3);
+    assert!(h.query_by_label("Taper angle").is_some(), "the taper field draws");
+    assert_eq!(draft(&h).taper_deg.to_bits(), 60.0_f64.to_bits(), "the draft keeps its taper");
+    assert_eq!(h.state().history.done_len(), done, "history");
+    assert!(h.state().pending.is_empty(), "no command queued");
+}
+
+/// Class pin 2: a ranged state field outside the draft (the viewport's
+/// snap steps, 0.1..360 degrees and 0.001..10000 mm).
+#[test]
+fn out_of_range_snap_steps_are_kept_when_drawn() {
+    let mut h = super::body_turn::turning_block();
+    h.state_mut().state.handle_bar.rotate_snap_deg = 400.0;
+    let done = h.state().state.history.done_len();
+    h.run_steps(3);
+    assert!(h.query_by_label("Rotate snap step").is_some(), "the rotate snap field draws");
+    assert_eq!(h.state().state.handle_bar.rotate_snap_deg.to_bits(), 400.0_f64.to_bits(), "rotate snap");
+    assert_eq!(h.state().state.history.done_len(), done, "rotate: history");
+    let mut h = super::body_drag::moving_block();
+    h.state_mut().state.handle_bar.move_snap_mm = 0.000_5;
+    let done = h.state().state.history.done_len();
+    h.run_steps(3);
+    assert!(h.query_by_label("Move snap step").is_some(), "the move snap field draws");
+    assert_eq!(h.state().state.handle_bar.move_snap_mm.to_bits(), 0.000_5_f64.to_bits(), "move snap");
+    assert_eq!(h.state().state.history.done_len(), done, "move: history");
+}
