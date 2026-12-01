@@ -14,7 +14,8 @@
 //! Plain data of this module ([`MachineSpec`]). This crate has no edge
 //! to the machine-file reader: the caller maps its part tree into it.
 //! Parts are listed parent first. A part frame is its parent's frame,
-//! then the part's `offset`, then its own joint. A joint `axis` is the
+//! then the part's `offset`, then its fixed-axis X-Y-Z `rpy` turn (zero
+//! by default, #3640), then its own joint. A joint `axis` is the
 //! direction in which THE PART moves (linear) or turns right-handed
 //! (rotary) for a positive axis value. A part that moves the table runs
 //! against the program axis: its caller states the reversed direction.
@@ -54,7 +55,7 @@ use crate::geometry::{Point3, Triangle};
 
 mod check;
 mod pose;
-mod shape;
+pub mod shape;
 mod vec;
 
 pub use shape::SIDES;
@@ -112,6 +113,10 @@ pub struct PartSpec {
     pub pivot: Option<[f64; 3]>,
     /// Where the part frame is in the frame of its parent (mm).
     pub offset: [f64; 3],
+    /// The turn of the part frame at its `offset`, in degrees: fixed-axis
+    /// X-Y-Z roll, pitch and yaw (`R = Rz(yaw) * Ry(pitch) * Rx(roll)`).
+    /// Zero (the default) is no turn.
+    pub rpy: [f64; 3],
     /// `(min, max)`: mm on a linear part, degrees on a rotary part.
     pub travel: Option<(f64, f64)>,
     /// `Some` on a head, with what the machine file states.
@@ -131,6 +136,7 @@ impl PartSpec {
             axis: None,
             pivot: None,
             offset: [0.0; 3],
+            rpy: [0.0; 3],
             travel: None,
             spindle: None,
             tool_station: None,

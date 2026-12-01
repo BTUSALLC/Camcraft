@@ -12,6 +12,7 @@ mod fixture_stack_span;
 mod lathe_chuck;
 mod lathe_chuck_jaws;
 mod machine_model;
+mod machine_model_frame;
 mod machine_model_refusals;
 mod posed_band_cylinder;
 mod posed_fixture;

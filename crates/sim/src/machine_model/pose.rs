@@ -1,10 +1,13 @@
-//! The pose of each part frame of the generated machine model (#2584)
-//! for a set of axis values: forward kinematics along the serial chain.
+//! The pose of each part frame of the machine model (#2584) for a set of
+//! axis values: forward kinematics along the serial chain. A part frame
+//! is its parent's frame, then its 6-DOF origin (`offset`, then the
+//! fixed-axis X-Y-Z `rpy` turn, #3640), then its own joint.
 //!
 //! Provenance: the product of rigid transforms along a kinematic chain
-//! (J. J. Craig, "Introduction to Robotics", ch. 2-3) and the rotation
-//! about an axis by Rodrigues' formula (any kinematics text); written
-//! from the published formulas.
+//! (J. J. Craig, "Introduction to Robotics", ch. 2-3), the rotation about
+//! an axis by Rodrigues' formula (any kinematics text) and the fixed-axis
+//! roll-pitch-yaw angles of Craig ch. 2 (the `rpy` of the public URDF XML
+//! specification); written from the published formulas.
 
 use super::check::{Joint, Link};
 use super::vec::{add, dot, scale, sub, V3};
@@ -27,6 +30,16 @@ impl Frame {
         Frame { t, ..Frame::IDENTITY }
     }
 
+    /// The 6-DOF origin of a part: the turn of `rpy` degrees (fixed-axis
+    /// X-Y-Z: `Rz(yaw) * Ry(pitch) * Rx(roll)`), then the shift `offset`.
+    pub(super) fn origin(offset: V3, rpy: V3) -> Frame {
+        let o = [0.0; 3];
+        let roll = Frame::turn([1.0, 0.0, 0.0], rpy[0], o);
+        let pitch = Frame::turn([0.0, 1.0, 0.0], rpy[1], o);
+        let yaw = Frame::turn([0.0, 0.0, 1.0], rpy[2], o);
+        Frame::shift(offset).after(&yaw.after(&pitch.after(&roll)))
+    }
+
     /// A turn of `degrees` about the unit `axis` through `pivot`,
     /// right-handed.
     fn turn(axis: V3, degrees: f64, pivot: V3) -> Frame {
@@ -47,7 +60,7 @@ impl Frame {
     }
 
     /// `self` after `inner`: `p -> self(inner(p))`.
-    fn after(&self, inner: &Frame) -> Frame {
+    pub(super) fn after(&self, inner: &Frame) -> Frame {
         let col = |k: usize| [inner.r[0][k], inner.r[1][k], inner.r[2][k]];
         let row = |i: usize| [dot(self.r[i], col(0)), dot(self.r[i], col(1)), dot(self.r[i], col(2))];
         Frame { r: [row(0), row(1), row(2)], t: self.apply(inner.t) }
@@ -83,7 +96,8 @@ fn joint_values(links: &[Link], values: &[(&str, f64)]) -> Result<Vec<Option<f64
 }
 
 /// The frame of each part in the machine frame. A part frame is its
-/// parent's frame, then the part's `offset`, then its own joint.
+/// parent's frame, then the part's origin (`offset` and `rpy`), then its
+/// own joint.
 pub(super) fn frames(links: &[Link], values: &[(&str, f64)]) -> Result<Vec<Frame>, String> {
     let stated = joint_values(links, values)?;
     let mut out: Vec<Frame> = Vec::with_capacity(links.len());
@@ -96,7 +110,7 @@ pub(super) fn frames(links: &[Link], values: &[(&str, f64)]) -> Result<Vec<Frame
         };
         // `check::links` proved that a parent is ahead of its part.
         let parent = link.parent.and_then(|p| out.get(p)).copied().unwrap_or(Frame::IDENTITY);
-        out.push(parent.after(&Frame::shift(link.offset)).after(&joint));
+        out.push(parent.after(&Frame::origin(link.offset, link.rpy)).after(&joint));
     }
     Ok(out)
 }
