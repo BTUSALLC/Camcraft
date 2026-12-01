@@ -143,13 +143,23 @@ fn plasma_mcp_lead_plan_is_in_the_stamp_and_a_short_g41_override_meets_the_torch
     let dir = tmp_dir("leads-stamp");
     let mut c = plasma_job(&dir);
     assert_eq!(generate(&mut c)["status"], json!("ok"));
-    // The plan is in the op's stamp: a changed plan makes the path stale.
+    // The plan is in the op's stamp: a project file whose plan changed
+    // after its path was generated opens with that path stale.
     let status = |c: &mut Client| c.ok("get_job", json!({}))["operations"][0]["status"].clone();
     assert_eq!(status(&mut c), json!("ok"));
-    c.ok("edit_operation", json!({ "name": "Plasma1", "params": { "lead_in_style": "tangent" } }));
-    assert_eq!(status(&mut c), json!("stale"), "a lead plan edit stales the cut");
-    c.ok("undo", json!({}));
-    assert_eq!(status(&mut c), json!("ok"));
+    let file = dir.join("stamp.camproj");
+    c.ok("save_project", json!({ "path": file }));
+    let mut doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).expect("saved")).expect("project JSON");
+    assert!(set_in_plasma_params(&mut doc, "lead_in_style", json!("tangent")), "the file holds the plasma params");
+    let edited = dir.join("stamp-edited.camproj");
+    std::fs::write(&edited, serde_json::to_string(&doc).expect("JSON")).expect("write");
+    let mut d = Client::new();
+    d.ok("open_project", json!({ "path": file }));
+    assert_eq!(status(&mut d), json!("ok"), "the file as saved opens with its path current");
+    let mut e = Client::new();
+    e.ok("open_project", json!({ "path": edited }));
+    assert_eq!(e.params()["lead_in_style"], json!("tangent"));
+    assert_eq!(status(&mut e), json!("stale"), "a changed lead plan stales the cached path");
     // The kerf is the torch's own (1.5 mm): under G41/G42 a lead override
     // shorter than the 0.75 mm kerf radius is refused at the edit.
     c.ok("edit_operation", json!({ "name": "Plasma1", "params": { "comp": "control" } }));
@@ -160,4 +170,18 @@ fn plasma_mcp_lead_plan_is_in_the_stamp_and_a_short_g41_override_meets_the_torch
     assert_eq!(c.ok("get_job", json!({})), job, "a refused edit changes nothing");
     c.ok("edit_operation", json!({ "name": "Plasma1", "params": { "contour_leads": [{ "contour": 1, "lead_in": 0.8 }] } }));
     std::fs::remove_dir_all(dir).expect("clean temporary files");
+}
+
+/// Set `key` in the plasma params object of a saved project (the object
+/// that holds `overburn` and `lead_out`). `true` when one was found.
+fn set_in_plasma_params(v: &mut Value, key: &str, to: Value) -> bool {
+    match v {
+        Value::Object(m) if m.contains_key("overburn") && m.contains_key("lead_out") => {
+            m.insert(key.into(), to);
+            true
+        }
+        Value::Object(m) => m.values_mut().any(|x| set_in_plasma_params(x, key, to.clone())),
+        Value::Array(a) => a.iter_mut().any(|x| set_in_plasma_params(x, key, to.clone())),
+        _ => false,
+    }
 }

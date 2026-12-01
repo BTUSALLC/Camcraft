@@ -39,6 +39,25 @@
   edge) starts there with no lead-in.
 - Refused by name with an edge start: a hole, a contour with no clear
   straight path from the plate edge, and a setup with no stock.
+- An open run with an edge start must start off the plate. It has no
+  lead, so a run that starts on the plate would pierce there. It is
+  refused by name, also when the setup gives no plate outline.
+- The plasma record states the edge start (`EDGESTART` in the
+  `PLASMA` header, `edge_start` in the cached record of the project
+  file). The Tormach PathPilot plasma post refuses such a path by name.
+  PathPilot probes the plate with G15 at the pierce point of each
+  contour, and an edge start pierces where there is no plate.
+  Considered and dropped: a probe on the plate at the ring start,
+  then a move to the pierce point off the plate. The control's
+  behaviour between G15 and G16 at a moved XY point is not documented
+  in the public sources that we use. A refusal is safe; a guessed
+  probe sequence is not.
+- The lead plan is part of the operation stamp when it is not the
+  default plan. A changed plan makes a generated path stale. A plan at
+  its default keeps the stamp of each earlier file.
+- Under G41/G42, the shortest lead override is the kerf radius. When
+  the operation states no kerf, the command door reads the kerf from
+  the mounted torch's diameter, as the generator does.
 - A contour is named by its number, from 1: the closed contours in pick
   order, then the open runs. The overrides and the cut sequence use this
   number. It does not change when the cut order changes.
