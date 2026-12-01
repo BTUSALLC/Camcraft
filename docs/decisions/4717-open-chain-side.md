@@ -113,10 +113,13 @@ exceed the sum of both errors. Any error beyond the requested one also
 comes out of the grazing allowance. So the limit of about 0.0015 mm holds
 for larger arcs too. Errors within the request keep the existing limit,
 to within that 1e-7 mm.
-The move's error is a circular sagitta, so it does not bound a spiral
-whose end radii differ greatly at the 1024 cap. No contour generator is
-known to make one. A vertical entry arc's end radii may differ by up to
-0.0001 mm, and a difference that small adds a negligible amount.
+A move's error is the circular sagitta of the chords it really got.
+Where an arc's end radii differ, the walker makes its radius linear in
+the sweep, so the error is the walker's own bound for that curve at the
+chord count it used. It still holds at the 1024 cap. No contour generator
+is known to make a spiral that reaches the cap. A vertical entry arc's
+end radii may differ by up to 0.0001 mm, and its error stays at the
+requested 0.001 mm, to within rounding.
 This adds no exact curve kernel and changes no sampler.
 
 Only motion at or below the material top cuts. Straight moves and XY arcs

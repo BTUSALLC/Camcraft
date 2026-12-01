@@ -1,7 +1,7 @@
 //! Input and whole-wall clearance for sided open sketch contours (#4717).
 //! Provenance: existing open-run normalization, segment distance and CL chord walkers.
 
-use crate::cl::{MoveKind, Toolpath};
+use crate::cl::{ArcMove, Move, MoveKind, Toolpath};
 use crate::geo2d::{Point2, point_segment_distance, segment_gap, segments_cross};
 use crate::geometry::Point3;
 
@@ -137,6 +137,31 @@ pub fn sided_chain_ride_clear(
     }
 }
 
+// How far the chords the walker made of this arc can stand from it. A circle's
+// chords stand off by their sagitta. Where the end radii differ, the walker
+// makes the radius linear in the sweep, so |p''| <= hypot(radius, 2|dr| / sweep)
+// and a chord over `step` stays within |p''| step^2 / 8. This reads the count
+// the walker used, so it also holds where the chord cap applies. A degenerate
+// arc is one straight chord and keeps the requested error.
+fn arc_error(m: &Move, arc: ArcMove, chords: usize) -> f64 {
+    let (radius, sweep) = arc.radius_sweep(m.from, m.to);
+    if sweep <= 0.0 { return CHORD; }
+    // The walker's own radii, operation for operation.
+    let (cu, cv) = arc.plane.center_uv(arc.center);
+    let end_radius = |at: Point3| {
+        let (u, v, _) = arc.plane.uvw(at);
+        ((u - cu).powi(2) + (v - cv).powi(2)).sqrt()
+    };
+    let change = (end_radius(m.to) - end_radius(m.from)).abs();
+    let step = sweep / chords as f64;
+    let error = if change > 0.0 {
+        radius.hypot(2.0 * change / sweep) * step * step / 8.0
+    } else {
+        2.0 * radius * (step / 4.0).sin().powi(2)
+    };
+    error.max(CHORD)
+}
+
 /// The generated path includes leads and their extensions, not just its ride.
 /// Check plunges as points too. Only motion at or below the material top cuts.
 pub fn sided_chain_path_clear(
@@ -151,12 +176,7 @@ fn path_with_boxes(
     for (i, m) in path.moves.iter().enumerate() {
         if m.kind == MoveKind::Rapid { continue; }
         let segments = m.segments3(CHORD);
-        // An arc's sagitta is r(1 - cos(sweep / 2n)). It exceeds the request
-        // only where the chord cap applies.
-        let error = m.arc.map_or(0.0, |arc| {
-            let (radius, sweep) = arc.radius_sweep(m.from, m.to);
-            (2.0 * radius * (sweep / (4.0 * segments.len() as f64)).sin().powi(2)).max(CHORD)
-        });
+        let error = m.arc.map_or(0.0, |arc| arc_error(m, arc, segments.len()));
         // A vertical arc's chords stand off it in Z too. Keep every chord the
         // arc could be in the material under, not only those below the top.
         let clip = if m.arc.is_some_and(|arc| !arc.plane.is_xy()) { top + error } else { top };

@@ -195,6 +195,87 @@ fn a_vertical_arc_that_enters_below_the_top_before_its_chord_does_is_blocked() {
     }
 }
 
+// A spiral about the origin, R10000 to R100000 over 0.1 radians, which the
+// walker samples at its 1024 cap. With it, the true curve's point and its
+// first chord's point halfway through that chord's sweep.
+fn capped_spiral(plane: ArcPlane) -> (Move, Point2, Point2) {
+    let at = |t: f64| {
+        let r = 10_000.0 + 90_000.0 * t;
+        p(r * (0.1 * t).cos(), r * (0.1 * t).sin())
+    };
+    let lift = |q: Point2| {
+        if plane.is_xy() { Point3::new(q.x, q.y, -1.0) } else { Point3::new(q.x, 0.0, q.y) }
+    };
+    // X toward Z turns clockwise in XZ, X toward Y counterclockwise in XY.
+    let m = Move::new(MoveKind::Feed, lift(at(0.0)), lift(at(1.0)), Some(100.0))
+        .with_arc_in(p(0.0, 0.0), plane.is_xy(), plane);
+    let (radius, sweep) = m.arc.expect("arc").radius_sweep(m.from, m.to);
+    assert!((radius - 100_000.0).abs() < 1e-6 && (sweep - 0.1).abs() < 1e-9, "{radius} {sweep}");
+    let segments = m.segments3(CHORD);
+    assert_eq!(segments.len(), 1024, "the chord cap must apply");
+    let flat = |q: Point3| if plane.is_xy() { p(q.x, q.y) } else { p(q.x, q.z) };
+    let (a, b) = (flat(segments[0].0), flat(segments[0].1));
+    (m, at(0.5 / 1024.0), p(0.5 * (a.x + b.x), 0.5 * (a.y + b.y)))
+}
+
+#[test]
+fn a_vertical_spiral_is_clipped_by_the_error_its_chords_really_have() {
+    let (m, curve, chord) = capped_spiral(ArcPlane::Xz);
+    let path = Toolpath::new(vec![m]);
+    let walls = [wall(vec![p(curve.x, -1.0), p(curve.x, 1.0)], 0.0)];
+    // The curve is 0.0001 under this top at the wall. Its chord there is more
+    // than the requested error over it, so that error alone drops the crossing.
+    let top = curve.y + 0.0001;
+    let chord_z = chord.y * (curve.x - 10_000.0) / (chord.x - 10_000.0);
+    assert!(chord_z > top + CHORD + 0.001, "the chord must hide the crossing: {chord_z} {top}");
+    for boxes in [false, true] {
+        assert!(path_with_boxes(&path, &walls, 0.008, top, boxes).is_err(),
+            "the spiral crosses this wall in the material");
+        assert!(path_with_boxes(&path, &walls, 0.008, curve.y - 0.01, boxes).is_ok(),
+            "0.01 mm above the material it cuts nothing");
+    }
+}
+
+#[test]
+fn a_flat_spiral_is_kept_off_a_wall_by_the_error_its_chords_really_have() {
+    let (m, curve, chord) = capped_spiral(ArcPlane::Xy);
+    let (a, b) = m.segments3(CHORD)[0];
+    let len = (b.x - a.x).hypot(b.y - a.y);
+    let (dx, dy) = ((b.x - a.x) / len, (b.y - a.y) / len);
+    let path = Toolpath::new(vec![m]);
+    // A 2 mm wall beside the chord's middle, on the curve's side of it.
+    let beside = |gap: f64| {
+        let c = p(chord.x + dy * gap, chord.y - dx * gap);
+        wall(vec![p(c.x - dx, c.y - dy), p(c.x + dx, c.y + dy)], 0.0)
+    };
+    let near = beside(0.0045);
+    let true_gap = point_segment_distance(curve, near.pts[0], near.pts[1]);
+    assert!(true_gap < 0.0025, "the curve must be closer than its chord: {true_gap}");
+    for boxes in [false, true] {
+        let check = |w: SidedWall| path_with_boxes(&path, &[w], 0.008, 0.0, boxes);
+        assert!(check(beside(0.0045)).is_err(), "the chord keeps the 0.004 limit, the curve does not");
+        assert!(check(beside(0.0055)).is_ok(), "clear with the chord's real error counted");
+    }
+}
+
+#[test]
+fn a_circle_keeps_its_sagitta_and_an_entry_mismatch_keeps_the_requested_error() {
+    // Equal radii keep the circular sagitta, at the cap as well.
+    let r = 1_000_000.0;
+    let m = Move::new(MoveKind::Feed, Point3::new(r, 0.0, -1.0), Point3::new(0.0, r, -1.0), Some(100.0))
+        .with_arc_in(p(0.0, 0.0), true, ArcPlane::Xy);
+    let n = m.segments3(CHORD).len();
+    assert_eq!(n, 1024, "the chord cap must apply");
+    let step = std::f64::consts::FRAC_PI_2 / n as f64;
+    let sagitta = 2.0 * r * (step / 4.0).sin().powi(2);
+    assert!((arc_error(&m, m.arc.expect("arc"), n) - sagitta).abs() < 1e-9, "{sagitta}");
+    // The largest end-radius mismatch a vertical entry arc may have, 0.0001 mm.
+    let m = Move::new(MoveKind::Feed, Point3::new(-2.0001, 0.0, 2.0), Point3::new(0.0, 0.0, 0.0), Some(100.0))
+        .with_arc_in(p(0.0, 2.0), false, ArcPlane::Xz);
+    let error = arc_error(&m, m.arc.expect("arc"), m.segments3(CHORD).len());
+    assert!((error - CHORD).abs() < 1e-8, "an ordinary entry keeps the requested error: {error}");
+}
+
 #[test]
 fn a_straight_move_is_still_clipped_at_the_material_top_itself() {
     // It reaches Z0.001 at X-0.1 and Z0.002 at X-0.2. Only an arc needs the margin.
