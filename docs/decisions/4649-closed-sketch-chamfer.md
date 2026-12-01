@@ -267,8 +267,9 @@ measurements or a general complexity or speed guarantee.
 **Touch test contracts:** Each control records import, normalized chains,
 planner result, generation and normal post separately. Both pick orders
 are covered. The following are fixed outcomes, not a comparison-only
-oracle that would tolerate an arbitrary change. Execution on the final
-source and comparison with the published PR head still require completion.
+oracle that would tolerate an arbitrary change. The native matrix checks
+each stage against its fixed outcome, with the published-code comparison
+reported separately from the candidate head's validation.
 
 | Test | Fixed result |
 |---|---|
