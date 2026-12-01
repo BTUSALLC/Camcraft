@@ -100,7 +100,11 @@ pub fn slot_round(a: Point2, b: Point2, p: &SlotParams, floor_radius: f64) -> Re
     let rho = (floor_radius - p.tool_diameter * 0.5 - p.stock_to_leave).max(h);
     let u = Point2::new(dx / len, dy / len);
     let n = Point2::new(-u.y, u.x);
-    let ds = band(-h, h, 0.0, p.stepover)?;
+    // Rows mirror about the centre line (#5114 review): one row is ON
+    // it, so the tip reaches Bottom Z for every stepover, and the two
+    // halves of the floor are cut alike. `band` keeps its pass budget.
+    let half = band(0.0, h, 0.0, p.stepover)?;
+    let ds: Vec<f64> = half.iter().rev().map(|d| -d).chain(half.iter().skip(1).copied()).collect();
     let rise = row_tip_z(p.bottom_z, p.stock_to_leave, rho, h);
     if rise >= p.top_z {
         return Err(GenError::Invalid(format!(
@@ -115,8 +119,15 @@ pub fn slot_round(a: Point2, b: Point2, p: &SlotParams, floor_radius: f64) -> Re
         let e = super::slot_lap::cap_point(b, u, n, h, d, true);
         let (s, e) = if p.climb == (i % 2 == 0) { (s, e) } else { (e, s) };
         // One centre-line slot at the tool's own width: no row turns.
+        // The row band is exactly zero by construction (#5114 review):
+        // the leave is already in `rho` (across) and in the row depth
+        // (normal to the floor), so the row carries none of its own. A
+        // band recomputed from `diameter + 2 * leave` rounds a hair
+        // below zero (a false "narrower than the tool") or above it (a
+        // spurious wall lap) for most leaves.
         let row = SlotParams {
-            width: p.tool_diameter + 2.0 * p.stock_to_leave,
+            width: p.tool_diameter,
+            stock_to_leave: 0.0,
             bottom_z: row_tip_z(p.bottom_z, p.stock_to_leave, rho, d),
             blend_turns: false,
             blend_radius: None,

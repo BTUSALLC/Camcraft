@@ -567,9 +567,17 @@ ball end mill. Zero is a flat floor. Bottom Z is the lowest point of the
 round floor: the ball tip reaches it on the centreline, and the ball
 centre is one ball radius above it. A floor radius equal to the ball
 radius gives one pass along the centreline at each depth. A larger floor
-radius gives rows at the **Stepover**; each row is cut to the depth where
-the ball touches the floor, and the tool lifts to the clearance height
-between rows. A smaller stepover leaves lower cusps on the floor.
+radius gives rows no more than the **Stepover** apart. One row is always
+on the centreline, and the rows on the two sides mirror it. Each row is
+cut to the depth where the ball touches the floor, and the tool lifts to
+the clearance height between rows. A smaller stepover leaves lower cusps
+on the floor. **Stock to leave** stays on the walls and on the round
+floor, measured normal to the floor.
+
+At the two ends, each row runs at its full depth to the round end wall.
+The round cross-section therefore continues to the end wall: the end of
+the floor is not a revolved (spherical) shape. Use a 3D operation if the
+part needs a spherical end.
 
 Refused by name: a ball end mill on a flat floor (the floor corners stay
 uncut), a flat end mill or bull-nose on a round floor, a floor radius

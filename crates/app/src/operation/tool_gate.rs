@@ -67,7 +67,9 @@ fn library(world: &World) -> Vec<(String, ToolKind)> {
         .collect()
 }
 
-/// The tools (by name, sorted) the kind's family accepts.
+/// The tools the kind's family accepts, sorted by name. For the Slot
+/// kind the ball tools come first (a stable sort keeps the name order
+/// inside each group).
 #[must_use]
 pub fn fitting_tools(world: &World, info: &KindInfo) -> Vec<String> {
     let mut fit: Vec<(String, ToolKind)> = library(world).into_iter().filter(|(_, k)| info.accepts(*k)).collect();

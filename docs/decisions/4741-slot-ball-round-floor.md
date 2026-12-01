@@ -79,3 +79,41 @@ refuse inputs whose depth the stable formula can preserve.
 
 **Cost to change.** No project file change. The numerical formula and its
 pins must change together. The tool-fit refusal keeps its current behavior.
+
+## #4741 - Round-floor rows: an exact zero band, a centre row, a stated end shape
+
+**What was decided.**
+
+- Each row is a centre-line slot of width `tool_diameter` with no stock to
+  leave of its own. The leave is already in the ball-centre radius
+  `rho = R - r - leave` (across) and in the row depth (normal to the floor).
+  The row band is then exactly zero for each stock to leave.
+- The rows mirror about the centre line: `band(0, h, stepover)` and its
+  mirror. One row is always on the centre line, so the tip reaches Bottom Z
+  for each stepover. The largest row spacing is the stepover.
+- The end of the floor is the round cross-section, continued to the
+  semicircular end wall. Each row runs at its full depth to the end wall.
+  It is not a revolved (spherical) end. The guide says so.
+
+**Why.** The review of head `2c9a7bbc` found that a row of width
+`tool_diameter + 2 * leave` gives a band of
+`width / 2 - r - leave`, which rounds a little below zero or above zero.
+Below zero, stock to leave 0.3 on W10 / R5 was refused as "slot is 6.600 mm
+wide". Above zero, stock to leave 0.1 and 0.2 added a wall lap to each row.
+A band that is zero by construction closes this class of defect. The old
+`band(-h, h)` started at one wall. With an even row count no row was on the
+centre line, and the tip stayed up to 0.042 mm above Bottom Z.
+
+**Considered and dropped.**
+
+- Treat a row band within `SLOT_FIT_TOL` of zero as zero. That keeps the
+  recomputed sum and moves the defect to the tolerance edge.
+- Keep the guide text and accept the centre gap. The gap leaves material,
+  and the review asked for a centre row or a text change. A centre row
+  makes the stated Bottom Z true.
+- A revolved end floor. That needs a 3D pass at each end, with new entry
+  and link proofs.
+
+**Cost to change.** No project file change. The posted program of a
+round-bottom slot changes when its row count was even, or when it had a
+stock to leave. No golden has a round-bottom slot.

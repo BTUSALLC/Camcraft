@@ -149,6 +149,56 @@ fn a_large_floor_radius_keeps_the_requested_depth() {
 }
 
 #[test]
+fn a_stock_to_leave_that_is_not_exact_in_binary_cuts_the_same_rows() {
+    // #5114 review: W10 / R5 / 6 mm ball. 0.25 is exact in binary; 0.1,
+    // 0.2 and 0.3 are not. Each must generate (no false "narrower than
+    // the tool"), with the same moves as 0.25, no wall lap (every cut is
+    // along a row), and the centre row at Bottom Z plus the leave.
+    let run = |leave: f64| {
+        let sp = SlotParams { stock_to_leave: leave, ..params(10.0, -5.0) };
+        slot_round(p(-10.0, 0.0), p(10.0, 0.0), &sp, 5.0)
+            .unwrap_or_else(|e| panic!("leave {leave}: {e}"))
+    };
+    let exact = run(0.25);
+    for leave in [0.1, 0.2, 0.25, 0.3] {
+        let path = run(leave);
+        assert!(path.is_chained() && path.all_finite(), "leave {leave}");
+        assert_eq!(path.moves.len(), exact.moves.len(), "leave {leave}: the same rows as 0.25");
+        let rows = cuts(&path);
+        assert!(rows.iter().all(|(f, t)| f.y == t.y), "leave {leave}: a cut off the rows (a wall lap)");
+        let deepest = rows.iter().map(|(f, _)| f.z).fold(f64::INFINITY, f64::min);
+        assert!((deepest - (-5.0 + leave)).abs() < 1e-9, "leave {leave}: centre row at {deepest}");
+        // The ball stays `leave` inside the floor arc (R5 about y0, Z0).
+        for (f, _) in &rows {
+            let zc = f.z + 3.0;
+            assert!(zc >= 0.0 || (f.y * f.y + zc * zc).sqrt() <= 5.0 - 3.0 - leave + 1e-9, "leave {leave}: {f:?}");
+        }
+    }
+}
+
+#[test]
+fn every_stepover_cuts_a_centre_row_to_bottom_z_with_mirrored_rows() {
+    // #5114 review: a stepover of 0.7 gave an even row count and no row
+    // on the centre line (W10 / R5 0.0025 mm high, W7 / R3.5 0.042 mm).
+    for (width, radius) in [(10.0, 5.0), (7.0, 3.5), (12.0, 50.0)] {
+        for stepover in [0.7, 1.0, 1.3, 6.0] {
+            let sp = SlotParams { stepover, ..params(width, -5.0) };
+            let path = slot_round(p(-10.0, 0.0), p(10.0, 0.0), &sp, radius).expect("round-bottom slot");
+            let rows = cuts(&path);
+            let deepest = rows.iter().map(|(f, _)| f.z).fold(f64::INFINITY, f64::min);
+            assert_eq!(deepest, -5.0, "W{width} R{radius} stepover {stepover}: the tip on Bottom Z");
+            let mut ys: Vec<f64> = rows.iter().map(|(f, _)| f.y).collect();
+            ys.sort_by(f64::total_cmp);
+            ys.dedup();
+            assert!(ys.iter().all(|y| ys.iter().any(|o| (o + y).abs() < 1e-12)), "W{width} stepover {stepover}: rows mirror: {ys:?}");
+            assert!(ys.windows(2).all(|w| w[1] - w[0] <= stepover + 1e-12), "W{width} stepover {stepover}: {ys:?}");
+            let h = width * 0.5 - 3.0;
+            assert_eq!((ys[0], ys[ys.len() - 1]), (-h, h), "W{width}: the wall rows");
+        }
+    }
+}
+
+#[test]
 fn a_ball_wider_than_the_slot_is_refused_by_name() {
     // R5 reaches both walls and exceeds the ball radius. Only the
     // separate tool-fit guard refuses this 6 mm ball in a 4 mm slot.
