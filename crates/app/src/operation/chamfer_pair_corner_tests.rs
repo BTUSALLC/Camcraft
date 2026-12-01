@@ -79,6 +79,42 @@ fn normalized_check(a: &[Vec<GridPoint>], b: &[Vec<GridPoint>]) -> usize {
     count
 }
 
+fn require_supported_normalization_groups(counts: [usize;3]) {
+    assert!(counts[1] > 0, "single-ring shared-edge group needs normalized comparisons");
+    assert!(counts[2] > 0, "two-ring shared-edge group needs normalized comparisons");
+}
+
+#[test]
+fn supported_normalization_guard_rejects_either_missing_group() {
+    assert!(std::panic::catch_unwind(|| require_supported_normalization_groups([0,0,2])).is_err());
+    assert!(std::panic::catch_unwind(|| require_supported_normalization_groups([0,2,0])).is_err());
+    require_supported_normalization_groups([0,2,2]);
+}
+
+#[test]
+fn each_supported_group_has_a_fixed_accepted_normalization() {
+    let raw_a = ring(&[(1,1),(7,1),(7,5),(1,5)]);
+    let cases = [
+        (1,vec![ring(&[(0,0),(8,0),(8,6),(0,6),(0,0),(3,0),(3,-4),(0,-4)])]),
+        (2,vec![ring(&[(0,0),(8,0),(8,6),(0,6)]),ring(&[(0,0),(3,0),(3,-4),(0,-4)])]),
+    ];
+    let mut counts = [0usize;3];
+    for (group,raw_b) in cases {
+        let a = normalized(slice::from_ref(&raw_a)).expect("fixed A must normalize");
+        let b = normalized(&raw_b).expect("fixed supported shared-edge B must normalize");
+        assert_eq!(a.len(),1, "group {group}: nonempty A boundary");
+        assert_eq!(b.len(),1, "group {group}: shared stretch fuses into one L boundary");
+        let area2 = pairs(&b[0]).map(|(u,v)| det((i128::from(u.x),i128::from(u.y)),
+            (i128::from(v.x),i128::from(v.y)))).sum::<i128>().abs();
+        assert_eq!(area2,120, "group {group}: exact L area is 60 square grid units");
+        assert!(!oracle(&a[0],&b), "group {group}: A is strictly within the top rectangle");
+        assert!(oracle(&b[0],&a), "group {group}: B extends outside A");
+        counts[group] = normalized_check(&a,&b);
+        assert_eq!(counts[group],2, "group {group}: both directed comparisons execute");
+    }
+    require_supported_normalization_groups(counts);
+}
+
 #[test]
 fn raw_overlapping_edge_counterexamples_keep_their_oracle_and_normalize_first() {
     let cases = [
@@ -142,5 +178,5 @@ fn random_self_touches_and_normalized_shared_edges_match_fraction_oracle() {
     }
     eprintln!("random R8 cases=1200; raw corner checks={raw_corner_checks}; normalized directed checks={normalized_checks:?}; normalization refusals={normalization_refusals:?}");
     assert_eq!(raw_corner_checks,400);
-    assert!(normalized_checks.iter().sum::<usize>() > 0);
+    require_supported_normalization_groups(normalized_checks);
 }

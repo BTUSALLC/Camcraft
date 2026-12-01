@@ -11,6 +11,8 @@ use camcraft_app::geometry::{Point3, transform_point};
 mod touches;
 #[path = "closed_chamfer_r7b_selection.rs"]
 mod selection;
+#[path = "r9-curve-limits.rs"]
+mod sampled_curve_limits;
 
 struct Chain {
     layer: &'static str,
@@ -59,6 +61,9 @@ enum PostExpected {
 struct Batch(Vec<String>);
 
 type CaseGrids = Vec<Vec<Vec<[i64;2]>>>;
+type CaseSamples = Vec<Vec<Point2>>;
+
+struct CaseOutput { failures: Vec<String>, grids: CaseGrids, samples: CaseSamples }
 
 impl Batch {
     fn run(&mut self, case: &str, drawings: &[Drawing], settings: &Settings, expected: Expected<'_>) {
@@ -66,9 +71,15 @@ impl Batch {
     }
 
     fn run_grids(&mut self, case: &str, drawings: &[Drawing], settings: &Settings, expected: Expected<'_>) -> CaseGrids {
-        let (failures,grids)=run_case(case,drawings,settings,expected);
-        self.0.extend(failures);
-        grids
+        let output=run_case(case,drawings,settings,expected);
+        self.0.extend(output.failures);
+        output.grids
+    }
+
+    fn run_samples(&mut self, case: &str, drawings: &[Drawing], settings: &Settings, expected: Expected<'_>) -> CaseSamples {
+        let output=run_case(case,drawings,settings,expected);
+        self.0.extend(output.failures);
+        output.samples
     }
 }
 
@@ -102,7 +113,7 @@ fn record(case: &str, stage: &str, value: Value) {
     eprintln!("R7B_CASE {}", json!({"case":case, "stage":stage, "value":value}));
 }
 
-fn run_case(case: &str, drawings: &[Drawing], settings: &Settings, expected: Expected<'_>) -> (Vec<String>,CaseGrids) {
+fn run_case(case: &str, drawings: &[Drawing], settings: &Settings, expected: Expected<'_>) -> CaseOutput {
     record(case, "input", json!({"join":settings.join,"operation_tolerance":0.01,"width":0.5,
         "tip_offset":0.0,"side":format!("{:?}",settings.side),"whole":settings.whole,
         "reverse":settings.reverse,"stock_center":[settings.stock_center.x,settings.stock_center.y],
@@ -125,6 +136,7 @@ fn run_case(case: &str, drawings: &[Drawing], settings: &Settings, expected: Exp
     let mut labels = Vec::new();
     let mut empty_labels = Vec::new();
     let mut grids = Vec::new();
+    let mut samples = Vec::new();
     for doc in drawings {
         let path = write_dxf(&dir, &format!("{}.dxf", doc.name), &dxf(&doc.entities));
         let options = DxfOptions { join_tolerance: settings.join, ..Default::default() };
@@ -159,6 +171,7 @@ fn run_case(case: &str, drawings: &[Drawing], settings: &Settings, expected: Exp
             }).collect::<Vec<_>>();
             let source = points.iter().map(|p| [p.x,p.y]).collect::<Vec<_>>();
             let bits = points.iter().map(|p| [p.x.to_bits(),p.y.to_bits()]).collect::<Vec<_>>();
+            samples.push(points.clone());
             let region = Region::new(vec![Loop::new(points).expect("sampled loop")]);
             let pick = GeoSel { entity: doc.name.into(), feature: FeatureSel::SketchChain(chain.id()) };
             let label = camcraft_app::pick::geo_label(&world, &pick);
@@ -260,5 +273,5 @@ fn run_case(case: &str, drawings: &[Drawing], settings: &Settings, expected: Exp
         }
     }
     std::fs::remove_dir_all(dir).expect("remove synthetic fixture");
-    (failures,grids)
+    CaseOutput { failures,grids,samples }
 }
