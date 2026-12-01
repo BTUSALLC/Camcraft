@@ -48,24 +48,12 @@ pub(crate) fn kit_dropdown(ui: &mut Ui, id: &str, selected: &mut usize, names: &
     r
 }
 
-/// The kit's number field (#4603). The kit draws its own bevel and keeps
-/// an untouched value exact (SolidCraft #24233); the seam's commit policy
-/// is `fields::numeric`. The kit's empty row label is cleared so the
-/// seam's name holds.
-pub(crate) fn kit_number_field<T: egui::emath::Numeric>(
-    ui: &mut Ui,
-    value: &mut T,
-    range: std::ops::RangeInclusive<T>,
-    speed: f64,
-    suffix: &str,
-) -> Response {
-    let r = solidcraft_ui_kit::number_field(ui, value, range, speed, suffix);
-    clear_empty_name(&r);
-    r
-}
-
-/// [`kit_number_field`] that keeps a stored value outside `range` until
-/// the user edits it (the kit's `number_field_preserving`).
+/// The kit's number field (#4603), in its form that keeps a stored value
+/// outside `range` until the user edits it (`number_field_preserving`): a
+/// draw never writes a value. The kit draws its own bevel and keeps an
+/// untouched value exact (SolidCraft #24233); the seam's commit policy is
+/// `fields::numeric`. The kit's empty row label is cleared so the seam's
+/// name holds.
 pub(crate) fn kit_number_field_preserving<T: egui::emath::Numeric>(
     ui: &mut Ui,
     value: &mut T,
