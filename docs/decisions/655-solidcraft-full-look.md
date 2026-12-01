@@ -143,18 +143,27 @@ the name for marks).
   `faint_ink::only_disabled_states_paint_the_faint_ink` (an allow-list of
   the disabled sites) and `the_faint_ink_is_the_disabled_tier_and_live_dim_text_reads`
   (contrast suite).
-- The house warning ink (egui's dark-theme orange `#FF8F00`) read 2.21:1
-  on the light panel; on `main` too. Warning and stale lines are body
-  text (4.5:1). A light ground now takes `LIGHT_WARN` = `#A45000`,
-  SolidCraft's light `surface_ink` (the same orange family): 5.44:1 on
-  the panel, 4.85:1 on the header, 5.64:1 on a field. It is both the
-  house text ink on a light panel (`TextInks::HOUSE_LIGHT`) and egui's
-  `warn_fg_color` on a light theme. The dark theme keeps `#FF8F00`. The
-  house error (`#FF5959`) and missing (`#B8B8C8`) inks were not part of
-  the finding and stay; on the light panel they are also under 4.5:1
-  (follow-up). Pinned by
-  `the_house_warning_ink_reads_as_body_text_on_both_themes`
-  (`theme_files`).
+- The house text inks on a light panel (finding 4 and its follow-up).
+  The warning, refusal and missing-reference inks are body text (the
+  stale line, refusal lines, the missing chip's label): 4.5:1. On the
+  light panel the house literals read 2.21:1 (warning `#FF8F00`), 2.97:1
+  (error `#FF5959`) and 1.89:1 (missing `#B8B8C8`); on `main` too. A
+  light ground now takes SolidCraft's own light inks
+  (`ui-kit` `theme::skin`, read from `solidcraft_theme::Tokens::light()`):
+
+  | Role | Ink | panel / header / field |
+  |---|---|---|
+  | warning | `surface_ink` `#A45000` | 5.44 / 4.85 / 5.64 |
+  | error | `form_error` `#A1342C` | 6.66 / 5.94 / 6.90 |
+  | missing | `icon` `#464E5C` | 8.09 / 7.22 / 8.38 |
+
+  They are the house text inks on a light panel (`TextInks::HOUSE_LIGHT`)
+  and egui's `warn_fg_color` and `error_fg_color` on a light theme
+  (`skin::light_text_inks`). The dark theme keeps the house literals.
+  Open point: the dark house red reads 4.61:1 on the dark panel but
+  4.06:1 on the dark header (SolidCraft's own dark error: 3.98:1 there);
+  it is not changed here. Pinned by
+  `the_house_text_inks_read_as_body_text_on_both_themes` (`theme_files`).
 
 A theme file's accent label uses `contrast::on_fill` (the better of white
 and black): a pale accent of a file needs it. A file that spells an accent

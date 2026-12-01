@@ -20,7 +20,25 @@ use super::Tokens;
 /// The warning ink on a light ground (#655, sn3ro's pre-check on #4245):
 /// SolidCraft's light `surface_ink`, the orange family of egui's warning,
 /// 5.4:1 on the light panel (egui's orange read 2.2:1 there).
-pub const LIGHT_WARN: Color32 = Color32::from_rgb(164, 80, 0);
+pub const LIGHT_WARN: Color32 = Sc::light().surface_ink;
+
+/// The refusal (error) ink on a light ground (#655): SolidCraft's light
+/// `form_error`, 6.6:1 on the light panel (the house `#FF5959` read 3.0:1).
+pub const LIGHT_ERROR: Color32 = Sc::light().form_error;
+
+/// The missing-reference ink on a light ground (#655): SolidCraft's light
+/// `icon` grey, 8.1:1 on the light panel (the house `#B8B8C8` read 1.9:1).
+/// The chip label is text, so it takes the body tier.
+pub const LIGHT_MISSING: Color32 = Sc::light().icon;
+
+/// The light theme's warning and refusal inks in egui's slots (#655):
+/// both are body text; a dark ground keeps egui's own.
+pub fn light_text_inks(v: &mut egui::Visuals, ink: Color32) {
+    if crate::contrast::light_ground(ink) {
+        v.warn_fg_color = LIGHT_WARN;
+        v.error_fg_color = LIGHT_ERROR;
+    }
+}
 
 /// `a` moved toward `b` by `num`/256 per channel, at compile time.
 const fn mix(a: Color32, b: Color32, num: u16) -> Color32 {
