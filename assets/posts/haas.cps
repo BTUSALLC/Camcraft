@@ -57,18 +57,18 @@ declaredOptions = {
     ],
     default: "G28",
   },
-  // #5083: ngc posts as it always did. classic posts for the pre-NGC
-  // control: see "the classic control" below.
+  // #5083: use the machine's stated generation unless explicitly overridden.
   control: {
     type: "enum",
     title: "Control generation",
     group: "Behavior",
     description: "The Haas control that runs the program",
     choices: [
+      { id: "machine", title: "From machine" },
       { id: "ngc", title: "NGC (Next Generation Control)" },
       { id: "classic", title: "Classic (pre-NGC)" },
     ],
-    default: "ngc",
+    default: "machine",
   },
   useRadiusArcs: { type: "boolean", title: "Use radius (R) arcs", group: "Cycles & arcs", description: "Write R word instead of I/J/K arc centers", default: false },
 };
@@ -388,14 +388,18 @@ function coolantFor(ask) {
 //    blast are not in the classic M-code list. M8/M9, M88/M89 and M83/M84
 //    are in it.
 // Sources and what stays unconfirmed: docs/decisions/5083-haas-classic-control.md.
-function classic() { return optStr("control", "ngc") === "classic"; }
+function classic() {
+  var c = optStr("control", "machine");
+  if (c === "machine") return typeof machine !== "undefined" && machine.haasControl === "classic";
+  return c === "classic";
+}
 // The host checks the option at its own door. A value that comes past it
 // (a raw options object) is refused by name here: a script error stops
 // the post, and nothing is written.
 function controlCheck() {
   var c = (typeof postOptions !== "undefined" && postOptions) ? postOptions.control : undefined;
-  if (c === undefined || c === null) return;   // unstated: ngc
-  if (c !== "ngc" && c !== "classic") throw new Error("post option control '" + c + "' is not a Haas control generation; expected ngc or classic");
+  if (c === undefined || c === null || c === "machine") return;
+  if (c !== "ngc" && c !== "classic") throw new Error("post option control '" + c + "' is not a Haas control generation; expected machine, ngc or classic");
 }
 var NGC_ONLY_COOLANT = { 7: "shower coolant", 73: "tool air blast" };
 function classicCoolant(code) {  // the code, or "" when classic refuses it

@@ -1,5 +1,5 @@
-//! #5083: the Haas post's `control` option. `ngc` (the default) posts as
-//! before. `classic` posts for the pre-NGC control: the O word is always
+//! #5083: the Haas post's `control` option uses the machine by default.
+//! Unspecified machines post as NGC. For Classic, the O word is always
 //! written, a positive smoothing tolerance is refused, and a coolant code that
 //! this post has from the NGC manual only (M7, M73) is refused by name.
 //! A counted warning prevents a requested corner tolerance from being lost.
@@ -13,7 +13,7 @@
 //! Lane shape: all tests here run in milliseconds.
 
 use camcraft_post::machine::parse_mch;
-use camcraft_post::post::{engine, machine, ProgramId};
+use camcraft_post::post::{engine, machine, options, ProgramId};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -232,19 +232,53 @@ fn classic_program_matches_its_golden() {
     assert_eq!(classic.program, want);
 }
 
-/// The shipped classic VF-7 machine file posts a classic program, and
-/// its description tells the user to set the option (the file cannot).
+/// Both the mounted machine and the raw file select Classic without an override.
 #[test]
 fn the_shipped_classic_machine_posts_a_classic_program() {
     let p = repo("assets/machines/haas-vf7-classic.mch");
     let text = std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
-    assert!(text.contains("Control generation") && text.contains("Classic (pre-NGC)"), "the description names the post option");
-    let _: Value = serde_json::from_str(&text).expect("strict JSON");
-    let mch = machine::mirror(&parse_mch(&text).unwrap_or_else(|e| panic!("{}: {e}", p.display())));
-    let classic = post(&mch, &section("Edge", 1, ""), Some("classic"));
-    clean(&classic, "shipped classic machine");
-    let second = classic.program.lines().nth(1).unwrap_or("");
-    assert_eq!(second, "O00001 (HAAS VF-7 CLASSIC)");
-    assert_eq!(count_blocks(&classic.program, "M8"), 1, "{}", classic.program);
-    assert!(!classic.program.contains("G187"), "{}", classic.program);
+    let raw: Value = serde_json::from_str(&text).expect("strict JSON");
+    let mounted = machine::mirror(&parse_mch(&text).expect("shipped machine parses"));
+    let script = haas();
+    let schema = options::declared_options(&script).expect("Haas option schema");
+    let defaults = options::merge_post_options(&schema, &Value::Null, &Default::default())
+        .expect("resolve the defaults without a user override");
+    for mch in [&mounted, &raw] {
+        let plain = post(mch, &section("Edge", 1, ""), None);
+        clean(&plain, "shipped classic machine");
+        assert_eq!(plain.program.lines().nth(1), Some("O00001 (HAAS VF-7 CLASSIC)"));
+        assert_eq!(count_blocks(&plain.program, "M8"), 1, "{}", plain.program);
+
+        let finish = section(
+            "Finish",
+            1,
+            "PARAM Smoothing 0.010000\nPARAM SmoothingMode finish\n",
+        );
+        for opts in [&Value::Null, &defaults] {
+            let smoothed = engine::run_program_with(&script, mch, &finish, opts, &ProgramId::default())
+                .expect("post with no user override");
+            assert_eq!(smoothed.warnings.len(), 1, "{:?}", smoothed.warnings);
+            assert!(
+                smoothed.warnings[0].to_string().contains("operation Finish: smoothing tolerance 0.01"),
+                "{:?}",
+                smoothed.warnings
+            );
+            assert!(!smoothed.program.contains("G187"), "{}", smoothed.program);
+        }
+
+        let ngc = post(mch, &finish, Some("ngc"));
+        clean(&ngc, "explicit NGC override");
+        assert!(ngc.program.contains("G187 P3 E0.01"), "{}", ngc.program);
+    }
+}
+
+#[test]
+fn an_unknown_machine_haas_control_is_refused_by_name() {
+    let bad_control = json!({ "controller": { "haas_control": "unknown" } });
+    let err = parse_mch(&bad_control.to_string()).expect_err("machine reader must refuse a typo");
+    assert!(err.contains("controller.haas_control") && err.contains("unknown"), "{err}");
+    let err = engine::run_with(&haas(), &bad_control, &section("Edge", 1, ""), &Value::Null)
+        .expect_err("static machine input must also refuse a typo");
+    let err = err.to_string();
+    assert!(err.contains("controller.haas_control") && err.contains("unknown"), "{err}");
 }

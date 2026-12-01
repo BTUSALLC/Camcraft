@@ -3,7 +3,9 @@
 **What was decided**
 
 - `assets/posts/haas.cps` gets one declared option, `control`
-  ("Control generation"): `ngc` (the default) or `classic`.
+  ("Control generation"). Its default, `machine`, uses the machine's
+  `controller.haas_control` value when present. It uses `ngc` otherwise.
+  An explicit `ngc` or `classic` selection overrides the machine default.
 - `ngc` posts byte for byte as before. No golden moves.
 - `classic` differs from `ngc` in three places only:
   1. **Program number.** The O word is always written. A document that
@@ -18,7 +20,8 @@
      by name, with the operation, and is not written. `M8`/`M9`,
      `M88`/`M89` and `M83`/`M84` post as before.
 - A new machine file, `assets/machines/haas-vf7-classic.mch`
-  ("Haas VF-7 Classic"), 3-axis, with typical values.
+  ("Haas VF-7 Classic"), describes a 3-axis machine with typical values
+  and declares `controller.haas_control: "classic"`.
 
 **The safety rule of the design**
 
@@ -53,24 +56,20 @@ at the control.
 | Extended work offsets `G154 P` | not used: the post writes G54-G59 only for both controls (#931, #1979) | no change |
 | Macro words of the probing blocks (`G31`, `#5061`, `#3000`, `#3006`, `G10 L2`) | same option and same words on both controls, as far as known | no change |
 
-**Why a post option and not a machine-file field**
+**How the post selects the control**
 
-A machine file has no field that reaches `postOptions`. The one field
-that states a control, `controller.identity`, needs an exact
-`nc_software` text. A shipped template cannot know the software version
-of a shop's control, and an invented one is a false statement. A post
-option needs no new Rust code and no new machine-file form.
-
-The cost: the "Haas VF-7 Classic" machine does not select `classic` by
-itself. Its `general.description` tells the user to set the option. A
-user who does not set it gets the `ngc` output, which is the output of
-today.
+The Haas VF-7 Classic template declares its control generation in
+`controller.haas_control`. The field accepts `classic` and `ngc` and
+leaves the shop's exact software version unstated. The default **From machine**
+option selects Classic for this template and preserves NGC output for
+other files that omit the field. Machine selection alone applies the
+Classic program number and smoothing checks with the default option.
 
 **What was dropped**
 
-- A machine-file field for the control generation (new parse, mirror,
-  validation and editor code). It can come later; the option then gets a
-  third choice that reads the machine.
+- Using `controller.identity` to select the generation. That field
+  requires an exact NC software version. The template knows the control
+  generation only.
 - `G187 E` without `P` for classic. This round did not verify its support
   for every control selected by the option. A counted refusal preserves
   the safety boundary until the control support is confirmed.

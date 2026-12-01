@@ -85,8 +85,12 @@ refusal only under the two speed fields, not under the spindle power field.
 The Machines file editor adds, moves and removes the axes of a machine.
 It also reverses a linear axis and sets the direction of a rotary axis.
 
-A machine file can state more limits of the control. The post reads them:
+The post reads these control and tooling settings from the machine file.
 
+- `controller.haas_control` selects `classic` or `ngc` for the Haas post
+  when **Control generation** is set to **From machine**. The Haas VF-7
+  Classic template selects `classic`. If the field is absent, the post
+  uses NGC.
 - `controller.work_offset_max` is the last preset row of the control. The
   post refuses a higher work offset and names the setup.
 - `tooling.max_tool_number` is the highest tool number of the tool table.

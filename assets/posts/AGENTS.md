@@ -300,8 +300,10 @@ word, spindle words (`S.. M3` vs Heidenhain's own `M3` block), tool-change words
 exists to write at all (DIN families retract to R by documented
 default — inventing a word is the same lying as omitting one).
 
-`haas.cps` has the option `control` (#5083): `ngc` (the default) or
-`classic` (the pre-NGC control). Classic always writes the O word, writes
+The `control` option in `haas.cps` defaults to `machine` (#5083).
+The post reads the machine's `controller.haas_control` value and uses
+NGC when the machine omits it. Explicit `ngc` and `classic` selections
+override the machine default. Classic always writes the O word, writes
 no G187 and refuses each positive smoothing tolerance with a counted
 warning that names the operation and the bound. It refuses the coolant
 codes M7 and M73 by name. Its pins and golden are in
