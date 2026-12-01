@@ -214,6 +214,7 @@ pub use sketch_memo::{
     display_heights, sketch_chain_info_builds, sketch_chain_infos, sketch_z_builds, sketch_z_fresh_reads,
 };
 mod contour_sketch;
+pub(crate) mod area_sketch;
 mod finish_clip;
 mod finish_picks;
 mod finish_entry;
