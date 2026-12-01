@@ -5,10 +5,9 @@ use std::collections::HashSet;
 use std::sync::{Arc, Weak};
 
 use camcraft_app::geometry::Triangle;
-use camcraft_app::multiaxis::axis_stated::Stated;
 use camcraft_app::operation::{OpParams, OpType, SrcRef};
 use camcraft_app::rotary_stated::{self, ResolvedAxis};
-use camcraft_app::{model, setup, setup_align};
+use camcraft_app::{machine, model, setup, setup_align};
 use flecs_ecs::prelude::World;
 
 use super::pose_bits;
@@ -25,6 +24,13 @@ impl PartialEq for Body {
 }
 
 #[derive(PartialEq)]
+struct MachineAxisInput {
+    name: String,
+    turns_part: Option<bool>,
+    direction: Option<[u64; 3]>,
+}
+
+#[derive(PartialEq)]
 struct Input {
     kind: OpType,
     src: SrcRef,
@@ -33,7 +39,7 @@ struct Input {
     alignment: Option<[u64; 7]>,
     offset: Option<[u64; 7]>,
     stated: Option<[u64; 3]>,
-    machine_lines: Option<Vec<Stated>>,
+    machine_axes: Vec<MachineAxisInput>,
     bodies: Vec<Option<Body>>,
 }
 
@@ -54,10 +60,20 @@ impl RotaryAxisCache {
     ) -> Option<ResolvedAxis> {
         let _span = crate::frame_cost::span("ui/properties.op.fields.rotary_axis");
         let stated = rotary_stated::op_stated(params).map(|dir| dir.map(f64::to_bits));
-        let machine_lines = if stated.is_none() {
-            rotary_stated::axis_lines(world, setup, params).transpose().ok()?
+        let machine_axes = if stated.is_none() {
+            machine::of_setup(world, setup)
+                .1
+                .into_iter()
+                .flat_map(|machine| machine.axes)
+                .filter(|axis| axis.rotary)
+                .map(|axis| MachineAxisInput {
+                    name: axis.name,
+                    turns_part: axis.turns_part,
+                    direction: axis.axis.map(|dir| dir.map(f64::to_bits)),
+                })
+                .collect()
         } else {
-            None
+            Vec::new()
         };
         let stock = matches!(src, SrcRef::Stock).then(|| setup::stock_entity_name(world, setup));
         let body = |name: &str| {
@@ -92,7 +108,7 @@ impl RotaryAxisCache {
                 .as_ref()
                 .map(pose_bits),
             stated,
-            machine_lines,
+            machine_axes,
             bodies,
         };
         if let Some((key, result)) = &self.entry

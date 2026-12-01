@@ -199,6 +199,27 @@ fn the_rotary_readback_uses_the_current_draft_and_reuses_the_still_frame() {
     st.history.execute(&st.world, LoadMachine::builtin(&st.world, "Mill-turn").expect("machine"));
     h.run();
     h.get_by_role_and_label(Role::Label, "Stated by machine");
+    let machine_builds = h.state().frame_cache.rotary_axis.builds();
+    assert!(machine_builds > builds);
+    h.run_steps(3);
+    assert_eq!(h.state().frame_cache.rotary_axis.builds(), machine_builds);
+
+    let st = h.state_mut();
+    let (path, machine) = camcraft_app::machine::document_of(&st.world);
+    let mut machine = machine.expect("mounted machine");
+    let rotary = machine.axes.iter_mut().find(|axis| axis.rotary && axis.name == "C").expect("machine C axis");
+    rotary.axis = Some([1.0, 0.0, 1.0]);
+    st.history.execute(&st.world, LoadMachine::new(&st.world, path, Some(machine)).expect("machine with a leaning C axis"));
+    h.run();
+    h.get_by_role_and_label(Role::Label, "Unavailable");
+    let leaning_builds = h.state().frame_cache.rotary_axis.builds();
+    assert!(leaning_builds > machine_builds);
+    h.run_steps(3);
+    assert_eq!(h.state().frame_cache.rotary_axis.builds(), leaning_builds);
+    let st = h.state_mut();
+    assert!(st.history.undo(&st.world));
+    h.run();
+    h.get_by_role_and_label(Role::Label, "Stated by machine");
 
     group_checkbox(&h).click();
     h.run_steps(2);
