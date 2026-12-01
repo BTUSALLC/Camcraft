@@ -57,6 +57,9 @@ mod pocket_tool_fit;
 // #3915: import_model's `changes` when it updates a model.
 #[path = "mcp/reimport_changes.rs"]
 mod reimport_changes;
+// #4445: `mcp --schemas` and the output schemas.
+#[path = "mcp/schemas.rs"]
+mod schemas;
 #[path = "mcp/slot_tool_fit.rs"]
 mod slot_tool_fit;
 // #3915: SolidCraft face names on features and picks.
@@ -73,6 +76,9 @@ mod trochoid_pass_start;
 // #3406: part-in-spindle mode and table stations.
 #[path = "mcp/part_in_spindle.rs"]
 mod part_in_spindle;
+// #4608: the New setup guide's Finish as one undo step.
+#[path = "mcp/setup_guide.rs"]
+mod setup_guide;
 
 use camcraft_app::mcp::{self, Server};
 

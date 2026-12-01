@@ -1,7 +1,7 @@
 //! The sheet contours' roles and nesting (#670): which picked ring is
 //! a part's outer edge and which a hole, which contour each lies in,
 //! and the cut order that never lets a part drop before its holes are
-//! cut - every contour after everything nested inside it.
+//! cut. Rings follow their nested cuts and the open runs that enter or touch them.
 //!
 //! Provenance: our own, from plasma shop practice as Tormach's 1300PL
 //! manual and the LinuxCNC Plasma Primer state it (cut the holes before
@@ -10,7 +10,7 @@
 //! region model.
 
 use crate::cl::ContourRole;
-use crate::geo2d::{Loop, Point2, Region};
+use crate::geo2d::{segment_gap, Loop, Point2, Region};
 use crate::machining2d::GenError;
 
 use super::Voice;
@@ -155,8 +155,8 @@ pub fn part_by_nesting(cs: &[Contour]) -> Result<Region, GenError> {
     Ok(Region::new(rings)?)
 }
 
-/// How far (mm) a picked vertex may stand from the normalised ring and
-/// still be on it: the region's 1 µm lattice, with room to spare.
+/// How far apart (mm) a picked path and a normalised ring can be and
+/// still count as touching, allowing for rounding.
 const ON_RING: f64 = 1e-3;
 
 /// The first picked vertex farther than [`ON_RING`] from every edge of
@@ -218,6 +218,20 @@ fn segments_cross(a: Point2, b: Point2, c: Point2, d: Point2) -> bool {
     on(c, d, a, d1) || on(c, d, b, d2) || on(a, b, c, d3) || on(a, b, d, d4)
 }
 
+/// An open run affects a ring if it enters its interior or touches its boundary.
+fn run_affects_ring(run: &[Point2], ring: &Contour) -> bool {
+    let Some(region) = &ring.region else {
+        return false;
+    };
+    let pts = &ring.pts;
+    run.iter().any(|&p| region.contains(p))
+        || run.windows(2).any(|segment| {
+            (0..pts.len()).any(|j| {
+                segment_gap(segment[0], segment[1], pts[j], pts[(j + 1) % pts.len()]) <= ON_RING
+            })
+        })
+}
+
 /// A point just inside a counter-clockwise ring: off the middle of its
 /// longest edge, a hair to the left.
 fn inside_point(pts: &[Point2]) -> Point2 {
@@ -236,10 +250,8 @@ fn inside_point(pts: &[Point2]) -> Point2 {
     Point2::new((a.x + b.x) * 0.5 - (b.y - a.y) / l * d, (a.y + b.y) * 0.5 + (b.x - a.x) / l * d)
 }
 
-/// The cut order: every contour after everything nested inside it (an
-/// island before its hole, a hole before its part's outer edge), runs
-/// and siblings by their lowest-then-leftmost point so the order is
-/// deterministic.
+/// Cut each ring after its nested contours and any open run that affects it.
+/// Sort runs and siblings by their lowest-then-leftmost point.
 pub fn cut_order(cs: &[Contour]) -> Vec<usize> {
     let key = |k: usize| {
         let lo = cs[k].pts.iter().fold((f64::INFINITY, f64::INFINITY), |m, p| (m.0.min(p.y), m.1.min(p.x)));
@@ -252,12 +264,29 @@ pub fn cut_order(cs: &[Contour]) -> Vec<usize> {
         });
         v
     };
-    let children = |p: Option<usize>| sorted((0..cs.len()).filter(|&k| cs[k].parent == p).collect());
+    let children = |parent: Option<usize>| {
+        sorted(
+            (0..cs.len())
+                .filter(|&k| {
+                    let contour = &cs[k];
+                    contour.parent == parent
+                        || (contour.role == ContourRole::Open
+                            && parent.is_some_and(|ring| run_affects_ring(&contour.pts, &cs[ring])))
+                })
+                .collect(),
+        )
+    };
     let mut out = Vec::with_capacity(cs.len());
+    // An open run can appear under more than one ring.
+    let mut emitted = vec![false; cs.len()];
     // Iterative post-order: (node, children pushed?).
     let mut stack: Vec<(usize, bool)> = children(None).into_iter().rev().map(|k| (k, false)).collect();
     while let Some((k, done)) = stack.pop() {
-        if done {
+        if emitted[k] {
+            continue;
+        }
+        if done || cs[k].role == ContourRole::Open {
+            emitted[k] = true;
             out.push(k);
             continue;
         }

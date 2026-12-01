@@ -9,6 +9,9 @@ use camcraft_app::mcp::Server;
 #[path = "closed_chamfer_cases.rs"]
 mod cases;
 
+#[path = "closed_chamfer_placement.rs"]
+mod placement;
+
 const CHAMFER_TOOL: &str = "CM-0600-90";
 
 fn rectangle_dxf() -> &'static str {

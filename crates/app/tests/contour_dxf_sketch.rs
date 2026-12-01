@@ -8,10 +8,16 @@
 //! processor; DXF geometry uses public Autodesk ASCII DXF group codes.
 
 use std::path::{Path, PathBuf};
-
 #[path = "contour_dxf_sketch/start_point.rs"]
 mod start_point;
-
+#[path = "contour_dxf_sketch/sketch_area.rs"]
+mod sketch_area;
+#[path = "contour_dxf_sketch/sketch_area_rules.rs"]
+mod sketch_area_rules;
+#[path = "contour_dxf_sketch/sketch_area_kept.rs"]
+mod sketch_area_kept;
+#[path = "contour_dxf_sketch/sketch_area_mcp.rs"]
+mod sketch_area_mcp;
 #[path = "contour_dxf_sketch/closed_chamfer.rs"]
 mod closed_chamfer;
 
@@ -390,3 +396,5 @@ fn open_chain_safety_refuses_side_compensation_and_g41_by_name() {
 
 #[path = "contour_dxf_sketch/open_chain_side.rs"]
 mod open_chain_side;
+#[path = "contour_dxf_sketch/open_side_json_contract.rs"]
+mod open_side_json_contract;

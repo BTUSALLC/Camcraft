@@ -218,6 +218,8 @@ mod contour_sketch_open;
 mod contour_chain_rows;
 pub(crate) use contour_chain_rows::{reconcile_chain_rows, side_edit_sane, side_pick_sane};
 mod chamfer_sketch;
+pub(crate) use chamfer_sketch::is_sketch_chamfer;
+pub(crate) mod area_sketch;
 mod finish_clip;
 mod finish_picks;
 mod finish_entry;
@@ -272,6 +274,7 @@ mod predrilled_entry_tests;
 #[cfg(test)]
 mod authored_law_tests;
 mod rotary_law;
+mod rotary_window;
 pub(crate) mod spindle_law;
 pub use spindle_law::{spindle_reading, SpindleReading, SPINDLE_TOL};
 mod rotary_gate;

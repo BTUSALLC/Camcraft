@@ -16,12 +16,27 @@ mod kept;
 #[path = "closed_chamfer_boundary.rs"]
 mod boundary;
 
+#[path = "closed_chamfer_review.rs"]
+mod review;
+
+#[path = "closed_chamfer_overlap.rs"]
+mod overlap;
+
+#[path = "closed_chamfer_curves.rs"]
+mod curves;
+
+#[path = "closed_chamfer_cache.rs"]
+mod cache;
+
+#[path = "closed_chamfer_stamp.rs"]
+mod exact_stamp;
+
 fn circle_dxf() -> &'static str {
     "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n\
      0\nCIRCLE\n8\nrim\n10\n0\n20\n0\n40\n12\n0\nENDSEC\n0\nEOF\n"
 }
 
-fn fixture(tag: &str, dxf: &str, params: OpParams) -> (PathBuf, World, History) {
+pub(super) fn fixture(tag: &str, dxf: &str, params: OpParams) -> (PathBuf, World, History) {
     let dir = tmp_dir(tag);
     let world = new_world();
     let mut history = History::default();
@@ -36,7 +51,7 @@ fn fixture(tag: &str, dxf: &str, params: OpParams) -> (PathBuf, World, History) 
     (dir, world, history)
 }
 
-fn generate(world: &World, history: &mut History) -> camcraft_app::cl::Toolpath {
+pub(super) fn generate(world: &World, history: &mut History) -> camcraft_app::cl::Toolpath {
     run(world, history, GenerateOperation::new(world, "Break"), "closed sketch chamfer");
     let entity = model::find_by_name(world, "Break").expect("operation");
     let cache = model::toolpath_of(world, &entity).expect("toolpath");
@@ -45,7 +60,7 @@ fn generate(world: &World, history: &mut History) -> camcraft_app::cl::Toolpath 
     cache.path
 }
 
-fn post(world: &World) -> String {
+pub(super) fn post(world: &World) -> String {
     posting::post_set(world, &camcraft_app::schema::PostRef::Named("Haas".into()));
     posting::post_setup_unwritten(world).expect("normal post check").program
 }
@@ -104,7 +119,9 @@ fn whole_closed_profile_stays_linear_and_posts() {
     let account = operation::selection_account(&world, None, &picks, &picked_op.params);
     assert!(account.1.is_none(), "closed chain preview refusal: {:?}", account.1);
     assert_eq!(account, operation::selection_account_fresh(&world, None, &picks, &picked_op.params));
+    let walks = operation::selection_walks();
     assert_eq!(operation::selection_account(&world, None, &picks, &picked_op.params), account, "memo hit");
+    assert_eq!(operation::selection_walks(), walks, "repeated account must hit the memo");
     for op in [&whole_op, &picked_op] {
         assert_eq!(operation::contour_auto_side(&world, None, &op.src, &op.params), Some(false));
         assert_eq!(operation::contour_auto_side(&world, None, &op.src, &op.params),

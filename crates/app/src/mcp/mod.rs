@@ -73,6 +73,7 @@ mod pockets;
 // #1534: document and per-setup post options (`SetPostOptions` / `SetSetupPostOptions`).
 mod agie_inspection;
 mod post_options_tools;
+mod output_schemas;
 mod post_files;
 mod post_tools;
 mod post_offer_view;
@@ -113,6 +114,8 @@ mod thread_infeed_tools;
 mod workholding_tools;
 // #3070: the guided sheet job.
 mod sheet_job_tools;
+// #4608: the New setup guide's Finish as one undo step.
+mod setup_guide_tools;
 // #3406: part-in-spindle mode and table tool stations.
 mod part_in_spindle_tools;
 // #3196: face a block to height from numbers.
@@ -194,6 +197,13 @@ impl Server {
     #[doc(hidden)]
     pub fn set_user_posts_dir(&mut self, dir: std::path::PathBuf) {
         self.env.user_posts = Some(dir);
+    }
+
+    /// #4688: let `save_post_script` write post files. The person who
+    /// starts the headless server opts in (`mcp --allow-post-save`): a
+    /// post script decides the G-code, and no gate reads its text.
+    pub fn allow_post_save(&mut self) {
+        self.env.post_save = true;
     }
 
     /// One wire line in, at most one wire line out (notifications get
