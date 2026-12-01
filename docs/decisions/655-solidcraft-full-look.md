@@ -64,7 +64,12 @@ A theme file that changes no accent keeps the base's selection stroke
 
 - The menu bar is SolidCraft's application bar: a dark band in both
   themes (`app_bar`), its titles in `app_bar_text`, a quiet hover
-  (`app_bar_hover`) and open fill (`app_bar_tab_active`).
+  (`app_bar_hover`) and open fill (`app_bar_tab_active`). The open fill
+  is quiet on purpose: SolidCraft paints its own active tab chip on the
+  bar with the same token (`ui-kit` `app_bar.rs` `tab_shape`, rev
+  `93b055fe`), about 1.5:1 on the dark bar. The menu that opens below the
+  title shows which menu is open (sn3ro's pre-check on #4245, finding 5:
+  measured 1.16:1; kept as SolidCraft's value).
   `theme::app_bar(t)` gives these inks for the built-in tables; a theme file
   keeps the strip ground and its own text (the file format has no app bar
   keys; three more keys would pass its 64-entry colour cap).
