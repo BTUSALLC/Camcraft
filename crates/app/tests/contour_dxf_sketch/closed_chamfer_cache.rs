@@ -138,15 +138,23 @@ fn published_overlapping_sketch_caches_load_stale_and_cannot_post() {
 }
 
 #[test]
-fn published_model_chamfer_keeps_its_stamp_and_posts() {
+fn published_model_chamfer_saved_before_version_bump_regenerates_the_same_path_and_posts() {
     let world = new_world();
     project::load(&world, &fixture_path("model_chamfer_c274.camproj"))
         .expect("record the genuine c274 model control in the build turn first");
     let entity = model::find_by_name(&world, "Break").expect("model operation");
-    let op = model::operation_of(&world, &entity).expect("operation");
-    assert_eq!(op.stamp, operation::current_stamp(&world, &op.tool, &op.src,
-        &op.params, "Break", op.setup.as_deref()), "model stamp bytes must not change");
+    let saved_path = model::toolpath_of(&world, &entity).expect("published model path").path;
+    assert!(!saved_path.moves.is_empty(), "the unchanged fixture holds a real path");
+    assert_eq!(operation::status_of(&world, &entity), OpStatus::Stale,
+        "the global generator-output version changed after this cache was saved");
+    posting::post_set(&world, &camcraft_app::schema::PostRef::Named("Haas".into()));
+    let message = posting::post_setup_unwritten(&world).expect_err("old-version model cache cannot post");
+    assert!(message.contains("Break: inputs moved since generation - regenerate before posting"), "{message}");
+    let mut history = History::default();
+    run(&world, &mut history, GenerateOperation::new(&world, "Break"), "regenerate model after the version bump");
     assert_eq!(operation::status_of(&world, &entity), OpStatus::Ok);
+    assert_eq!(model::toolpath_of(&world, &entity).expect("regenerated model path").path, saved_path,
+        "the global stamp version changed, not this model chamfer's path");
     assert!(!post(&world).is_empty());
 }
 

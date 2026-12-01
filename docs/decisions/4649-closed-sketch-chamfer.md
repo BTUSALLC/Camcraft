@@ -283,13 +283,30 @@ chamfers and deburr keep their existing credit and generation paths.
 **Cache compatibility:** Add the term
 `closed-sketch-chamfer-selection-4649-v2` for sketch Chamfer only,
 using the same shared predicate as its other source decisions. Keep
-`GENERATOR_OUTPUT_VERSION`, model Chamfer, Deburr and every other stamp
-unchanged. The published PR head could generate and save an overlapping
+this change to the sketch-Chamfer source digest: it does not itself bump
+`GENERATOR_OUTPUT_VERSION` or change model Chamfer, Deburr or another
+operation's source digest. The merged upstream baseline already uses
+`GENERATOR_OUTPUT_VERSION = 3`; the genuine published-head fixtures were
+saved at version 2, so all three reopen stale under the current version.
+This global stale result alone does not prove the sketch-specific term.
+The published PR head could generate and save an overlapping
 sketch path; unchanged inputs alone do not make that old cache valid
 under the new selection law. Reopening that real old project must mark
 the path stale and refuse normal posting before regeneration; regeneration
 must give the named sampled-overlap refusal. The cross-version fixture
-is produced by the old build without editing its stamp.
+is produced by the old build without editing its stamp. An isolated
+unit check loads those unchanged fixtures and explicitly uses
+`stamp_at(..., 2)`: the model control must equal its saved stamp, while
+whole-profile and picked sketch Chamfer must differ from theirs. This
+separates this PR's digest change from upstream's version bump.
+
+In the current-version integration check, the old model cache must reopen
+stale and refuse posting, then regenerate to Ok and post. Its regenerated
+path must match the saved path. The two overlapping sketch fixtures must
+reopen stale and refuse posting; regeneration must instead give their
+named selection conflict. Neither fixtures nor saved stamps are edited.
+These are test requirements; final merged-head execution is reported
+separately.
 
 The shared predicate still classifies missing typed chain/layer picks as
 sketches, but failed source resolution produces no usable current stamp.
@@ -304,10 +321,10 @@ alone detect a same-name radius replacement that changes the sample
 count or pair verdict. The exact primitive signature closes that cache
 gap. An edit elsewhere in the same drawing can now stale the operation,
 even when its picked chain is unchanged; regenerate it. Other operations'
-stamps, including other sketch operations, remain unchanged.
-No released build generated sketch
-Chamfer, so no released project is invalidated by this sketch-only term.
-There is no project schema change or global cache churn.
+source digests, including other sketch operations, remain unchanged.
+No released build generated sketch Chamfer, so the sketch-only term adds
+no released-project invalidation. There is no project schema change;
+upstream's existing version-3 cache invalidation is retained.
 
 **Dropped:** Open sketch chains, per-chain side or direction controls,
 new motion kernels and drawing-based part-cut allowances are outside
