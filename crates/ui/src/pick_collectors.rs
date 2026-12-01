@@ -15,6 +15,9 @@ pub(crate) enum Collector {
     ModelAlign,
     StartExit,
     WireSync,
+    WcsAnchor,
+    WcsCircle,
+    Boundary,
 }
 
 /// Retire incompatible drafts before an action starts collecting. Keep the
@@ -50,13 +53,28 @@ pub(crate) fn activate(state: &mut State, next: Collector) {
     if next != Collector::WireSync {
         crate::wire_sync_pick::disarm(state);
     }
+    if next != Collector::WcsAnchor {
+        state.wcs_ui.pick_anchor = false;
+    }
+    if next != Collector::WcsCircle {
+        state.wcs_ui.pick_circle = false;
+    }
+    if next != Collector::Boundary {
+        state.boundary_pick = None;
+    }
+}
+
+/// Start collecting an operation boundary through the same ownership guard.
+pub(crate) fn arm_boundary(state: &mut State, target: crate::state::BoundaryPick) {
+    activate(state, Collector::Boundary);
+    state.boundary_pick = Some(target);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const ALL: [Collector; 10] = [
+    const ALL: [Collector; 13] = [
         Collector::Axis,
         Collector::Plane,
         Collector::Wcs,
@@ -67,6 +85,9 @@ mod tests {
         Collector::ModelAlign,
         Collector::StartExit,
         Collector::WireSync,
+        Collector::WcsAnchor,
+        Collector::WcsCircle,
+        Collector::Boundary,
     ];
 
     fn arm(state: &mut State, collector: Collector) {
@@ -85,6 +106,9 @@ mod tests {
                 crate::start_exit_pick::arm(state, crate::start_exit_pick::StartExitRole::Start)
             }
             Collector::WireSync => crate::wire_sync_pick::arm(state),
+            Collector::WcsAnchor => crate::wcs_circle_pick::arm_anchor(state),
+            Collector::WcsCircle => crate::wcs_circle_pick::arm_circle(state),
+            Collector::Boundary => arm_boundary(state, crate::state::BoundaryPick::Include),
         }
     }
 
@@ -103,6 +127,9 @@ mod tests {
             Collector::ModelAlign => state.model_align.as_ref().is_some_and(|d| d.picking),
             Collector::StartExit => state.op_ui.start_exit_pick.is_some(),
             Collector::WireSync => state.wire_sync.armed,
+            Collector::WcsAnchor => state.wcs_ui.pick_anchor,
+            Collector::WcsCircle => state.wcs_ui.pick_circle,
+            Collector::Boundary => state.boundary_pick.is_some(),
         }
     }
 
