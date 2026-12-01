@@ -86,6 +86,16 @@ Disconnected rings cannot supply one witness each.
 The outside test has no distance allowance. Use checked integer
 orientation, even-odd parity and local corner transitions on the existing
 Boolean grid, including proper crossings and strict outside vertices.
+At a repeated or self-touching vertex, classify departure using boundary
+rays from all rings together under even-odd parity, not the largest
+individual corner result. The base state counts the rightward ray's
+nonincident edges; incident rays between +X and the departing direction
+flip that state, while a coincident direction remains on the boundary.
+A proper crossing at another boundary corner is left to this corner
+classification rather than taking an unconditional outside early exit.
+The indexed query must include the nonincident edges needed for parity
+as well as every candidate corner on the tested edge. Arithmetic remains
+checked; this is not a change to shared winding or region operations.
 The deep-inside test subtracts the union of parameter intervals within E
 of the other boundary's segments. Classify a remaining positive-length
 interval at its reconstructed midpoint only after a local-coordinate
@@ -191,14 +201,27 @@ coincident sampled-region boundaries. The coincident refusal is retained.
 Thus even a real shared straight-edge touch is not universally accepted;
 this is a grid-topology limit, not a detected real overlap.
 
-**Inside-touch round-out limit:** A straight-sided outline as drawn can
-be entirely inside or on another outline and touch it exactly, yet
-acquire a strictly outside portion after grid rounding. If that same
-connected outline also has a deep-inside portion farther than E, the
-boundary rule refuses the pair. Accepting every such touch would also
-admit deep thin intersections whose outside portion hugs the boundary.
+**Inside round-out limit:** A straight-sided outline as drawn can be
+entirely inside or on another outline, touching it or separated by a
+small positive gap, yet acquire a strictly outside portion after grid
+rounding. If that same connected outline also has a deep-inside portion
+farther than E, the boundary rule refuses the pair. A gap smaller than
+the grid can be lost. Accepting every such rounded pair would also admit
+deep thin intersections whose outside portion hugs the boundary. No exact
+largest lost gap or universal touch/nesting acceptance is claimed.
 
-For straight sides, the contact proof uses the exact decimal DXF text,
+For example, use the outer triangle `(0,0), (20,0), (0,34)` and the inner
+polygon `(19.520616,0.8149527), (18.520616,2.5149527), (8,6.8), (4,6.8)`.
+At the first two vertices the outer wall expression `17x+10y-340` is
+exactly -0.000001, a positive perpendicular clearance of approximately
+0.000000050702 mm. Convexity proves the edges stay inside as drawn. Both
+y coordinates round to the same grid integers, 814953 and 2514953, as
+the touching control with y values 0.8149528 and 2.5149528. The normalized
+outline is therefore the same: those points lie approximately
+0.000000101404 mm outside while `(8,6.8)` lies 6.8 mm inside. This is a
+grid-rounding refusal, not a claim that the drawn polygons overlap.
+
+For straight sides, the containment/contact proof uses exact decimal DXF text,
 including edges rather than only vertices. Each stored coordinate being
 rounded must be the nearest binary64 value to its drawn decimal, with no
 placement/import displacement; exact rounding of those decimals to the
@@ -206,9 +229,9 @@ grid must give the same normalized outline as the planner. Stored
 binary64 numbers need not touch exactly. No fixture is admitted by name.
 For curves the proof still uses exact stored sampled points: a crossing
 introduced by curve sampling is not a newly permitted touch refusal.
-Strictly nested drawn outlines and outside-only touches are also separate
-cases. The fixed touch controls distinguish these cases; there is no
-universal touch-acceptance claim.
+Outside-only touches and outlines that stay inside after rounding are
+separate cases, not newly covered refusals. The fixed controls distinguish
+these cases from loss of a positive drawn gap.
 
 **Existing offset-band limit:** At nonzero tip offset, an overlap or gap
 smaller than the grid can round away in the existing ride-band check.
@@ -229,11 +252,17 @@ index, reused by its pairs for capsule, exact-boundary and parity queries.
 Inclusive boxes retain contact; distance-query boxes are padded outward
 for arithmetic without widening E in the final witness recheck. Distant
 segments can be skipped, but crowded or coincident geometry can still
-require substantial work. Indexed/brute comparisons retain the same pair
-results. The measured work counters for 24 nested circles were 3,641,916
-at 512 points per circle and 7,104,776 at 1,024 points. These are counted
-operations for those fixtures, not elapsed-time measurements or a general
-complexity or speed guarantee.
+require substantial work. Indexed/brute comparisons check the same pair
+results. Boundary-check work includes interval-sort comparisons and the
+steps that join intervals, as well as preparation, query, capsule,
+arithmetic, parity and boundary-walk work. The nested-circle and crowded
+near-boundary controls compare sizes without raising the existing
+20-million-work limit. In particular,
+`closed_chamfer_crowded_near_boundary_counts_sort_and_join_growth` checks
+the added Sort and Join accounting at two crowded-boundary sizes.
+Earlier totals omitted sort/union work and are not
+the expanded counter's totals. Work counts are not elapsed-time
+measurements or a general complexity or speed guarantee.
 
 **Touch test contracts:** Each control records import, normalized chains,
 planner result, generation and normal post separately. Both pick orders
@@ -249,6 +278,7 @@ source and comparison with the published PR head still require completion.
 | `internal_circle_axis_and_non_sampled_angle_touches_record_each_stage` | Axis-touch circles generate, but normal post is held by `Crossing`. The nonsampled rational-direction touch refuses with both names. |
 | `arc_inside_a_slanted_wall_records_each_stage_at_both_join_tolerances` | The arc/slanted-wall controls generate and post at default join tolerance and 0.00001 mm. |
 | `strictly_nested_and_external_separate_controls_generate` | The nested and separate grid controls generate and post. |
+| `almost_inside_gap_and_touch_share_the_grid_and_refuse_whole_and_picked` | Touch and positive-gap outlines must normalize to the same grid and refuse the named conflict with no path or post; the stay-inside control must generate and post. Covers all three drawings as whole/picked selections in both orders: 12 inputs. |
 
 The inside off-grid slant and nonsampled circle were refused before the
 latest outside-witness correction as well; their earlier rules were,

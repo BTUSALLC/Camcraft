@@ -7,16 +7,13 @@ fn ring(points: &[(i64, i64)]) -> Vec<GridPoint> {
     points.iter().map(|&(x, y)| p(x, y)).collect()
 }
 
-struct AllEdges { rings: Vec<Vec<GridPoint>>, edges: Vec<GridEdge>, ccw: Vec<bool> }
+struct AllEdges { rings: Vec<Vec<GridPoint>>, edges: Vec<GridEdge> }
 impl AllEdges {
     fn new(rings: Vec<Vec<GridPoint>>) -> Self {
-        let mut this = Self { rings, edges: Vec::new(), ccw: Vec::new() };
-        for (ring, points) in this.rings.iter().enumerate() {
-            this.ccw.push(winding(points).unwrap());
-            let base = this.edges.len();
+        let mut this = Self { rings, edges: Vec::new() };
+        for points in &this.rings {
             for (i, &a) in points.iter().enumerate() {
-                this.edges.push(GridEdge { a, b: points[(i + 1) % points.len()], ring,
-                    prev: base + (i + points.len() - 1) % points.len() });
+                this.edges.push(GridEdge { a, b: points[(i + 1) % points.len()] });
             }
         }
         this
@@ -25,7 +22,6 @@ impl AllEdges {
 impl Boundary for AllEdges {
     fn rings(&self) -> &[Vec<GridPoint>] { &self.rings }
     fn edges(&self) -> &[GridEdge] { &self.edges }
-    fn ring_ccw(&self, ring: usize) -> bool { self.ccw[ring] }
     fn query(&self, b: GridBox, out: &mut Vec<usize>) {
         out.extend(self.edges.iter().enumerate().filter_map(|(i, e)| {
             let a = GridBox::edge(e.a, e.b);
@@ -40,6 +36,9 @@ impl Boundary for AllEdges {
         }));
     }
 }
+
+#[path = "chamfer_pair_corner_tests.rs"]
+mod corner;
 
 // Test coordinates are bounded small integers (the hand-made B1 uses 5e8).
 // Fractions are reduced, and a mediant samples each open interval without

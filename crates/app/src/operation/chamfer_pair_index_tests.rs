@@ -8,8 +8,8 @@ fn region(points: Vec<Point2>) -> Region {
     Region::new(vec![Loop::new(points).expect("finite ring")]).expect("simple region")
 }
 
-fn circles(points: usize) -> [u64; 7] {
-    COUNTS.with(|counts| *counts.borrow_mut() = [0; 7]);
+fn circles(points: usize) -> [u64; 9] {
+    COUNTS.with(|counts| *counts.borrow_mut() = [0; 9]);
     let start = std::time::Instant::now();
     let regions = (120..144).map(|radius| region((0..points).map(|i| {
         let angle = std::f64::consts::TAU * i as f64 / points as f64;
@@ -25,8 +25,8 @@ fn circles(points: usize) -> [u64; 7] {
         }
     }
     let counts = COUNTS.with(|counts| *counts.borrow());
-    eprintln!("closed_chamfer_index_work points={points} Build={} Box={} Capsule={} Recheck={} Exact={} Pip={} Walk={} total={} elapsed={:?}",
-        counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], counts[6],
+    eprintln!("closed_chamfer_index_work points={points} Build={} Box={} Capsule={} Recheck={} Exact={} Pip={} Walk={} Sort={} Join={} total={} elapsed={:?}",
+        counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], counts[6],counts[7],counts[8],
         counts.iter().sum::<u64>(), start.elapsed());
     counts
 }
@@ -37,6 +37,39 @@ fn closed_chamfer_index_work_is_bounded_for_24_concentric_capped_circles() {
     let full = circles(1024).iter().sum::<u64>();
     assert!(full < 20_000_000, "all counted work must stay below the brief's fixed limit: {full}");
     assert!(full < 3 * half, "doubling edges must not quadruple work: {half} -> {full}");
+}
+
+fn crowded_boundary(segments: usize) -> [u64; 9] {
+    COUNTS.with(|counts| *counts.borrow_mut() = [0; 9]);
+    // Every zigzag bottom edge is 2..4 grid units above the long tested
+    // edge at y=0, inside E=16 grid units. Alternating heights survive
+    // normalization; unlike collinear subdivisions they are real edges.
+    let mut bottom = (0..=segments).map(|i| Point2::new(i as f64,
+        if i%2==0 { 2e-6 } else { 4e-6 })).collect::<Vec<_>>();
+    bottom.extend([Point2::new(segments as f64,1.0),Point2::new(0.0,1.0)]);
+    let boundary = Prepared::new(&region(bottom)).expect("crowded simple boundary");
+    assert_eq!(boundary.edges().len(),segments+3,"the zigzag must not normalize away");
+    let query = Prepared::new(&rectangle(0.0,-10.0,segments as f64,10.0)).expect("outside query ring");
+    // Exercise the interval work directly: an outside ring has no deep
+    // witness, so no early true return can skip its crowded long edge.
+    assert_eq!(deep_inside(&query.rings()[0],&boundary,16e-6),Ok(false));
+    let counts=COUNTS.with(|counts|*counts.borrow());
+    assert!(counts[Kind::Sort as usize]>segments as u64,"interval sorting must actually be exercised");
+    assert!(counts[Kind::Join as usize]>=3*segments as u64,"covered intervals must still be counted");
+    eprintln!("closed_chamfer_crowded_work segments={segments} Build={} Box={} Capsule={} Recheck={} Exact={} Pip={} Walk={} Sort={} Join={} total={}",
+        counts[0],counts[1],counts[2],counts[3],counts[4],counts[5],counts[6],counts[7],counts[8],counts.iter().sum::<u64>());
+    counts
+}
+
+#[test]
+fn closed_chamfer_crowded_near_boundary_counts_sort_and_join_growth() {
+    let half=crowded_boundary(512);
+    let full=crowded_boundary(1024);
+    let (half_total,full_total)=(half.iter().sum::<u64>(),full.iter().sum::<u64>());
+    assert!(full[Kind::Sort as usize]>half[Kind::Sort as usize]);
+    assert!(full[Kind::Join as usize]>half[Kind::Join as usize]);
+    assert!(full_total<20_000_000,"unchanged boundary-work cap: {full_total}");
+    assert!(full_total<3*half_total,"doubling crowded edges must not quadruple work: {half_total} -> {full_total}");
 }
 
 fn compare(a: &Region, b: &Region, e: f64, tag: &str) {

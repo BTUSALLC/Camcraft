@@ -9,7 +9,6 @@ struct Node { bounds: GridBox, children: Option<(usize, usize)>, edge: usize }
 
 pub(in crate::operation::chamfer_sketch) struct Prepared {
     rings: Vec<Vec<GridPoint>>,
-    ccw: Vec<bool>,
     edges: Vec<GridEdge>,
     nodes: Vec<Node>,
     root: Option<usize>,
@@ -33,20 +32,18 @@ fn intersects(a: GridBox, b: GridBox) -> bool {
 
 impl Prepared {
     pub(in crate::operation::chamfer_sketch) fn new(region: &Region) -> Result<Self, ()> {
-        let mut this = Self { rings: Vec::new(), ccw: Vec::new(), edges: Vec::new(),
+        let mut this = Self { rings: Vec::new(), edges: Vec::new(),
             nodes: Vec::new(), root: None,
             #[cfg(test)] brute: false };
-        for (ring, points) in region.loops().iter().enumerate() {
+        for points in region.loops() {
             let grid = points.points().iter().copied().map(|p| {
                 work(Kind::Build);
                 exact::grid(p)
             }).collect::<Result<Vec<_>, _>>()?;
-            this.ccw.push(exact::winding(&grid)?);
-            let start = this.edges.len();
+            exact::winding(&grid)?;
             for (i, &a) in grid.iter().enumerate() {
                 work(Kind::Build);
-                this.edges.push(GridEdge { a, b: grid[(i + 1) % grid.len()], ring,
-                    prev: start + (i + grid.len() - 1) % grid.len() });
+                this.edges.push(GridEdge { a, b: grid[(i + 1) % grid.len()] });
             }
             this.rings.push(grid);
         }
@@ -136,7 +133,6 @@ impl Prepared {
 impl Boundary for Prepared {
     fn edges(&self) -> &[GridEdge] { &self.edges }
     fn rings(&self) -> &[Vec<GridPoint>] { &self.rings }
-    fn ring_ccw(&self, ring: usize) -> bool { self.ccw[ring] }
     fn query(&self, bounds: GridBox, out: &mut Vec<usize>) {
         #[cfg(test)]
         if self.brute {
