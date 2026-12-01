@@ -1831,11 +1831,13 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             }
             super::multiaxis_deburr_op::audit_stock(stock_facets.as_deref(), m_gen, frame.as_ref())?;
             let cone_d = super::multiaxis_deburr_op::cone_diameter(&tool, &tool_name)?;
+            // #3568: Axis4 turns about the mounted machine's own tilting rotary.
+            let rotary = super::multiaxis_deburr_op::axis4_rotary(&params, machine_rotaries.as_ref())?;
             let region = region_for_job(&mut picked_region, &mut section_z, &src, &params, m_gen, frame.as_ref())?;
             let chains = drive_chains.take().ok_or_else(|| unreached("deburr chains"))??;
             let (include, exclude) = chains.split_at(super::deburr_picks::picked(&src).min(chains.len()));
             let window = (hl.clearance, req_z(hl.top, "Window Top Z")?, req_z(hl.bottom, "Window Bottom Z")?);
-            let kp = super::multiaxis_deburr_op::kernel_params(&params, window, tool.tip_angle, cone_d, shank_of(&tool))
+            let kp = super::multiaxis_deburr_op::kernel_params(&params, window, tool.tip_angle, cone_d, shank_of(&tool), rotary)
                 .ok_or_else(|| unreached("multi-axis deburr params"))?;
             let path = crate::multiaxis::multiaxis_deburr(&material.facets, &kp, &finishing3d::DeburrEdges { include, exclude })?;
             super::plunge_solid::audit_posed(

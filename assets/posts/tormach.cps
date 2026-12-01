@@ -61,7 +61,9 @@ explainWords = {
   "G38.2": "PROBE TOWARD CONTACT", // LinuxCNC G-code reference, G38.2-G38.5: probing toward contact
   "G59.1": "WORK OFFSET 7", // LinuxCNC G-code reference, G54-G59.3: coordinate system 7
   "G59.2": "WORK OFFSET 8", // LinuxCNC G-code reference, G54-G59.3: coordinate system 8
-  "G59.3": "WORK OFFSET 9"  // LinuxCNC G-code reference, G54-G59.3: coordinate system 9
+  "G59.3": "WORK OFFSET 9", // LinuxCNC G-code reference, G54-G59.3: coordinate system 9
+  M207: "THROUGH-SPINDLE COOLANT ON",  // #4519: Tormach's "Supported M-Codes Reference" (1500MX)
+  M210: "THROUGH-SPINDLE COOLANT OFF"  // #4519: the same page
 };
 
 // Determinism law: no timestamps, no randomness - the same stream
@@ -707,6 +709,11 @@ function endPreamble() {
   smoothOff();
   if (inCycle) block(["G80"]);
   inCycle = false;
+  // #4519: PathPilot's through-spindle coolant (M207, the 1500MX) has
+  // its own stop word, M210 (Tormach's "Supported M-Codes Reference").
+  // No Tormach page says that M9 stops it, so M210 goes first and M9
+  // stays. A shop's own through-spindle word keeps M9 only: never guessed.
+  if (coolant === "M207") block(["M210"]);
   if (coolant) block(["M9"]);
   coolantAsk = "flood";      // #3446: the next section states its own ask
   block(["M5"]);
