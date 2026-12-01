@@ -8,16 +8,21 @@
 //!
 //! Gate map (#4720): covers camcraft_motion::feed_start,
 //! camcraft_motion::approach, camcraft_motion::machining2d (descent_dive
-//! feed_down, pocket, contour_chain).
+//! feed_down, pocket, contour_chain, contour_avoid_open).
 
 use camcraft_motion::approach::Approach;
 use camcraft_motion::cl::{MoveKind, Toolpath};
 use camcraft_motion::entry::Entry3D;
-use camcraft_motion::feed_start::{FeedStart, FEED_START_REFUSAL};
+use camcraft_motion::feed_start::{FeedStart, FEED_START_REFUSAL, FEED_START_VALUE_REFUSAL};
 use camcraft_motion::geo2d::{Loop, Point2, Region};
 use camcraft_motion::links::Links;
-use camcraft_motion::machining2d::{contour, contour_along_chain, pocket, ContourParams, Lead, PocketParams, PocketStrategy, Side};
+use camcraft_motion::machining2d::{
+    ContourParams, Lead, PocketParams, PocketStrategy, Side, contour, contour_along_chain,
+    contour_along_chain_avoid, pocket,
+};
 use camcraft_motion::path_picks::PathPicks;
+use camcraft_motion::tools::ToolGeom;
+use camcraft_motion::verify::{AvoidItem, AvoidSpec, Cutter};
 
 const CLEAR: f64 = 25.0;
 const HOP: f64 = 15.0;
@@ -135,13 +140,15 @@ fn feed_start_absolute_z_is_where_every_plunge_feeds_from() {
 fn feed_start_above_the_descent_start_feeds_the_whole_descent() {
     let t = pocket_ok(Entry3D::Plunge, FeedStart::AbsoluteZ(CLEAR + 10.0));
     let p = plunges(&t);
-    assert!(!p.is_empty());
-    // No rapid stops under the plane the tool stands at: each plunge
-    // starts on the traverse plane it came down from.
-    for (i, m) in t.moves.iter().enumerate().filter(|(_, m)| m.kind == MoveKind::Plunge) {
-        let before = t.moves[..i].iter().rev().find(|q| q.kind == MoveKind::Rapid).expect("a rapid before");
-        assert!(before.to.z >= HOP - EPS, "plunge {i} starts at Z {} after a rapid to Z {}", m.from.z, before.to.z);
-    }
+    let Some(&(from, _)) = p.first() else {
+        panic!("the pocket must plunge");
+    };
+    assert!((from - CLEAR).abs() < EPS, "the pocket first feeds from clearance: {p:?}");
+
+    let open = contour_along_chain(&run(), &contour_params(FeedStart::AbsoluteZ(CLEAR + 10.0))).expect("open contour");
+    let p = plunges(&open);
+    assert_eq!(p.len(), 2, "{p:?}");
+    assert!(p.iter().all(|(from, _)| (from - CLEAR).abs() < EPS), "the open run feeds from clearance: {p:?}");
 }
 
 #[test]
@@ -172,6 +179,47 @@ fn feed_start_open_contour_zero_offset_feeds_from_the_material_top() {
     assert!(p.iter().all(|(from, _)| from.abs() < EPS), "zero offset: {p:?}");
     let abs = contour_along_chain(&run(), &contour_params(FeedStart::AbsoluteZ(0.5))).expect("abs");
     assert!(plunges(&abs).iter().all(|(from, _)| (from - 0.5).abs() < EPS), "absolute: {:?}", plunges(&abs));
+}
+
+fn protected_edge(x: f64) -> AvoidSpec {
+    AvoidSpec {
+        items: vec![AvoidItem {
+            label: "protected edge".into(),
+            tris: Vec::new(),
+            edges: vec![([x, -10.0, -2.0], [x, 10.0, -2.0])],
+        }],
+        cutter: Cutter::flat(&ToolGeom {
+            radius: 3.0,
+            nose_radius: 0.0,
+            flute_len: 8.0,
+            shank_radius: 3.0,
+            shank_len: 10.0,
+            holder_radius: 3.0,
+            holder_len: 20.0,
+        }),
+        clearance: 1.0,
+    }
+}
+
+#[test]
+fn feed_start_protected_open_contour_feeds_from_the_stated_z() {
+    let params = contour_params(FeedStart::AbsoluteZ(7.0));
+    // The distant edge leaves the run intact. The crossing edge splits it.
+    for (x, count) in [(100.0, 2), (15.0, 4)] {
+        let path = contour_along_chain_avoid(&run(), &params, &protected_edge(x)).expect("protected open contour");
+        let p = plunges(&path);
+        assert_eq!(p.len(), count, "edge at X {x}: {p:?}");
+        assert!(p.iter().all(|(from, _)| (from - 7.0).abs() < EPS), "edge at X {x}: {p:?}");
+    }
+}
+
+#[test]
+fn feed_start_protected_open_contour_refuses_a_height_below_material() {
+    let params = contour_params(FeedStart::AbsoluteZ(-1.0));
+    let err = contour_along_chain_avoid(&run(), &params, &protected_edge(100.0)).expect_err("height below material");
+    let why = err.to_string();
+    assert!(why.contains(FEED_START_REFUSAL), "{why}");
+    assert!(why.contains("Z -1.000") && why.contains("Z 0.000"), "{why}");
 }
 
 #[test]
@@ -216,4 +264,24 @@ fn feed_start_bad_values_are_refused_at_the_door() {
     }
     let a = Approach { feed_start: FeedStart::AbsoluteZ(-30.0), ..Approach::DEFAULT };
     assert_eq!(a.validate(), Ok(()), "a low absolute Z is judged at generation, against the material");
+}
+
+#[test]
+fn feed_start_accepts_the_limit_and_refuses_values_beyond_it() {
+    for feed_start in [
+        FeedStart::AboveMaterial(100_000.0),
+        FeedStart::AbsoluteZ(100_000.0),
+        FeedStart::AbsoluteZ(-100_000.0),
+    ] {
+        let a = Approach { feed_start, ..Approach::DEFAULT };
+        assert_eq!(a.validate(), Ok(()), "{feed_start:?}");
+    }
+    for feed_start in [
+        FeedStart::AboveMaterial(100_001.0),
+        FeedStart::AbsoluteZ(100_001.0),
+        FeedStart::AbsoluteZ(-100_001.0),
+    ] {
+        let a = Approach { feed_start, ..Approach::DEFAULT };
+        assert_eq!(a.validate(), Err(FEED_START_VALUE_REFUSAL), "{feed_start:?}");
+    }
 }
