@@ -313,14 +313,26 @@ record).**
   leave` reads its islands under the mesh as air and can cut the seam
   curtain toward the axis. Pinned by
   `a_stated_band_narrows_the_ladder_but_never_dips_under_the_skin_plus_leave`
-  in `crates/motion/tests/multiaxis/rotary_offset_allowance.rs`: a
-  leave of 0.3, a band floor of 9.0 under the skin-plus-leave of 10.3;
-  the ladder must still reach its floor (deepest cut 10.3, two-sided
-  assert). Considered and dropped: candidate (a), the band floor wins
-  inside the band (the leave is lost at the floor; the mutation went
-  red); flooring at the bare skin without the leave (also red - the
-  same seam-curtain cut toward the axis). The 07:27Z question to the
-  maintainer stays open; this entry states the pinned rule the PR
+  in `crates/motion/tests/multiaxis/rotary_offset_allowance.rs`: the
+  axis-touching cylinder (the caps' vertices sit on the axis, so the
+  wrap is open at the bottom and no down-facing face hangs there), a
+  leave of 0.3, and a stated Bottom of R0 - the field's valid default -
+  under the skin-plus-leave of 10.3. The pin reads EVERY cut, the seam
+  curtains included, and requires the deepest tip at 10.3: the merged
+  rule floors the ladder back up, so no plane under the mesh is ever
+  generated. Under candidate (a) (`lo`, the band floor wins) and under
+  the leave-lost variant (`lo.max(rho_min)`), the ladder's last plane
+  stands one leave under the mesh, reads as air, and cuts the whole
+  cover to the axis: both mutations go red with the deepest tip at
+  0.000. The earlier form of this pin (a band floor of 9.0, interior
+  stations only) could not tell the rules apart: the cylinder's
+  `rho_min` is 0, so every candidate floored at 9.0, and the station
+  filter hid the curtain columns; the r8 review called that out, and
+  this fixture replaces it. A closed tube cannot pin the rule: its bore
+  face is a down-facing face whose hanging shadow already covers every
+  column, so planes under the mesh cut nothing there (the r8 review's
+  own probe saw the same path under both rules). The 07:27Z question to
+  the maintainer stays open; this entry states the pinned rule the PR
   ships.
 - **F2 second round - a radial Retract without a radial Clearance is
   refused.** What was decided: the refusal, by name, in three doors -

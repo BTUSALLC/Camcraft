@@ -185,22 +185,30 @@ fn a_stair_neck_never_keeps_less_than_the_leave() {
 
 /// #2774 as merged with #4620/#4975 (decision: candidate (b), see
 /// `docs/decisions/2774-rotary-heights.md`): a stated band can only
-/// NARROW the allowance-shifted ladder. Its floor never pulls a plane
-/// under the part skin plus the leave: a plane under `rho_min + leave`
-/// reads its islands under the mesh as air and can cut the seam curtain
-/// toward the axis. So the stated bottom radius joins the ladder as
-/// `max(band floor, skin + leave)`, and the stated top as
-/// `min(stated top, shifted top)`. Pinned two-sided: the ladder must
-/// still reach its floor, and no cut tip may stand under skin + leave.
+/// NARROW the allowance-shifted ladder, and its floor never pulls a
+/// plane under the part skin plus the leave. The discriminating fixture
+/// is the axis-touching work: the caps' vertices sit on the axis, so the
+/// wrap is open at the bottom (no down-facing face hangs there) and a
+/// plane under `rho_min + leave` reads its islands as air and cuts the
+/// whole cover - the seam curtain included - toward the axis. The
+/// stated Bottom of R0 (the field's valid default) stands under that
+/// floor, so the merged rule floors the ladder back up at skin + leave
+/// and the deepest cut over ALL moves stays there. A rule that floors
+/// at the stated band (candidate (a)), or at the bare skin without the
+/// leave, generates that plane and dips to the axis. A closed tube
+/// cannot pin this rule: its bore face is a down-facing face whose
+/// hanging shadow already covers every column, so planes under the mesh
+/// cut nothing there.
 #[test]
 fn a_stated_band_narrows_the_ladder_but_never_dips_under_the_skin_plus_leave() {
     let part = cylinder(SKIN, 36);
     let stock = cylinder(STOCK, 36);
-    // The stated band floor (9.0) stands under the skin plus the leave
-    // (10.3). The merged rule floors the ladder at 10.3 either way; a
-    // rule that floors at the band (9.0) or at the bare skin (10.0, the
-    // leave lost) goes red here.
-    let radial = RadialHeights { clearance: None, retract: None, top: None, bottom: Some(9.0) };
+    // The stated band floor (R0) stands under the skin plus the leave
+    // (10.3). The merged rule floors the ladder at 10.3's read either
+    // way; a rule that floors at the band (R0) or at the bare skin
+    // (R0.0, the leave lost) runs the last plane one leave under the
+    // mesh and reads it as air.
+    let radial = RadialHeights { clearance: None, retract: None, top: None, bottom: Some(0.0) };
     let path = rotary_offset_radial(
         &part,
         Some(&stock),
@@ -210,12 +218,12 @@ fn a_stated_band_narrows_the_ladder_but_never_dips_under_the_skin_plus_leave() {
     )
     .expect("the banded wrap ladder generates");
 
-    // Interior stations only: a seam curtain may cut further in at its
-    // own end column, and that wall is not the ladder's cut floor.
+    // Every cut, the seam-curtain stations included: the danger plane
+    // cuts the whole cover toward the axis, not only the interior.
     let cuts: Vec<f64> = path
         .moves
         .iter()
-        .filter(|m| m.kind != MoveKind::Rapid && m.to.z >= 2.0 && m.to.z <= 18.0)
+        .filter(|m| m.kind != MoveKind::Rapid)
         .map(|m| tip_radius(m.to))
         .collect();
     assert!(cuts.len() > 100, "the band ladder has too few cuts: {}", cuts.len());
