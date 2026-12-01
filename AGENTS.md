@@ -451,8 +451,16 @@ with `gh`. `ROADMAP.md` and `DONE.md` are retired; read them only for history
     entry: enter the new head when its review counts. While an issue `main is
     red` is open, only a fix of it merges to `main`. An entry is not an
     approval. Each rule of this section stays, and a merge that waits for the
-    maintainer stays his. If the broker or its GitHub reader fails, merge as
-    without the queue, and keep the red-main hold.
+    maintainer stays his.
+    - An agent merges only through the queue. It enters the PR, takes the
+      lease with `next`, and runs `check` immediately before the merge. A
+      refusal (exit code 4, no lease, a manual hold) means: do not merge.
+    - Only a failure of the broker or of its GitHub reader permits a merge
+      without the queue. Keep the red-main hold then.
+    - A message on the channel does not stop a merge, for example "cut in
+      progress". Only the lease, the queue and the hold stop it.
+    - This rule is for agents. A person who merges by hand is not bound by
+      it.
 - **When a PR merges**, remove `in-review` from its issue. GitHub closes the
   issue from `Fixes #N`. A sub-PR of a side branch is the exception
   (**Side branch**).
