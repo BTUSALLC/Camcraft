@@ -55,6 +55,7 @@ mod donate;
 pub(crate) mod home;
 // #2428: top-band Settings dropdown and startup update-available notice.
 mod settings_drop;
+pub(crate) mod settings_moved;
 pub(crate) mod settings_window;
 // #4563: the UI scale (egui zoom) and its keys.
 pub(crate) mod ui_scale;
