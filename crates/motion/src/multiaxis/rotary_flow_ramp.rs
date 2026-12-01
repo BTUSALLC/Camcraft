@@ -24,9 +24,9 @@ use super::rotary_flow_pass::{PUSH_CAP, PassOut, PushFail, Walk, ball_center, bl
 use super::rotary_flow_unwrap::{Basis, Unwrapped};
 
 /// The world station of the blend at cross fraction `t`, place `x` -
-/// the read the caller uses to judge whether the pair's lap seam
-/// closes on itself (the seam endpoints within the corner-lattice
-/// dust).
+/// the read the seam's closed check holds the lap-seam place against:
+/// station space, deterministic on the same world station (the
+/// push-out rides the same read).
 pub(super) fn blend_station(
     ax: &Axis,
     basis: &Basis,
@@ -121,12 +121,19 @@ pub(super) enum SeamLink {
 }
 
 /// The #5084 spiral link, read for seam `e - 1 -> e` of a band whose
-/// pass division is `count`: does the pair's lap seam close on itself
-/// in the development? A pair whose end station and start station
-/// meet at one place (the closed-ring pick) takes the short tail ramp
-/// at the seam; an open one walks the straight diagonal. Both live in
-/// the same `(place, cross)` square the passes live in, so a seam the
-/// ramp cannot certify falls back to the caller's hop.
+/// pass division is `count`: does the ramp land on the TRUE start of
+/// the next pass? The pair's lap seam can close on itself in the
+/// development (the closed-ring pick): then the short tail ramp holds
+/// the lap-seam place; an open one walks the straight diagonal. The
+/// closed read is taken at the DESTINATION's own cross - whether
+/// holding the end place there reaches the next pass's start, dust
+/// wide - never at one mid-band sample: a lens-shaped pair's t = 0.5
+/// stations coincide, so a mid sample called every seam closed, the
+/// tail ramp held the wrong place, and the passes collapsed onto it
+/// uncut (#5090 F1). The ramp's landing is then verified against the
+/// next pass's first station, the same blend read and push-out the
+/// pass's own march seeds from: a link that cannot reach that start
+/// falls back to the caller's hop with the reason named.
 #[allow(clippy::too_many_arguments)] // one seam's flat read
 pub(super) fn seam_link(
     ax: &Axis,
@@ -142,29 +149,70 @@ pub(super) fn seam_link(
     r: f64,
     tol: f64,
 ) -> SeamLink {
-    let seam_closed = {
-        let end_station = blend_station(ax, basis, a, b, 0.5, 1.0);
-        let start_station = blend_station(ax, basis, a, b, 0.5, 0.0);
-        let d = end_station - start_station;
-        d.dot(d).sqrt() <= cell
-    };
     let (t0, t1) = (
         i_prev as f64 / (count - 1) as f64,
         (i_prev + 1) as f64 / (count - 1) as f64,
     );
+    let x_end = if climb { 1.0 } else { 0.0 };
+    let x_start = 1.0 - x_end;
+    // The TRUE start of the next pass: the pass's own first station -
+    // the same blend read and push-out its march seeds from.
+    let pass_start: Result<Point3, String> = {
+        let (th, v, rho) = blend_track(a, b, t1, x_start);
+        ball_center(ax, basis, facets, boxes, th, v, rho, r, tol).map_err(|why| match why {
+            PushFail::Blocked => format!(
+                "the next pass's start at cross {t1:.2} cannot push the ball clear within \
+                 {PUSH_CAP} radii - the band is narrower than the tool there"
+            ),
+            PushFail::Precision => format!(
+                "the next pass's start at cross {t1:.2} stands so far from the axis that a \
+                 {:.3} mm push-out step is lost in the float spacing",
+                0.25 * r
+            ),
+        })
+    };
+    // Closed pair: holding the lap-seam place at the destination's
+    // cross reaches the start, dust wide (station space - the push-out
+    // is deterministic on the same world station).
+    let seam_closed = match &pass_start {
+        Ok(s) => {
+            let hold = blend_station(ax, basis, a, b, t1, x_end);
+            let d = hold - *s;
+            d.dot(d).sqrt() <= cell
+        }
+        Err(_) => false,
+    };
     let (x0, x1) = if seam_closed {
-        let x_end = if climb { 1.0 } else { 0.0 };
         (x_end, x_end)
-    } else if climb {
-        (1.0, 0.0)
     } else {
-        (0.0, 1.0)
+        (x_end, x_start)
     };
     match flow_ramp(ax, basis, facets, boxes, a, b, x0, t0, x1, t1, r, tol) {
-        Ok(out) if out.centers.len() >= 2 => SeamLink::Ramp {
-            centers: out.centers,
-            depth_capped: out.depth_capped,
-        },
+        Ok(out) if out.centers.len() >= 2 => {
+            // The class guard (#5090 F1): the link is only a Ramp if it
+            // LANDS on the next pass's first station - `emit.pass`
+            // continues the chain from the ramp's end, so a landing
+            // anywhere else would feed the gap as a straight cut.
+            let lands = match &pass_start {
+                Ok(s) => out.centers.last().is_some_and(|c| {
+                    let d = *c - *s;
+                    d.dot(d).sqrt() <= cell
+                }),
+                // The next pass's own station cannot stand, so the pass
+                // itself refuses by name right after; the hop does not
+                // hide it.
+                Err(why) => return SeamLink::Hop { why: why.to_string() },
+            };
+            if !lands {
+                return SeamLink::Hop {
+                    why: "the ramp does not land on the next pass's start".into(),
+                };
+            }
+            SeamLink::Ramp {
+                centers: out.centers,
+                depth_capped: out.depth_capped,
+            }
+        }
         Ok(_) => SeamLink::Hop {
             why: "Rotary Flow: the spiral seam held no chord to walk".into(),
         },
