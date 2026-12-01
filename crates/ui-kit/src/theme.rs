@@ -28,11 +28,8 @@ mod dropdown;
 mod legal;
 mod skin;
 mod tables;
-pub use skin::{from_solidcraft, on_accent, publish};
+pub use skin::{LIGHT_WARN, from_solidcraft, on_accent, publish};
 pub use dropdown::DropGeom;
-
-/// The warning ink on a light ground (#655): SolidCraft's light `surface_ink`.
-pub const LIGHT_WARN: Color32 = Color32::from_rgb(164, 80, 0);
 
 /// One theme's whole truth: colours, then geometry.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -284,11 +281,8 @@ impl Tokens {
         v.code_bg_color = well;
         v.override_text_color = Some(text);
         v.weak_text_color = Some(text_dim);
-        // #655: egui's orange reads 2.2:1 on the light panel; warnings are
-        // body text (4.5:1), so a light ground takes `LIGHT_WARN` (5.4:1).
-        if crate::contrast::light_ground(ink) {
-            v.warn_fg_color = LIGHT_WARN;
-        }
+        // #655: warnings are body text (4.5:1); a light ground takes `LIGHT_WARN`.
+        v.warn_fg_color = if contrast::light_ground(ink) { LIGHT_WARN } else { v.warn_fg_color };
         v.hyperlink_color = accent_hover;
         v.window_corner_radius = CornerRadius::same(radius_window);
         v.menu_corner_radius = CornerRadius::same(radius_menu);
