@@ -57,7 +57,7 @@ Rotary Flow glyph (`op-rotary-flow`, #2827) joins the same set: drawn
 original for #2826's flow band, on the same 24-unit grid, no vendor
 material.
 
-## Tabler Icons (file-plus, folder-open, file-import, device-floppy, arrow-back-up, arrow-forward-up, trash, tools, heart, home PNGs and assets/ui/svg/heart.svg, assets/ui/svg/home.svg, act-report PNG and assets/ui/svg/act-report.svg - loaded by crates/ui/src/egui_app/icons.rs)
+## Tabler Icons (file-plus, folder-open, file-import, device-floppy, arrow-back-up, arrow-forward-up, trash, tools, heart, home PNGs and assets/ui/svg/heart.svg, assets/ui/svg/home.svg, act-report PNG and assets/ui/svg/act-report.svg - loaded by crates/ui/src/egui_app/icons.rs; the chevron-down and chevron-right geometry, as SVG source in crates/ui/src/egui_app/layout/kit_icons.rs)
 
 Outline glyphs from Tabler Icons (https://tabler-icons.io), version 3.49.0,
 MIT (below): recolored to white at load; shapes otherwise unmodified.
@@ -131,6 +131,25 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+### Patched egui 0.37 family and winit (#658)
+
+Since #658 the egui crates (`egui`, `egui-winit`, `egui-wgpu`, `eframe`,
+`egui_glow`, `epaint`, `epaint_default_fonts`, `emath`, `ecolor`) are
+0.37.0 from SolidCraft's patched `vendor/egui` tree, and `winit` is 0.30.13
+from its patched `vendor/winit` tree. Cargo takes them as git dependencies
+from SolidCraft (https://github.com/tangency-labs/solidcraft), rev
+93b055fe32389f43c3dcffe5593ed1097a174eed (`[patch.crates-io]` in the root
+Cargo.toml), unchanged: no CamCraft commit is on that rev. SolidCraft marks
+each of its changes in the source and lists it in that tree's
+`vendor/README.md`. No source is copied into this repository. Decision:
+`docs/decisions/658-egui-037.md`.
+
+The patched egui crates keep egui's licence: MIT OR Apache-2.0, and the egui
+notice above applies. The dev-only `egui_kittest` is the unchanged
+crates.io 0.37.0 (MIT OR Apache-2.0); it is not in the shipped binary. The patched winit is Apache-2.0, copyright the winit
+contributors; the Apache License 2.0 text is in the solidcore section below.
+`egui_dock` stays the unchanged crates.io 0.22.0 (MIT, notice above).
 
 ## tracing stack (terminal diagnostics, crates/app/src/logging.rs - #163)
 
@@ -458,6 +477,144 @@ LICENSE (verbatim):
        WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
        See the License for the specific language governing permissions and
        limitations under the License.
+
+## SolidCraft UI kit (crates/ui, crates/ui-kit - #655)
+
+`solidcraft-ui-kit`, `solidcraft-theme` and `solidcraft-look` come from
+SolidCraft (https://github.com/tangency-labs/solidcraft), rev
+93b055fe32389f43c3dcffe5593ed1097a174eed, unchanged, as a git dependency
+(the same rev as the egui family above, #658). No source is copied into this
+repository. Decision: `docs/decisions/655-solidcraft-ui-kit.md`.
+
+The kit and the theme are under the SolidCraft Brand and Interface Licence
+(`LICENSE-BRAND` in that repository), copyright (c) 2026 the SolidCraft
+maintainers. Section 3a of that licence requires written permission to link
+them from another program. The SolidCraft maintainers gave CamCraft that
+permission (request: tangency-labs/solidcraft#15340; grant reported by the
+NeoTech/Camcraft maintainer on 2026-11-29). The licence's no-warranty clause
+(section 6) applies: the Brand Material is provided "as is", without warranty
+of any kind. CamCraft does not use the SolidCraft name, logo or app icon.
+
+The kit's other workspace crates at the same rev (`solidcraft-ui-registry`,
+`solidcraft-ui-text`, `solidcraft-color`, `solidcraft-viewport-egui`,
+`solidcraft-viewport-gpu`) are MIT OR Apache-2.0, copyright (c) 2026 the
+SolidCraft maintainers; the MIT text is the one of the egui stack section
+above, with that copyright line.
+
+The same rev supplies the patched egui 0.37.0 family, `egui_kittest` and
+winit 0.30.13 that the kit builds on: see "Patched egui 0.37 family and
+winit (#658)" above.
+
+The kit's viewport crates also link SolidCraft's vendored copy of solidcore
+at the same rev (`solidcore`, `solidcore-convert`, `solidcore-record`,
+`solidcore-tess`, and `solidcraft-viewport`, MIT OR Apache-2.0). solidcore is
+Apache-2.0 and carries the same NOTICE as the solidcore section above (a Rust
+port of NVIDIA's USD BRep SMLib and SM_API, copyright (c) 2020-2026 NVIDIA
+CORPORATION & AFFILIATES); that notice applies to this copy too.
+
+`solidcraft-look` (same rev, `LICENSE-BRAND`, with the same permission)
+gives CamCraft its interface faces (#655, decision
+`docs/decisions/655-solidcraft-full-look.md`): CamCraft calls only its font
+definitions, not its icons or built-in themes. It embeds IBM Plex Sans
+(variable) and IBM Plex Mono Regular, under the SIL Open Font License 1.1.
+The fonts are not sold by themselves; the licence text follows, as the font
+folders of that crate carry it.
+
+```
+Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+
+This license is copied below, and is also available with a FAQ at: http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```
 
 ## CamCraft logotype (assets/logo/)
 
