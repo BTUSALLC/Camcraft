@@ -89,8 +89,8 @@ impl OpParams {
         if let Some(why) = self.pick_refusal() {
             return Some(why);
         }
-        // #3745: the approach distance outside the stock, by name.
-        if let Some(why) = self.links().and_then(|l| l.approach.approach_distance_refusal()) {
+        // #3745 / #4720: the approach distance and the plunge's feed-start height, by name.
+        if let Some(why) = self.links().and_then(|l| l.approach.approach_distance_refusal().or_else(|| l.approach.feed_start.validate().err())) {
             return Some(why.into());
         }
         match self {
@@ -101,7 +101,8 @@ impl OpParams {
             OpParams::SinkerSideBurn(p) => p.refusal(),
             OpParams::SlotUndercut(p) => p.refusal(),
             // #3334: an exit pick beside control compensation.
-            OpParams::PlasmaProfile(p) => p.pick_refusal(),
+            // #4583: the path rules' numbers, in the generator's words.
+            OpParams::PlasmaProfile(p) => p.pick_refusal().or_else(|| p.rules_refusal()).or_else(|| p.leads_refusal()),
             OpParams::Pocket { corner_relief, .. }
             | OpParams::Offset2D { corner_relief, .. } => corner_relief.validate().err().map(|e| e.to_string()),
             OpParams::Adaptive2D { method, troch, corner_relief, pass_start, .. } => troch.refusal().or_else(|| {
@@ -801,6 +802,22 @@ impl OpParams {
                         }
                         _ => true,
                     })
+                    // #2774 review: the radial fields are part of the
+                    // door - a radius whose offset is not finite (or an
+                    // absolute one under the axis) is refused before it
+                    // is stored, on create, edit, paste and retype alike.
+                    && (match self {
+                        OpParams::RotaryContour { clearance_r, retract_r, top_r, bottom_r, .. }
+                        | OpParams::RotaryParallel { clearance_r, retract_r, top_r, bottom_r, .. } => {
+                            let radial = |h: &Option<crate::operation::RadialHeight>| h.as_ref().is_none_or(crate::operation::RadialHeight::is_sane);
+                            radial(clearance_r) && radial(retract_r) && radial(top_r) && radial(bottom_r)
+                        }
+                        OpParams::RotaryOffset { clearance_r, top_r, .. } => {
+                            clearance_r.as_ref().is_none_or(crate::operation::RadialHeight::is_sane)
+                                && top_r.as_ref().is_none_or(crate::operation::RadialHeight::is_sane)
+                        }
+                        _ => true,
+                    })
                     && (match self {
                         OpParams::Parallel5D { stepover, .. }
                         | OpParams::Swarf { stepover, .. }
@@ -822,6 +839,7 @@ impl OpParams {
                 feed,
                 plunge_feed,
                 climb: _,
+                link_style: _,
                 lead_deg,
                 lag_deg,
                 max_tilt_deg,

@@ -16,6 +16,8 @@
 mod common;
 #[path = "operations/rotary_contact.rs"]
 mod rotary_contact;
+#[path = "operations/rotary_flow_spiral.rs"]
+mod rotary_flow_spiral;
 
 use flecs_ecs::prelude::World;
 
@@ -5785,6 +5787,10 @@ fn rotary_contour_params(top_z: f64, bottom_z: f64) -> OpParams {
         retract_z: None,
         top_z: Height::fixed(top_z),
         bottom_z: Height::fixed(bottom_z),
+        clearance_r: None,
+        retract_r: None,
+        top_r: None,
+        bottom_r: None,
         feed: 500.0,
         plunge_feed: 100.0,
         climb: true,
@@ -5804,6 +5810,10 @@ fn rotary_parallel_params(top_z: f64, bottom_z: f64) -> OpParams {
         retract_z: None,
         top_z: Height::fixed(top_z),
         bottom_z: Height::fixed(bottom_z),
+        clearance_r: None,
+        retract_r: None,
+        top_r: None,
+        bottom_r: None,
         feed: 500.0,
         plunge_feed: 100.0,
         climb: true,
@@ -5831,6 +5841,8 @@ fn rotary_offset_params(top_z: f64, bottom_z: f64) -> OpParams {
         clearance_z: Height::fixed(25.0),
         top_z: Height::fixed(top_z),
         bottom_z: Height::fixed(bottom_z),
+        clearance_r: None,
+        top_r: None,
         stepdown: 4.0,
         feed: 500.0,
         plunge_feed: 100.0,
@@ -6007,10 +6019,10 @@ fn rotary_parallel_generates_radial_axes_and_verifies_clean() {
         } else {
             under += 1;
         }
-        let a = m.axis.unwrap_or([0.0, 0.0, 1.0]);
-        let ball = camcraft_app::geometry::Point3::new(m.to.x + 3.0 * a[0], m.to.y + 3.0 * a[1], m.to.z + 3.0 * a[2]);
-        let touch = rotary_contact::nearest_point(&mesh, ball);
-        assert!(touch.z >= -4.1, "a cut touches under the Bottom: {touch:?}, {m:?}");
+        // #4983: a cut that touches nothing also keeps its tip over the Bottom.
+        let tip = camcraft_app::geometry::Point3::new(m.to.x, m.to.y, m.to.z);
+        let bound = rotary_contact::bottom_bound(&mesh, tip, m.axis.unwrap_or([0.0, 0.0, 1.0]), 3.0, 0.1, -4.0);
+        assert!(bound.is_ok(), "a cut touches under the Bottom: {bound:?}, {m:?}");
     }
     assert!(over > 20 && under > 20, "both halves cut: {over} over the axis plane, {under} under it");
     // #2970: the passes go all the way round - every 30-degree sector
@@ -7538,6 +7550,7 @@ fn rotary_flow_params(clearance: f64) -> OpParams {
         feed: 500.0,
         plunge_feed: 100.0,
         climb: true,
+        link_style: camcraft_app::multiaxis::RotaryLinkStyle::Lift,
         lead_deg: 0.0,
         lag_deg: 0.0,
         max_tilt_deg: 60.0,
