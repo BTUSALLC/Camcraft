@@ -116,4 +116,3 @@ pub(super) fn list_features(
     out["truncated"] = json!(truncated);
     Ok(out)
 }
-

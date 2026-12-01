@@ -16,9 +16,9 @@ own items precede its nested INSERTs. Placement and mirroring transform
 the primitives before this rule is applied. A chain assembled from
 inconsistently directed primitives has no single authored direction; this
 rule makes the choice deterministic. Check the drawn endpoints and preview.
-The lab lead retained the reader's import order rather than changing DXF
-expansion: inconsistent directions have no unique authored answer, and all
-side readers must use the same visible rule. This is a lead decision.
+The reader's import order stays, and DXF expansion does not change:
+inconsistent directions have no unique authored answer, and all side
+readers must use the same visible rule.
 Keep the canonical
 chain identity and its stored walk unchanged; resolve authored direction
 separately for the sided ride, then apply the explicit Reverse setting.
@@ -79,12 +79,11 @@ sampling retains gaps greater than 1e-9 mm. Conservative padded bounds
 may skip provably distant segment pairs before the same segment-gap test;
 that shortcut must not change contact or clearance answers.
 
-**Lead review decisions:** The lab lead corrected the earlier exemption
-for unset paths in a mixed operation: a new sided choice promises a wall,
+**Mixed operations:** An earlier draft exempted unset paths in a mixed
+operation. They are now checked too: a new sided choice promises a wall,
 so every final cutting path in that operation must respect it. The unset
 path remains available as a separate operation, and legacy jobs with no
-sided choice retain their behavior. This is the lead's review ruling,
-not an instruction attributed to the product manager.
+sided choice retain their behavior.
 
 The tiny collinear return join `(0,0), (10,0), (9.9999995,0), (20,0)` does
 not establish a bad offset by source trace. Its return segment is contained
@@ -116,8 +115,8 @@ to within that 1e-7 mm.
 A move's error is the circular sagitta of the chords it really got.
 Where an arc's end radii differ, the walker makes its radius linear in
 the sweep, so the error is the walker's own bound for that curve at the
-chord count it used. It still holds at the 1024 cap. No contour generator
-is known to make a spiral that reaches the cap. A vertical entry arc's
+chord count it used. It still holds at the 1024 cap. A large fitted arc
+whose end radii differ slightly can reach that cap. A vertical entry arc's
 end radii may differ by up to 0.0001 mm. Where the walker meets the
 requested 0.001 mm, its error stays there, to within rounding. An entry
 arc large enough to reach the cap is charged its larger error.

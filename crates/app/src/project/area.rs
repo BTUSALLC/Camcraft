@@ -208,8 +208,8 @@ impl AreaDto {
                 side: match o.side {
                     ChainSide::Inside => ChainSideDto::Inside,
                     ChainSide::Outside => ChainSideDto::Outside,
-        ChainSide::Left => ChainSideDto::Left,
-        ChainSide::Right => ChainSideDto::Right,
+                    ChainSide::Left => ChainSideDto::Left,
+                    ChainSide::Right => ChainSideDto::Right,
                 },
             }),
             do_not_touch: DoNotTouchDto {
@@ -254,8 +254,8 @@ impl AreaDto {
                 side: match o.side {
                     ChainSideDto::Inside => ChainSide::Inside,
                     ChainSideDto::Outside => ChainSide::Outside,
-        ChainSideDto::Left => ChainSide::Left,
-        ChainSideDto::Right => ChainSide::Right,
+                    ChainSideDto::Left => ChainSide::Left,
+                    ChainSideDto::Right => ChainSide::Right,
                 },
             }),
             do_not_touch: DoNotTouch {
