@@ -81,10 +81,21 @@ pub fn say(out: &mut MachineCheck, s: String) {
 ///
 /// A machine whose ONLY rotary is about X (a 4th-axis table) is judged
 /// through the tool axis: [`x_rotary_problem`]. Every other machine is
-/// judged on those letters, each by its own name - a machine whose
-/// tilt lives under another letter (an A trunnion asked for a B turn)
-/// is refused by name too; that gate never does IK.
-pub(super) fn pose_problems(machine: &Machine, i: usize, letters: [f64; 3]) -> Vec<String> {
+/// A machine whose ONLY rotary is about X (a 4th-axis table) is judged
+/// through the tool axis: [`x_rotary_problem`]. Every other machine is
+/// judged on the joint angles of its nest (#4417, `tilt_chain`), solved
+/// from the walk's letters (#5013 - the words the record commands, the
+/// RESOLVED branch, never a canonical re-derivation): except on an
+/// A-and-B chain whose outer rotary is A, each by its own name - a
+/// machine whose tilt lives under another letter (an A trunnion asked
+/// for a B turn) is refused by name too.
+pub(super) fn pose_problems(
+    machine: &Machine,
+    i: usize,
+    letters: [f64; 3],
+    track: &mut super::tilt_chain::JointTrack,
+    mv: &crate::cl::Move,
+) -> Vec<String> {
     let mut out = Vec::new();
     let stands_off_home = letters.iter().any(|v| v.abs() > 1e-9);
     if stands_off_home && !super::can_tilt(machine) {
@@ -95,8 +106,26 @@ pub(super) fn pose_problems(machine: &Machine, i: usize, letters: [f64; 3]) -> V
         out.extend(x_rotary_problem(machine, ax, i, [da, db, dc]));
         return out;
     }
+    // #4417, #5013: the angles the rotaries hold for the machine's own
+    // nest, chosen from the held angles - the words a G43.4 post writes
+    // (`post::tilt_chain`), from the walk's letters, not re-derived
+    // from the axis. A rapid is not a cut.
+    let tilt_pair = track.has_pair();
+    let [da, db, dc] = match track.step_letters(letters, mv.kind != crate::cl::MoveKind::Rapid) {
+        Ok(step) => {
+            if let Some(why) = step.broken {
+                out.push(format!("move {i}: {why}"));
+            }
+            step.joints
+        }
+        Err(why) => {
+            out.push(format!("move {i}: {why}"));
+            return out;
+        }
+    };
     for (letter, ang) in [('A', da), ('B', db), ('C', dc)] {
-        if ang.abs() <= 1e-9 {
+        let pair_word = tilt_pair && matches!(letter, 'A' | 'B');
+        if ang.abs() <= 1e-9 && !pair_word {
             continue; // that letter holds nothing to check
         }
         match machine
@@ -109,17 +138,22 @@ pub(super) fn pose_problems(machine: &Machine, i: usize, letters: [f64; 3]) -> V
                 machine.model
             )),
             Some(ax) => {
-                let ang = if machine.effective_sign_convention(Some(ax))
+                let word = if machine.effective_sign_convention(Some(ax))
                     == RotarySignConvention::TableRh
                 {
                     -ang
                 } else {
                     ang
                 };
+                let (word, slack) = if pair_word {
+                    (crate::post::cnc::lattice_angle(word), 0.0)
+                } else {
+                    (word, 1e-9)
+                };
                 if let Some((lo, hi)) = ax.travel
-                    && (ang < lo - 1e-9 || ang > hi + 1e-9)
+                    && (word < lo - slack || word > hi + slack)
                 {
-                    out.push(format!("move {i} commands {letter} {ang:.3} deg, the travel is {lo:.3}..{hi:.3}"));
+                    out.push(format!("move {i} commands {letter} {word:.3} deg, the travel is {lo:.3}..{hi:.3}"));
                 }
             }
         }
@@ -227,6 +261,17 @@ pub(super) fn stated_orientation(spindle: Option<&serde_json::Value>) -> Result<
         None | Some(serde_json::Value::Null) => Ok(None),
         Some(serde_json::Value::Bool(b)) => Ok(Some(*b)),
         Some(x) => Err(format!("machine file: spindle.orientation must be true or false, not {x}")),
+    }
+}
+
+/// `spindle.direction_output` of a machine file (#4292): true, false or
+/// unstated. A stated `true` lets the Grbl 1.1 post reverse the spindle
+/// (M4), so a word that is not a boolean refuses the file by name.
+pub(super) fn stated_direction_output(spindle: Option<&serde_json::Value>) -> Result<Option<bool>, String> {
+    match spindle.and_then(|s| s.get("direction_output")) {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::Bool(b)) => Ok(Some(*b)),
+        Some(x) => Err(format!("machine file: spindle.direction_output must be true or false, not {x}")),
     }
 }
 

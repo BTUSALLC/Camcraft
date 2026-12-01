@@ -182,6 +182,10 @@ impl MachineCheck {
         // commands letters exactly as a stated-axis cut does; a move
         // stating no axis commands nothing and holds.
         let steps = crate::cl::letters(&path.moves, &machine.rotary_travel());
+        // #4417: the held angles of this path, as the post keeps them -
+        // stepped from the walk's letters, so the joints it judges and
+        // the prelude's `chainAngles` solve read the same words.
+        let mut track = super::tilt_chain::JointTrack::new(machine);
         for (i, mv) in path.moves.iter().enumerate() {
             let step = &steps[i];
             // Pose (M5.1 stage A): a move that leans the tool asks
@@ -207,8 +211,9 @@ impl MachineCheck {
                     // The letters the walk commands for this tilt
                     // (the RESOLVED branch, #5013; on a 4th-axis table
                     // the angle about X they hold, #797) name what the
-                    // rotaries must hold (`judge`).
-                    for msg in pose_problems(machine, i, step.to) {
+                    // rotaries must hold (`judge`), through the nest's
+                    // own joint state (#4417).
+                    for msg in pose_problems(machine, i, step.to, &mut track, mv) {
                         say(self, format!("{name}: {msg}"));
                     }
                 } else if step.commanded && step.to.iter().any(|v| v.abs() > 1e-9) {
@@ -216,7 +221,7 @@ impl MachineCheck {
                     // (a swing off home - #3300's zeros resolve to home
                     // itself, the machine's own rest, and are not
                     // judged); the swing is judged like any turn.
-                    for msg in pose_problems(machine, i, step.to) {
+                    for msg in pose_problems(machine, i, step.to, &mut track, mv) {
                         say(self, format!("{name}: {msg}"));
                     }
                 }

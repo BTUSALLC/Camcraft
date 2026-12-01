@@ -121,6 +121,10 @@ mod sim_work_turn;
 mod sim_op_steps;
 mod page_layout;
 mod page_layout_windows;
+// #1119: the census of unnamed widgets, run from the layout tests.
+mod name_census;
+// #1119 slice 6: the setup rows with their own label name each control.
+mod setup_row_names;
 // #3892: the tool library window (page_layout.rs is full).
 mod page_layout_tool_library;
 // #3893: the tool editor in the tool library window.
@@ -166,6 +170,7 @@ mod stock_source_default;
 mod ribbon_rows;
 mod ribbon_cell_fill;
 mod theme_op_tabs_tree;
+mod theme_strong_ink;
 mod theme_tree_hits;
 mod waterjet_recipe;
 // #4081: the Laser Profile on the ribbon and its page.
@@ -190,6 +195,8 @@ mod op_icon_table;
 mod tool_icon_wiring;
 // #330: a clicked tilted face is turned flat onto the plane.
 mod plane_face_lay;
+// #4565: the Model page aligns one picked face to the setup Z plane.
+mod model_align;
 // #554: the plane row's click takes the face, an axis row's the edge.
 mod plane_face_pick;
 // #692: one pick rule on the op page, the setup page and a smooth wall.
@@ -3410,7 +3417,7 @@ fn a_create_cell_darkens_with_the_tool_laws_reason() {
     harness.run();
     let label = camcraft_app::operation::KindInfo::ALL[kind].label;
     let reason = format!(
-        "No drill, tap or boring bar in the setup's tools - a {label} operation cuts with one; add it to the tool library - add 'DR-0600' (6 mm drill) from the catalog?"
+        "No drill, tap, boring bar, reamer or counterbore in the setup's tools - a {label} operation cuts with one; add it to the tool library - add 'DR-0600' (6 mm drill) from the catalog?"
     );
     {
         let st = &harness.state().state;

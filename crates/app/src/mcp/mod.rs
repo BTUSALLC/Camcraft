@@ -52,6 +52,7 @@ pub mod link_owner;
 mod port_flag;
 mod wire;
 mod live;
+mod model_align_tools;
 mod model_tools;
 // #1862: DXF profiles placed on a setup's stock.
 mod sketch_tools;
@@ -73,6 +74,7 @@ mod pockets;
 // #1534: document and per-setup post options (`SetPostOptions` / `SetSetupPostOptions`).
 mod agie_inspection;
 mod post_options_tools;
+mod output_schemas;
 mod post_files;
 mod post_tools;
 mod post_offer_view;

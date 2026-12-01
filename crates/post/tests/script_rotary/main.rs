@@ -6,6 +6,9 @@
 mod ac_trunnion_support;
 
 mod ac_trunnion_ik;
+mod ac_trunnion_pass;
+mod ac_trunnion_pass_entry;
+mod ac_trunnion_pass_gates;
 mod ac_trunnion_path_safety;
 mod doosan_lone_x_sign;
 mod g93_feed;
@@ -13,6 +16,8 @@ mod mach4_trunnion;
 mod one_walk_letters;
 mod opening_rotary_pose;
 mod rotary_sign;
+mod tilt_chain_held;
+mod tilt_chain_joints;
 mod tormach_no_a_word;
 mod tormach_rotary_travel;
 mod trunnion_schema;
