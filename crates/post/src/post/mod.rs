@@ -31,6 +31,7 @@ pub mod arc_start;
 pub mod cnc;
 pub mod cnc_arc_lattice;
 pub mod cnc_thread;
+pub mod cnc_signal;
 pub mod cnc_torch;
 pub mod cnc_jet;
 mod coolant;
@@ -482,6 +483,10 @@ pub fn dump(t: &Toolpath, d: &Dump) -> Vec<Record> {
         {
             out.push(Record::Torch(cnc_torch::TorchRec::on(sp)));
         }
+        // #4583: the THC locks and signals that open at this move.
+        if let Some(p) = plasma.filter(|_| k == 0 || anchors[k - 1] < mi) {
+            out.extend(cnc_signal::signals_at(p, mi, false).into_iter().map(Record::Signal));
+        }
         while ci < cycles.len() && cycles[ci].first_move <= mi {
             out.push(Record::Cycle(cycles[ci].clone()));
             ci += 1;
@@ -584,6 +589,9 @@ pub fn dump(t: &Toolpath, d: &Dump) -> Vec<Record> {
         if open_thread == Some(mi) {
             out.push(Record::Thread(None));
             open_thread = None;
+        }
+        if let Some(p) = plasma.filter(|_| anchors.get(k + 1).is_none_or(|n| *n > mi)) {
+            out.extend(cnc_signal::signals_at(p, mi, true).into_iter().map(Record::Signal));
         }
         // ...and put out after the last record of its span (a control-
         // compensated span's programmed moves all anchor on its end).
