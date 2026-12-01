@@ -1176,6 +1176,7 @@ fn seed_finish3d(c: &Carried) -> OpParams {
         // typical R3 ball stays well under the level cap, fine enough
         // that the rings read as a finish.
         tolerance: 0.05,
+        chord_tolerance: None,
         clearance_z: c.clearance,
         // None hops rings to clearance - the pocket family's law.
         retract_z: None,
@@ -1253,6 +1254,7 @@ fn seed_deburr(c: &Carried) -> OpParams {
 fn seed_contour5d(c: &Carried) -> OpParams {
     OpParams::Contour5D {
         tolerance: 0.05,
+        chord_tolerance: None,
         clearance_z: c.clearance,
         retract_z: None,
         top_z: c.top,
@@ -1271,6 +1273,7 @@ fn seed_contour5d(c: &Carried) -> OpParams {
 fn seed_parallel5d(c: &Carried) -> OpParams {
     OpParams::Parallel5D {
         tolerance: 0.05,
+        chord_tolerance: None,
         // None = the stepover cos-law derives spacing from the
         // tolerance, the finish's own law.
         stepover: None,
@@ -1298,6 +1301,7 @@ fn seed_parallel5d(c: &Carried) -> OpParams {
 fn seed_flow5d(c: &Carried) -> OpParams {
     OpParams::Flow5D {
         tolerance: 0.05,
+        chord_tolerance: None,
         // None = the stepover cos-law derives spacing from the
         // tolerance, the finish's own law.
         stepover: None,
@@ -1589,6 +1593,7 @@ fn seed_bore(c: &Carried) -> OpParams {
 fn seed_swarf(c: &Carried) -> OpParams {
     OpParams::Swarf {
         tolerance: 0.05,
+        chord_tolerance: None,
         stepover: None,
         clearance_z: c.clearance,
         retract_z: None,
@@ -1611,6 +1616,7 @@ fn seed_swarf(c: &Carried) -> OpParams {
 fn seed_advanced_swarf(c: &Carried) -> OpParams {
     OpParams::AdvancedSwarf {
         tolerance: 0.05,
+        chord_tolerance: None,
         stepover: None,
         clearance_z: c.clearance,
         retract_z: None,
@@ -1636,6 +1642,7 @@ fn seed_advanced_swarf(c: &Carried) -> OpParams {
 fn seed_rotary_contour(c: &Carried) -> OpParams {
     OpParams::RotaryContour {
         tolerance: 0.05,
+        chord_tolerance: None,
         clearance_z: c.clearance,
         retract_z: None,
         top_z: c.top,
@@ -1665,6 +1672,7 @@ fn seed_rotary_contour(c: &Carried) -> OpParams {
 fn seed_rotary_parallel(c: &Carried) -> OpParams {
     OpParams::RotaryParallel {
         tolerance: 0.05,
+        chord_tolerance: None,
         stepover: None,
         clearance_z: c.clearance,
         retract_z: None,

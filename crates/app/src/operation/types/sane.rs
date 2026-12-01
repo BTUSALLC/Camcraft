@@ -532,6 +532,7 @@ impl OpParams {
                 steep_stepover,
                 pencil_reference,
                 fill_openings,
+                chord_tolerance,
                 ..
             } => {
                 // No stepdown to check: the scallop law derives it from
@@ -541,6 +542,10 @@ impl OpParams {
                 pos(*tolerance)
                     && crate::finishing3d::parallel_angle_refusal(*direction_angle).is_none()
                     && stepover.is_none_or(pos)
+                    // #4627: a stated chord tolerance is a spacing like
+                    // the raster's - finite and positive, or absent
+                    // (Auto, riding the cusp height's quarter split).
+                    && chord_tolerance.is_none_or(pos)
                     // M2.5 A: the flank's own number is a spacing
                     // like the raster's - finite and positive, or absent.
                     && steep_stepover.is_none_or(pos)
@@ -825,6 +830,21 @@ impl OpParams {
                         | OpParams::Flow5D { stepover, .. } => stepover.is_none_or(pos),
                         _ => true,
                     })
+                    // #4627: a stated chord tolerance is its own number,
+                    // so it carries its own finite-positive check; the
+                    // read-back again, because the or-pattern shares the
+                    // verify-only kinds, which state no chord.
+                    && (match self {
+                        OpParams::Contour5D { chord_tolerance, .. }
+                        | OpParams::Parallel5D { chord_tolerance, .. }
+                        | OpParams::Swarf { chord_tolerance, .. }
+                        | OpParams::RotaryContour { chord_tolerance, .. }
+                        | OpParams::RotaryParallel { chord_tolerance, .. }
+                        | OpParams::Flow5D { chord_tolerance, .. } => {
+                            chord_tolerance.is_none_or(pos)
+                        }
+                        _ => true,
+                    })
             }
             // The flow band's door (#2826): the twins' shape minus the
             // station window the picks replace - the same pose door,
@@ -971,6 +991,7 @@ impl OpParams {
                 lag_deg,
                 max_tilt_deg,
                 passes,
+                chord_tolerance,
                 ..
             } => {
                 // The swarf door, plus the ladder count: 1..4 is the
@@ -981,6 +1002,8 @@ impl OpParams {
                 let angle = |v: &f64| v.is_finite() && v.abs() <= 90.0;
                 pos(*tolerance)
                     && stepover.is_none_or(pos)
+                    // #4627: the stated chord, finite and positive or absent.
+                    && chord_tolerance.is_none_or(pos)
                     && clearance_z.is_sane()
                     && retract_z.is_none_or(|r| r.is_sane())
                     && top_z.is_sane()
