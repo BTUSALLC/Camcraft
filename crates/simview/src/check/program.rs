@@ -26,6 +26,9 @@ pub struct Section {
     /// A move whose start or end this run cannot know: a G28, G30 or
     /// G53 move in an offset with no `--wcs`, and the move after it.
     pub skip: Vec<bool>,
+    /// The A index (degrees) of an indexed 4th axis while the section ran (#5091), when it
+    /// is not 0. Each move of such a section is in `skip`; [`Program::indexed`] names them.
+    pub index_a: Option<f64>,
 }
 
 /// The parsed program.
@@ -40,12 +43,23 @@ pub struct Program {
 }
 
 impl Program {
-    /// The lines of the moves that are skipped, in order.
+    /// The first and last NC line of each section cut at an A index (#5091), with the index.
+    #[must_use]
+    pub fn indexed(&self) -> Vec<(usize, usize, f64)> {
+        self.sections
+            .iter()
+            .filter_map(|s| Some((*s.lines.first()?, *s.lines.last()?, s.index_a?)))
+            .collect()
+    }
+
+    /// The lines of the moves that are skipped for a reference move, in order (the moves
+    /// of an A index are named by [`Program::indexed`]).
     #[must_use]
     pub fn skipped_lines(&self) -> Vec<usize> {
         let mut out: Vec<usize> = self
             .sections
             .iter()
+            .filter(|s| s.index_a.is_none())
             .flat_map(|s| s.skip.iter().zip(&s.lines).filter(|(k, _)| **k).map(|(_, l)| *l))
             .collect();
         out.dedup();
@@ -91,7 +105,7 @@ fn g_words(line: &str) -> Vec<f64> {
 /// # Errors
 /// The parser's line-numbered refusal, as text.
 pub fn read(text: &str, dialect: Dialect, wcs: &BTreeMap<u8, [f64; 3]>, start: Option<[f64; 3]>) -> Result<Program, String> {
-    read_with(text, dialect, wcs, start, &[])
+    read_with(text, dialect, wcs, start, &[], None)
 }
 
 /// Parse `text` with `dialect`. `wcs` maps the offsets that the run
@@ -99,7 +113,7 @@ pub fn read(text: &str, dialect: Dialect, wcs: &BTreeMap<u8, [f64; 3]>, start: O
 /// zero, the reference point of a control that states no other.
 /// `start` is the tool tip before the first move, in its work frame.
 /// `passive_m` lists the machine M codes that move no axis (`--passive-m`,
-/// #4723).
+/// #4723). `indexed_a` states the machine's indexed A axis (`--indexed-a`, #5091).
 ///
 /// # Errors
 /// The parser's line-numbered refusal, as text.
@@ -109,10 +123,11 @@ pub fn read_with(
     wcs: &BTreeMap<u8, [f64; 3]>,
     start: Option<[f64; 3]>,
     passive_m: &[u16],
+    indexed_a: Option<camcraft_gcode::IndexedA>,
 ) -> Result<Program, String> {
-    // The parse below gets the caller's passive M codes.
+    // The parse below gets the caller's passive M codes and indexed A axis.
     let parse_with = |text: &str, options: &ParseOptions| {
-        camcraft_gcode::parse_with(text, &ParseOptions { passive_m: passive_m.to_vec(), ..options.clone() })
+        camcraft_gcode::parse_with(text, &ParseOptions { passive_m: passive_m.to_vec(), indexed_a, ..options.clone() })
     };
     let mut references = ReferencePositions {
         g28: Some(Point3::ZERO),
@@ -148,10 +163,12 @@ pub fn read_with(
         }
         last_frame = Some((offset, origin));
         let mut skip = Vec::with_capacity(s.toolpath.moves.len());
+        // #5091: a move cut at an A index is in the part frame; no check here judges it.
+        let indexed = s.index_a.is_some();
         for line in &s.move_lines {
             let reference = words_at(*line).iter().any(|g| [28.0, 30.0, 53.0].contains(g));
             let here = origin.is_none() && reference;
-            skip.push(here || end_unknown);
+            skip.push(here || end_unknown || indexed);
             end_unknown = here;
         }
         sections.push(Section {
@@ -161,6 +178,7 @@ pub fn read_with(
             moves: s.toolpath.moves,
             lines: s.move_lines,
             skip,
+            index_a: s.index_a,
         });
     }
     // The first move starts where the machine stands. Only `--start` says
