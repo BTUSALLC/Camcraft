@@ -332,10 +332,34 @@ pub(super) fn filled_under<S>(h: &Harness<'_, S>, r: egui::Rect, fill: egui::Col
     painted(h).into_iter().any(|s| matches!(s, egui::Shape::Rect(x) if x.fill == fill && x.rect.contains(r.center())))
 }
 
-/// #4835: the "not yet" reason is a hint in the theme's dim text, not the
-/// error ink, and Next / Finish is the action bar's primary (accent fill).
+/// #4835: the "not yet" reason is a plain label (a hint, not an alert)
+/// beside the shared navigation, and Next turns disabled while it shows.
+/// Its paint (dim ink, the accent on Next) is pinned by
+/// `layout_window_guided_setup_hint`.
 #[test]
 fn the_not_yet_reason_is_a_hint_and_next_is_the_primary_action() {
+    let mut h = blank();
+    open(&mut h, "Create first setup");
+    assert!(!disabled(&h, "Next"), "Next is the action of a complete step");
+    click(&mut h, "Next");
+    check(&mut h, "Replace stock with a block");
+    draft(&mut h).block_size[0] = 0.0;
+    h.run_steps(3);
+    assert!(disabled(&h, "Next"));
+    let why = "stock parameters must be finite and positive";
+    let hint = h.get_by_label_contains(why);
+    assert_eq!(hint.accesskit_node().role(), Role::Label, "a hint label, not an alert");
+    for nav in ["Back", "Next", "Cancel"] {
+        assert_eq!(h.get_by_role_and_label(Role::Button, nav).accesskit_node().role(), Role::Button);
+    }
+}
+
+/// #4835: the paint of the shared navigation. Next / Finish wears the
+/// accent fill (the action bar's primary) and Back does not; the "not yet"
+/// reason is in the theme's dim text, not the error ink, and sits above
+/// the navigation row.
+#[test]
+fn layout_window_guided_setup_hint() {
     let mut h = blank();
     open(&mut h, "Create first setup");
     let t = crate::egui_app::theme::current();
@@ -347,9 +371,11 @@ fn the_not_yet_reason_is_a_hint_and_next_is_the_primary_action() {
     check(&mut h, "Replace stock with a block");
     draft(&mut h).block_size[0] = 0.0;
     h.run_steps(3);
-    assert!(disabled(&h, "Next"));
     let why = "stock parameters must be finite and positive";
     let ink = text_ink(&h, why).expect("the reason shows");
     assert_ne!(ink, h.ctx.global_style().visuals.error_fg_color, "a hint, not an error");
     assert_eq!(ink, t.text_dim, "the theme's dim text");
+    let hint = h.get_by_label_contains(why).rect();
+    let back = h.get_by_role_and_label(Role::Button, "Back").rect();
+    assert!(hint.bottom() <= back.top(), "the reason sits above the navigation row");
 }
