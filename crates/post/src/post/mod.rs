@@ -65,6 +65,7 @@ pub mod arc_fit;
 pub mod arc_guard;
 pub mod cut_resume;
 pub mod section_mode;
+pub mod tilt_chain;
 mod upright_after_tilt;
 pub mod work_offset;
 pub mod units;
