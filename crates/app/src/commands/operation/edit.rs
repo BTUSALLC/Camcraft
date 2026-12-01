@@ -141,6 +141,7 @@ impl EditOperationParams {
         rotary_radial_gate(world, prev.setup.as_deref(), &prev.src, &params)?;
         // #894: a thread's pitch, infeed and holes against the mounted thread mill.
         super::gates::thread_gate(world, &params, &prev.tool)?;
+        super::gates::torch_gate(world, &params, &prev.tool)?;
         // #1489: the rest group's previous tool against the mounted one.
         super::gates::rest_gate(world, &params, &prev.tool)?;
         // #3631: a Slot width or wall stock edit that leaves the mounted

@@ -119,5 +119,45 @@ fn plasma_mcp_edge_start_reads_the_stock_outline_as_the_plate() {
     assert_eq!(made["status"], json!("ok"), "{made}");
     assert!(made.to_string().contains("starts off the plate edge"), "{made}");
     assert!(made.to_string().contains("a straight lead-in of"), "the lead crosses the stock margin: {made}");
+    // PathPilot probes the plate with G15 at each pierce point: an edge
+    // start pierces off the plate, so the post refuses it and writes no
+    // file - also after the project file is saved and opened again.
+    let probe = "PathPilot probes the plate with G15 at the pierce point";
+    let out = dir.join("edge.nc");
+    let why = c.refused("post", json!({ "post": POST, "output": out }));
+    assert!(why.contains(probe), "{why}");
+    assert!(!out.exists(), "a refused post writes no file");
+    let file = dir.join("edge.camproj");
+    c.ok("save_project", json!({ "path": file }));
+    assert!(std::fs::read_to_string(&file).expect("saved").contains("\"edge_start\": true"), "the cached record keeps the edge start");
+    let mut d = Client::new();
+    d.ok("open_project", json!({ "path": file }));
+    assert_eq!(d.ok("get_job", json!({}))["operations"][0]["status"], json!("ok"));
+    let why = d.refused("post", json!({ "post": POST, "output": out }));
+    assert!(why.contains(probe), "{why}");
+    std::fs::remove_dir_all(dir).expect("clean temporary files");
+}
+
+#[test]
+fn plasma_mcp_lead_plan_is_in_the_stamp_and_a_short_g41_override_meets_the_torch_kerf() {
+    let dir = tmp_dir("leads-stamp");
+    let mut c = plasma_job(&dir);
+    assert_eq!(generate(&mut c)["status"], json!("ok"));
+    // The plan is in the op's stamp: a changed plan makes the path stale.
+    let status = |c: &mut Client| c.ok("get_job", json!({}))["operations"][0]["status"].clone();
+    assert_eq!(status(&mut c), json!("ok"));
+    c.ok("edit_operation", json!({ "name": "Plasma1", "params": { "lead_in_style": "tangent" } }));
+    assert_eq!(status(&mut c), json!("stale"), "a lead plan edit stales the cut");
+    c.ok("undo", json!({}));
+    assert_eq!(status(&mut c), json!("ok"));
+    // The kerf is the torch's own (1.5 mm): under G41/G42 a lead override
+    // shorter than the 0.75 mm kerf radius is refused at the edit.
+    c.ok("edit_operation", json!({ "name": "Plasma1", "params": { "comp": "control" } }));
+    let job = c.ok("get_job", json!({}));
+    let short = json!({ "contour_leads": [{ "contour": 1, "lead_in": 0.1 }] });
+    let why = c.refused("edit_operation", json!({ "name": "Plasma1", "params": short }));
+    assert!(why.contains("the lead override of contour 1") && why.contains("kerf radius (0.750 mm)"), "{why}");
+    assert_eq!(c.ok("get_job", json!({})), job, "a refused edit changes nothing");
+    c.ok("edit_operation", json!({ "name": "Plasma1", "params": { "contour_leads": [{ "contour": 1, "lead_in": 0.8 }] } }));
     std::fs::remove_dir_all(dir).expect("clean temporary files");
 }

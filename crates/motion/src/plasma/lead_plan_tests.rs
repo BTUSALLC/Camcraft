@@ -206,6 +206,29 @@ fn an_edge_start_leads_in_from_a_pierce_that_stands_off_the_plate() {
     // No plate outline: refused, never a guessed edge.
     let why = refusal(cut(&loops, &part, edge()));
     assert!(why.contains("an edge start needs the outline of the plate"), "{why}");
+    // The record says so, for the post that probes at the pierce point.
+    assert!(path.plasma.as_ref().unwrap().edge_start, "the plasma record states the edge start");
+    assert!(!cut(&loops, &part, LeadPlan::default()).unwrap().plasma.unwrap().edge_start);
+}
+
+#[test]
+fn an_edge_start_refuses_an_open_run_that_starts_on_the_plate() {
+    let (loops, part) = slab();
+    let plate = sheet();
+    let run_cut = |run: Vec<Point2>, plate: Option<&Region>| {
+        plasma_profile_on_plate(&loops, &[run], &part, &params(edge()), &PathPicks::default(), plate)
+    };
+    let why = refusal(run_cut(vec![Point2::new(0.0, 80.0), Point2::new(20.0, 80.0)], Some(&plate)));
+    assert!(why.contains("open run C1 starts on the plate at X0.000 Y80.000 - an edge start pierces no cut on the plate"), "{why}");
+    // A run alone, with no plate outline: refused, never a guessed edge.
+    let run = vec![vec![Point2::new(0.0, 80.0), Point2::new(20.0, 80.0)]];
+    let why = refusal(plasma_profile_on_plate(&[], &run, &Region::empty(), &params(edge()), &PathPicks::default(), None));
+    assert!(why.contains("open run C0: an edge start needs the outline of the plate"), "{why}");
+    // A run that starts off the plate edge is cut from there.
+    let path = run_cut(vec![Point2::new(-12.0, 80.0), Point2::new(20.0, 80.0)], Some(&plate)).unwrap();
+    let rec = path.plasma.as_ref().unwrap();
+    let open = rec.torches.iter().find(|t| t.role == ContourRole::Open).unwrap();
+    assert!(!plate.contains(xy(path.moves[open.on - 1].to)), "the run's torch strikes off the plate");
 }
 
 #[test]

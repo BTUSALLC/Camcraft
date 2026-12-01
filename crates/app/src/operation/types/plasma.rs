@@ -123,7 +123,16 @@ impl PlasmaOp {
     /// words the generator's door gives. `None` when they are sane.
     #[must_use]
     pub fn leads_refusal(&self) -> Option<String> {
-        let straight_min = (self.comp == PlasmaComp::Control).then_some(self.kerf).flatten().map(|k| k * 0.5);
+        self.leads_refusal_with(None)
+    }
+
+    /// [`Self::leads_refusal`] with the mounted torch's diameter: the
+    /// kerf when the op states none, so a G41/G42 lead override shorter
+    /// than the torch's kerf radius is refused at the command (#4586).
+    #[must_use]
+    pub fn leads_refusal_with(&self, torch_diameter: Option<f64>) -> Option<String> {
+        let kerf = self.kerf.or(torch_diameter);
+        let straight_min = (self.comp == PlasmaComp::Control).then_some(kerf).flatten().map(|k| k * 0.5);
         self.leads.door(crate::plasma::PLASMA_VOICE, straight_min).err().map(|e| e.to_string())
     }
 

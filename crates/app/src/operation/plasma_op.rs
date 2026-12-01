@@ -126,3 +126,14 @@ pub(super) fn generate_plasma(
     let path = plasma_profile_on_plate(&loops, &chains, &part, &p, &op.picks, plate.as_ref())?;
     Ok((path, Vec::new()))
 }
+
+/// The lead door with the mounted torch (#4586): a Plasma Profile whose
+/// kerf is the torch's own is judged against that torch's diameter when
+/// it is made, edited or re-tooled. `None` for every other kind, for a
+/// tool that is no torch, and for sane leads.
+#[must_use]
+pub fn torch_leads_refusal(params: &OpParams, tool: Option<&Tool>) -> Option<String> {
+    let OpParams::PlasmaProfile(op) = params else { return None };
+    let torch = tool.filter(|t| t.kind == ToolKind::Torch).map(|t| t.diameter);
+    op.leads_refusal_with(torch)
+}

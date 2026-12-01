@@ -182,6 +182,9 @@ pub struct PlasmaCutDto {
     pub auto_feed: bool,
     #[serde(default)]
     pub reversed: bool,
+    /// #4586: each cut starts off the plate edge (absent when off).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub edge_start: bool,
     pub torches: Vec<TorchSpanDto>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub signals: Vec<SignalSpanDto>,
@@ -197,6 +200,7 @@ impl PlasmaCutDto {
             pierce_delay: p.pierce_delay,
             auto_feed: p.auto_feed,
             reversed: p.reversed,
+            edge_start: p.edge_start,
             torches: p
                 .torches
                 .iter()
@@ -239,6 +243,7 @@ impl PlasmaCutDto {
             pierce_delay: self.pierce_delay,
             auto_feed: self.auto_feed,
             reversed: self.reversed,
+            edge_start: self.edge_start,
             torches,
             signals: {
                 let mut v = self.signals.iter().map(SignalSpanDto::to_span).collect::<Option<Vec<_>>>()?;

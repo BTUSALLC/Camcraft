@@ -262,6 +262,7 @@ pub fn header(p: &PlasmaParams) -> PlasmaCut {
         pierce_delay: p.pierce_delay,
         auto_feed: p.feed.is_none(),
         reversed: p.reversed,
+        edge_start: p.leads.edge_start,
         torches: Vec::new(),
         signals: Vec::new(),
     }
