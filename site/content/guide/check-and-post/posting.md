@@ -113,8 +113,9 @@ path in the label. Check this path when two scripts have similar names.
   stops with its own off code (M89, M84, M74).
   The post option **Control generation** selects the control: NGC (the
   default) or Classic (pre-NGC). The Classic output always writes the O
-  word (`O00001` when the document states no number). It writes no G187
-  and puts one note in the program. It refuses the coolant codes M7 and
+  word (`O00001` when the document states no number). It refuses a positive
+  smoothing tolerance because this post cannot enforce the bound for the
+  selected classic control. It refuses the coolant codes M7 and
   M73 by name. The `haas-vf7-classic.mch` machine does not set the option:
   set it to Classic for that machine.
 - **Siemens 840D:** the opening block states G94. The tool call selects

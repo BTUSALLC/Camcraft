@@ -1,9 +1,8 @@
 //! #5083: the Haas post's `control` option. `ngc` (the default) posts as
 //! before. `classic` posts for the pre-NGC control: the O word is always
-//! written, G187 is not written (a note says so), and a coolant code that
+//! written, a positive smoothing tolerance is refused, and a coolant code that
 //! this post has from the NGC manual only (M7, M73) is refused by name.
-//! Every classic difference removes or refuses a word, or adds the O word:
-//! classic output never holds a word that the NGC output cannot hold.
+//! A counted warning prevents a requested corner tolerance from being lost.
 //! Provenance: our own tests over our own post and stream format; the
 //! sources of each difference are in docs/decisions/5083-haas-classic-control.md.
 //!
@@ -118,24 +117,55 @@ fn classic_always_writes_the_program_number() {
 }
 
 #[test]
-fn classic_does_not_write_g187_and_notes_it_one_time() {
+fn classic_refuses_each_requested_smoothing_tolerance_by_operation() {
     let mch = bench("Flood", "M8");
     let stream = section("Rough", 1, "PARAM Smoothing 0.050000\n")
-        + &section("Finish", 2, "PARAM Smoothing 0.010000\nPARAM SmoothingMode finish\n");
+        + &section(
+            "Finish",
+            2,
+            "PARAM Smoothing 0.010000\nPARAM SmoothingMode finish\n",
+        );
     let ngc = post(&mch, &stream, None);
     clean(&ngc, "ngc");
-    assert!(ngc.program.contains("G187 P1 E0.05") && ngc.program.contains("G187 P3 E0.01"), "{}", ngc.program);
+    assert!(
+        ngc.program.contains("G187 P1 E0.05") && ngc.program.contains("G187 P3 E0.01"),
+        "{}",
+        ngc.program
+    );
 
     let classic = post(&mch, &stream, Some("classic"));
-    clean(&classic, "classic");
-    let g187 = classic.program.lines().filter(|l| l.trim_start().starts_with("G187")).count();
-    assert_eq!(g187, 0, "classic writes no G187 block and no G187 cancel:\n{}", classic.program);
-    let notes = classic.program.lines().filter(|l| l.contains("G187 SMOOTHING NOT WRITTEN")).count();
-    assert_eq!(notes, 1, "one note for the program:\n{}", classic.program);
+    assert_eq!(
+        classic.warnings.len(),
+        2,
+        "each operation must refuse its tolerance: {:?}",
+        classic.warnings
+    );
+    for (operation, tolerance) in [("Rough", "0.05"), ("Finish", "0.01")] {
+        assert!(
+            classic.warnings.iter().any(|warning| {
+                warning.contains(&format!("operation {operation}:"))
+                    && warning.contains(&format!("smoothing tolerance {tolerance}"))
+                    && warning.contains("cannot be enforced")
+                    && warning.contains("classic Haas control")
+            }),
+            "missing counted refusal for {operation}: {:?}",
+            classic.warnings
+        );
+    }
+    assert!(
+        !classic
+            .program
+            .lines()
+            .any(|line| line.trim_start().starts_with("G187")),
+        "{}",
+        classic.program
+    );
 
-    // Without a smoothing ask there is nothing to note.
-    let plain = post(&mch, &section("Edge", 1, ""), Some("classic"));
-    assert!(!plain.program.contains("G187"), "{}", plain.program);
+    for params in ["", "PARAM Smoothing 0.000000\n"] {
+        let plain = post(&mch, &section("Edge", 1, params), Some("classic"));
+        clean(&plain, "no positive tolerance");
+        assert!(!plain.program.contains("G187"), "{}", plain.program);
+    }
 }
 
 #[test]
@@ -186,12 +216,12 @@ fn an_unknown_control_is_refused_by_name() {
     assert!(err.contains("control") && err.contains("fanuc"), "{err}");
 }
 
-/// One classic 3-axis program, byte for byte: two tools, a smoothing ask
-/// (noted, not written) and flood coolant, for a document with no number.
+/// One classic 3-axis program, byte for byte: two tools and flood coolant,
+/// with no smoothing request, for a document with no number.
 #[test]
 fn classic_program_matches_its_golden() {
     let mch = bench("Flood", "M8");
-    let stream = section("Rough", 1, "PARAM Smoothing 0.050000\n") + &section("Finish", 2, "");
+    let stream = section("Rough", 1, "") + &section("Finish", 2, "");
     let classic = post(&mch, &stream, Some("classic"));
     clean(&classic, "classic golden");
     let path = repo("crates/post/tests/golden/haas_classic/contour.nc");

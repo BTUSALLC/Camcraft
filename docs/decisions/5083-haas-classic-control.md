@@ -10,9 +10,9 @@
      states no number posts `O00001` (the number the engine publishes;
      the Fanuc post does the same). `ngc` writes the O word only when the
      document states a number.
-  2. **G187.** A smoothing ask writes no `G187` block. The program gets
-     one note, `(G187 SMOOTHING NOT WRITTEN - CLASSIC CONTROL)`. The
-     control then cuts with its own corner-rounding setting.
+  2. **G187.** Each positive smoothing tolerance produces a counted
+     refusal that names the operation and the bound. The post writes no
+     G187 block. The host blocks the program instead of losing the bound.
   3. **Coolant codes of the NGC manual.** A machine coolant code `M7`
      (shower coolant) or `M73` (tool air blast, with its `M74`) is refused
      by name, with the operation, and is not written. `M8`/`M9`,
@@ -22,12 +22,17 @@
 
 **The safety rule of the design**
 
-Each classic difference removes a word, refuses a word, or adds the O
-word. The O word is a word that the `ngc` output also writes when the
-document states a number. Thus a classic program never holds a word that
-the `ngc` post cannot write. A wrong fact about the classic control can
-make the post refuse or omit too much. It cannot make the post write a
-new word.
+A requested corner tolerance must be enforced or visibly refused. A program
+comment does not block the post. The previous omission could let the control
+use a larger default corner tolerance. The classic guard now uses `msg`,
+which adds a counted warning and blocks the host's program write.
+
+The review cites the Haas 2005 manual, doc p.158 for `G187 E` and doc p.177
+for Setting 85. This round queried the control fact graph for `G187` and
+`haas`; it returned no facts. We chose a refusal because the option does
+not identify a software version. We did not add an unverified G187 form.
+The unsmoothed classic golden remains a valid program. A separate pin
+requires one refusal for each operation that requests a positive bound.
 
 **Sources, and what was not read again**
 
@@ -42,7 +47,7 @@ at the control.
 | Difference | Classic source (96-8000) | Confidence |
 |---|---|---|
 | A program is stored under `Onnnnn` (five digits) and a program that the control receives starts with `%` and its O word | "Program numbers" and the RS-232 / file transfer sections | high |
-| `G187` with a `P` smoothness level exists only on later classic software; early software has `G187 E` only, or no `G187` | G-code list, G187; Settings 85 and 191 | medium: the software version of the change was not found |
+| The review identifies `G187 E` for the classic control and Setting 85 when it is absent | Review citation: Haas 96-8000 rev L, June 2005, doc pp.158 and 177 | The review supplies the citation; this round did not verify every software version selected by `classic` |
 | `M08`/`M09` flood, `M88`/`M89` through-spindle coolant, `M83`/`M84` auto air gun are in the classic M-code list | M-code list | high |
 | `M07` shower coolant and `M73`/`M74` tool air blast are not in the classic M-code list | M-code list (absence) | medium |
 | Extended work offsets `G154 P` | not used: the post writes G54-G59 only for both controls (#931, #1979) | no change |
@@ -66,9 +71,11 @@ today.
 - A machine-file field for the control generation (new parse, mirror,
   validation and editor code). It can come later; the option then gets a
   third choice that reads the machine.
-- `G187 E` without `P` for classic. It is correct only for some classic
-  software versions. No word is safer than a word that some controls
-  alarm on.
+- `G187 E` without `P` for classic. This round did not verify its support
+  for every control selected by the option. A counted refusal preserves
+  the safety boundary until the control support is confirmed.
+- Silently omitting the requested corner tolerance. A comment cannot
+  preserve the bound or block an unsafe program.
 - An allow-list of classic coolant codes. A shop's own relay code (for
   example a user M code for mist) is the machine file's statement, and
   the post has no reason to refuse it. The refusal covers the two codes
@@ -90,3 +97,12 @@ the form of the FluidNC 3040 template: the owner confirms each value.
 Low. The option, the three guards and the golden are in `haas.cps` and
 one test module. A confirmed classic fact (for example "this software
 version reads G187 P") changes one guard and the golden.
+
+
+**Review integration gate**
+
+The integration with current main introduces two ignored cache helpers.
+One writes fixtures with the old production build. The other needs that
+old reader. The automated heavy lane now skips these two full test names.
+The ordinary current-head cache tests remain in the quick suite. We did
+not enable either manual opt-in or change their fixtures.

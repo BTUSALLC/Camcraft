@@ -378,13 +378,11 @@ function coolantFor(ask) {
 // ------------------------------------------------- the classic control
 // #5083: the `control` option. "classic" is the pre-NGC Haas control
 // (Haas Mill Operator's Manual 96-8000, the classic control's manual).
-// Each classic difference removes or refuses a word, or adds the O word,
-// which the NGC output writes too when the document states a number: a
-// classic program never holds a word that the NGC output cannot hold.
+// A requested tolerance must be enforced or refused with a counted warning.
 //  - The O word is always written (oWord): the classic control stores
 //    a program under its Onnnnn number.
-//  - G187 is not written (smoothOn): its P smoothness level is only on
-//    later classic software. The program says so one time.
+//  - A positive smoothing tolerance is refused (smoothOn). The post
+//    cannot confirm the G187 form for the selected classic software.
 //  - A coolant code that this post has from the NGC manual only is
 //    refused by name (classicCoolant): M7 shower coolant and M73 tool air
 //    blast are not in the classic M-code list. M8/M9, M88/M89 and M83/M84
@@ -409,7 +407,6 @@ function classicCoolant(code) {  // the code, or "" when classic refuses it
     "change the machine's coolant code, pick another coolant for the operation, or set the post option Control generation to NGC");
   return "";
 }
-var smoothNoted = false;   // classic: the G187 note is written one time for each program
 
 // -------------------------------------------------------------- header
 // The NGC family needs no program number to start: the % fence and one
@@ -665,9 +662,10 @@ function onToolChange(number, name) {
 // tolerance leaks into the next operation.
 function smoothOn() {
   if (!(smoothTol > 0)) return;
-  if (classic()) {  // #5083: no G187 for the classic control; smoothActive stays false, so no cancel either
-    if (!smoothNoted) note("G187 SMOOTHING NOT WRITTEN - CLASSIC CONTROL");
-    smoothNoted = true;
+  if (classic()) {  // #5083: never drop a requested corner tolerance silently
+    msg(coolantWho() + "smoothing tolerance " + fu(smoothTol) +
+      " cannot be enforced by this post for the classic Haas control - " +
+      "use a verified post for the control before posting this operation");
     return;
   }
   block(["G187", smoothMode === "finish" ? "P3" : "P1", "E" + fu(smoothTol)]);

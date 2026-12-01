@@ -267,6 +267,16 @@ pub fn heavy_steps_where(root: &Path, keep: &dyn Fn(&str, &str) -> bool) -> Vec<
             args.extend(["--", T]);
             let skip = crate::known_fail::skip_args(&entries, d, &label);
             args.extend(strs(&skip));
+            // These manual helpers need an old production reader. The recorder writes fixtures.
+            // Keep the current-head cache regression tests in the normal suite.
+            if d == "app" && label == "contour_dxf_sketch" {
+                args.extend([
+                    "--skip",
+                    "closed_chamfer::cases::cache::record_the_c274_sketch_chamfer_caches",
+                    "--skip",
+                    "closed_chamfer::cases::cache::published_sketch_caches_are_current_and_post_on_c274",
+                ]);
+            }
             args.push("--ignored");
             out.push(Step::new(format!("{d} heavy: {label}"), &args, ""));
             // Each skipped test runs alone and must fail: a pass means the skip is stale (#1950 decision).
