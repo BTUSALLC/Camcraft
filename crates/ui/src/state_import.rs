@@ -141,8 +141,8 @@ impl State {
                 }
                 Err(error) => self.status = format!("import refused: {error}"),
             }
-        } else if !model::name_is_free(&self.world, &name) {
-            self.status = format!("import refused: '{name}' is reserved by a model group");
+        } else if self.refuse_model_group_name(&name) {
+            return;
         } else {
             self.history.execute(&self.world, command);
             self.doc_version += 1;
