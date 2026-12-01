@@ -205,6 +205,51 @@ fn the_tool_rises_to_clearance_between_bands_and_spring_passes_remain() {
 }
 
 #[test]
+fn the_band_join_traverses_at_clearance_before_diving_at_the_origin() {
+    fn rectangle(x: f64, y: f64) -> Region {
+        Region::new(vec![Loop::new(vec![
+            Point2::new(x, y),
+            Point2::new(x + 30.0, y),
+            Point2::new(x + 30.0, y + 30.0),
+            Point2::new(x, y + 30.0),
+        ])
+        .expect("loop")])
+        .expect("rectangle")
+    }
+
+    let mut p = params(Side::Inside, 0.0);
+    p.lead = Lead::None;
+    p.links.approach.plunge_height = 1.0;
+    let centre = rectangle(0.0, 0.0).offset(-R).expect("tool centre region");
+    let dive = camcraft_motion::entry::dive_room(&centre, 0.0).expect("dive site");
+    let region = rectangle(-dive.x, -dive.y);
+    let path = contour_finish_bands(&region, None, &p, &finish(0.3, 1, 0), None).expect("bands");
+
+    let rapid = |m: &Move| m.kind == MoveKind::Rapid;
+    let same_xy = |m: &Move| m.from.x == m.to.x && m.from.y == m.to.y;
+    for m in path.moves.iter().filter(|m| rapid(m) && m.from.z == p.clearance_z) {
+        assert!(same_xy(m) || m.to.z == p.clearance_z, "rapid leaves clearance during XY travel: {m:?}");
+    }
+    assert!(
+        path.moves.windows(2).any(|w| {
+            let traverse = &w[0];
+            let descent = &w[1];
+            rapid(traverse)
+                && !same_xy(traverse)
+                && traverse.from.z == p.clearance_z
+                && traverse.to == descent.from
+                && rapid(descent)
+                && same_xy(descent)
+                && descent.from.x == 0.0
+                && descent.from.y == 0.0
+                && descent.from.z == p.clearance_z
+                && descent.to.z < p.clearance_z
+        }),
+        "the tool traverses to the origin at clearance and then descends"
+    );
+}
+
+#[test]
 fn work_bound_and_a_collapsed_band_refuse_the_operation() {
     let mut p = params(Side::Outside, 0.0);
     p.stepdown = 0.0001;

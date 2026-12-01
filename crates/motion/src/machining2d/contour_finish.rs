@@ -187,20 +187,24 @@ fn in_band(e: GenError, k: usize, count: usize, band: &RadialBand) -> GenError {
     }
 }
 
-/// Append one band's path: the tool first rises straight up to the
-/// clearance plane, and the next band's first move starts there. Notes
-/// are said once; compensation spans are rebased onto the joined moves.
+/// Join bands at clearance before following the next band's entry moves.
+/// Notes are said once; compensation spans are rebased onto the joined moves.
 fn append_band(path: &mut Toolpath, mut next: Toolpath, clearance_z: f64) {
     if let Some(last) = path.moves.last().map(|m| m.to)
-        && last.z < clearance_z
+        && last.z != clearance_z
     {
-        let up = Point3::new(last.x, last.y, clearance_z);
-        path.moves.push(Move::new(MoveKind::Rapid, last, up, None));
+        let at_clearance = Point3::new(last.x, last.y, clearance_z);
+        path.moves.push(Move::new(MoveKind::Rapid, last, at_clearance, None));
+    }
+    if let (Some(at), Some(first)) = (path.moves.last().map(|m| m.to), next.moves.first_mut()) {
+        if first.kind == MoveKind::Rapid && first.from.z == clearance_z && first.to.z == clearance_z {
+            first.from = at;
+        } else if at != first.from {
+            // A band starts at clearance. At the seed XY its first move can be the dive.
+            path.moves.push(Move::new(MoveKind::Rapid, at, first.from, None));
+        }
     }
     let base = path.moves.len();
-    if let (Some(at), Some(first)) = (path.moves.last().map(|m| m.to), next.moves.first_mut()) {
-        first.from = at;
-    }
     path.moves.append(&mut next.moves);
     path.cycles.append(&mut next.cycles);
     for mut c in next.comps {
