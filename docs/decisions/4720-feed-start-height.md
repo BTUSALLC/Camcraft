@@ -21,6 +21,12 @@ height above the tool's current Z gives no rapid, and the whole descent
 feeds. A stated height is not held under the retract plane, because the
 operator chose it.
 
+The closed contour's ring-to-ring dive (`contour_link::ring_link`) follows
+a stated height too. With the pass link `Clearance`, the dive starts from
+the clearance plane: the rapid stops at the stated height, or the whole
+descent feeds when that height is above the clearance plane. Auto keeps
+the earlier rapid to the retract plane, so Auto paths do not change.
+
 The file holds `"feed_start": {"mode": "above_material" | "absolute_z",
 "value": <mm>}`. It is written only when a height is stated. The MCP
 `edit_operation` patch merges JSON objects. An externally tagged enum

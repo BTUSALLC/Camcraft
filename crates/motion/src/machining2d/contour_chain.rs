@@ -157,12 +157,24 @@ pub(super) fn plunge_open_chain(b: &mut PathBuilder, p: &ContourParams, entry: P
     let mat_top = p.entry_top();
     plunge_law::guard(b, a.center_cutting, p.tool_diameter * 0.5, entry, z, mat_top, "the dive at the lead-in");
     // Open runs in Auto feed from the lift plane.
-    if a.feed_start != FeedStart::Auto {
-        match a.feed_start.rapid_stop(a.plunge_height, mat_top, p.retract_z.min(p.clearance_z)) {
-            Ok(Some(hz)) if hz < b.at().z && hz > z => b.push(MoveKind::Rapid, Point3::new(entry.x, entry.y, hz), None),
-            Ok(_) => {}
-            Err(why) => b.note_once(&why),
-        }
-    }
+    rapid_to_feed_start(b, p, entry, z);
     b.push(MoveKind::Plunge, Point3::new(entry.x, entry.y, z), Some(p.plunge_feed));
+}
+
+/// #4720: the stated feed start of a contour dive over `entry` to `z`,
+/// with the tool standing over `entry`. Under the tool and over `z`, a
+/// rapid goes down to it; at or over the tool the whole descent feeds.
+/// A height under the material refuses the operation by name. `false`
+/// for [`FeedStart::Auto`]: the caller keeps its own plane.
+pub(super) fn rapid_to_feed_start(b: &mut PathBuilder, p: &ContourParams, entry: Point2, z: f64) -> bool {
+    let a = &p.links.approach;
+    if a.feed_start == FeedStart::Auto {
+        return false;
+    }
+    match a.feed_start.rapid_stop(a.plunge_height, p.entry_top(), p.retract_z.min(p.clearance_z)) {
+        Ok(Some(hz)) if hz < b.at().z && hz > z => b.push(MoveKind::Rapid, Point3::new(entry.x, entry.y, hz), None),
+        Ok(_) => {}
+        Err(why) => b.note_once(&why),
+    }
+    true
 }

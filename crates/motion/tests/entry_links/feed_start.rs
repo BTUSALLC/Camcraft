@@ -15,7 +15,7 @@ use camcraft_motion::cl::{MoveKind, Toolpath};
 use camcraft_motion::entry::Entry3D;
 use camcraft_motion::feed_start::{FeedStart, FEED_START_REFUSAL, FEED_START_VALUE_REFUSAL};
 use camcraft_motion::geo2d::{Loop, Point2, Region};
-use camcraft_motion::links::Links;
+use camcraft_motion::links::{Link, Links};
 use camcraft_motion::machining2d::{
     ContourParams, Lead, PocketParams, PocketStrategy, Side, contour, contour_along_chain,
     contour_along_chain_avoid, pocket,
@@ -233,6 +233,36 @@ fn feed_start_closed_contour_zero_offset_feeds_from_the_material_top() {
     p.links.approach.feed_start = FeedStart::AbsoluteZ(-1.0);
     let e = contour(&rect(), &p).err().map(|e| e.to_string()).unwrap_or_default();
     assert!(e.contains(FEED_START_REFUSAL), "closed contour: {e}");
+}
+
+/// Two disjoint rectangles: the second ring is reached by the pass link.
+fn two_rects() -> Region {
+    let ring = |x0: f64| {
+        let pts = [(x0, 0.0), (x0 + 20.0, 0.0), (x0 + 20.0, 20.0), (x0, 20.0)];
+        Loop::new(pts.iter().map(|&(x, y)| Point2::new(x, y)).collect()).unwrap()
+    };
+    Region::new(vec![ring(0.0), ring(50.0)]).unwrap()
+}
+
+#[test]
+fn feed_start_ring_to_ring_dive_follows_the_stated_height() {
+    let mut p = contour_params(FeedStart::AbsoluteZ(7.0));
+    p.links.pass = Link::Clearance;
+    for (fs, want) in [(FeedStart::AbsoluteZ(7.0), 7.0), (FeedStart::AbsoluteZ(CLEAR + 10.0), CLEAR)] {
+        p.links.approach.feed_start = fs;
+        let t = contour(&two_rects(), &p).expect("two closed rings");
+        let pl = plunges(&t);
+        // Two rings on each of two levels.
+        assert_eq!(pl.len(), 4, "{fs:?}: {pl:?}");
+        assert!(pl.iter().all(|(from, _)| (from - want).abs() < EPS), "{fs:?}: every dive feeds from Z {want}: {pl:?}");
+        // A stated height over the tool feeds the whole descent: no rapid
+        // goes down between the clearance plane and the cut.
+        let low_rapid = t.moves.iter().any(|m| m.kind == MoveKind::Rapid && m.to.z < m.from.z && m.to.z < want - EPS);
+        assert!(!low_rapid, "{fs:?}: a rapid goes under Z {want}");
+    }
+    p.links.approach.feed_start = FeedStart::AbsoluteZ(-1.0);
+    let e = contour(&two_rects(), &p).err().map(|e| e.to_string()).unwrap_or_default();
+    assert!(e.contains(FEED_START_REFUSAL), "two rings: {e}");
 }
 
 /// The descents that are not vertical plunges: helix turns and ramp legs.

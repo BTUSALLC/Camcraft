@@ -7,7 +7,7 @@
 //! Gate map: covers app::mcp (edit_operation), app::project::approach
 //! (FeedStartDto), app::commands::operation (EditOperationParams).
 
-use super::{Client, tmp_dir};
+use crate::{Client, tmp_dir};
 use serde_json::{Value, json};
 
 fn pocket_client() -> Client {

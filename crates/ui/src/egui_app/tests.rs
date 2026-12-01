@@ -189,8 +189,6 @@ mod numeric_commit;
 // #1509: 2D Adaptive's Method choice on the Passes tab.
 mod adaptive_method;
 mod pass_start;
-// #4720: the 2D Contour and Pocket feed-start row.
-mod feed_start;
 mod adaptive3d_method;
 // #661: every operation kind wears its own SVG-mastered glyph.
 mod op_icon_table;

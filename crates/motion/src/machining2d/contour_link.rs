@@ -346,12 +346,18 @@ pub(super) fn ring_link(
     if cur.z < hop_z {
         b.push(MoveKind::Feed, Point3::new(cur.x, cur.y, hop_z), Some(p.feed));
     }
-    if p.links.pass == Link::Clearance {
+    let clear = p.links.pass == Link::Clearance;
+    if clear {
         b.push(MoveKind::Rapid, Point3::new(cur.x, cur.y, p.clearance_z), None);
         b.push(MoveKind::Rapid, Point3::new(e2.x, e2.y, p.clearance_z), None);
     }
-    b.push(MoveKind::Rapid, Point3::new(e2.x, e2.y, hop_z), None);
+    // #4720: a stated feed start takes the dive from the clearance plane.
+    let stated = p.links.approach.feed_start != crate::feed_start::FeedStart::Auto;
+    if !(clear && stated) {
+        b.push(MoveKind::Rapid, Point3::new(e2.x, e2.y, hop_z), None);
+    }
     guard(b, p, e2, z, p.entry_top(), "the ring-to-ring dive at the lead-in");
+    super::contour_chain::rapid_to_feed_start(b, p, e2, z);
     b.push(MoveKind::Plunge, Point3::new(e2.x, e2.y, z), Some(p.plunge_feed));
     true
 }

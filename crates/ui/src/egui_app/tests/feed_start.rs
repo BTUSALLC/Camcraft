@@ -4,19 +4,20 @@
 //! such row. Provenance: our own page law; asserted structurally
 //! (labels, the combo's value; no pixels).
 
-use super::*;
+// Nested under `pass_start` (#4720): the shared test prelude is two up.
+use super::super::*;
 use camcraft_app::links::FeedStart;
 use camcraft_app::operation::{KindInfo, OpType};
 use egui::accesskit::Role;
 
-use super::super::approach_page::{FEED_START_LABEL, FEED_START_MODES};
+use crate::egui_app::approach_page::{FEED_START_LABEL, FEED_START_MODES};
 
 fn leads_of(ty: OpType) -> Harness<'static, ShellUi> {
     let mut harness = shell_harness();
     let cur = harness.state().state.op_ui.params.clone();
     let kind = KindInfo::ALL.iter().position(|k| k.ty == ty).unwrap_or(usize::MAX);
     harness.state_mut().state.op_ui.params = crate::operations::retype(&cur, kind);
-    let leads = super::super::op_tabs::SECTIONS.iter().position(|s| s.starts_with("Lead"));
+    let leads = crate::egui_app::op_tabs::SECTIONS.iter().position(|s| s.starts_with("Lead"));
     harness.state_mut().state.op_tab = leads.unwrap_or(0);
     harness.run();
     harness

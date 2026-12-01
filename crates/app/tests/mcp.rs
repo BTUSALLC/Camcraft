@@ -20,9 +20,6 @@ mod background_generate;
 mod background_streams;
 #[path = "mcp/approach_distance.rs"]
 mod mcp_approach_distance;
-// #4720: the feed-start height of a plunge.
-#[path = "mcp/feed_start.rs"]
-mod mcp_feed_start;
 // #2443: the drill cycle word `deep` (G83).
 #[path = "mcp/drill_deep.rs"]
 mod drill_deep;
