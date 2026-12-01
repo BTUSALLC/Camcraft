@@ -9,6 +9,7 @@
 use crate::approach::{CENTER_CUT_REFUSAL, NOT_CENTER_CUTTING};
 use crate::cl::{Move, MoveKind, PathBuilder, lattice};
 use crate::entry::Entry3D;
+use crate::feed_start::FEED_START_REFUSAL;
 use crate::plunge_law;
 use crate::entry::{chord_hits_plan, disc_clears, dive_room, helix_about};
 use crate::geo2d::Point2;
@@ -25,9 +26,19 @@ use super::levels::{Cert, Motion};
 /// under the retract plane, then the feed. A zero plunge height feeds
 /// the whole way, as every pre-M11.3 path did.
 pub(super) fn feed_down(b: &mut PathBuilder, xy: Point2, z: f64, mat_top: f64, m: &Motion, feed: f64) {
-    let h = m.links.approach.plunge_height;
-    let hz = (mat_top + h).min(m.hop_z.max(mat_top));
-    if h > 0.0 && hz.is_finite() && hz < b.at().z && hz > z {
+    // #4720: the feed-start choice; under the material it refuses the op.
+    let a = &m.links.approach;
+    let hz = a.feed_start.rapid_stop(a.plunge_height, mat_top, m.hop_z).unwrap_or_else(|why| {
+        if !b.notes().iter().any(|n| n.starts_with(FEED_START_REFUSAL)) {
+            b.note(why);
+        }
+        None
+    });
+    if let Some(hz) = hz
+        && hz.is_finite()
+        && hz < b.at().z
+        && hz > z
+    {
         b.push(MoveKind::Rapid, Point3::new(xy.x, xy.y, hz), None);
     }
     // The centre-cutting law's backstop (`plunge_law`): every planar

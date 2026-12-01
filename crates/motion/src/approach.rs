@@ -113,6 +113,11 @@ pub struct Approach {
     /// traverse plane, as every pre-M11.3 path did; the default is
     /// [`DEFAULT_PLUNGE_HEIGHT`].
     pub plunge_height: f64,
+    /// Where a 2-D vertical plunge changes from rapid to feed (#4720):
+    /// `Auto` - the default - reads [`Self::plunge_height`]; a stated
+    /// offset or absolute Z replaces it for plunges only. Helix, ramp and
+    /// arc entries keep their own start heights.
+    pub feed_start: crate::feed_start::FeedStart,
     /// Approach distance (mm, #3745): how far outside the stock boundary
     /// the entry of a pass that starts Inside or Outside descends, in air,
     /// before it moves in the cut plane onto the first ring. The entry
@@ -217,7 +222,15 @@ pub fn refusal(path: &crate::cl::Toolpath) -> Option<String> {
     path.notes
         .iter()
         .find(|n| {
-            [CENTER_CUT_REFUSAL, MICROLIFT_REFUSAL, AIR_ENTRY_REFUSAL, OUTSIDE_AIR_REFUSAL].iter().any(|r| n.starts_with(r))
+            [
+                CENTER_CUT_REFUSAL,
+                MICROLIFT_REFUSAL,
+                AIR_ENTRY_REFUSAL,
+                OUTSIDE_AIR_REFUSAL,
+                crate::feed_start::FEED_START_REFUSAL,
+            ]
+            .iter()
+            .any(|r| n.starts_with(r))
         })
         .cloned()
 }
@@ -264,6 +277,7 @@ impl Approach {
         arc_xy: false,
         predrilled: false,
         plunge_height: DEFAULT_PLUNGE_HEIGHT,
+        feed_start: crate::feed_start::FeedStart::Auto,
         approach_distance: DEFAULT_APPROACH_DISTANCE,
         stock_top: None,
         equal_steps: false,
@@ -345,6 +359,7 @@ impl Approach {
         if let Some(why) = self.approach_distance_refusal() {
             return Err(why);
         }
+        self.feed_start.validate()?;
         if !len(self.ext_in) || !len(self.ext_out) {
             return Err("the lead extensions must be zero or positive");
         }

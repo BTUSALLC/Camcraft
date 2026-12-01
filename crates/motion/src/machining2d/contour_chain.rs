@@ -9,6 +9,7 @@
 
 use crate::cl::{MoveKind, PathBuilder, Toolpath};
 use crate::entry::Entry3D;
+use crate::feed_start::FeedStart;
 use crate::geo2d::Point2;
 use crate::geometry::Point3;
 use crate::links::Link;
@@ -133,6 +134,16 @@ pub fn contour_along_chain(
         // law refuses a tool that is not centre-cutting by name.
         let cc = p.links.approach.center_cutting;
         plunge_law::guard(&mut b, cc, p.tool_diameter * 0.5, entry, z, p.entry_top(), "the dive at the lead-in");
+        // #4720: a stated feed-start height; `Auto` feeds from the lift
+        // plane, as the chain always has.
+        let a = &p.links.approach;
+        if a.feed_start != FeedStart::Auto {
+            match a.feed_start.rapid_stop(a.plunge_height, p.entry_top(), hop) {
+                Ok(Some(hz)) if hz < b.at().z && hz > z => b.push(MoveKind::Rapid, Point3::new(entry.x, entry.y, hz), None),
+                Ok(_) => {}
+                Err(why) => b.note_once(&why),
+            }
+        }
         b.push(MoveKind::Plunge, Point3::new(entry.x, entry.y, z), Some(p.plunge_feed));
         push_segs(&mut b, &lead, z, p.feed);
         push_segs(&mut b, &walk, z, p.feed);
