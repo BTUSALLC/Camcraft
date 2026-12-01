@@ -1476,8 +1476,8 @@ pub enum ParamsDto {
         /// #5084, additive (no version step-up, the GapLink law): how
         /// pass k reaches pass k + 1 inside a band. Absent (every
         /// older file) is `lift` - the retract hop every Rotary Flow
-        /// program rode.
-        #[serde(default)]
+        /// program rode. Written only when it is not the default.
+        #[serde(default, skip_serializing_if = "RotaryLinkStyleDto::is_default")]
         link_style: RotaryLinkStyleDto,
     },
     /// The laser profile (#4081): additive - no older file names it.
@@ -1610,6 +1610,12 @@ pub enum RotaryLinkStyleDto {
     #[default]
     Lift,
     Spiral,
+}
+
+impl RotaryLinkStyleDto {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 impl From<RotaryLinkStyleDto> for crate::multiaxis::RotaryLinkStyle {

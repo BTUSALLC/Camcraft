@@ -391,7 +391,8 @@ fn the_push_out_march_refuses_a_radius_that_cannot_advance() {
 }
 
 #[test]
-fn a_small_band_poses_clears_and_opens_at_clearance() {    let facets = boxy();
+fn a_small_band_poses_clears_and_opens_at_clearance() {
+    let facets = boxy();
     let t = ball(6.0);
     let path = rotary_flow(
         &[front(), inner()],
