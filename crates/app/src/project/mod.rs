@@ -213,6 +213,8 @@ mod swing_note;
 mod units_migrate;
 mod validate;
 use validate::*;
+// #4779: placement and unique names, over all rows.
+mod row_checks;
 mod wcs_migrate;
 // #342: the v53 -> v54 one-WCS-per-setup rung.
 mod wcs_one;

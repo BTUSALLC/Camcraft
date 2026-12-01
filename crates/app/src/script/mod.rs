@@ -101,6 +101,10 @@ pub(crate) struct Env {
     /// The user plugins folder that the MCP plugin tools use instead of the process's: set only by a
     /// test, `None` reads the process's (`plugin::user_dir`).
     pub user_plugins: Option<PathBuf>,
+    /// `save_post_script` may write a post file (#4688): the live app sets
+    /// it (it asks the user first), a headless MCP server only when its
+    /// person starts it with `--allow-post-save`. Off by default.
+    pub post_save: bool,
 }
 
 /// The `cam` methods, as data: name, arity, TypeScript line, and the
@@ -155,6 +159,7 @@ impl Env {
             selection: None,
             user_posts: None,
             user_plugins: None,
+            post_save: false,
         }
     }
 }

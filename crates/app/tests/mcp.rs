@@ -35,6 +35,8 @@ mod mcp_open;
 // #3449: every accepted field of a kind, optional ones and enum words.
 #[path = "mcp/hole_pattern.rs"]
 mod hole_pattern;
+#[path = "mcp/nested_unknown_keys.rs"]
+mod nested_unknown_keys;
 #[path = "mcp/op_type_fields.rs"]
 mod op_type_fields;
 // #4081: the Laser Profile over MCP.
@@ -56,6 +58,9 @@ mod pocket_tool_fit;
 // #3915: import_model's `changes` when it updates a model.
 #[path = "mcp/reimport_changes.rs"]
 mod reimport_changes;
+// #4445: `mcp --schemas` and the output schemas.
+#[path = "mcp/schemas.rs"]
+mod schemas;
 #[path = "mcp/slot_tool_fit.rs"]
 mod slot_tool_fit;
 // #3915: SolidCraft face names on features and picks.
@@ -82,6 +87,12 @@ mod plugins;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "mcp/plugin_cli.rs"]
 mod plugin_cli;
+// #4608: the New setup guide's Finish as one undo step.
+#[path = "mcp/setup_guide.rs"]
+mod setup_guide;
+// #3568: the Multi-Axis Deburr's Axis4 reads the machine's tilting rotary.
+#[path = "mcp/multiaxis_deburr_rotary.rs"]
+mod multiaxis_deburr_rotary;
 
 use camcraft_app::mcp::{self, Server};
 

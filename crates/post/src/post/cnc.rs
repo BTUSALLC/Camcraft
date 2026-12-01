@@ -349,7 +349,16 @@ fn q(v: f64) -> String {
     if !v.is_finite() {
         return "nan".into();
     }
-    ((v * 1000.0).round() as i64).to_string()
+    milli_units(v).to_string()
+}
+
+fn milli_units(v: f64) -> i64 {
+    (v * 1000.0).round() as i64
+}
+
+/// A finite pose angle as it is read back from the serialized stream.
+pub(crate) fn lattice_angle(v: f64) -> f64 {
+    milli_units(v) as f64 / 1000.0
 }
 
 pub use super::arc_start::is_unknown_arc_start_warning;
@@ -661,7 +670,12 @@ fn parse_cycle_rec(
             "Z" | "BZ" => r.bottom_z = n / 1000.0,
             "R" | "RZ" => r.r_z = n / 1000.0,
             "Q" | "PECK" => r.peck = n / 1000.0,
-            "P" | "DWELL" => r.dwell = n / 1000.0,
+            "P" | "DWELL" => {
+                if n < 0.0 {
+                    return Err(format!("cycle dwell {vtok:?} is negative"));
+                }
+                r.dwell = n / 1000.0;
+            }
             "F" => r.feed = Some(n / 1000.0),
             "ENTRY" => r.entry_z = n / 1000.0,
             "AT" => r.first_move = n.max(0.0) as usize,

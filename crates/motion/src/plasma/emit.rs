@@ -17,7 +17,7 @@ use crate::path_picks::{PathPicks, PickRole};
 
 use crate::sheet::laws::{cover_law, kerf_law};
 use crate::sheet::lead::{clear, cross, lead, push_piece, ride, LeadAsk, Piece, LEAD_TRIES};
-use crate::sheet::nest::Contour;
+use crate::sheet::nest::{self, Contour};
 use crate::sheet::ring::{along, centroid, kerf_ring, longest_mid, nearest, unit, walk_from};
 use crate::sheet::{Lit, Voice};
 
@@ -77,7 +77,19 @@ fn plan_closed(c: &Contour, p: &PlasmaParams, ask: Ask, forbidden: Option<&Regio
         let mut lit = vec![Piece::Line(s)];
         lit.extend(ride(&walk));
         let tail = match ask.exit {
-            None => along(&walk, p.overburn),
+            None => {
+                // #4768: `along` stops at the end of the walk, so an
+                // overburn longer than one lap would be cut short with no
+                // word. Refuse it by name instead.
+                let lap: f64 = walk.windows(2).map(|w| (w[1].x - w[0].x).hypot(w[1].y - w[0].y)).sum();
+                if p.overburn > lap + 1e-9 {
+                    return Err(invalid(format!(
+                        "{label} (a small hole) walks {lap:.3} mm all round, shorter than its {:.3} mm overburn - shorten the overburn, or cut it with the normal rule",
+                        p.overburn
+                    )));
+                }
+                along(&walk, p.overburn)
+            }
             Some(q) => {
                 // The overburn keeps its law: the torch goes off at the
                 // exit, and the exit stands at or past the overburn.
@@ -184,6 +196,12 @@ pub(super) fn cut(cs: &[Contour], order: &[usize], part: &Region, p: &PlasmaPara
     // and the cover law's reach read the same model-aware figure, so
     // neither can fall back to the plain one alone.
     let tol = p.kerf_tol();
+    // #4767: with no silhouette the part is the picked rings by nesting
+    // parity (the roles' own reading), so each lead and each lit move
+    // is still judged. Only a cut of open runs alone has no part.
+    let nested = if part.is_empty() { nest::part_by_nesting(cs)? } else { Region::empty() };
+    let read_by_nesting = !nested.is_empty();
+    let part = if part.is_empty() { &nested } else { part };
     let forbidden = if part.is_empty() { None } else { Some(part.offset((r - tol).max(0.0))?) };
     let mut id_of = vec![0u32; cs.len()];
     for (pos, &k) in order.iter().enumerate() {
@@ -261,6 +279,9 @@ pub(super) fn cut(cs: &[Contour], order: &[usize], part: &Region, p: &PlasmaPara
     cover_law(&path, &lit, cs, order, (p.kerf, tol), Voice::PLASMA, &|_, _| false).map_err(|e| e.with_ghost(&path))?;
     if let Some(f) = &forbidden {
         kerf_law(&path, &lit, f, Voice::PLASMA).map_err(|e| e.with_ghost(&path))?;
+        if read_by_nesting {
+            notes.push("plasma: no part silhouette given - the part is read from the picked contours by nesting, and the leads and the kerf law are judged against it".into());
+        }
     } else {
         notes.push("plasma: no part silhouette to judge - roles read by nesting, the kerf law not run".into());
     }

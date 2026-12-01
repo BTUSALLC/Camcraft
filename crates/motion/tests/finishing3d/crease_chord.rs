@@ -182,3 +182,35 @@ fn a_tet_clear_of_the_ball_changes_nothing() {
     let clean = corner(&crease(200.0), &params(FinishPattern::Corner)).expect("crease");
     assert_eq!(t.moves, clean.moves);
 }
+
+/// #4973: the highest feed tip of a path (moves speak tips).
+fn top_tip(t: &Toolpath) -> Option<f64> {
+    t.moves.iter().filter(|m| m.kind == MoveKind::Feed).map(|m| m.to.z).reduce(f64::max)
+}
+
+/// #4973: a crease 0.15 mm above the programmed Top. The pass may
+/// refuse; a path that it does emit keeps every feed tip under Top.
+fn assert_under_top(pattern: FinishPattern) {
+    let mut p = params(pattern);
+    p.top_z = -0.15;
+    p.bottom_z = -1.0;
+    let f = crease(40.0);
+    let got = match pattern {
+        FinishPattern::Pencil => pencil(&f, &p),
+        _ => corner(&f, &p),
+    };
+    let Ok(t) = got else { return };
+    if let Some(z) = top_tip(&t) {
+        assert!(z <= p.top_z + TOL, "{pattern:?}: a feed tip at z = {z}, above Top {} + tol", p.top_z);
+    }
+}
+
+#[test]
+fn corner_keeps_its_tips_under_top() {
+    assert_under_top(FinishPattern::Corner);
+}
+
+#[test]
+fn pencil_keeps_its_tips_under_top() {
+    assert_under_top(FinishPattern::Pencil);
+}
