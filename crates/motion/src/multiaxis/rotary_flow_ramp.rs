@@ -172,15 +172,27 @@ pub(super) fn seam_link(
         })
     };
     // Closed pair: holding the lap-seam place at the destination's
-    // cross reaches the start, dust wide (station space - the push-out
-    // is deterministic on the same world station).
-    let seam_closed = match &pass_start {
-        Ok(s) => {
-            let hold = blend_station(ax, basis, a, b, t1, x_end);
-            let d = hold - *s;
-            d.dot(d).sqrt() <= cell
-        }
-        Err(_) => false,
+    // cross reaches the start, dust wide. SAME space on both sides:
+    // two surface stations (`blend_station`), read before the
+    // push-out - the push-out is deterministic on the same world
+    // station, so the pushed-out ball centers coincide wherever the
+    // stations do, and the ramp's own landing check below (ball
+    // center against ball center) still certifies it. A station read
+    // against a ball center would stand about `r` apart always - it
+    // read every surface-guided pair open, each seam walked the
+    // diagonal from the x=1 end back to x=0, and a closed ring cut
+    // one full revolution against the pass direction per seam (the
+    // #5090 review of b142ae7).
+    // The sweep (the review's class note): this was the only read in
+    // the ramp and its callers that held a `blend_station` result
+    // against a `ball_center` result - `lands` below and the chord
+    // walk both compare ball centers with ball centers, and the
+    // emitter's stations are read against stations.
+    let seam_closed = {
+        let hold = blend_station(ax, basis, a, b, t1, x_end);
+        let start = blend_station(ax, basis, a, b, t1, x_start);
+        let d = hold - start;
+        d.dot(d).sqrt() <= cell
     };
     let (x0, x1) = if seam_closed {
         (x_end, x_end)

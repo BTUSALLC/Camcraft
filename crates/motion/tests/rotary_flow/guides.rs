@@ -7,7 +7,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use camcraft_motion::cl::MoveKind;
+use camcraft_motion::cl::{MoveKind, Toolpath};
 use camcraft_motion::geometry::{Point3, Triangle};
 use camcraft_motion::multiaxis::axis::Axis;
 use camcraft_motion::multiaxis::{rotary_flow, AxisControl};
@@ -104,6 +104,57 @@ fn the_spiral_link_rides_the_closed_lap_without_a_hop() {
         );
     }
     assert_eq!(seams, spans, "the lap rode {seams} seams, not {spans}");
+    // The #5090 review's winding pin: NO seam winds against the pass
+    // direction. The closed pair takes the short tail ramp - the place
+    // held at the lap seam - so the azimuth only rides forward (the
+    // passes' own laps) or holds still (the ramps). A closed read that
+    // held a surface station against a pushed-out ball center stands
+    // about `r` apart always and read every pair open: each seam then
+    // walked the diagonal from the x=1 end back to x=0, one full
+    // revolution against the pass direction per seam (5 seams x 2 pi
+    // backwards, feed 616.3 mm against Lift's 385.6 on b142ae7).
+    let mut wind_pos = 0.0f64;
+    let mut wind_neg = 0.0f64;
+    for w in centers.windows(2) {
+        let d = cyl(w[1]).0 - cyl(w[0]).0;
+        let d = if d.abs() > std::f64::consts::PI { d - d.signum() * TAU } else { d };
+        if d > 0.0 {
+            wind_pos += d;
+        } else {
+            wind_neg += d;
+        }
+    }
+    assert!(
+        wind_neg > -0.05,
+        "a seam wound {wind_neg:.3} rad against the pass direction: {:?}",
+        path.notes
+    );
+    assert!(
+        wind_pos > spans as f64 * TAU - 0.1,
+        "the passes wound only {wind_pos:.3} rad forward over {spans} passes"
+    );
+    // The feed stays near the Lift control's: the ramps only add their
+    // own short rides on top of the passes - never a diagonal back
+    // walk (1.6x Lift on b142ae7), never a collapsed band (0.2x Lift,
+    // the lens band's F1 defect).
+    let feed_len = |p: &Toolpath| -> f64 {
+        p.moves
+            .iter()
+            .filter(|m| m.kind == MoveKind::Feed)
+            .map(|m| {
+                let d = m.to - m.from;
+                (d.x * d.x + d.y * d.y + d.z * d.z).sqrt()
+            })
+            .sum()
+    };
+    let ratio = feed_len(&path) / feed_len(&lifted);
+    assert!(
+        (0.7..=1.25).contains(&ratio),
+        "the spiral lap's feed is {ratio:.2} of Lift's ({:.1} against {:.1}): {:?}",
+        feed_len(&path),
+        feed_len(&lifted),
+        path.notes
+    );
     // Lap continuity: the whole path is one chain (is_chained in
     // no_gouge), so the tail ramp's end and the next pass's start are
     // one move apart - no teleport anywhere.
