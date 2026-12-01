@@ -45,6 +45,7 @@ pub struct Run {
     pub last_tip: Option<Pt>,
     pub trips: Vec<Pt>,
     pub probe_tlos: Vec<f64>,
+    pub debug_lines: Vec<String>,
 }
 
 struct Ctl<'a> {
@@ -67,6 +68,7 @@ struct Ctl<'a> {
     tripped: bool,
     trips: Vec<Pt>,
     probe_tlos: Vec<f64>,
+    debug_lines: Vec<String>,
 }
 
 impl Vars for Ctl<'_> {
@@ -117,6 +119,7 @@ pub fn run(program: &str, cfg: Config, material: &dyn Fn(Pt) -> bool) -> Result<
         tripped: false,
         trips: Vec::new(),
         probe_tlos: Vec::new(),
+        debug_lines: Vec::new(),
     };
     let lines: Vec<&str> = program.lines().collect();
     let mut pc = 0usize;
@@ -166,11 +169,15 @@ impl Ctl<'_> {
             last_tip: self.pos.map(|p| self.tip(p)),
             trips: self.trips.clone(),
             probe_tlos: self.probe_tlos.clone(),
+            debug_lines: self.debug_lines.clone(),
         }
     }
 
     fn line(&mut self, raw: &str, n: usize) -> Result<Flow, String> {
         let (code, note) = split_comment(raw);
+        if note.trim_start().to_ascii_uppercase().starts_with("DEBUG,") {
+            self.debug_lines.push(note.clone());
+        }
         let mut cur = Cursor::new(&code);
         if cur.done() || cur.peek() == Some(b'%') {
             return Ok(Flow::Next);
@@ -260,26 +267,15 @@ impl Ctl<'_> {
             }
         }
         let finish = |s: Option<Stop>| s.map_or(Flow::Next, Flow::Stop);
-        if g43 {
-            let h = get('H').map_or(self.selected_tool, |v| v.round() as u32);
-            self.tlo = self.tool_tlo.get(&h).copied().unwrap_or(0.0);
-        }
+        if g43 { self.tlo = self.tool_tlo.get(&get('H').map_or(self.selected_tool, |v| v.round() as u32)).copied().unwrap_or(0.0); }
         let scale = self.scale();
         if g10 {
             let l_code = get('L').ok_or("G10 needs L")?;
             let p = get('P').ok_or("G10 needs P")?;
-            if !(1.0..=9.0).contains(&p) || p.fract() != 0.0 {
-                return Err(format!("G10 P{p} is not G54..G59.3"));
-            }
+            if !(1.0..=9.0).contains(&p) || p.fract() != 0.0 { return Err(format!("G10 P{p} is not G54..G59.3")); }
             let slot = p as usize - 1;
             match l_code.round() as i64 {
-                2 => {
-                    for (a, ax) in ['X', 'Y', 'Z'].into_iter().enumerate() {
-                        if let Some(v) = get(ax) {
-                            self.offsets[slot][a] = v * scale;
-                        }
-                    }
-                }
+                2 => for (a, ax) in ['X', 'Y', 'Z'].into_iter().enumerate() { if let Some(v) = get(ax) { self.offsets[slot][a] = v * scale; } },
                 20 => {
                     let cur_m = self.pos.ok_or("G10 L20 before position is known")?;
                     let cur_w = machine_to_wcs(cur_m, self.offsets[slot], self.g92, self.tlo, self.rotations[slot]);
@@ -289,11 +285,7 @@ impl Ctl<'_> {
                         get('Z').map_or(cur_w[2], |v| v * scale),
                     ];
                     let shifted = wcs_to_machine(w, [0.0; 3], self.g92, self.tlo, self.rotations[slot]);
-                    for (a, ax) in ['X', 'Y', 'Z'].into_iter().enumerate() {
-                        if get(ax).is_some() {
-                            self.offsets[slot][a] = cur_m[a] - shifted[a];
-                        }
-                    }
+                    for (a, ax) in ['X', 'Y', 'Z'].into_iter().enumerate() { if get(ax).is_some() { self.offsets[slot][a] = cur_m[a] - shifted[a]; } }
                 }
                 _ => return Err(format!("G10 L{l_code} is not modelled")),
             }

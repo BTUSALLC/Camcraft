@@ -163,6 +163,13 @@ fn assert_two_wcs_result(run: &linuxcnc_probe::Run, c: &Case, old_target: Pt, sh
         "{label}: expected G43 TLO {TLO} during probing, got {:?}",
         run.probe_tlos
     );
+    assert_eq!(
+        run.debug_lines.len(),
+        c.found.len(),
+        "{label}: expected {} live DEBUG lines, got {:?}",
+        c.found.len(),
+        run.debug_lines
+    );
     assert_eq!(run.offsets[0], G54, "{label}: active G54 must stay unchanged");
     for a in 0..3 {
         let got = run.offsets[c.target_slot][a];
@@ -178,18 +185,36 @@ fn assert_two_wcs_result(run: &linuxcnc_probe::Run, c: &Case, old_target: Pt, sh
 #[test]
 fn g10_l20_and_tolerance_checks_are_guarded_by_task_for_both_posts() {
     for (name, cps, opts) in posts() {
-        for input in ["probe_t99_face_g55.cnc", "probe_t99_corner_g55.cnc", "probe_t99_bore_g55.cnc"] {
+        for (input, want_axes) in [
+            ("probe_t99_face_g55.cnc", 1usize),
+            ("probe_t99_edge_g55.cnc", 1),
+            ("probe_t99_corner_g55.cnc", 2),
+            ("probe_t99_bore_g55.cnc", 2),
+        ] {
             let prog = post(cps, &recorded::input(input), &opts);
             let lines: Vec<&str> = prog.lines().collect();
             let g10_idx = lines.iter().position(|l| l.starts_with("G10 L20 ")).expect("G10 L20 line");
-            assert!(g10_idx > 0 && g10_idx + 1 < lines.len(), "{name} {input}:\n{prog}");
-            assert!(lines[g10_idx - 1].ends_with(" if [#<_task> EQ 1]"), "{name} {input}:\n{prog}");
-            let o_num = lines[g10_idx - 1].split(' ').next().unwrap_or("");
+            let task_if_idx = lines
+                .iter()
+                .rposition(|l| l.ends_with(" if [#<_task> EQ 1]"))
+                .expect("task guard if");
+            assert!(task_if_idx < g10_idx && g10_idx + 1 < lines.len(), "{name} {input}:\n{prog}");
+            let o_num = lines[task_if_idx].split(' ').next().unwrap_or("");
             assert_eq!(lines[g10_idx + 1], format!("{o_num} endif"), "{name} {input}:\n{prog}");
+
+            let debug_idxs: Vec<usize> =
+                lines.iter().enumerate().filter(|(_, l)| l.starts_with("(DEBUG, PROBE ")).map(|(i, _)| i).collect();
+            assert_eq!(debug_idxs.len(), want_axes, "{name} {input}: expected {want_axes} DEBUG lines:\n{prog}");
+            for d_idx in debug_idxs {
+                assert!(
+                    d_idx > task_if_idx && d_idx < g10_idx,
+                    "{name} {input}: DEBUG line {d_idx} must sit inside #<_task> guard before G10 L20:\n{prog}"
+                );
+            }
 
             let tol_aborts: Vec<usize> =
                 lines.iter().enumerate().filter(|(_, l)| l.ends_with(" OUT OF TOLERANCE)")).map(|(i, _)| i).collect();
-            assert!(!tol_aborts.is_empty(), "{name} {input}: expected tolerance checks:\n{prog}");
+            assert_eq!(tol_aborts.len(), want_axes, "{name} {input}: expected tolerance checks:\n{prog}");
             for idx in tol_aborts {
                 assert!(
                     idx >= 1 && idx + 2 < lines.len(),
@@ -214,13 +239,15 @@ fn preview_mode_skips_g10_l20_and_keeps_target_offset_unchanged() {
             let prog = post(cps, &recorded::input(c.input), &opts);
             let run = eval(&prog, &c.shape, base_config(false, [0.0; 3]), SHIFT);
             assert_eq!(run.stop, Stop::M30, "{name} {} preview must reach M30", c.name);
+            assert!(run.debug_lines.is_empty(), "{name} {}: DEBUG lines must be suppressed in preview: {:?}", c.name, run.debug_lines);
             assert_eq!(run.offsets[0], G54, "{name} {}: G54 unchanged in preview", c.name);
             assert_eq!(run.offsets[1], G55, "{name} {}: G55 unchanged in preview", c.name);
 
-            // Negative control: removing the #<_task> guard around G10 L20 corrupts G55 in preview.
+            // Negative control: removing the #<_task> guard around DEBUG + G10 L20 leaks DEBUG and corrupts G55 in preview.
             let unguarded = prog.replace("if [#<_task> EQ 1]", "if [1 EQ 1]");
             let bad = eval(&unguarded, &c.shape, base_config(false, [0.0; 3]), SHIFT);
             assert_eq!(bad.stop, Stop::M30, "{name} {}: negative control reaches M30", c.name);
+            assert_eq!(bad.debug_lines.len(), c.found.len(), "{name} {}: unguarded DEBUG runs in preview", c.name);
             assert_ne!(bad.offsets[1], G55, "{name} {}: unguarded G10 L20 mutates G55 in preview", c.name);
         }
     }

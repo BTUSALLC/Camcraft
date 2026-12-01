@@ -37,8 +37,8 @@ o901 if [[#<_task> EQ 1] AND [ABS[#190] GT 0.0197]]
 (MSG, PROBE Z OUT OF TOLERANCE)
 M2
 o901 endif
-(DEBUG, PROBE Z ERROR #190 IN)
 o902 if [#<_task> EQ 1]
+(DEBUG, PROBE Z ERROR #190 IN)
 G10 L20 P2 Z[#5422-#190]
 o902 endif
 M5
