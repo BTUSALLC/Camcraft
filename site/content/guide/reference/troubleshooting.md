@@ -532,7 +532,7 @@ no endpoint field. For other runtimes and external agents, see the
 `OPENAI_API_KEY` or `GEMINI_API_KEY` first, then the OS keychain. Keys are not saved in the project or preferences; there
 is no key-entry control in this panel yet.
 
-**Offline only** is remembered between runs and permits only loopback
+**Offline only** (in **Settings > AI**) is remembered between runs and permits only loopback
 endpoints on this computer. Turn it off to use a cloud provider. A
 nonlocal plain HTTP endpoint is refused. This is a short connection
 pointer; see the [AI guide](../../automate/ai/) for the full setup steps.

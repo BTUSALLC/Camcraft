@@ -147,9 +147,15 @@ mod picomax {
                 assert!(out.warnings.is_empty(), "{stem}: {:?}", out.warnings);
             } else {
                 let why = result.err().map(|e| e.to_string()).unwrap_or_default();
+                // #4290: richauto.cps declares the plain `manual` mode, not this machine's.
+                let lacks = if stem == "richauto" {
+                    "handles only the manual tool change modes manual"
+                } else {
+                    "does not declare manualToolChange"
+                };
                 assert!(
                     why.contains("the machine Fehlmann Picomax 55 (iTNC 530) changes tools by hand")
-                        && why.contains("does not declare manualToolChange"),
+                        && why.contains(lacks),
                     "{stem}: {why}"
                 );
             }
