@@ -34,7 +34,7 @@ fn an_axial_drill_only_file_has_a_version_barrier_for_older_readers() {
     let file = saved_mode("version", true);
     let version = file["version"].as_u64().expect("version");
     // #4627 writes v88 for every file, above main's v85, the v86
-    // spindle step and #4379's v87 radial-heights rung.
+    // spindle sub-format and #4379's v87 radial-heights rung.
     assert_eq!(
         version, 88,
         "a reader below #4627's v88 rung refuses this file with the Drill mode"

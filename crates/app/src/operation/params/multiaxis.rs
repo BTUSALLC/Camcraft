@@ -164,6 +164,15 @@ impl OpParams {
                 for v in [*lead_deg, *lag_deg, *max_tilt_deg] {
                     w(h, v);
                 }
+                // #2774: the radial heights of the rotary twins ride the
+                // same read-back law, absent on every Z-plane op.
+                if let OpParams::RotaryContour { clearance_r, retract_r, top_r, bottom_r, .. }
+                | OpParams::RotaryParallel { clearance_r, retract_r, top_r, bottom_r, .. } = self
+                {
+                    for v in [*clearance_r, *retract_r, *top_r, *bottom_r] {
+                        digest::wr_opt(h, v);
+                    }
+                }
                 // The or-pattern cannot bind stage F's flag (the
                 // swarf and rotary twins answer shank contact with
                 // surface truth, not a free axis - it is not their
@@ -250,12 +259,12 @@ impl OpParams {
                     }
                 }
             }
-            // The rotary ladders (wrap, stamped and swarf) kept their
-            // digest bytes verbatim in `rotary_ladder.rs` (#4627 split).
-            OpParams::RotaryOffset { .. }
-            | OpParams::MultiAxisRough { .. }
-            | OpParams::AdvancedSwarf { .. } => {
-                self.stamp_rotary_ladder(world, setup, src, h);
+            // The wrap ladder, the stamped ladder and the advanced
+            // swarf: the pocket door's arms, split by the 400-line law
+            // (`multiaxis_pocket`; the #4627 split's bytes moved there,
+            // with the stated chord tolerance of the swarf arm).
+            OpParams::RotaryOffset { .. } | OpParams::MultiAxisRough { .. } | OpParams::AdvancedSwarf { .. } => {
+                super::multiaxis_pocket::pocket_arms(self, world, setup, src, h);
             }
             _ => {}
         }
