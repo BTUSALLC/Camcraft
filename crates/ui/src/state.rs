@@ -1387,6 +1387,9 @@ impl ToolUi {
                 ToolKind::Lollipop => 21,
                 ToolKind::FormMill => 22,
                 ToolKind::Laser => 23,
+                // #3573: the reamer and the counterbore append.
+                ToolKind::Reamer => 24,
+                ToolKind::Counterbore => 25,
             },
             diameter: t.diameter,
             corner_r: t.corner_r,
@@ -1451,6 +1454,8 @@ impl ToolUi {
             21 => ToolKind::Lollipop,
             22 => ToolKind::FormMill,
             23 => ToolKind::Laser,
+            24 => ToolKind::Reamer,
+            25 => ToolKind::Counterbore,
             _ => ToolKind::EndMill,
         }
     }
