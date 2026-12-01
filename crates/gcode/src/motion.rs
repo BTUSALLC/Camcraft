@@ -18,6 +18,10 @@ impl<'a> Interpreter<'a> {
         if b.non_modal == Some(NonModalG::Dwell) {
             return self.execute_dwell(b, allow_h);
         }
+
+        if let Some(a) = b.a {
+            return self.execute_index_a(b, a);
+        }
         if b.non_modal == Some(NonModalG::OffsetData) {
             return self.execute_offset_data(b, allow_h);
         }
@@ -74,6 +78,15 @@ impl<'a> Interpreter<'a> {
             return Ok(());
         }
 
+        // #5091: only lines are turned into the part frame of an A index.
+        if self.index_a != 0.0 && matches!(self.modal.motion, MotionMode::ArcCw | MotionMode::ArcCcw | MotionMode::Cycle(_)) {
+            return Err(GcodeError::UnsupportedCode {
+                line,
+                code: format!("{:?} at A{}", self.modal.motion, self.index_a),
+                reason: "an arc or a canned cycle at an A index other than 0 is not read; only lines are turned into the part frame".to_string(),
+            });
+        }
+
         match self.modal.motion {
             MotionMode::None => {
                 check_unused_words(b, false, false, g64_consumed, g64_consumed, allow_h, false)?;
@@ -92,6 +105,39 @@ impl<'a> Interpreter<'a> {
                 self.execute_cycle(b, cycle_type, allow_h)
             }
         }
+    }
+
+    /// An A word alone on its block (#5091): set the A index. The block moves no tool point;
+    /// the next motion block starts a section at the new index.
+    fn execute_index_a(&mut self, b: &DecodedBlock, a: f64) -> Result<(), GcodeError> {
+        let line = b.line;
+        let others = b.x.is_some() || b.y.is_some() || b.z.is_some() || b.i.is_some() || b.j.is_some() || b.k.is_some()
+            || b.r.is_some() || b.p.is_some() || b.q.is_some() || b.l.is_some() || b.non_modal.is_some() || b.g53;
+        let code = format!("A{a}");
+        if others {
+            return Err(GcodeError::UnsupportedCode {
+                line,
+                code,
+                reason: "an A word with other axis, parameter or reference words on one block is not read; only an indexed A (A alone on its block) is".to_string(),
+            });
+        }
+        match b.group1 {
+            None => {}
+            Some(g1 @ (Group1G::Rapid | Group1G::Linear)) => self.set_group1(g1),
+            Some(_) => {
+                return Err(GcodeError::UnsupportedCode {
+                    line,
+                    code,
+                    reason: "an A index moves with G0 or G1 only".to_string(),
+                });
+            }
+        }
+        let next = if self.modal.distance == crate::types::DistanceMode::Incremental { self.index_a + a } else { a };
+        if !next.is_finite() || next.abs() > crate::index_a::MAX_INDEX_A {
+            return Err(GcodeError::InvalidModal { line, message: format!("A index {next} is not a finite angle up to {}", crate::index_a::MAX_INDEX_A) });
+        }
+        self.index_a = next;
+        Ok(())
     }
 
     fn execute_dwell(&mut self, b: &DecodedBlock, allow_h: bool) -> Result<(), GcodeError> {

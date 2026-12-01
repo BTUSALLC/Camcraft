@@ -4,7 +4,7 @@
 use camcraft_cl::cl::Toolpath;
 use camcraft_geometry::geometry::Point3;
 
-pub use crate::dialect::{Dialect, DwellUnit, ModalState, ParseOptions, ReferencePositions};
+pub use crate::dialect::{Dialect, DwellUnit, IndexedA, ModalState, ParseOptions, ReferencePositions};
 pub use crate::error::GcodeError;
 
 /// How `I`/`J`/`K` arc center words are interpreted.
@@ -267,6 +267,9 @@ pub struct ParsedSection {
     pub toolpath: Toolpath,
     /// 1-based NC line number aligned 1-to-1 with `toolpath.moves`.
     pub move_lines: Vec<usize>,
+    /// The A index (degrees) of an indexed 4th axis (#5091) while the section ran, when it is
+    /// not 0. Its moves are then stated in the part frame, with `Move::axis` set.
+    pub index_a: Option<f64>,
 }
 
 /// Complete parsed result for a 3-axis RS-274/ISO 6983 program.

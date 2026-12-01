@@ -20,6 +20,8 @@ pub(crate) struct Interpreter<'a> {
     pub(crate) wcs_table: crate::offset_data::WcsTable,
     pub(crate) modal: ModalState,
     pub(crate) pos: Point3,
+    /// The A index of an indexed 4th axis (#5091), degrees.
+    pub(crate) index_a: f64,
     pub(crate) active_cycle: Option<ActiveCycle>,
     program_number: Option<u32>,
     pub(crate) sections: Vec<ParsedSection>,
@@ -43,6 +45,7 @@ impl<'a> Interpreter<'a> {
             wcs_table,
             modal,
             pos,
+            index_a: 0.0,
             active_cycle: None,
             program_number: None,
             sections: Vec::new(),
