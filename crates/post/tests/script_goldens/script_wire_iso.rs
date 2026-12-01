@@ -168,10 +168,12 @@ fn a_non_finite_wire_number_is_refused_by_name_and_writes_no_cut() {
 /// A section whose second-move `WireU` is the raw stream text `raw` (a
 /// hand-written stream: the serializer writes numbers only).
 fn raw_u(raw: &str) -> String {
-    let lean: &[(&str, Value)] = &[("WireU", json!(777.25)), ("WireV", json!(0.0))];
+    let lean: &[(&str, Value)] = &[("WireU", json!(0.0)), ("WireV", json!(0.0))];
     let text = section(&[("WireTaper", json!(3.0))], &[(lean, -20.0)]);
-    assert!(text.contains("PARAM WireU 777.25"), "{text}");
-    text.replace("PARAM WireU 777.25", &format!("PARAM WireU {raw}"))
+    let placeholder = "PARAM WireU 0.000000";
+    assert_eq!(text.lines().filter(|l| *l == placeholder).count(), 1, "{text}");
+    // The whole line is replaced, so the raw value is exactly `raw`.
+    text.lines().map(|l| if l == placeholder { format!("PARAM WireU {raw}") } else { l.to_owned() }).collect::<Vec<_>>().join("\n")
 }
 
 #[test]
