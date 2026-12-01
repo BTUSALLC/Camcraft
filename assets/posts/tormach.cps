@@ -142,6 +142,7 @@ function tapPitchHolds(feed) {
 var seqNum = 0;
 var seqNextForce = false;
 var secStarted = 0;
+var nRefused = false;      // #4520: the N limit warning, once per program
 function optBool(k, def) {
   return typeof postOptions !== "undefined" && postOptions && typeof postOptions[k] === "boolean" ? postOptions[k] : def;
 }
@@ -151,9 +152,18 @@ function optInt(k, def) {
 function optStr(k, def) {
   return typeof postOptions !== "undefined" && postOptions && typeof postOptions[k] === "string" ? postOptions[k] : def;
 }
+// #4520: PathPilot takes N0 to N99999999 (Tormach's public PathPilot
+// programming documentation). Past that, no N word is written.
 function nextSeq() {
   if (seqNum <= 0) seqNum = optInt("sequenceNumberStart", 10);
   else seqNum += optInt("sequenceNumberIncrement", 10);
+  if (seqNum > 99999999) {
+    if (!nRefused) {
+      nRefused = true;
+      msg("sequence number N" + seqNum + " exceeds PathPilot N99999999 limit; turn block numbers off or lower the start or increment");
+    }
+    return "";
+  }
   return "N" + seqNum;
 }
 function isCommentOnly(a) {
@@ -173,7 +183,8 @@ function block(words) {  // join the non-empty words onto one line
     if (!commentOnly) {
       var mode = optStr("showSequenceNumbers", "off");
       if (mode === "every-block" || ((mode === "tool-change" || mode === "op-start") && seqNextForce)) {
-        prefix = nextSeq() + " ";
+        var n = nextSeq();
+        if (n) prefix = n + " ";
         seqNextForce = false;
       }
     }

@@ -210,38 +210,48 @@ use super::*;
 /// the `BREAKING CHANGE` footer of the commit that stepped the ladder).
 /// A v83 reader would drop the table and the stacks, and the next
 /// component edit could not update the tools built from them.
+/// v87 (#2774): a rotary operation may state its heights as radii about
+/// the fitted axis (`clearance_r`, `retract_r`, `top_r`, `bottom_r`).
+/// Absent is the Z-plane law every older file ran, so a v85 file steps
+/// up unchanged. This step is a compatibility break: every file this
+/// build writes says v87, and a v85 reader refuses the new files (see
+/// the `BREAKING CHANGE` footer of the commit that stepped the ladder).
+/// An old reader must refuse a v87 file rather than read only the Z
+/// fields and post a clearance shape that does not match the stored
+/// radii. Upstream main holds v85 for #3194's DXF recipe and the
+/// conditional v86 for #3406's part-in-spindle sub-format; this rung
+/// stands above both so no main reader can open a file with stated
+/// radii and drop them on resave.
 /// v85 (#3194): a DXF profile row may hold the `recipe` it was made
 /// from (a rectangle, circle, obround or polygon by its dimensions).
 /// Absent is no recipe, what every v84 profile was, so a v84 file steps
-/// up unchanged. This step is a compatibility break: every file this
-/// build writes says v85, and a v84 reader refuses the new files (see
-/// the `BREAKING CHANGE` footer of the commit that stepped the ladder).
-/// A v84 reader would drop the recipe, and the profile could no longer
-/// be edited by its dimensions.
-pub const PROJECT_VERSION: u32 = 85;
+/// up unchanged. A v84 reader would drop the recipe, and the profile
+/// could no longer be edited by its dimensions.
+pub const PROJECT_VERSION: u32 = 87;
 
 /// v86 (#3406), conditional: a setup holds the part in its spindle.
 /// Older readers must refuse these files rather than discard the mode
 /// and post an axial Drill with milling offsets and spindle direction.
-/// Files without the mode keep the unconditional project version (v85).
-/// A v86 file is the v85 shape plus the mode, so this build reads it as
-/// v85 (`apply.rs`), and a v85 reader refuses it.
+/// Files without the mode keep the unconditional project version.
+/// This is a SUB-FORMAT step, not a ladder rung: a file that states
+/// the mode writes v86, while the unconditional ladder stands at v87.
+/// A v85 reader refuses it either way.
 pub const PART_IN_SPINDLE_PROJECT_VERSION: u32 = 86;
 const _: () = assert!(
-    PROJECT_VERSION < PART_IN_SPINDLE_PROJECT_VERSION,
-    "v86 is the part-in-spindle step of #3406: step it past PROJECT_VERSION, or fold part-in-spindle mode into the unconditional ladder"
+    PROJECT_VERSION > PART_IN_SPINDLE_PROJECT_VERSION,
+    "v86 is the part-in-spindle sub-format of #3406: the radial-heights ladder rung must stand above it, on a number no main reader reads"
 );
 
-/// v87 (#4303), conditional: a 2D Contour holds a finish sequence
+/// v88 (#4303), conditional: a 2D Contour holds a finish sequence
 /// (`finish`) or a finish feed override (`finish_feed`). Older readers
 /// must refuse these files rather than drop the records and post one
 /// pass that takes the whole finish allowance at the rough feed. Files
-/// without them keep the version they had. A v87 file is the v86 shape
-/// plus the records, so this build reads it as v85 (`apply.rs`).
-pub const CONTOUR_FINISH_PROJECT_VERSION: u32 = 87;
+/// without them keep the version they had. A finish file has the current
+/// PROJECT_VERSION shape plus these records (`apply.rs`).
+pub const CONTOUR_FINISH_PROJECT_VERSION: u32 = 88;
 const _: () = assert!(
-    PART_IN_SPINDLE_PROJECT_VERSION < CONTOUR_FINISH_PROJECT_VERSION,
-    "v87 is the contour finish step of #4303: step it past the part-in-spindle step"
+    CONTOUR_FINISH_PROJECT_VERSION > PROJECT_VERSION,
+    "the contour finish step of #4303 must stand above the unconditional project version"
 );
 
 /// v79 (#3368), a conditional step of the release it shipped in: only

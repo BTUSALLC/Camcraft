@@ -19,7 +19,7 @@ pub(super) fn written_version(entities: &[EntityDto]) -> u32 {
     } else {
         ordinary
     };
-    // #4303: a Contour finish sequence or finish feed steps to v87.
+    // #4303: a Contour finish sequence or finish feed steps above PROJECT_VERSION.
     let holds_contour_finish = entities.iter().filter_map(|entity| entity.operation.as_ref()).any(|op| {
         matches!(&op.params, ParamsDto::Contour { finish, finish_feed, .. } if finish.is_some() || finish_feed.is_some())
     });

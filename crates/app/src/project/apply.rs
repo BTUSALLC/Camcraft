@@ -7,12 +7,12 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
     // file passes through v2's effects before v3's are applied.
     // #3368: a tip-form file reads as the v78 file it is (file.rs).
     file.version = super::tip_form_read_version(file.version);
-    // #4303: v87 adds the Contour finish records to the v86 shape; they
-    // read natively, and the v86 step below reads the rest.
+    // #4303: the finish step adds records to the current project shape.
+    // Read them natively, without sending the file through older migrations.
     if file.version == super::file::CONTOUR_FINISH_PROJECT_VERSION
         && super::file::CONTOUR_FINISH_PROJECT_VERSION > PROJECT_VERSION
     {
-        file.version = super::file::PART_IN_SPINDLE_PROJECT_VERSION;
+        file.version = PROJECT_VERSION;
     }
     // #3406: v86 adds spindle mode to the v85 shape; read the mode
     // natively while retaining the existing migrations for older files.
@@ -585,6 +585,13 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
         // step-up.
         // v84 -> v85 (#3194): a profile may hold its recipe; no v84
         // file holds one, so nothing moves - pure step-up.
+        // v85 -> v87 (#3490): the radial height fields move to their own
+        // rung above main's v85 (#3194's recipe) and main's conditional
+        // v86 (#3406's part-in-spindle sub-format). No v85 file states
+        // them - a v85 reader writes only the Z-plane fields - so
+        // nothing moves: pure step-up. An old reader must refuse v87
+        // rather than drop the stated radii on resave; main's v86 door
+        // would silently read the fields away, so the rung stands on 87.
         notes = super::wcs_one::settle(&mut file, from)?;
         notes.extend(super::fidelity_migrate::settle(&mut file.entities, from));
         if from < 68 {

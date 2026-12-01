@@ -1,5 +1,5 @@
 //! #4303: the 2D Contour finish records save and load whole, step the
-//! file to v87, and leave a file without them at its old version.
+//! file above the unconditional version, and leave a file without them at its old version.
 //! Provenance: our own file format (`project/file.rs`).
 //!
 //! Gate map: covers app::project (wire, apply, file).
@@ -72,9 +72,9 @@ fn a_contour_without_finish_keeps_its_version_and_keys() {
 
 #[test]
 fn an_older_reader_cannot_read_a_finish_file() {
-    // v87 stands above every version an older build reads, and this build
-    // reads it.
-    const { assert!(CONTOUR_FINISH_PROJECT_VERSION > project::PART_IN_SPINDLE_PROJECT_VERSION) };
+    // The finish step stands above every version a reader without the
+    // records accepts, including the unconditional project version.
+    const { assert!(CONTOUR_FINISH_PROJECT_VERSION > PROJECT_VERSION) };
     const { assert!(project::NEWEST_PROJECT_VERSION >= CONTOUR_FINISH_PROJECT_VERSION) };
     // A reader refuses a version above its newest, so it never drops the
     // records silently: the same file one step past this build's newest.
@@ -87,4 +87,21 @@ fn an_older_reader_cannot_read_a_finish_file() {
         Err(project::ProjectError::UnsupportedVersion(v)) if v == future => {}
         other => panic!("expected UnsupportedVersion({future}), got {other:?}"),
     }
+}
+
+#[test]
+fn a_downgraded_finish_file_keeps_its_records_and_restores_the_version_barrier() {
+    let expected = ContourFinish { allowance: 0.3, passes: 2, spring_passes: 1 };
+    let world = with_contour(Some(expected), Some(650.0));
+    let text = project::save_text(&world).expect("save");
+    assert!(version(&text) > u64::from(PROJECT_VERSION));
+    let mut doc: serde_json::Value = serde_json::from_str(&text).expect("json");
+    doc["version"] = PROJECT_VERSION.into();
+    let back = new_world();
+    project::open(&back, &doc.to_string()).expect("current reader keeps known finish records");
+    let OpParams::Contour { finish, finish_feed, .. } = contour_of(&back) else { panic!("not a contour") };
+    assert_eq!(finish, Some(expected));
+    assert_eq!(finish_feed, Some(650.0));
+    let saved = project::save_text(&back).expect("save restored records");
+    assert!(version(&saved) > u64::from(PROJECT_VERSION), "finish records must restore the barrier");
 }

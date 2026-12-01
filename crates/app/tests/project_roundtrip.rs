@@ -8,7 +8,7 @@
 
 #[path = "project_roundtrip/row_checks.rs"]
 mod row_checks;
-// #4303: the 2D Contour finish records and the v87 step.
+// #4303: the 2D Contour finish records and their conditional version step.
 #[path = "project_roundtrip/contour_finish.rs"]
 mod contour_finish;
 
