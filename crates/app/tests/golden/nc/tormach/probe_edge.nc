@@ -38,7 +38,7 @@ o5003 if [#5070 EQ 1]
 M2
 o5003 endif
 #190=[#100+0.0787]
-o901 if [ABS[#190] GT 0.0197]
+o901 if [[#<_task> EQ 1] AND [ABS[#190] GT 0.0197]]
 (MSG, PROBE X OUT OF TOLERANCE)
 M2
 o901 endif
@@ -47,7 +47,9 @@ o902 if [[#5230 NE 0] OR [#5250 NE 0]]
 (MSG, PROBE: G54 OR G55 XY ROTATION NOT ZERO - NO OFFSET WRITTEN)
 M2
 o902 endif
+o903 if [#<_task> EQ 1]
 G10 L20 P2 X[#5420-#190]
+o903 endif
 M5
 G53 G0 Z0
 M30

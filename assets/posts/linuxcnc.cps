@@ -1145,11 +1145,16 @@ function onProbeResult() {
       block(["M2"]);
       block([g, "endif"]);
     }
+    // #4521: guard the offset write with #<_task> EQ 1 so the UI preview
+    // interpreter does not write a work offset from an unprobed deviation.
+    var t = nextO();
+    block([t, "if", "[#<_task> EQ 1]"]);
     var words = ["G10", "L20", "P" + (Number(p.SetWorkOffset) + 1)];
     for (var j = 0; j < axes.length; j++) {
       words.push(axes[j].Axis + "[#" + (5420 + probeAxis(axes[j].Axis)) + "-#" + (dev + j) + "]");
     }
     block(words);
+    block([t, "endif"]);
   } else {
     block(["(MSG, CHECK PROBE RESULT #" + dev + "..)"]);
     block(["M0"]);
