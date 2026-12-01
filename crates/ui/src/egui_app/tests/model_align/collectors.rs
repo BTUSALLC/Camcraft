@@ -1,7 +1,7 @@
 //! Collector handoffs on the Model page (#4565 review).
 //! Provenance: our own viewport and fixture workflow.
 
-use camcraft_app::commands::TagFixture;
+use camcraft_app::commands::{ImportModel, TagFixture};
 use camcraft_app::fixture_locate::LocateBody;
 
 use super::*;
