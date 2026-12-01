@@ -64,6 +64,21 @@ engine uses code that goldens and the trace suite already verify.
   of plane. A move between the two planes goes around the axis, and that
   is not turning work.
 
+**Review round 2 (review on 1e85984c4).**
+- **Decided.** Before each part-in-spindle section, write a stock-load
+  message that names the stock and its `H` register, then a mandatory
+  `M0`. This includes the program start, a section after milling with
+  Continue, and a change between two stock holdings.
+- **Why.** The preceding section can leave a cutter or different stock
+  in the spindle. The operator must load the specified stock before the
+  post applies its length offset or starts a move.
+- **Dropped.** A program-gate refusal without a stop. An explicit stop
+  keeps valid operations available to post and requires operator action.
+  Also dropped: omit the stop when the preceding holding is the same.
+  A stop before each section needs no holding-identity comparison.
+- **Cost to change.** To omit repeated stops later, track the holding
+  across sections and pin each transition, including the program start.
+
 **Not decided here.** The setup's own work offset is not written for a
 part-in-spindle setup, but the one-file slot law (#196) still reads it.
 The arc sense on a `-X` and a `+X` station needs a PathPilot check on the

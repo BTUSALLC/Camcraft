@@ -55,11 +55,12 @@ fn post(world: &World, tag: &str) -> Result<String, String> {
     posted.map(|p| p.program)
 }
 
-/// The program's lines from the comment that names `op` to its `M5`.
+/// The program's lines from the comment that names `op` to its final `M5`.
 fn section<'a>(text: &'a str, op: &str) -> Vec<&'a str> {
     let lines: Vec<&str> = text.lines().collect();
     let from = lines.iter().position(|l| l.starts_with('(') && l.contains(op)).unwrap_or_else(|| panic!("no {op} in\n{text}"));
-    let len = lines[from..].iter().position(|l| *l == "M5").unwrap_or_else(|| panic!("{op} never stops in\n{text}"));
+    let offset = lines[from..].iter().position(|l| l.starts_with("G43 ")).expect("section applies its length offset");
+    let len = offset + lines[from + offset..].iter().position(|l| *l == "M5").unwrap_or_else(|| panic!("{op} never stops in\n{text}"));
     lines[from..from + len].to_vec()
 }
 
@@ -72,6 +73,99 @@ fn words(lines: &[&str], letter: char) -> Vec<f64> {
         .filter_map(|w| w.strip_prefix(letter))
         .map(|v| v.parse::<f64>().unwrap_or_else(|_| panic!("{letter}{v} is no number")))
         .collect()
+}
+
+/// Loading is mandatory before the stock offset, spindle start or motion.
+fn assert_load_stop(text: &str, op: &str, setup: &str, register: u32) {
+    let sec = section(text, op);
+    let message = format!("(MSG, LOAD STOCK FOR {setup} - G43 H{register})");
+    let load = sec.iter().position(|l| *l == message).unwrap_or_else(|| panic!("no load instruction: {sec:?}"));
+    assert!(load > 0 && sec[load - 1] == "M5", "stop the spindle before loading: {sec:?}");
+    assert_eq!(sec.get(load + 1), Some(&"M0"), "an optional stop cannot require loading: {sec:?}");
+    let offset = format!("G43 H{register}");
+    assert_eq!(sec.get(load + 2).copied(), Some(offset.as_str()), "load before applying the stock offset: {sec:?}");
+    assert!(
+        !sec[..load].iter().any(|l| l.starts_with("G0 ") || l.starts_with("G1 ") || l.starts_with('S') || l.starts_with("G43 ")),
+        "no station motion, spindle start or stock offset before loading: {sec:?}"
+    );
+}
+
+#[test]
+fn program_start_requires_loading_stock_before_the_offset_and_station_motion() {
+    let (world, mut h) = bench();
+    h.execute(&world, SetTableStation::put(&world, "Setup1", station(LEFT, 2)).expect("-X station"));
+    face(&world, &mut h, "F1", LEFT);
+    let text = post(&world, "initial-load").expect("part-in-spindle posts");
+    assert_load_stop(&text, "F1", "Setup1", 255);
+}
+
+#[test]
+fn milling_then_part_in_spindle_with_continue_requires_loading_stock() {
+    use camcraft_app::commands::SetPostOptions;
+    use camcraft_app::schema::{BetweenSetups, PostOptions};
+
+    let (world, mut h) = bench();
+    h.execute(&world, SetPartInSpindle::new(&world, "Setup1", None).expect("ordinary milling setup"));
+    let mill = "EM-0400-2FL";
+    let mut tool = catalog().into_iter().find(|(n, _)| *n == mill).map(|(_, t)| t).expect("end mill");
+    tool.rpm = 8000.0;
+    h.execute(&world, AddTool::new(&world, mill, tool).expect("add end mill"));
+    let params = OpParams::Face {
+        holes: Default::default(),
+        tilt: None,
+        blend_turns: false,
+        blend_radius: None,
+        stepover: 3.0,
+        clearance_z: Height::fixed(25.0),
+        cut_z: Height::fixed(15.5),
+        top_z: None,
+        stepdown: None,
+        feed: 150.0,
+        plunge_feed: 80.0,
+        climb: true,
+        picks: Default::default(),
+    };
+    h.execute(&world, create(&world, "P1", mill, params).expect("mill face in Setup1"));
+    h.execute(&world, GenerateOperation::new(&world, "P1").expect("generate mill face"));
+    h.execute(&world, CreateSetup::new(&world, Some("Setup2"), None).expect("Setup2"));
+    let at = Location { pos: Point3::new(0.0, 0.0, -16.0), ..Location::default() };
+    let stock = SetStock::new(&world, camcraft_app::stock::StockShape::Cylinder { diameter: 12.0, height: 32.0 }, at);
+    h.execute(&world, stock.expect("Setup2 bar stock"));
+    h.execute(&world, SetPartInSpindle::new(&world, "Setup2", Some(holding())).expect("mode on"));
+    h.execute(&world, SetSetupWorkholdingRpm::new(&world, "Setup2", Some(4000.0)).expect("collet rating"));
+    h.execute(&world, SetTableStation::put(&world, "Setup2", station(LEFT, 2)).expect("-X station"));
+    face(&world, &mut h, "F1", LEFT);
+    let options = PostOptions { between_setups: BetweenSetups::Continue, ..PostOptions::default() };
+    h.execute(&world, SetPostOptions::new(&world, options).expect("Continue between setups"));
+    let text = post(&world, "mill-to-stock").expect("mixed program posts");
+    let tool_change = text.find(" M6").expect("milling loads a cutter");
+    let load = text.find("(MSG, LOAD STOCK FOR Setup2 - G43 H255)").expect("load stock instruction");
+    assert!(tool_change < load, "the program mills before it loads stock: {text}");
+    assert_load_stop(&text, "F1", "Setup2", 255);
+}
+
+#[test]
+fn a_different_holding_with_continue_requires_loading_its_stock_and_register() {
+    use camcraft_app::commands::SetPostOptions;
+    use camcraft_app::schema::{BetweenSetups, PostOptions};
+
+    let (world, mut h) = bench();
+    h.execute(&world, SetTableStation::put(&world, "Setup1", station(LEFT, 2)).expect("-X station"));
+    face(&world, &mut h, "F1", LEFT);
+    h.execute(&world, CreateSetup::new(&world, Some("Setup2"), None).expect("Setup2"));
+    let at = Location { pos: Point3::new(0.0, 0.0, -16.0), ..Location::default() };
+    let stock = SetStock::new(&world, camcraft_app::stock::StockShape::Cylinder { diameter: 12.0, height: 32.0 }, at);
+    h.execute(&world, stock.expect("Setup2 bar stock"));
+    let other = Holding { h_register: 254, ..holding() };
+    h.execute(&world, SetPartInSpindle::new(&world, "Setup2", Some(other)).expect("another holding"));
+    h.execute(&world, SetSetupWorkholdingRpm::new(&world, "Setup2", Some(4000.0)).expect("collet rating"));
+    h.execute(&world, SetTableStation::put(&world, "Setup2", station(LEFT, 2)).expect("the same table station"));
+    face(&world, &mut h, "F2", LEFT);
+    let options = PostOptions { between_setups: BetweenSetups::Continue, ..PostOptions::default() };
+    h.execute(&world, SetPostOptions::new(&world, options).expect("Continue between setups"));
+    let text = post(&world, "holding-change").expect("both holdings post");
+    assert_load_stop(&text, "F1", "Setup1", 255);
+    assert_load_stop(&text, "F2", "Setup2", 254);
 }
 
 #[test]

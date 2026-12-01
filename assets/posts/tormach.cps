@@ -661,6 +661,13 @@ function stationPreamble() {
   }
   if (compOn) msg("table station change before cutter compensation cancel (G40)");
   note("PART IN SPINDLE - TABLE TOOL " + (toolName || "?") + " AT " + wcsWord + " ON THE " + pisSide + " SIDE - X IS A RADIUS");
+  // The initial holding is unknown, and a prior section may have held a
+  // cutter or different stock. Require loading before the stock offset
+  // or any station motion, even when setup changes are set to Continue.
+  block(["M5"]);
+  spindleOn = false;
+  block(["(MSG, LOAD STOCK" + (setupName ? " FOR " + setupName : "") + " - G43 H" + ni(pisH) + ")"]);
+  block(["M0"]);
   toolKind = ""; toolCr = 0;  // the tool is named above; no T word is written
   block(["G43", "H" + ni(pisH)]);
   liftZ();
