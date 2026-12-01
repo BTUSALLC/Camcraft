@@ -63,6 +63,10 @@ impl ContourRole {
 /// a hole names the hole; the hole names its part's outer edge).
 /// `small` is `Some(factor)` when the small-hole rule cut it: lead in
 /// from near the centre, no lead-out, the cut feed times `factor`.
+///
+/// A contour held by tabs (#4585) is lit once for each stretch between
+/// two tabs: consecutive spans that share its `contour`, `role` and
+/// `parent`, none of them `small`. The torch goes out over each tab.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TorchSpan {
     pub contour: u32,
@@ -98,8 +102,11 @@ pub struct PlasmaCut {
 impl PlasmaCut {
     /// Does every span sit inside a path of these moves, lit only over
     /// cutting motion, in increasing order without overlap, with ids
-    /// unique and every parent a contour of the path? The door the
-    /// dump and the loader check before trusting the records.
+    /// unique and every parent a contour of the path? One repeat of an
+    /// id is legal (#4585): the next stretch of a closed contour held by
+    /// tabs, straight after the span before it, with the same role and
+    /// parent, neither a small hole. The door the dump and the loader
+    /// check before trusting the records.
     #[must_use]
     pub fn is_sane(&self, moves: &[Move]) -> bool {
         let pos = |v: Option<f64>| v.is_none_or(|x| x.is_finite() && x >= 0.0);
@@ -122,7 +129,16 @@ impl PlasmaCut {
                 return false;
             }
             if self.torches[..i].iter().any(|o| o.contour == t.contour) {
-                return false;
+                let stretch = self.torches[i - 1];
+                let next_stretch = stretch.contour == t.contour
+                    && stretch.role == t.role
+                    && stretch.parent == t.parent
+                    && t.role != ContourRole::Open
+                    && stretch.small.is_none()
+                    && t.small.is_none();
+                if !next_stretch {
+                    return false;
+                }
             }
             if t.parent.is_some_and(|p| p == t.contour || !self.torches.iter().any(|o| o.contour == p)) {
                 return false;

@@ -1061,6 +1061,7 @@ fn plasma_plate_with_holes_matches_golden() {
         model_excess: 0.0,
         file_tolerance: false,
         rules: Default::default(),
+        tabs: None,
     };
     let path = plasma_profile(&loops, &[], &part, &p).unwrap();
     let text = gen_to_cltext(&path);
@@ -1098,7 +1099,7 @@ fn waterjet_tabbed_plate_with_holes_matches_golden() {
         lead_in: 3.0,
         lead_out: 2.0,
         open_side: OpenSide::Center,
-        tabs: Some(JetTabs { count: 2, width: 2.0, at: vec![Point2::new(60.0, 0.0), Point2::new(60.0, 80.0)] }),
+        tabs: Some(JetTabs { count: 2, width: 2.0, at: vec![Point2::new(60.0, 0.0), Point2::new(60.0, 80.0)], ..Default::default() }),
         pierce_time: 1.5,
         abrasive_delay: 0.5,
         linearize: None,

@@ -174,3 +174,78 @@ fn a_rapid_over_a_freed_hole_slug_is_read_and_warned() {
     assert!(f[1].to_string().contains("slug of hole C1"), "{}", f[1]);
     assert!(f[2].to_string().contains("slug of hole C2"), "{}", f[2]);
 }
+
+/// #4585: the outline held by two tabs - two stretches, each with a
+/// straight lead-in and lead-out below or above the plate, the torch
+/// out over the tabs at x 0 and x 100.
+const LOWER: &[(f64, f64)] = &[(3.0, -5.0), (3.0, 0.0), (100.0, 0.0), (100.0, 47.0), (105.0, 47.0)];
+const UPPER: &[(f64, f64)] = &[(105.0, 53.0), (100.0, 53.0), (100.0, 100.0), (0.0, 100.0), (0.0, 3.0), (-5.0, 3.0)];
+
+fn tabbed_plate() -> Toolpath {
+    let mut b = PathBuilder::new(at(50.0, 50.0, UP));
+    let torches = vec![
+        lit(&mut b, 0, ContourRole::Inner, Some(1), HOLE),
+        lit(&mut b, 1, ContourRole::Outer, None, LOWER),
+        lit(&mut b, 1, ContourRole::Outer, None, UPPER),
+    ];
+    b.push(MoveKind::Rapid, at(b.at().x, b.at().y, UP), None);
+    let mut t = b.finish();
+    let rec = Record { kerf: 1.5, torches, ..Record::default() };
+    assert!(rec.is_sane(&t.moves), "fixture: two stretches of one contour are a sane record");
+    t.plasma = Some(rec);
+    t
+}
+
+#[test]
+fn the_stretches_of_a_tabbed_contour_become_one_cut_that_is_not_cut_free() {
+    let p = PlasmaProgram::from_toolpath(&tabbed_plate()).expect("read");
+    assert_eq!(p.cuts.len(), 2, "the hole, and the outline's two stretches as one cut");
+    assert_eq!(p.rapids.len(), 2);
+    let outline = &p.cuts[1];
+    assert_eq!((outline.contour, outline.role, outline.parent, outline.tabbed), (1, CutRole::Outer, None, true));
+    assert!(!p.cuts[0].tabbed);
+    // Every stretch point, then back to the first: the ring the laws read.
+    assert_eq!(outline.path.len(), LOWER.len() + UPPER.len() + 1);
+    assert_eq!(outline.ring().map(<[Point2]>::len), Some(LOWER.len() + UPPER.len()));
+    // The hole names the outline as its parent, and the rings agree.
+    assert_eq!(judge(&p), vec![], "a tabbed outline around its hole is clean");
+    // A later cut reached over the tabbed plate: no tip-up, the tabs hold it.
+    let mut q = p.clone();
+    q.cuts.push(camcraft_sim::verify::plasma::PlasmaCut {
+        contour: 2,
+        role: CutRole::Outer,
+        parent: None,
+        small: false,
+        tabbed: false,
+        path: vec![Point2::new(200.0, 0.0), Point2::new(230.0, 0.0), Point2::new(230.0, 30.0), Point2::new(200.0, 30.0), Point2::new(200.0, 0.0)],
+    });
+    q.rapids.push(Some((Point2::new(-5.0, 3.0), Point2::new(200.0, 0.0))));
+    assert!(!judge(&q).iter().any(|f| matches!(f, PlasmaFinding::TipUp { freed: 1, .. })), "{:?}", judge(&q));
+}
+
+#[test]
+fn a_repeated_contour_id_that_is_not_the_next_stretch_is_not_a_sane_record() {
+    let build = |spans: &dyn Fn(&mut PathBuilder) -> Vec<TorchSpan>| {
+        let mut b = PathBuilder::new(at(50.0, 50.0, UP));
+        let torches = spans(&mut b);
+        b.push(MoveKind::Rapid, at(b.at().x, b.at().y, UP), None);
+        let t = b.finish();
+        Record { kerf: 1.5, torches, ..Record::default() }.is_sane(&t.moves)
+    };
+    // The same id again after another contour: refused.
+    assert!(!build(&|b| vec![
+        lit(b, 1, ContourRole::Outer, None, LOWER),
+        lit(b, 0, ContourRole::Inner, Some(1), HOLE),
+        lit(b, 1, ContourRole::Outer, None, UPPER),
+    ]));
+    // The same id with another role, or as an open run: refused.
+    assert!(!build(&|b| vec![lit(b, 1, ContourRole::Outer, None, LOWER), lit(b, 1, ContourRole::Inner, None, UPPER)]));
+    assert!(!build(&|b| vec![lit(b, 1, ContourRole::Open, None, LOWER), lit(b, 1, ContourRole::Open, None, UPPER)]));
+    // A small hole is never tabbed.
+    assert!(!build(&|b| {
+        let mut v = vec![lit(b, 1, ContourRole::Outer, None, LOWER), lit(b, 1, ContourRole::Outer, None, UPPER)];
+        v[1].small = Some(0.65);
+        v
+    }));
+    assert!(build(&|b| vec![lit(b, 1, ContourRole::Outer, None, LOWER), lit(b, 1, ContourRole::Outer, None, UPPER)]));
+}

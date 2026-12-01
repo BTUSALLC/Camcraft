@@ -55,6 +55,9 @@ pub struct PlasmaDto {
     pub lead_in_rule: Option<LeadInRuleDto>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub action_points: Vec<ActionPointDto>,
+    /// #4585: the holding tabs; absent is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tabs: Option<super::waterjet_dto::JetTabsDto>,
 }
 
 impl PlasmaDto {
@@ -84,6 +87,7 @@ impl PlasmaDto {
             cut_end_rule: p.rules.cut_end.as_ref().map(EndRuleDto::from_rule),
             lead_in_rule: p.rules.lead_in.as_ref().map(LeadInRuleDto::from_rule),
             action_points: p.rules.actions.iter().map(ActionPointDto::from_point).collect(),
+            tabs: p.tabs.as_ref().map(super::waterjet_dto::JetTabsDto::from_op),
         }
     }
 
@@ -115,6 +119,7 @@ impl PlasmaDto {
                 lead_in: self.lead_in_rule.as_ref().map(LeadInRuleDto::to_rule),
                 actions: self.action_points.iter().map(ActionPointDto::to_point).collect(),
             },
+            tabs: self.tabs.as_ref().map(super::waterjet_dto::JetTabsDto::to_op),
         })
     }
 }

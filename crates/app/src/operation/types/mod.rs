@@ -55,7 +55,7 @@ pub use dwell::MAX_DWELL_S;
 pub use height::{Height, HeightReference};
 pub use params::{OpParams, Tilt};
 pub use plasma::{PlasmaComp, PlasmaOp};
-pub use waterjet::{JetLead, JetSide, JetTabsOp, WaterjetOp};
+pub use waterjet::{JetLead, JetSide, JetTabsOp, TabOverrideOp, WaterjetOp};
 pub use laser::LaserOp;
 pub use sinker::{
     SinkerBurnOp, SinkerDatum, SinkerOrbit, SinkerOrbitKind, SinkerPass, SinkerSide,

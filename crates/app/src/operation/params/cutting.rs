@@ -197,6 +197,12 @@ impl OpParams {
                     h.write(format!("{:?}", p.rules).as_bytes());
                     h.write_u8(0xfe);
                 }
+                // #4585: the tabs, only when stated - an untabbed cut
+                // keeps the stamp it always had.
+                if let Some(t) = &p.tabs {
+                    h.write(b"tabs");
+                    digest::sheet_tabs(h, t);
+                }
             }
             // The waterjet profile (#1883): every stored number, the
             // optional ones and the tabs with a presence byte.
@@ -223,12 +229,7 @@ impl OpParams {
                 match &p.tabs {
                     Some(t) => {
                         h.write_u8(1);
-                        h.write_u32(t.count);
-                        w(h, t.width);
-                        for q in &t.at {
-                            w(h, q[0]);
-                            w(h, q[1]);
-                        }
+                        digest::sheet_tabs(h, t);
                     }
                     None => h.write_u8(0),
                 }
@@ -258,12 +259,7 @@ impl OpParams {
                 match &p.tabs {
                     Some(t) => {
                         h.write_u8(1);
-                        h.write_u32(t.count);
-                        w(h, t.width);
-                        for q in &t.at {
-                            w(h, q[0]);
-                            w(h, q[1]);
-                        }
+                        digest::sheet_tabs(h, t);
                     }
                     None => h.write_u8(0),
                 }

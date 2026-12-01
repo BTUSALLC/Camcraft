@@ -20,25 +20,36 @@ use crate::sheet::lead::{clear, cross, lead, push_piece, ride, LeadAsk, Piece, L
 use crate::sheet::nest::{self, Contour};
 use crate::sheet::rules_apply::signal_spans;
 use crate::sheet::ring::{along, centroid, kerf_ring, longest_mid, nearest, unit, walk_from};
+use crate::sheet::tabs;
 use crate::sheet::{Lit, Voice};
 
 use super::path_rules::{self, Planned};
 use super::picks::{assign, length, run_on, Ask};
+use super::tabbed;
 use super::{header, PlasmaParams, SMALL_HOLE_THICKNESS};
 
 /// One contour, planned: where the torch pierces, what it rides lit,
 /// the feed factor of the small-hole rule, and the programmed part
 /// contour under control compensation - and, for the path rules
 /// (#4583), how many lit pieces are the lead-in and the lead-out and the
-/// lap of the ring the cut rides.
-struct Plan {
-    pierce: Point2,
-    lit: Vec<Piece>,
-    small: Option<f64>,
-    comp: Option<(CompSide, Vec<Piece>)>,
-    n_in: usize,
-    n_out: usize,
-    lap: f64,
+/// lap of the ring the cut rides. `under` is the part contour under one
+/// stretch of a tabbed contour (#4585): the rules read its corners.
+pub(super) struct Plan {
+    pub(super) pierce: Point2,
+    pub(super) lit: Vec<Piece>,
+    pub(super) small: Option<f64>,
+    pub(super) comp: Option<(CompSide, Vec<Piece>)>,
+    pub(super) n_in: usize,
+    pub(super) n_out: usize,
+    pub(super) lap: f64,
+    pub(super) under: Option<Contour>,
+}
+
+/// Does the small-hole rule cut `c`: a hole under the threshold
+/// diameter, or under 1.5x the plate thickness across?
+pub(super) fn is_small(c: &Contour, p: &PlasmaParams) -> bool {
+    let eq_d = 2.0 * (c.area / std::f64::consts::PI).sqrt();
+    c.role == ContourRole::Inner && (eq_d < p.small_hole_dia || eq_d < SMALL_HOLE_THICKNESS * p.thickness)
 }
 
 /// The length of one lap of a closed ring.
@@ -61,8 +72,7 @@ fn plan_closed(c: &Contour, p: &PlasmaParams, ask: Ask, forbidden: Option<&Regio
     let ring = kerf_ring(c, r, label, Voice::PLASMA)?;
     let inner = c.role == ContourRole::Inner;
     let ccw = inner != p.reversed;
-    let eq_d = 2.0 * (c.area / std::f64::consts::PI).sqrt();
-    if inner && (eq_d < p.small_hole_dia || eq_d < SMALL_HOLE_THICKNESS * p.thickness) {
+    if is_small(c, p) {
         // The Primer's small-hole rule: pierce near the centre, lead
         // in perpendicular, no lead-out, the overburn, the slow feed.
         let cpt = centroid(&c.pts);
@@ -127,7 +137,7 @@ fn plan_closed(c: &Contour, p: &PlasmaParams, ask: Ask, forbidden: Option<&Regio
                 "plasma: {label} (small hole) rides the computer's kerf offset - its rule has no lead-out to carry the G40 cancel"
             ));
         }
-        return Ok(Plan { pierce: cpt, lit, small: Some(p.small_hole_feed), comp: None, n_in: 1, n_out: 0, lap: lap(&ring) });
+        return Ok(Plan { pierce: cpt, lit, small: Some(p.small_hole_feed), comp: None, n_in: 1, n_out: 0, lap: lap(&ring), under: None });
     }
     let (seg, s) = ask.start.map_or_else(|| longest_mid(&ring), |q| nearest(&ring, q.foot));
     let walk = walk_from(&ring, seg, s, ccw);
@@ -197,7 +207,7 @@ fn plan_closed(c: &Contour, p: &PlasmaParams, ask: Ask, forbidden: Option<&Regio
         None
     };
     let (n_in, n_out) = (lead_in.len(), lead_out.len());
-    Ok(Plan { pierce, lit, small: None, comp, n_in, n_out, lap: lap(&ring) })
+    Ok(Plan { pierce, lit, small: None, comp, n_in, n_out, lap: lap(&ring), under: None })
 }
 
 /// Lay the contours down in `order` and certify the result. `picks` are
@@ -224,10 +234,29 @@ pub(super) fn cut(cs: &[Contour], order: &[usize], part: &Region, p: &PlasmaPara
         }
     }
     let mut notes: Vec<String> = Vec::new();
+    // #4585: the tab gaps of each contour, on its kerf ring.
+    let (rings, gaps) = match &p.tabs {
+        Some(t) => {
+            let mut rings: Vec<Option<Vec<Point2>>> = vec![None; cs.len()];
+            for (k, c) in cs.iter().enumerate().filter(|(_, c)| c.role != ContourRole::Open) {
+                rings[k] = Some(kerf_ring(c, r, &format!("contour C{}", id_of[k]), Voice::PLASMA)?);
+            }
+            let gaps = tabs::lay(t, cs, &rings, r, &|k| format!("contour C{}", id_of.get(k).copied().unwrap_or(0)), Voice::PLASMA)?;
+            (rings, gaps)
+        }
+        None => (Vec::new(), Vec::new()),
+    };
     let mut plans: Vec<(usize, Plan)> = Vec::new();
     for &k in order {
         let c = &cs[k];
         let label = format!("contour C{}", id_of[k]);
+        if let (Some(g), Some(Some(ring))) = (gaps.get(k).filter(|g| !g.is_empty()), rings.get(k)) {
+            let ask = asks.get(k).copied().unwrap_or_default();
+            for plan in tabbed::plan(c, (ring, g), p, ask, forbidden.as_ref(), &mut notes, &label)? {
+                plans.push((k, plan));
+            }
+            continue;
+        }
         let plan = if c.role == ContourRole::Open {
             notes.push(format!("plasma: open run C{} is cut on its centre line - no kerf side, no leads, not judged by the kerf law", id_of[k]));
             Plan {
@@ -238,6 +267,7 @@ pub(super) fn cut(cs: &[Contour], order: &[usize], part: &Region, p: &PlasmaPara
                 n_in: 0,
                 n_out: 0,
                 lap: 0.0,
+                under: None,
             }
         } else {
             plan_closed(c, p, asks.get(k).copied().unwrap_or_default(), forbidden.as_ref(), &mut notes, &label)?
@@ -258,7 +288,7 @@ pub(super) fn cut(cs: &[Contour], order: &[usize], part: &Region, p: &PlasmaPara
             n_out: q.n_out,
             small: q.small.is_some(),
             lap: q.lap,
-            contour: &cs[*k],
+            contour: q.under.as_ref().unwrap_or(&cs[*k]),
         })
         .collect();
     let marked = path_rules::lay(&planned, p, &mut notes)?;
@@ -318,7 +348,11 @@ pub(super) fn cut(cs: &[Contour], order: &[usize], part: &Region, p: &PlasmaPara
     // #871: the laws judge the whole cut; a refusal hands it back.
     let lit: Vec<Lit> =
         rec.torches.iter().map(|t| Lit { contour: t.contour, role: t.role, on: t.on, off: t.off }).collect();
-    cover_law(&path, &lit, cs, order, (p.kerf, tol), Voice::PLASMA, &|_, _| false).map_err(|e| e.with_ghost(&path))?;
+    let bridged = |pos: usize, q| order.get(pos).and_then(|k| gaps.get(*k)).is_some_and(|g| tabs::bridged(g, q));
+    cover_law(&path, &lit, cs, order, (p.kerf, tol), Voice::PLASMA, &bridged).map_err(|e| e.with_ghost(&path))?;
+    // #4585: each tab must still join its part to the sheet.
+    let reach = tabs::bridge_reach(p.kerf, p.lead_in, p.lead_out);
+    tabs::bridges_hold(&gaps, cs, order, &path, (r, tol, reach), Voice::PLASMA).map_err(|e| e.with_ghost(&path))?;
     if let Some(f) = &forbidden {
         kerf_law(&path, &lit, f, Voice::PLASMA).map_err(|e| e.with_ghost(&path))?;
         if read_by_nesting {
@@ -327,11 +361,12 @@ pub(super) fn cut(cs: &[Contour], order: &[usize], part: &Region, p: &PlasmaPara
     } else {
         notes.push("plasma: no part silhouette to judge - roles read by nesting, the kerf law not run".into());
     }
-    let holes = rec.torches.iter().filter(|t| t.role == ContourRole::Inner).count();
+    // Counted by contour: a tabbed contour is lit once per stretch.
+    let holes = order.iter().filter(|k| cs.get(**k).is_some_and(|c| c.role == ContourRole::Inner)).count();
     let small = rec.torches.iter().filter(|t| t.small.is_some()).count();
     let mut head = vec![format!(
         "plasma: {} contour(s) cut inner first ({holes} hole(s), {small} by the small-hole rule), kerf {:.3} mm {}",
-        rec.torches.len(),
+        order.len(),
         p.kerf,
         if p.control_comp { "compensated in the control (G41/G42)" } else { "offset in the computer" }
     )];
@@ -340,6 +375,14 @@ pub(super) fn cut(cs: &[Contour], order: &[usize], part: &Region, p: &PlasmaPara
     } else {
         "plasma: outer contours clockwise, holes counter-clockwise (the square edge on the part)".into()
     });
+    let held = gaps.iter().filter(|g| !g.is_empty()).count();
+    if held > 0 {
+        head.push(format!(
+            "plasma: {} tab(s) hold {held} contour(s) - {} torch span(s) in all, one for each stretch between two tabs",
+            gaps.iter().map(Vec::len).sum::<usize>(),
+            rec.torches.len()
+        ));
+    }
     head.extend(notes);
     path.notes.extend(head);
     crate::cl::canonical_signals(&mut rec.signals);
