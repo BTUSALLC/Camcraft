@@ -279,7 +279,7 @@ fn corner_loops_and_the_overcut_edit_generate_and_round_trip() {
     assert_ne!(stamp(ContourFinish::default()), stamp(finish), "the stamp digests the loops and the overcut");
     h.execute(&world, GenerateOperation::new(&world, "Plasma1").expect("generates"));
     let notes = path(&world).notes;
-    assert!(notes.iter().any(|n| n.contains("takes 4 corner loop(s) in the scrap (triangle, up to 3.000 mm past the corner)")), "{notes:?}");
+    assert!(notes.iter().any(|n| n.contains("takes 4 corner loop(s) in the scrap (triangle, maximum reach 3.000 mm from the offset-edge intersection)")), "{notes:?}");
     assert!(notes.iter().any(|n| n.contains("is cut on 2.000 mm past its start (overcut)")), "{notes:?}");
     let file = std::env::temp_dir().join(format!("camcraft_plasma_finish_{}.ccam", std::process::id()));
     camcraft_app::project::save(&world, &file).expect("save");

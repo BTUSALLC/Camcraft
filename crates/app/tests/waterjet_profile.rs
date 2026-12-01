@@ -314,7 +314,7 @@ fn corner_loops_and_the_overcut_edit_undo_generate_and_round_trip() {
     assert_eq!(params(&world), Some(p1.clone()));
     h.execute(&world, GenerateOperation::new(&world, "Jet1").expect("generates"));
     let notes = path(&world).notes;
-    assert!(notes.iter().any(|n| n.contains("takes 4 corner loop(s) in the scrap (arc, up to 3.000 mm past the corner)")), "{notes:?}");
+    assert!(notes.iter().any(|n| n.contains("takes 4 corner loop(s) in the scrap (arc, maximum reach 7.243 mm from the offset-edge intersection)")), "{notes:?}");
     assert!(notes.iter().any(|n| n.contains("is cut on 2.000 mm past its start (overcut)")), "{notes:?}");
     camcraft_app::project::save(&world, &file).expect("save");
     let first = std::fs::read_to_string(&file).expect("read");
