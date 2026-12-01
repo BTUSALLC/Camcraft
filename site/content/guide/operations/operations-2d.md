@@ -52,16 +52,18 @@ Blue shows the operation travel; dashed orange shows approach and retract; gray 
 
 A DXF profile belongs to a setup's stock; it is not a solid model. See
 [Place a DXF profile](@/guide/set-up/setups.md#place-a-dxf-profile).
-2D Contour, 2D Chamfer, Trace and Engrave generate from a whole profile or
-selected chains or layers. Chamfer requires closed chains; Contour,
-Trace and Engrave also support open chains with their own restrictions.
-2D Pocket, 2D Adaptive and 2D Offset generate from picked closed chains
-or layers; they refuse a whole profile as their source. Pick the intended
-closed chains or a layer instead.
+A 2D operation can name the profile as its source. **2D Contour, 2D
+Chamfer, Trace, Engrave, Slot, Trochoidal slot, 2D Pocket, 2D Adaptive
+and 2D Offset generate from picked chains or layers.** Other 2D kinds,
+including Face, refuse by name and leave no toolpath.
+2D Contour, 2D Chamfer, Trace and Engrave also generate from a whole
+profile. Chamfer requires closed chains; Contour, Trace and Engrave also
+support open chains with their own restrictions.
+A whole profile is refused as the source of 2D Pocket, Adaptive and
+Offset. Pick the intended closed chains or a layer instead.
 Slot and Trochoidal slot require one picked slot outline or centerline,
 not the whole profile. Wire Contour, outside the milling group, supports
-one picked closed chain subject to its wire and stock checks. Other
-kinds refuse generation from profile chains by name, including Face.
+one picked closed chain subject to its wire and stock checks.
 A profile has no model top or bottom: use stock or fixed height
 references. Tilted 3+2 operations on profiles are refused.
 
