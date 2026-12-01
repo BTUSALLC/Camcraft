@@ -227,6 +227,17 @@ pub(super) fn stated_orientation(spindle: Option<&serde_json::Value>) -> Result<
     }
 }
 
+/// `spindle.direction_output` of a machine file (#4292): true, false or
+/// unstated. A stated `true` lets the Grbl 1.1 post reverse the spindle
+/// (M4), so a word that is not a boolean refuses the file by name.
+pub(super) fn stated_direction_output(spindle: Option<&serde_json::Value>) -> Result<Option<bool>, String> {
+    match spindle.and_then(|s| s.get("direction_output")) {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::Bool(b)) => Ok(Some(*b)),
+        Some(x) => Err(format!("machine file: spindle.direction_output must be true or false, not {x}")),
+    }
+}
+
 /// The fine-bore gate (#1445): a path that carries a fine-bore cycle, on
 /// a machine whose file says its spindle cannot stop oriented
 /// (`spindle.orientation: false`), is refused by name - whatever post is

@@ -237,6 +237,18 @@ pub fn through_tip_run(
     Ok(clear + extra)
 }
 
+/// The depth of one peck (#4756). An entered peck (`> 0`) is the step:
+/// it is not changed. `<= 0` is the Auto rule: three diameters for a
+/// chip-break peck, one for a full-retract peck, not below 0.25 d. The
+/// caller's peck budget refuses a step that is too small for the travel.
+pub(super) fn peck_step(entered: f64, kind: CycleKind, d: f64) -> f64 {
+    if entered > 0.0 {
+        return entered;
+    }
+    let auto = if kind == CycleKind::Peck { 3.0 * d } else { d };
+    auto.max(0.25 * d)
+}
+
 /// G73 chip-break hop: up about a millimeter, snap the chip, continue.
 /// Published general practice for chip-breaking peck cycles.
 pub const CHIP_BREAK: f64 = 1.0;
