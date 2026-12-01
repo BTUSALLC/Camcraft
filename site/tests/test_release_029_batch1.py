@@ -1,0 +1,52 @@
+"""Provenance: merged CamCraft PRs listed in #4861, guide batch 1."""
+
+from pathlib import Path
+import re
+import unittest
+
+
+GUIDE = Path(__file__).resolve().parents[1] / "content" / "guide"
+
+
+def section(page, heading):
+    text = (GUIDE / page).read_text()
+    marker = f"## {heading}\n"
+    assert marker in text, f"Missing guide section: {heading}"
+    body = text.split(marker, 1)[1].split("\n## ", 1)[0]
+    return re.sub(r"\s+", " ", body)
+
+
+class Release029Batch1(unittest.TestCase):
+    def facts(self, text, *facts):
+        for fact in facts:
+            with self.subTest(fact=fact):
+                self.assertIn(fact, text)
+
+    def test_3982_mikron_linuxcnc_file_states_its_limits(self):
+        text = section("check-and-post/machines.md", "LinuxCNC 3-axis")
+        self.facts(text, "**Mikron WF3 DCM (LinuxCNC)**",
+                   "`mikron-wf3-dcm-linuxcnc.mch`", "\u00b1500 mm", "\u00b1350 mm",
+                   "2100 mm/min", "3000 rpm", "M8", "manual",
+                   "no rigid tapping", "floating holder", "no safe retract")
+
+    def test_4009_dovetail_corner_radius_is_read(self):
+        text = section("set-up/tools.md", "Create and edit a tool")
+        self.facts(text, "T-slot, keyseat, dovetail and lollipop cutters",
+                   "Slot Undercut", "**Flank angle**", "**Corner radius**",
+                   "tip corner", "sharp corner", "gouge checks",
+                   "stock simulation")
+
+    def test_4066_inherited_deficits_are_acknowledged(self):
+        text = section("set-up/setups.md", "Raw stock only")
+        self.facts(text,
+                   "The source model is raw stock only (not judged as the part)",
+                   "judges it again", "incoming heights", "gouge",
+                   "acknowledge the inherited deficits", "worst depth",
+                   "new or deeper deficit", "`set_raw_stock_only`",
+                   "`report_inherited_deficits`", "session",
+                   "opening the project clears it", "touch probes",
+                   "cannot carry its stock across setups")
+
+
+if __name__ == "__main__":
+    unittest.main()
