@@ -53,7 +53,8 @@ fn settings_page_number_fields_left_untouched_send_no_command() {
     h.run_steps(3);
     h.get_by_role_and_label(Role::Button, "Cylinder angle").click();
     h.run_steps(3);
-    left_untouched(&mut h, &["Angle after landing", "Sheet length (X)"]);
+    // #5038 red check: each field holds more digits than it shows.
+    left_untouched(&mut h, &[("Angle after landing", "12.3456789"), ("Sheet length (X)", "87.123456789")]);
     // The workholding rpm stands on a lathe's setup.
     {
         let st = &mut h.state_mut().state;
@@ -62,12 +63,14 @@ fn settings_page_number_fields_left_untouched_send_no_command() {
         st.history.execute(&st.world, load.expect("a lathe"));
     }
     h.run_steps(3);
-    left_untouched(&mut h, &[crate::egui_app::setup_workholding_row::ROW_LABEL.trim()]);
+    left_untouched(&mut h, &[(crate::egui_app::setup_workholding_row::ROW_LABEL.trim(), "2345.6789123")]);
 }
 
-fn left_untouched(h: &mut Harness<'static, ShellUi>, rows: &[&str]) {
-    for row in rows {
+fn left_untouched(h: &mut Harness<'static, ShellUi>, rows: &[(&str, &str)]) {
+    for (row, digits) in rows {
         let label = &spin_name(h, row);
+        super::untouched_fields::type_digits(h, label, 0, digits);
+        h.run_steps(3);
         let done = h.state().state.history.done_len();
         click_in_and_out(h, label, 0, Leave::Tab, "");
         assert_eq!(h.state().state.history.done_len(), done, "{label}: history");
