@@ -162,7 +162,7 @@ pub fn multiaxis_deburr(facets: &[Triangle], p: &AxisDeburrParams, edges: &Debur
     runs.sort_by(|a, b| crease::cmp_pt(a[0], b[0]));
 
     let clear = |st: &Station, pose: &Pose| -> Option<Station> {
-        let probe = clipped(st, &lean, pose, b0)?;
+        let probe = clipped(st, &lean, pose, b0, p.shank.as_ref())?;
         b0.sizing
             .pass_setbacks(probe.s)
             .all(|sk| {
@@ -335,10 +335,11 @@ fn above(tip: Point3, a: [f64; 3], clearance_z: f64, lean: &Lean) -> Result<Poin
     })
 }
 
-/// Trim the edge itself along its line until the lowest cone point
-/// stays above the bottom on every pass. No endpoint is lowered.
-fn clipped(st: &Station, lean: &Lean, pose: &Pose, base: &DeburrParams) -> Option<Station> {
-    let floor = deburr_clear::cone_floor(lean, pose);
+/// Trim the edge itself along its line until the lowest tool point
+/// (cone, shank and holder) stays above the bottom on every pass.
+/// No endpoint is lowered.
+fn clipped(st: &Station, lean: &Lean, pose: &Pose, base: &DeburrParams, shank: Option<&Shank>) -> Option<Station> {
+    let floor = deburr_clear::tool_floor(lean, pose, shank)?;
     let offset = base.sizing.pass_setbacks(st.s).map(|sk| lean.tip(&st.cr, pose, Point3::ZERO, sk).z + floor).fold(f64::INFINITY, f64::min);
     if !offset.is_finite() {
         return None;

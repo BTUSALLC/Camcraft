@@ -192,6 +192,8 @@ pub fn run_program_with(
     let mut warnings = Vec::new();
     let mut base: BTreeMap<String, Value> = BTreeMap::new();
     let mut pos = (0.0f64, 0.0f64, 0.0f64);
+    // #4680: `pos` falls back to nominal points; this tracks what is known.
+    let mut known = super::arc_start::ArcStart::default();
     let mut line_map: Vec<LineInfo> = Vec::new();
     let mut blocks: Vec<TraceBlock> = Vec::new();
     if head > 0 {
@@ -229,6 +231,7 @@ pub fn run_program_with(
                     value
                 };
                 base.insert(name.clone(), value.clone());
+                known.param(name, value.as_f64());
                 match name.as_str() {
                     "StartX" => pos.0 = value.as_f64().unwrap_or(0.0),
                     "StartY" => pos.1 = value.as_f64().unwrap_or(0.0),
@@ -377,6 +380,13 @@ pub fn run_program_with(
                     super::cnc_torch::fire(&mut s, t)?;
                 }
             }
+            // #4680: a saved stream can hold an arc that the writer
+            // refuses. Its start is a nominal point at best, so a short
+            // arc could post as a full circle. Refuse it, never guess.
+            Record::Move(m) if m.center.is_some() && known.start().is_none() => {
+                warnings.push(super::arc_start::warning(i + 1));
+                swallow = true;
+            }
             Record::Move(m) => {
                 if m.kind == MoveKind::Rapid {
                     torch.rapid(&base, &mut warnings);
@@ -414,6 +424,7 @@ pub fn run_program_with(
                     at = (piece.x, piece.y, piece.z);
                 }
                 pos = (m.x, m.y, m.z);
+                known.reach([m.x, m.y, m.z]);
             }
             Record::Waterjet(w) => {
                 jet.header(&s, &base, &mut warnings);
@@ -463,6 +474,7 @@ pub fn run_program_with(
                 // The canned cycle retracts to its R plane; the chain
                 // continues from there.
                 pos = (c.x, c.y, c.r_z);
+                known.reach([c.x, c.y, c.r_z]);
             }
             Record::Part { loading, advance } => {
                 // A lifecycle event, like SECTION: it commands no
@@ -556,6 +568,7 @@ pub fn run_program_with(
                 // The machine stops where the stylus trips: nominally
                 // the expected point the chain continues from.
                 pos = (t.expect[0], t.expect[1], t.expect[2]);
+                known.probe();
             }
             Record::Retreat(r) => {
                 if !s.hook_exists("onProbeRetreat") {
@@ -569,6 +582,7 @@ pub fn run_program_with(
                     s.call("onProbeRetreat", "")?;
                 }
                 pos = (r.expect[0], r.expect[1], r.expect[2]);
+                known.probe();
             }
             Record::Guard(g) => {
                 // A protected positioning move (#174): no PRELUDE
@@ -589,6 +603,7 @@ pub fn run_program_with(
                     }
                 }
                 pos = (g.to[0], g.to[1], g.to[2]);
+                known.probe();
             }
             Record::Found(f) => {
                 if !s.hook_exists("onProbeResult") {

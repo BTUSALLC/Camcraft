@@ -27,6 +27,7 @@ pub use waterjet::waterjet_refusals;
 mod laser;
 pub use laser::laser_refusals;
 mod rows;
+mod stated_travel;
 mod swing;
 pub use swing::{turns_work, work_length_refusals, WORK_LENGTHS};
 mod tooling;
@@ -35,6 +36,8 @@ mod tree;
 mod trunnion;
 mod transfer_codes;
 mod work_spindle;
+mod urdf;
+mod urdf_keys;
 
 pub use def::*;
 pub use direction::{inverted_axis_line, inverted_motion, inverted_phrase, untranslated_inversion, AxisDirection};
@@ -54,6 +57,7 @@ pub use tree::{parse_mch_tree, MachineTree, MovingSide, PartKind, SpindleBody, T
 pub use trunnion::{trunnion_refusals, RotarySignConvention};
 pub use transfer_codes::{TransferCodes, TRANSFER_KEYS};
 pub use work_spindle::{WorkSpindle, ZSense};
+pub use urdf::{urdf_refusals, urdf_text_refusals, UrdfJointMap, UrdfRootFrame, UrdfSpec};
 
 mod check;
 mod judge;

@@ -27,6 +27,7 @@
 //! as an undersize part.
 
 mod after_op;
+pub mod arc_start;
 pub mod cnc;
 pub mod cnc_arc_lattice;
 pub mod cnc_thread;
@@ -63,6 +64,7 @@ mod program_bounds;
 mod program;
 mod tool_change;
 pub mod rotary_cap;
+pub mod arc_fit;
 pub mod arc_guard;
 pub mod section_mode;
 mod upright_after_tilt;

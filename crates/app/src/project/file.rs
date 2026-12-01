@@ -210,18 +210,47 @@ use super::*;
 /// the `BREAKING CHANGE` footer of the commit that stepped the ladder).
 /// A v83 reader would drop the table and the stacks, and the next
 /// component edit could not update the tools built from them.
-/// v85 (#4599): a setup may state the work spindle it runs on
-/// (`spindle`); absent is the first work spindle, what every v84 file
-/// ran on. This step is a compatibility break: every file this build
-/// writes says v85, and a v84 reader refuses the new files (see the
-/// `BREAKING CHANGE` footer of the commit that stepped the ladder). A
-/// v84 reader would drop the key and post a sub-spindle setup on the
-/// main spindle. v85 also carries the Transfer operation (#4599 b2,
-/// `transfer`): no v84 file names it, and a v84 reader refuses the file
-/// by its version rather than drop the hand-off between the setups.
-/// v85 also carries the transfer's optional part-off cut (#4599 b3,
-/// `part_off`): absent is no cut, so every b2 file reads as before.
+/// v85 (#3194): a DXF profile row may hold the `recipe` it was made
+/// from (a rectangle, circle, obround or polygon by its dimensions).
+/// Absent is no recipe, what every v84 profile was, so a v84 file steps
+/// up unchanged. This step is a compatibility break: every file this
+/// build writes says v85, and a v84 reader refuses the new files (see
+/// the `BREAKING CHANGE` footer of the commit that stepped the ladder).
+/// A v84 reader would drop the recipe, and the profile could no longer
+/// be edited by its dimensions.
 pub const PROJECT_VERSION: u32 = 85;
+
+/// v86 (#3406), conditional: a setup holds the part in its spindle.
+/// Older readers must refuse these files rather than discard the mode
+/// and post an axial Drill with milling offsets and spindle direction.
+/// Files without the mode keep the unconditional project version (v85).
+/// A v86 file is the v85 shape plus the mode, so this build reads it as
+/// v85 (`apply.rs`), and a v85 reader refuses it.
+pub const PART_IN_SPINDLE_PROJECT_VERSION: u32 = 86;
+const _: () = assert!(
+    PROJECT_VERSION < PART_IN_SPINDLE_PROJECT_VERSION,
+    "v86 is the part-in-spindle step of #3406: step it past PROJECT_VERSION, or fold part-in-spindle mode into the unconditional ladder"
+);
+
+/// v87 (#4599), conditional: a setup states the work spindle it runs on
+/// (`spindle`; absent is the first work spindle, what every older file
+/// ran on), or the file holds a Transfer operation (`transfer`, with its
+/// optional part-off cut `part_off`). Older readers must refuse these
+/// files rather than drop the key and post a sub-spindle setup on the
+/// main spindle, or drop the hand-off between the setups. Files without
+/// these keys keep the version they would write without them (v85, or
+/// v86 with part-in-spindle mode). A v87 file is the v85 shape plus these
+/// keys (and, when it holds one, the v86 mode), so this build reads it as
+/// v85 (`apply.rs`), and a v85 or v86 reader refuses it.
+pub const SUB_SPINDLE_PROJECT_VERSION: u32 = 87;
+const _: () = assert!(
+    PART_IN_SPINDLE_PROJECT_VERSION < SUB_SPINDLE_PROJECT_VERSION,
+    "v87 is the sub-spindle step of #4599: step it past the part-in-spindle step, or fold the sub-spindle keys into the unconditional ladder"
+);
+const _: () = assert!(
+    PROJECT_VERSION < SUB_SPINDLE_PROJECT_VERSION,
+    "v87 is the sub-spindle step of #4599: step it past PROJECT_VERSION, or fold the sub-spindle keys into the unconditional ladder"
+);
 
 /// v79 (#3368), a conditional step of the release it shipped in: only
 /// a file that held a flat or ball taper tip said 79, and an older
@@ -237,10 +266,12 @@ pub const PROJECT_VERSION: u32 = 85;
 /// this const and [`NEWEST_PROJECT_VERSION`], and call sites read
 /// `PROJECT_VERSION` again.
 pub const TIP_FORM_PROJECT_VERSION: u32 = 79;
-/// The newest version this build reads: a tip-form file's, else
-/// [`PROJECT_VERSION`].
-pub const NEWEST_PROJECT_VERSION: u32 =
-    if TIP_FORM_PROJECT_VERSION > PROJECT_VERSION { TIP_FORM_PROJECT_VERSION } else { PROJECT_VERSION };
+/// The newest version this build reads, including conditional steps.
+pub const NEWEST_PROJECT_VERSION: u32 = {
+    let ordinary = if TIP_FORM_PROJECT_VERSION > PROJECT_VERSION { TIP_FORM_PROJECT_VERSION } else { PROJECT_VERSION };
+    let ordinary = if PART_IN_SPINDLE_PROJECT_VERSION > ordinary { PART_IN_SPINDLE_PROJECT_VERSION } else { ordinary };
+    if SUB_SPINDLE_PROJECT_VERSION > ordinary { SUB_SPINDLE_PROJECT_VERSION } else { ordinary }
+};
 const _: () = assert!(
     PROJECT_VERSION != TIP_FORM_PROJECT_VERSION,
     "v79 is the tip-form step of #3368: step PROJECT_VERSION past it, or fold the tip form into the unconditional ladder"

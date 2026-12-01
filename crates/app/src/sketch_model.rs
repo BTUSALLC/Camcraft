@@ -71,7 +71,7 @@ pub fn model_loaded(world: &World, declared: Option<&str>) -> bool {
 /// Can this kind take a profile as its source? The 2D cut kinds only.
 #[must_use]
 pub fn admits(params: &OpParams) -> bool {
-    matches!(params.kind().info().section, Section::Mill2D | Section::Plasma | Section::WireEdm | Section::Waterjet)
+    matches!(params.kind().info().section, Section::Mill2D | Section::Plasma | Section::WireEdm | Section::Waterjet | Section::Laser)
 }
 
 /// Does this kind cut to a solid model's surface in 3D?
@@ -123,7 +123,10 @@ pub fn source_problem(world: &World, declared: Option<&str>, src: &SrcRef, param
                 params,
                 OpParams::Contour { .. } | OpParams::Slot { .. } | OpParams::TrochoidalSlot { .. }
                     | OpParams::Engrave { .. } | OpParams::Trace { .. }
-            ) {
+            ) && !(crate::operation::area_sketch::is_area_kind(params)
+                && items.iter().all(|g| matches!(g.feature,
+                    crate::operation::FeatureSel::SketchChain(_) | crate::operation::FeatureSel::SketchLayer(_))))
+            {
                 return Some(format!(
                     "'{}' is a DXF profile - an operation takes the whole profile as its source; picked chains of a profile are not supported yet",
                     profiles[0]
@@ -195,6 +198,10 @@ pub fn generation_problem(world: &World, op: &Operation) -> Option<String> {
     if matches!(op.params, OpParams::Contour { .. } | OpParams::Engrave { .. } | OpParams::Trace { .. }) || crate::operation::wire_sketch::selected(&op.src, &op.params) {
         return None;
     }
+    // #1867: a sketch area reads its picked chains through area_sketch.
+    if crate::operation::area_sketch::is_area_kind(&op.params) && matches!(op.src, SrcRef::Selection(_)) {
+        return None;
+    }
     // #1868: a slot kind reads one picked chain of a profile; the whole
     // profile names no slot.
     if matches!(op.params, OpParams::Slot { .. } | OpParams::TrochoidalSlot { .. }) {
@@ -208,6 +215,8 @@ pub fn generation_problem(world: &World, op: &Operation) -> Option<String> {
             )
         });
     }
-    checked_against(world, op)
-        .map(|what| format!("this operation is {what}; a toolpath from the chains of a DXF profile is not generated yet"))
+    checked_against(world, op).map(|what| {
+        let hint = if crate::operation::area_sketch::is_area_kind(&op.params) { ". Pick closed chains or a layer to pocket" } else { "" };
+        format!("this operation is {what}; a toolpath from the chains of a DXF profile is not generated yet{hint}")
+    })
 }

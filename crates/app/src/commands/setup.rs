@@ -40,6 +40,7 @@
 
 use flecs_ecs::prelude::World;
 
+pub mod guide;
 pub use super::setup_delete::DeleteSetup;
 
 use crate::commands::{Command, CommandError};
@@ -145,6 +146,7 @@ impl CreateSetup {
                 nose_to_axis: None,
                 workholding_max_rpm: None,
                 sheet_job: None,
+                part_in_spindle: None,
                 // #3447: the program order is the creation order.
                 order: Some(order),
                 spindle: None,
@@ -183,6 +185,7 @@ impl CreateSetup {
                 // #3070: a new setup holds other stock - the sheet job's
                 // numbers do not describe it.
                 sheet_job: None,
+                part_in_spindle: None,
                 // #3447: a setup added later posts later, whatever its name.
                 order: Some(order),
                 // #4599: a new setup runs on the machine's first work spindle.
@@ -220,7 +223,7 @@ impl CreateSetup {
             def,
             stock,
             wcs,
-            prev_active: setup::active(world),
+            prev_active: setup::stored_active(world),
         })
     }
 
@@ -350,6 +353,8 @@ impl SetOperationSetup {
                 target.map_or_else(|| "the first setup".to_string(), str::to_string)
             )));
         }
+        // #3406: a part-in-spindle setup takes no milling operation.
+        crate::part_in_spindle::door(world, target, &prev.params).transpose().map_err(CommandError::Invalid)?;
         // #1862: a DXF profile belongs to one setup - an operation on it
         // does not move to a different one, and a 3D kind does not move
         // into a setup whose model is virtual.

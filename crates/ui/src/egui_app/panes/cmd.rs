@@ -170,6 +170,19 @@ fn ribbon_geometry(
 }
 
 
+/// #4498: the AccessKit name of the Generate cell and menu row. The
+/// operation page has its own "Generate" button, so the shell's command
+/// names its subject; the name still starts with the visible word.
+pub(in crate::egui_app) const GENERATE_NAME: &str = "Generate selected operation";
+
+/// The AccessKit name of a command where it differs from its label.
+pub(in crate::egui_app) fn access_name(c: Cmd) -> Option<&'static str> {
+    match c {
+        Cmd::Run => Some(GENERATE_NAME),
+        _ => None,
+    }
+}
+
 /// A command's one label (#4484): the table's, or the registry's for the
 /// Create cells and the section doors.
 pub(in crate::egui_app) fn label_of(c: Cmd) -> &'static str {
@@ -281,7 +294,7 @@ pub(in crate::egui_app) fn tip_of(c: Cmd, state: &State) -> String {
                     let f = camcraft_app::operation::KindInfo::ALL[i].family();
                     let (fword, mword) = (f.work(), f.machine());
                     // #670: plasma work has no mill-turn to fall back on.
-                    let or_mt = if matches!(f, camcraft_app::operation::Family::Plasma | camcraft_app::operation::Family::WireEdm | camcraft_app::operation::Family::Sinker | camcraft_app::operation::Family::Waterjet) { "" } else { " or a mill-turn" };
+                    let or_mt = if matches!(f, camcraft_app::operation::Family::Plasma | camcraft_app::operation::Family::WireEdm | camcraft_app::operation::Family::Sinker | camcraft_app::operation::Family::Waterjet | camcraft_app::operation::Family::Laser) { "" } else { " or a mill-turn" };
                     format!(
                         "The document's machine is a {} - {fword} operations do not drive it; mount a {mword}{or_mt} (Setup > Machine)",
                         machine.word()

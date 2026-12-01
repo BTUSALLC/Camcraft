@@ -280,6 +280,7 @@ impl PasteOperation {
         }
         family_gate(world, context, &operation.params)?;
         tool_gate(world, &operation.params, &operation.tool)?;
+        slot_gate(world, context, &operation.src, &operation.params, &operation.tool)?;
         wire_gate(world, context, &operation.tool, &operation.params)?;
         area_gate(world, context, &operation.src, &operation.params)?;
         crate::operation::transfer::door(world, name, context, &operation.params).map_err(CommandError::Invalid)?;

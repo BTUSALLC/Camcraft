@@ -20,7 +20,10 @@ use super::*;
 /// 2 (#2443): Auto chose a drill cycle from the depth below the R plane,
 /// not the depth in material, so a shallow hole under a tall R plane got
 /// a peck cycle; a cache with the old cycle reads Stale.
-pub const GENERATOR_OUTPUT_VERSION: u64 = 2;
+/// 3 (#4798): the drill kernels changed an entered peck below 0.25 d, and
+/// a radial through hole stopped without the drill point; a cache with the
+/// old pecks or the old depth reads Stale.
+pub const GENERATOR_OUTPUT_VERSION: u64 = 3;
 
 #[must_use]
 /// `setup` is the operation's declared setup (M3.2 A): the stock entity,
@@ -134,6 +137,11 @@ fn stamp_at(
         h.write(b"first-traverse-declared-3100");
     }
     let w = |h: &mut std::hash::DefaultHasher, v: f64| h.write(&v.to_bits().to_le_bytes());
+    // #3406: turning the part changes generation and verification,
+    // including the axial Drill law. A mode edit invalidates the cache.
+    if crate::part_in_spindle::of(world, setup).is_some() {
+        h.write(crate::part_in_spindle::work_kind(world, setup).word().as_bytes());
+    }
     super::stamp_tool::write(world, tool_name, params, &mut h)?;
     if let OpParams::WireContour(op) = params {
         super::wire_op::stamp_condition(world, setup, tool_name, op, &mut h);

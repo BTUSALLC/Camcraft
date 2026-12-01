@@ -1363,6 +1363,15 @@ pub enum ParamsDto {
         /// older file - is the kind's own default; written only when stated.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         break_through: Option<f64>,
+        /// #2830, additive (no version step): one helix per hole in place
+        /// of the ring ladder. Absent (every older file) is the ladder;
+        /// written only when set.
+        #[serde(default, skip_serializing_if = "is_false")]
+        helical: bool,
+        /// #2830, additive: a second floor circle after the helix. Read
+        /// only with `helical`; written only when set.
+        #[serde(default, skip_serializing_if = "is_false")]
+        spring_pass: bool,
         /// #3360 where each level's rings start: absent is `auto`, the
         /// centre-out order every earlier file cut - no version step.
         #[serde(default, skip_serializing_if = "PassStartDto::is_auto")]
@@ -1433,7 +1442,7 @@ pub enum ParamsDto {
     WaterjetProfile(WaterjetDto),
     /// The multi-axis deburr (#1894): appended the same way.
     MultiAxisDeburr(MultiAxisDeburrDto),
-    /// The Transfer hand-off (#4599 b2, declared at v85): appended, no older file names it.
+    /// The Transfer hand-off (#4599 b2, declared at v87, conditional): appended, no older file names it.
     Transfer(TransferDto),
     /// The Rotary Flow band (#2826, declared at v82): the picked
     /// guide chains' kind - the parallel's shape minus the station
@@ -1467,6 +1476,8 @@ pub enum ParamsDto {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stated_axis: Option<[f64; 3]>,
     },
+    /// The laser profile (#4081): additive - no older file names it.
+    LaserProfile(LaserDto),
 }
 
 /// The angle an absent `ramp_angle` means: 45°, the ground the

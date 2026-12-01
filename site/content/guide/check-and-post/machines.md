@@ -6,9 +6,9 @@ aliases = ["guide/machines/"]
 +++
 
 A machine file (`.mch`) declares a **kind**: `mill`, `router`, `lathe`, `mill-turn`,
-`plasma`, `wire_edm`, `sinker_edm` or `waterjet`. A file that declares
+`plasma`, `wire_edm`, `sinker_edm`, `waterjet` or `laser`. A file that declares
 nothing is read from its axes (a mill unless it has a lathe's X/Z pair or
-a turning rotary); plasma, EDM and waterjet are never guessed, only
+a turning rotary); plasma, EDM, waterjet and laser are never guessed, only
 declared. The kind decides
 which operations the document accepts, which posts the picker lists and
 which limits the program is checked against. See [Setups](@/guide/set-up/setups.md)
@@ -36,6 +36,15 @@ feed limits, including arc extremes, and says which Z and spindle checks do
 not apply. The [Waterjet Profile](@/guide/operations/operations-waterjet.md)
 operation cuts on it, and the generic ISO abrasive waterjet post
 (`waterjet-iso.cps`) posts it.
+
+A **laser** machine file has the same rules as a waterjet file: linear X
+and Y axes, an optional Z (the focus height), and no spindle, live
+tooling, rotary axis or coolant. Its tool is a **Laser head**: no spindle
+(rpm zero), a positive kerf, and no cut recipes (the operation states the
+power and the feed). The machine check judges the same X/Y travel and
+feed limits. The [Laser Profile](@/guide/operations/operations-laser.md)
+operation cuts on it. No built-in post serves a laser cutter yet, so a
+laser program is not posted.
 
 The picker lists posts for the setup's machine kind. A loaded post also
 refuses by name any operation or move that it cannot express.
@@ -135,8 +144,8 @@ tapping uses G84.
 
 A router declares `router` in its machine file. It follows the mill's
 operation, posting and safety rules, using its stated travel, spindle
-range and tool table. The Tormach 24R, xsTECH, Sienci AltMill, Shapeoko and X-Carve files
-declare this kind.
+range and tool table. The Tormach 24R, xsTECH, Sienci AltMill, Shapeoko, X-Carve and Genmitsu
+3030-PROVer Ultra files declare this kind.
 
 Router options stay on the **Milling** tab; there is no separate Router
 tab. On the Setups page, **Sheet job** groups the sheet size, thickness,
@@ -155,10 +164,12 @@ an out-of-travel move or excessive spindle rpm is refused by name.
 The library also supplies **Sienci AltMill 2x4**, **4x4** and **4x8**
 machines, paired with the **grblHAL** post. For hobby frames it supplies
 **Carbide 3D Shapeoko 5 Pro** (4x4, 4x2 and 2x2), **Inventables X-Carve
-2021 1000 mm** and **Inventables X-Carve Pro** (4x4 and 4x2), paired with
-the **Grbl 1.1** post. These files state only the travel and the spindle
-that the makers publish. They state no axis rates and no machine-Z retract,
-so the Z lift stays in the work offset, and each tool change is an M0 stop.
+2021 1000 mm**, **Inventables X-Carve Pro** (4x4 and 4x2) and **SainSmart
+Genmitsu 3030-PROVer Ultra**, paired with the **Grbl 1.1** post. These
+files state only the travel and the spindle that the makers publish (the
+3030-PROVer Ultra also states its 2,000 mm/min axis rate). They state no
+machine-Z retract, so the Z lift stays in the work offset, and each tool
+change is an M0 stop.
 **grblHAL 3-axis** and
 **TinyG 3-axis** are generic controller examples. Check their travel,
 spindle and retract settings against your actual machine before use. For a

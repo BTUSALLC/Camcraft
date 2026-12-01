@@ -52,10 +52,13 @@ Blue shows the operation travel; dashed orange shows approach and retract; gray 
 
 A DXF profile belongs to a setup's stock; it is not a solid model. See
 [Place a DXF profile](@/guide/set-up/setups.md#place-a-dxf-profile).
-A 2D operation can name the profile as its source, but **generation from
-its chains is not available yet**. Generate refuses by name and leaves no
-toolpath. Import a solid model for a job you need to machine now. A
-profile has no model top or bottom: use stock or fixed height references.
+A 2D operation can name the profile as its source. **2D Contour, Trace,
+Engrave, Slot, 2D Pocket, 2D Adaptive and 2D Offset generate from picked
+chains or layers.** Other 2D kinds refuse by name and leave no toolpath.
+A whole profile is refused as the source of 2D Pocket, Adaptive and
+Offset. Pick its closed chains or a layer. Import a solid model for a job
+you need to machine now. A profile has no model top or bottom: use stock
+or fixed height references.
 
 ## Face
 
@@ -215,6 +218,15 @@ and creates one per row.
 **Picks:** a floor face or a closed edge chain; an open chain is refused
 for an include or exclude boundary.
 
+On a DXF profile, pick closed chains or a layer of the profile. A chain
+inside another picked chain of the same profile is an island. Chains of
+different profiles never make islands in each other. A picked loop of one
+profile that lies around an island of another profile clears that island
+too. Open chains and partly overlapping chains are refused by name when
+you pick them. A pocket on DXF chains takes no tilt. Clear the tilt. Set
+the heights from the stock, because a DXF profile has no model heights.
+2D Adaptive and 2D Offset take the same picks.
+
 | Tab | Setting | Default |
 |---|---|---|
 | Passes | Strategy | Auto (Zigzag, Waterline, Adaptive, Offset rings); Auto takes Waterline for a round outline, Zigzag otherwise |
@@ -336,7 +348,8 @@ run deeper and faster than a fixed stepover allows. Choose it over Pocket
 for hard materials or deep roughing; it is Pocket's machinery with the
 spacing set by the load.
 
-**Picks:** as Pocket.
+**Picks:** as Pocket. On a DXF profile, the picks and refusals of 2D
+Pocket apply.
 
 | Tab | Setting | Default |
 |---|---|---|
@@ -412,6 +425,8 @@ wanted rather than a constant load.
 **Picks:** as Pocket. **Settings:** Stepover 3, Stepdown 5, Stock to leave
 0, Entry Helix radius 1.
 
+On a DXF profile, 2D Offset takes the same picks as 2D Pocket.
+
 **Known issue in 0.26.0:** **Inside** and **Outside** on 2D Offset can
 produce ramped linear cuts and lifts instead of the intended level rings.
 Inspect these paths before posting; use **Auto** if this affects the job.
@@ -425,11 +440,12 @@ This release note applies until a build with the fixes ships.
 
 **Pass starts at** (Passes tab) sets where each level starts:
 
-- **Auto** cuts the rings from the middle of the area outward. This is
-  the order that 2D Offset always cut.
+- **Auto** cuts the rings of a closed pocket from the middle of the area
+  outward. This is the order that 2D Offset always cut. Round a part,
+  **Auto** selects Inside or Outside (see below).
 - **Outside** starts at the outer edge of the area and works in. Each
-  ring follows the outer edge, one stepover in from the ring before, and
-  ends where it meets the part. The part wall comes last. With an
+  ring is one stepover in from the ring before. The part wall comes
+  last. With an
   Outside containment, the outer edge is the stock edge: each level
   starts outside the stock and ends on the part wall. Use it to stop
   full-width slots in the stock.
@@ -453,6 +469,32 @@ This release note applies until a build with the fixes ships.
 - If the rings from the start side would leave material standing, that
   area is cut in the **Auto** order instead, and a **Pass start** warning
   says how much area the rings would have left.
+
+Where the area goes round a part (an Outside containment), Auto, Inside
+and Outside cut the same rings. The rings are offsets of the part,
+clipped to the area that the tool centre can reach. Where the rings from
+two sides of the part merge, fill rings at a smaller step cut the band
+between them. The choice changes only the start side and the ring order:
+
+- **Inside** cuts the part wall first and works out.
+- **Outside** cuts the same rings in the opposite order. The outer edge
+  is first and the part wall is last. No ring stops on the part wall.
+- **Auto** selects Outside when the stock is known and the outer edge of
+  the area is in air all round. In each other case it selects Inside.
+
+Each cut of the full tool width is named on the path. Read these notes
+before you post.
+
+**Approach distance** (**Lead in / Lead out** tab, group **Approach**)
+applies when **Pass starts at** is **Inside** or **Outside**. It is the
+distance outside the stock edge at which the tool goes down to the cut
+depth, in air, before it moves in to the first cut. The default is 2 mm,
+and zero is permitted. The row is hidden for Auto. 2D Pocket and 2D
+Adaptive have the same row. An edit is one undo step, and the project
+file keeps the value. Agents set it as
+`links.approach.approach_distance` with `edit_operation` or
+`add_operation`. A negative value is refused by name: "the approach
+distance outside the stock must be zero or a positive length in mm".
 
 **Do not touch** (Geometry tab, **Boundaries**): pick faces or edge chains
 to protect from every cut, plunge, ramp, helix, keep-down and rapid link
@@ -893,17 +935,21 @@ model"; "tap leaves no thread core".
 {{ <icon name="op-bore" /> }} ![View of circular interpolation inside a hole.](../../../operation-paths.svg#Bore)
 
 **For:** clearing and finishing a hole with an end mill smaller than the
-hole. Wide holes use concentric rings at each level; radial sweeps open
-each ring band and the last ring finishes the wall. Choose it over a
-Drill boring cycle when there is no boring bar of the right size.
+hole. The **Rings** strategy cuts wide holes in concentric rings, level
+by level: at each level the tool dives at the centre, radial sweeps open
+each ring band, and the last ring finishes the wall. The **Helical** strategy cuts a counterbore or a hole
+up to twice the tool diameter without a plunge (see below). Choose Bore
+over a Drill boring cycle when there is no boring bar of the right size.
 
 **Picks:** holes, found with **Detect holes**.
 
 | Tab | Setting | Default |
 |---|---|---|
-| Heights | Stepdown | 5 |
+| Heights | Stepdown (Helix pitch for Helical) | 5 |
 | Heights | Bottom Z | each hole's own floor |
-| Passes | Pass starts at | Auto |
+| Passes | Strategy | Rings (level by level) |
+| Passes | Spring pass (Helical only) | off |
+| Passes | Pass starts at (Rings only) | Auto |
 | Passes | Stock to leave | 0 |
 | Passes | Tolerance | 0.01 |
 
@@ -931,3 +977,54 @@ entry angle means 3 degrees. A separate link angle does not steepen it.
 If the sweep is too short, the path states that it substitutes a plunge
 at the plunge feed; the return descent to a ring is also named in the
 entry notes.
+
+### Helical strategy
+
+Set **Strategy** to **Helical** on the Passes tab. For each hole, the
+tool moves over the hole at the clearance height and goes down to the
+plunge height above the material. Then it cuts one continuous helix with
+the cutter's edge on the finished wall, from there to the hole floor.
+At the floor it runs one full flat circle to remove the ramp step. Then
+it moves off the wall to the centre and retracts. **Spring pass** adds
+a second floor circle with no extra depth. A through hole's helix
+continues past the floor by the break-through.
+
+The Heights tab calls the stepdown **Helix pitch**: the drop for each
+turn of the helix. **Climb milling** on the Feeds tab sets the
+direction (climb is counter-clockwise, G3). The helix uses the ramp feed
+of the Lead-in tab when you set one, or else the cutting feed. When the
+**Engagement** limit of the Lead-in tab is on, the helix feed and the
+feed of the first floor circle are scaled to the limit, and the path
+notes say so. The spring pass keeps the cutting feed. The level links of
+the Lead-in tab do not apply, because the helix has no levels.
+
+One helix clears the floor only when the inner edge of the cutter
+reaches the centre. With a flat end mill, the largest hole is twice the
+tool diameter (plus twice the stock to leave): a Ø6 end mill cuts holes
+up to Ø12. **Detect holes** skips a wider hole and names it. Use the
+Rings strategy or a larger tool for that hole.
+
+A cutter that is not centre-cutting has an uncut core at its axis
+(a quarter of its diameter, the same rule as for a plunge). The helix
+cuts the hole's axis only when the wall circle stays at least that far
+from it, so the smallest hole for such a cutter is its diameter plus half
+its diameter (plus twice the stock to leave): Ø9 with a Ø6 end mill.
+A centre-cutting tool has no such limit.
+
+**Pass starts at** does not apply to the Helical strategy, because one
+helix per hole has no ring order. Keep it at **Auto**.
+
+Example: an M6 counterbore, Ø11 x 7 deep, with a Ø6 flat end mill and a
+helix pitch of 1 mm. The tool starts the helix 2 mm above the material
+(the default plunge height) and makes nine turns to the floor. Then it
+cuts one floor circle.
+
+**Helical refusals:** "the ... mm hole at (...) is too wide for one
+helix with a ... mm cutter: the helix leaves a ... mm core at the floor";
+"the helix in the ... mm hole at (...) descends at ... deg, steeper than
+15 deg: set the stepdown (the helix pitch) to ... mm or less" (the value
+is rounded down, so you can type it as shown). A helix
+steeper than 15 degrees is close to a plunge. It occurs in a hole only a
+little wider than the tool. "the ... mm hole at (...) is too small for a helix
+with a ... mm cutter that is not centre-cutting"; "Pass starts at ... is
+not available with the Helical strategy".

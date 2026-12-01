@@ -127,13 +127,10 @@ fn view_menu(ui: &mut Ui, state: &mut State) {
     }
     ui.separator();
     ui.checkbox(&mut state.show_world_axes, "Show world origin axes");
-    // #645: the #727 gizmo names get the switch the review asked for.
-    // Same local-copy law as "Show all toolpaths": the flip goes
-    // through a State method, which takes the user's choice out to
-    // the view file with it.
-    let mut show_names = state.show_gizmo_names;
-    if ui.checkbox(&mut show_names, "Show origin names").changed() {
-        state.set_gizmo_names(show_names);
+    // #4494: "Show origin names" (#645) is a per-user setting now, in the
+    // Settings window's Graphics section; the door links to it.
+    if super::settings_moved::link(ui, state, super::settings_moved::LINK_ORIGIN_NAMES, super::settings_window::Section::Graphics) {
+        ui.close();
     }
     let mut show_all_paths = state.show_all_paths;
     if ui.checkbox(&mut show_all_paths, "Show all toolpaths").changed() {

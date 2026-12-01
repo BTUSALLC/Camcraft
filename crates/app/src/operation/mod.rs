@@ -126,6 +126,8 @@ pub mod probe_op;
 pub mod plasma_op;
 // #1883: the Waterjet Profile's seed and generation glue.
 pub mod waterjet_op;
+// #4081: the laser profile's seed and generation glue.
+pub mod laser_op;
 // #894: the thread-milling operation's door, kernel plan and its two verdict readings.
 pub mod thread_op;
 mod thread_entry;
@@ -216,7 +218,9 @@ pub use sketch_memo::{
     display_heights, sketch_chain_info_builds, sketch_chain_infos, sketch_z_builds, sketch_z_fresh_reads,
 };
 mod contour_sketch;
+pub(crate) mod area_sketch;
 mod finish_clip;
+mod finish_picks;
 mod finish_entry;
 mod boundary_ctx;
 mod boundary_picks;
@@ -269,6 +273,7 @@ mod predrilled_entry_tests;
 #[cfg(test)]
 mod authored_law_tests;
 mod rotary_law;
+mod rotary_window;
 pub(crate) mod spindle_law;
 pub use spindle_law::{spindle_reading, SpindleReading, SPINDLE_TOL};
 mod rotary_gate;
