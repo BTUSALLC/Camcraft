@@ -203,6 +203,7 @@ impl OpParams {
                 feed,
                 plunge_feed,
                 climb,
+                link_style,
                 lead_deg,
                 lag_deg,
                 max_tilt_deg,
@@ -220,7 +221,7 @@ impl OpParams {
                 for v in [*feed, *plunge_feed] {
                     w(h, v);
                 }
-                h.write_u8(u8::from(*climb));
+                h.write_u8(u8::from(*climb) | (u8::from(matches!(link_style, crate::multiaxis::RotaryLinkStyle::Spiral))) << 1); // climb | spiral bit: a style edit regenerates
                 wh_opt(h, *retract_z);
                 for v in [*lead_deg, *lag_deg, *max_tilt_deg] {
                     w(h, v);

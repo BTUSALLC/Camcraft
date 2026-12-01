@@ -147,6 +147,47 @@ fn one_helical_chain_covers_the_full_revolution() {
 }
 
 #[test]
+fn the_single_chain_lap_spirals_without_a_hop() {
+    // #5084 on the single-chain lap (the #2829 case): the lap's seam
+    // carries the chain's own end-to-start axial offset, so the
+    // spiral's seam is the straight diagonal across the revolution -
+    // the full lap family cut with no retract between the passes.
+    // Where the surface cannot certify a crossing the hop stands,
+    // said in the notes.
+    let facets = groove(N_CIRC, 1, 0.0);
+    let mut pair = root_pair(N_CIRC, 1, 0.0);
+    let alone = pair.swap_remove(0);
+    let tool = ball(6.0);
+    let mut q = params(&tool, Some(2.0));
+    q.clearance = 20.0;
+    q.link_style = camcraft_motion::multiaxis::RotaryLinkStyle::Spiral;
+    let path = rotary_flow(&[alone], &facets, &stated_axis(), &q, &AxisControl::default()).unwrap();
+    no_gouge(&path, &facets, 3.0);
+    let plunges = path
+        .moves
+        .iter()
+        .filter(|m| m.kind == MoveKind::Plunge)
+        .count();
+    let hopped = path.notes.iter().any(|n| n.contains("takes the retract hop"));
+    if hopped {
+        assert!(plunges > 1, "a fallback note without a hop: {plunges} plunges");
+    } else {
+        assert_eq!(
+            plunges, 1,
+            "the spiral lap hopped between passes without saying so: {:?}",
+            path.notes
+        );
+    }
+    // The pitch author is unchanged: the notes still state the
+    // full revolution's own division at the 2.0 mm stepover.
+    assert!(
+        path.notes.iter().any(|n| n.contains("morphed a full revolution")),
+        "the notes do not state the lap morph: {:?}",
+        path.notes
+    );
+}
+
+#[test]
 fn a_ring_that_crosses_a_corner_chain_is_refused_by_name() {
     // A closed hoop on the prism crosses the corner chain at its own
     // middle: the set law refuses the pair at the crossing, never

@@ -153,6 +153,7 @@ pub fn params(kind: Kind) -> OpParams {
             feed: 500.0,
             plunge_feed: 100.0,
             climb: true,
+            link_style: camcraft_app::multiaxis::RotaryLinkStyle::Lift,
             lead_deg: 0.0,
             lag_deg: 0.0,
             max_tilt_deg: 60.0,
@@ -166,7 +167,7 @@ pub fn params(kind: Kind) -> OpParams {
 /// two edge rings (x 2 and x 16 on the laid bar) - the pair that
 /// advances about the axis in the same sense, the picks the flow
 /// kernel machines between.
-fn band_picks(world: &World) -> SrcRef {
+pub fn band_picks(world: &World) -> SrcRef {
     let e = model::find_by_name(world, "bar").expect("bar");
     let f = model::features_of(world, &e).expect("features");
     let mut items: Vec<([f64; 3], GeoSel)> = feature::chains(&f)

@@ -292,6 +292,92 @@ pub(super) fn flow_pass(
     Ok(out)
 }
 
+/// The world station of the blend at cross fraction `t`, place `x` -
+/// the read the caller uses to judge whether the pair's lap seam
+/// closes on itself (the seam endpoints within the corner-lattice
+/// dust).
+pub(super) fn blend_station(ax: &Axis, basis: &Basis, a: &Unwrapped, b: &Unwrapped, t: f64, x: f64) -> Point3 {
+    let (th, v, rho) = blend_track(a, b, t, x);
+    station(ax, basis, th, v, rho)
+}
+
+/// The seam ramp between two flow passes (#5084): the straight blend
+/// in the developed `(cross fraction t, place x)` square from
+/// `(x0, t0)` - the end of pass k - to `(x1, t1)` - the start of pass
+/// k + 1. Every station is a blend-track read pushed out along its
+/// radial until the oracle clears, chorded within `tol` by the same
+/// walk the passes use, so the ramp rides the band surface exactly
+/// like a pass does: the cross advance is the seam's own pitch
+/// (`t1 - t0`, one stepover of the band's division), never a hop off
+/// it. For a developed-CLOSED pair the caller reads the short tail
+/// ramp (`x` held at the lap seam); for an open one the straight
+/// diagonal - and a refused station falls back to the caller's hop,
+/// the GapLink ladder's own law.
+///
+/// Provenance: helical links of pocket milling (constant pitch per
+/// turn) and 3D morph spirals translated to the developed cylindrical
+/// band; the chord walk and the push-out are the pass module's own
+/// laws. No vendor material consulted.
+#[allow(clippy::too_many_arguments)] // one seam's flat read
+pub(super) fn flow_ramp(
+    ax: &Axis,
+    basis: &Basis,
+    facets: &[Triangle],
+    boxes: &[[f64; 6]],
+    a: &Unwrapped,
+    b: &Unwrapped,
+    x0: f64,
+    t0: f64,
+    x1: f64,
+    t1: f64,
+    r: f64,
+    tol: f64,
+) -> Result<Vec<Point3>, GenError> {
+    let at = |f: f64| -> Result<Point3, GenError> {
+        let x = x0 + (x1 - x0) * f;
+        let t = t0 + (t1 - t0) * f;
+        let (th, v, rho) = blend_track(a, b, t, x);
+        ball_center(ax, basis, facets, boxes, th, v, rho, r, tol).map_err(|why| {
+            let msg = match why {
+                PushFail::Blocked => format!(
+                    "the spiral seam at cross {t:.2} place {x:.2} cannot push the ball clear \
+                     within {PUSH_CAP} radii - the band is narrower than the tool there"
+                ),
+                PushFail::Precision => format!(
+                    "the spiral seam at cross {t:.2} place {x:.2} stands so far from the axis \
+                     that a {:.3} mm push-out step is lost in the float spacing",
+                    0.25 * r
+                ),
+            };
+            GenError::invalid_at(format!("Rotary Flow: {msg}"), station(ax, basis, th, v, rho))
+        })
+    };
+    // A uniform seed over the seam's own parameter; the walk bisects
+    // each span to the tolerance and the swept-ball law, so the
+    // figure the chords leave is the same one a pass leaves.
+    const SEEDS: usize = 16;
+    let p0 = at(0.0)?;
+    let mut out = PassOut {
+        centers: vec![p0],
+        depth_capped: false,
+    };
+    let walk = Walk {
+        at: &at,
+        facets,
+        boxes,
+        r,
+        tol,
+    };
+    for s in 0..SEEDS {
+        let fa = s as f64 / SEEDS as f64;
+        let fb = (s + 1) as f64 / SEEDS as f64;
+        let pa = *out.centers.last().expect("seeded");
+        let pb = if s + 1 == SEEDS { at(1.0)? } else { at(fb)? };
+        walk.flatten(fa, pa, fb, pb, 0, &mut out)?;
+    }
+    Ok(out.centers)
+}
+
 /// One pass's chord walk: the station oracle and the swept-ball law.
 struct Walk<'a> {
     at: &'a dyn Fn(f64) -> Result<Point3, GenError>,

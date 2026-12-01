@@ -42,6 +42,74 @@ fn a_closed_guide_pair_flows_the_whole_lap() {
 }
 
 #[test]
+fn the_spiral_link_rides_the_closed_lap_without_a_hop() {
+    // #5084 on the closed-ring pair: the lap seam closes on itself,
+    // so the spiral takes the short tail ramp - one continuous cut,
+    // no retract, no plunge, no index inside the band. The pass count
+    // is the Lift band's own, and the pitch - the cross advance each
+    // seam rides - is the stepover division's own: width/(count - 1),
+    // never past the stepover.
+    let facets = prism(12, R_ROOT, 0.0, 4.0);
+    let chains = vec![ring(12, R_ROOT, 0.0), ring(12, R_ROOT, 4.0)];
+    let tool = ball(2.0);
+    let mut q = params(&tool, Some(0.9));
+    q.link_style = camcraft_motion::multiaxis::RotaryLinkStyle::Spiral;
+    let path = rotary_flow(&chains, &facets, &stated_axis(), &q, &AxisControl::default()).unwrap();
+    no_gouge(&path, &facets, 1.0);
+    no_swept_gouge(&path, &facets, 1.0);
+    let plunges = path.moves.iter().filter(|m| m.kind == MoveKind::Plunge).count();
+    assert_eq!(plunges, 1, "the spiral lap hopped between passes: {:?}", path.notes);
+    let rapids = path.moves.iter().filter(|m| m.kind == MoveKind::Rapid).count();
+    assert_eq!(rapids, 2, "the spiral lap indexed between passes: {:?}", path.notes);
+    // The control: the same band with Lift hops at every pass.
+    let lifted = rotary_flow(&chains, &facets, &stated_axis(), &params(&tool, Some(0.9)), &AxisControl::default())
+        .unwrap();
+    let lifted_plunges = lifted.moves.iter().filter(|m| m.kind == MoveKind::Plunge).count();
+    assert!(lifted_plunges > 1, "the Lift control did not hop: {:?}", lifted.notes);
+    // The pitch: the cross advance each seam rides is the band's own
+    // division - the 4.0 mm width over the Lift pass count's spans,
+    // at most the 0.9 mm stepover - read on the centers' axial
+    // advance (the closed pair's cross runs purely in station).
+    let centers: Vec<Point3> = path
+        .moves
+        .iter()
+        .filter(|m| m.kind != MoveKind::Rapid)
+        .filter_map(|m| center_of(m, 1.0))
+        .collect();
+    let spans = lifted_plunges - 1;
+    let pitch = 4.0 / spans as f64;
+    assert!(pitch <= 0.9 + 1e-9, "the division overshoots the stepover: {pitch}");
+    let mut seams = 0;
+    let mut run = 0.0f64;
+    for w in centers.windows(2) {
+        let dv = w[1].z - w[0].z;
+        if dv.abs() <= 1e-9 {
+            if run.abs() > 1e-9 {
+                seams += 1;
+                assert!(
+                    (run.abs() - pitch).abs() < 1e-3,
+                    "a seam advanced {run:.4}, not the {pitch:.4} pitch"
+                );
+                run = 0.0;
+            }
+        } else {
+            run += dv;
+        }
+    }
+    if run.abs() > 1e-9 {
+        seams += 1;
+        assert!(
+            (run.abs() - pitch).abs() < 1e-3,
+            "a seam advanced {run:.4}, not the {pitch:.4} pitch"
+        );
+    }
+    assert_eq!(seams, spans, "the lap rode {seams} seams, not {spans}");
+    // Lap continuity: the whole path is one chain (is_chained in
+    // no_gouge), so the tail ramp's end and the next pass's start are
+    // one move apart - no teleport anywhere.
+}
+
+#[test]
 fn the_band_width_is_read_at_every_guide_knot() {
     // The review's reproduction: guide A runs straight up an R8 prism
     // at azimuth 0; guide B steps out to 5 * d at a knot that falls

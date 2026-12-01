@@ -46,7 +46,7 @@ use super::retip::radial_at;
 use super::rotary_flow_cross::refuse_crossed_set;
 use super::rotary_flow_emit::Emitter;
 use super::rotary_flow_guard::prove_path;
-use super::rotary_flow_pass::{boxes_of, flow_pass};
+use super::rotary_flow_pass::{blend_station, boxes_of, flow_pass, flow_ramp};
 use super::rotary_flow_set::{
     band_shape, lap_of, meet_or_cross, normalize_set, refuse_backtrack, refuse_ring_lap,
 };
@@ -90,6 +90,29 @@ pub struct RotaryFlowParams<'a> {
     /// `true` walks each band as picked; `false` reverses each
     /// pass's travel (the drive-curve walk's own climb law).
     pub climb: bool,
+    /// The intra-band link (#5084): how pass k reaches pass k + 1.
+    /// [`RotaryLinkStyle::Lift`] retracts onto the hop cylinder and
+    /// plunges back in, as always. [`RotaryLinkStyle::Spiral`] rides
+    /// the band surface: one chorded feed ramp advances the cross
+    /// fraction one stepover while the ball stays in the cut. The
+    /// default is [`RotaryLinkStyle::Lift`], today's program.
+    pub link_style: RotaryLinkStyle,
+}
+
+/// The intra-band link style (#5084), an additive enum in the
+/// GapLink shape: the default is the link every pre-spiral file ran,
+/// so no version step-up.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RotaryLinkStyle {
+    /// Retract onto the hop cylinder, index, plunge back in - the
+    /// link every Rotary Flow program rode before #5084.
+    #[default]
+    Lift,
+    /// A surface-riding ramp: the cross fraction advances one
+    /// stepover per lap with no retract inside a band. A seam the
+    /// ramp cannot certify falls back to the Lift hop, and the notes
+    /// say so.
+    Spiral,
 }
 
 /// The Rotary Flow program: the picked guide chains of the work's
@@ -272,6 +295,21 @@ pub fn rotary_flow(
                 k + 1
             ));
         }
+        // The #5084 spiral link: does the pair's lap seam close on
+        // itself in the development? A pair whose end station and
+        // start station meet at one place (the closed-ring pick)
+        // takes the short tail ramp at the seam; an open pair takes
+        // the straight diagonal across the band. Both live in the
+        // same (place, cross) square the passes live in, so a refused
+        // station falls back to the Lift hop and the notes say so.
+        let spiral = p.link_style == RotaryLinkStyle::Spiral;
+        let seam_closed = spiral
+            && {
+                let end_station = blend_station(ax, &basis, a, &b, 0.5, 1.0);
+                let start_station = blend_station(ax, &basis, a, &b, 0.5, 0.0);
+                let d = end_station - start_station;
+                d.dot(d).sqrt() <= cell
+            };
         for (e, centers) in band.iter().enumerate() {
             let Some(first) = centers.first().copied() else { continue };
             if !opened {
@@ -284,6 +322,51 @@ pub fn rotary_flow(
                 })?;
                 emit.exit(last)?;
                 emit.link(last, first, p.clearance)?;
+            } else if spiral {
+                // The #5084 spiral: one surface-riding ramp advances
+                // the cross fraction one stepover, pitch = stepover,
+                // no retract. A closed pair holds the lap-seam place;
+                // an open one walks the straight diagonal. Where the
+                // ramp cannot certify the way across, the Lift hop
+                // stands and the notes say so (the GapLink ladder).
+                let last = prev_last.ok_or_else(|| {
+                    GenError::Invalid("Rotary Flow lost the last pass's end".into())
+                })?;
+                let i_prev = start + e - 1;
+                let (t0, t1) = (
+                    i_prev as f64 / (count - 1) as f64,
+                    (i_prev + 1) as f64 / (count - 1) as f64,
+                );
+                let (x0, x1) = if seam_closed {
+                    let x_end = if p.climb { 1.0 } else { 0.0 };
+                    (x_end, x_end)
+                } else if p.climb {
+                    (1.0, 0.0)
+                } else {
+                    (0.0, 1.0)
+                };
+                let ramped = flow_ramp(ax, &basis, facets, &boxes, a, &b, x0, t0, x1, t1, r, tol_chord)
+                    .and_then(|c| if c.len() >= 2 { Ok(c) } else { Err(GenError::Invalid("Rotary Flow: the spiral seam held no chord to walk".into())) });
+                match ramped {
+                    Ok(ramp) => {
+                        // The ramp's end and the next pass's first
+                        // station are one place (exact for the
+                        // diagonal, within the closure dust for the
+                        // tail ramp): the pass continues the chain.
+                        emit.pass(&ramp)?;
+                    }
+                    Err(why) => {
+                        notes.push(format!(
+                            "Rotary Flow: the spiral seam between passes {} and {} of band {} \
+                             cannot stay on the surface ({why}) - it takes the retract hop",
+                            e,
+                            e + 1,
+                            k + 1
+                        ));
+                        emit.retract(last, hop)?;
+                        emit.link(last, first, hop)?;
+                    }
+                }
             } else {
                 let last = prev_last.ok_or_else(|| {
                     GenError::Invalid("Rotary Flow lost the last pass's end".into())
