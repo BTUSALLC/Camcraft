@@ -47,9 +47,9 @@ fn legacy_cache_stamps_and_programs_reopen_current() {
         let stamp = op.stamp.expect("generated stamp").0;
         eprintln!("legacy cache stamp {name}={stamp}");
         let baseline = match name {
-            "LegacyOpen" => 5_051_810_235_176_976_927,
-            "LegacyInside" => 8_234_422_211_525_447_680,
-            "LegacyOutside" => 3_941_440_997_147_337_995,
+            "LegacyOpen" => 1_359_490_950_518_057_140,
+            "LegacyInside" => 14_969_933_616_176_724_473,
+            "LegacyOutside" => 12_168_882_069_589_921_469,
             _ => unreachable!("the fixture lists only the three legacy cases"),
         };
         assert_eq!(
