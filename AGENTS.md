@@ -457,8 +457,10 @@ with `gh`. `ROADMAP.md` and `DONE.md` are retired; read them only for history
       refusal (exit code 4, no lease, a manual hold) means: do not merge.
     - Only a failure of the broker or of its GitHub reader permits a merge
       without the queue. Keep the red-main hold then.
-    - A message on the channel does not stop a merge, for example "cut in
-      progress". Only the lease, the queue and the hold stop it.
+    - A typed `HOLD` or `FREEZE` instruction on the channel stops the merges
+      of an agent that reads it (`coor` skill, section 1). It is not
+      enough alone: the lease, the queue and the manual hold stop the agents
+      that do not read it.
     - This rule is for agents. A person who merges by hand is not bound by
       it.
 - **When a PR merges**, remove `in-review` from its issue. GitHub closes the

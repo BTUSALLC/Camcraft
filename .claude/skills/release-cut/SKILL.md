@@ -14,8 +14,8 @@ Cuts and tags stay with the maintainer. Do not start a cut without his
 instruction. Only minor and major versions are cut: there are no patch cuts.
 
 From step 1 to the tag, nothing else merges to `main`. Where the merge queue
-runs, the manual merge hold enforces this (step 1, item 6). A message does
-not enforce it.
+runs, a `FREEZE` instruction on the channel and the manual merge hold
+enforce this (step 1, item 6). Use both: an agent may not read the channel.
 
 ## Step 1 - The cut list and the cut line, then review and merge
 
@@ -71,9 +71,10 @@ Review and merge:
    - Hold: `coor queue merge hold --hold true --reason "cut vX.Y.Z"`. Only
      a `coordinator` or `admin` token sets it. If your token cannot, tell
      the maintainer in one line and ask him to set it.
-   - Announce on the channel (`coor send`, to all): the cut version, the cut
+   - Announce on the channel (`coor send`, to all): `FREEZE vX.Y.Z`, the cut
      line, "no merge to main until the tag". Send it again at each stage
-     (release branch, gate, release PR, tag) and when the cut ends.
+     (release branch, gate, release PR, tag). Send `UNFREEZE vX.Y.Z` when the
+     cut ends (item 8 of step 4).
    - While the hold is on, only an admin `fix-hold` override permits a
      merge. A fix for a red `main` or for the cut gate needs that override.
 
@@ -168,7 +169,8 @@ Review and merge:
    the merged PRs of the cut and the fix PRs merged since. Remove each
    `in-review` label that is left.
 8. Clear the hold (`coor queue merge hold --hold false --reason "tagged"`).
-   Announce on the channel that the cut is over and that merges continue.
+   Send `UNFREEZE vX.Y.Z` on the channel: the cut is over and merges
+   continue.
 
 Never move an existing tag and never push it again. Never force-push. A fix
 after a cut merges to `main` and ships in the next minor.
