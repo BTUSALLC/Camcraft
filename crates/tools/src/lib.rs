@@ -14,6 +14,8 @@ pub mod catalog_asset;
 #[cfg(test)]
 mod catalog_asset_tests;
 pub mod cutting;
+#[cfg(test)]
+mod cutting_fz_tests;
 // #3068: the router chip-load curve by cutter diameter.
 pub mod cutting_router;
 // #541: the sinker EDM electrode as a tool record.
@@ -60,6 +62,8 @@ pub mod tools;
 pub mod taper;
 // #3369: a form mill's outline, pilot bearing and router bit presets.
 pub mod form_mill;
+// #3573: the reamer and counterbore kinds.
+pub mod hole_kinds;
 // #1186: the tool sanity law, said by name.
 pub mod tool_sanity;
 // #2566: machine controller tool tables (Tormach PathPilot CSV, Hurco WinMax TCM).

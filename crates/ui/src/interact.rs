@@ -1000,6 +1000,7 @@ pub(crate) fn collect_overlay(state: &State) -> Vec<[f32; 6]> {
     out.extend(time("scene/overlay.height_planes", || height_plane_lines(state)));
     // #1863: the active setup's DXF profiles on its stock top.
     out.extend(time("scene/overlay.sketches", || crate::sketch_overlay::sketch_lines(state)));
+    out.extend(time("scene/overlay.radial_rings", || crate::radial_view::ring_lines(state)));
     out.extend(time("scene/overlay.envelope", || crate::work_envelope::overlay_lines(state)));
     out.extend(time("scene/overlay.selection_features", || selection_feature_lines(state)).iter().copied());
     capped(out)
@@ -1385,7 +1386,7 @@ pub(crate) fn height_planes(state: &State) -> Vec<HeightPlane> {
         | operation::OpParams::Probe { .. }
         | operation::OpParams::PlasmaProfile(_)
         // The jet travels at its clearance plane only too (#1883).
-        | operation::OpParams::WaterjetProfile(_)
+        | operation::OpParams::WaterjetProfile(_) | operation::OpParams::LaserProfile(_)
         // The wire never lifts out of the work (#532): no hop plane.
         | operation::OpParams::WireContour(_) => None,
         // The electrode retracts to its approach plane only (#541).
@@ -1524,6 +1525,8 @@ pub(crate) fn height_planes(state: &State) -> Vec<HeightPlane> {
         | operation::OpParams::PlasmaProfile(operation::PlasmaOp { top_z, bottom_z, .. })
         // The sheet the jet cuts through (#1883).
         | operation::OpParams::WaterjetProfile(operation::WaterjetOp { top_z, bottom_z, .. })
+        // The sheet the beam cuts through (#4081).
+        | operation::OpParams::LaserProfile(operation::LaserOp { top_z, bottom_z, .. })
         // The workpiece the wire cuts through: its two programmed
         // planes (#532).
         | operation::OpParams::WireContour(operation::WireContourOp { top_z, bottom_z, .. })

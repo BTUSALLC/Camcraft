@@ -237,8 +237,9 @@ fn stamp_follows_every_input() {
     // appended behind that, to 46 - #1883's waterjet profile,
     // appended as the waterjet's own section, to 47 - #1894's multi-axis deburr,
     // appended behind that, to 48 - #2826's Rotary Flow, appended
-    // as the Multi-axis section's flow-line kind, to 49.)
-    assert_eq!(KindInfo::ALL.len(), 49);
+    // as the Multi-axis section's flow-line kind, to 49 - #4081's laser
+    // profile, appended as the laser cutter's own section, to 50.)
+    assert_eq!(KindInfo::ALL.len(), 50);
     for (i, row) in KindInfo::ALL.iter().enumerate() {
         assert_eq!(row.ty.ordinal(), i, "row {i} out of step with ordinal");
         assert_eq!(row.tag as usize, i, "digest tag must equal table order");
@@ -346,6 +347,10 @@ fn rotary_twins_stamp_apart_and_with_their_stepover() {
         retract_z: None,
         top_z: Height::fixed(10.0),
         bottom_z: Height::fixed(-5.0),
+        clearance_r: None,
+        retract_r: None,
+        top_r: None,
+        bottom_r: None,
         feed: 500.0,
         plunge_feed: 100.0,
         climb: true,
@@ -362,6 +367,10 @@ fn rotary_twins_stamp_apart_and_with_their_stepover() {
         retract_z: None,
         top_z: Height::fixed(10.0),
         bottom_z: Height::fixed(-5.0),
+        clearance_r: None,
+        retract_r: None,
+        top_r: None,
+        bottom_r: None,
         feed: 500.0,
         plunge_feed: 100.0,
         climb: true,
@@ -398,6 +407,8 @@ fn rotary_offset_stamp_moves_with_its_wrap_numbers() {
             clearance_z: Height::fixed(25.0),
             top_z: Height::fixed(10.0),
             bottom_z: Height::fixed(-5.0),
+            clearance_r: None,
+            top_r: None,
             stepdown,
             feed: 800.0,
             plunge_feed: 150.0,

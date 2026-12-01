@@ -59,13 +59,18 @@
     "tool_note": "#9EA8B8",
     "tool_dim": "#7FB4D8",
     "thumb_flute": "#C8A050",
+    "tool_model_flute": "#DEB25C",
+    "tool_model_shank": "#B0B6C0",
+    "tool_model_holder": "#6888B2",
     "bad_ink": "#E65A50",
     "warn_ink": "#E6AA3C",
     "mount_axis": "#5AC8E6",
     "mount_radial": "#F0B43C",
     "mount_tip": "#F09628",
     "mount_origin": "#A0A0AA",
-    "mount_hint": "#F0C878"
+    "mount_hint": "#F0C878",
+    "close_hover": "#C42B1C",
+    "close_ink": "#FFFFFF"
   },
   "geometry": {
     "radius_widget": 2,

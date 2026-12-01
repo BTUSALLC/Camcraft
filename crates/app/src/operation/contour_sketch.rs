@@ -26,6 +26,8 @@ pub(super) struct ResolvedSketchChain {
     pub(super) label: String,
     pub(super) closed: bool,
     pub(super) pts: Vec<Point2>,
+    /// Sampling sagitta plus placement arithmetic allowance, before the grid.
+    pub(super) sample_error: f64,
     pub(super) parent: Option<ChainId>,
     pub(super) eff_side: Option<Side>,
     pub(super) eff_climb: bool,
@@ -179,7 +181,7 @@ fn uniform_inside(plan: &SketchContourPlan) -> Option<bool> {
 /// comes from each profile's own nesting, and an even-odd region of the union would turn a
 /// loop that lies inside another profile's loop into a hole (#1864 review). The grouped and
 /// the per-chain paths must give the same side, so a Reverse-only change never moves it.
-fn can_group_natural(closed: &[&ResolvedSketchChain], op_climb: bool) -> bool {
+pub(super) fn can_group_natural(closed: &[&ResolvedSketchChain], op_climb: bool) -> bool {
     let Some(first) = closed.first() else {
         return false;
     };
@@ -225,6 +227,12 @@ pub(super) fn generate_plan(
 ) -> Result<(Region, Toolpath, Option<f64>), GenError> {
     let control_comp = cp.links.approach.compensation.in_control();
     validate_plan(&plan, control_comp, comp_name)?;
+    if !cp.picks.start.is_empty() && plan.items.iter().any(|item| !item.closed) && plan.items.len() != 1 {
+        return Err(GenError::Invalid(
+            "start point: a picked start on an open sketch chain requires exactly one sketch chain; \
+             select one chain or clear the start point".into(),
+        ));
+    }
     if plan.region_loops.is_empty() && area.is_some() {
         return Err(GenError::Invalid(
             "the Boundary settings shape an area, and these picks are open sketch chains the cutter rides - reset them, or pick closed chains".into(),

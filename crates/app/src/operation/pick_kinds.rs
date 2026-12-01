@@ -100,7 +100,7 @@ impl KindInfo {
             OpType::Facing | OpType::ProfileRough | OpType::ProfileFinish => PickCapability::Meridian,
             OpType::Threading => PickCapability::NotTaken(PICK_THREAD_LAW),
             // #3325: the end where the pass starts, and where it stops.
-            OpType::Slot => PickCapability::Ends,
+            OpType::Slot | OpType::TrochoidalSlot => PickCapability::Ends,
             // #3330: the raster corner where the cut starts, and the end
             // of the last pass.
             OpType::Parallel5D => PickCapability::Raster,
@@ -138,7 +138,8 @@ impl KindInfo {
             | OpType::BoringTurning
             // #1883: the waterjet's lead picks are owed (the plasma's: #3334).
             | OpType::WaterjetProfile
-            | OpType::TrochoidalSlot
+            // #4081: the laser rides the waterjet's generator; its lead picks too.
+            | OpType::LaserProfile
             | OpType::SlotUndercut
             // #2826: the flow band's own start and exit ride its
             // picked chains' own ends, the planner's choice.
@@ -194,6 +195,7 @@ impl OpParams {
             | OpParams::Thread { picks, .. } => Some(picks),
             OpParams::PlasmaProfile(p) => Some(&p.picks),
             OpParams::WaterjetProfile(p) => Some(&p.picks),
+            OpParams::LaserProfile(p) => Some(&p.picks),
             OpParams::WireContour(p) => Some(&p.picks),
             OpParams::SinkerBurn(p) => Some(&p.picks),
             OpParams::SinkerSideBurn(p) => Some(&p.burn.picks),
@@ -252,6 +254,7 @@ impl OpParams {
             | OpParams::Thread { picks, .. } => Some(picks),
             OpParams::PlasmaProfile(p) => Some(&mut p.picks),
             OpParams::WaterjetProfile(p) => Some(&mut p.picks),
+            OpParams::LaserProfile(p) => Some(&mut p.picks),
             OpParams::WireContour(p) => Some(&mut p.picks),
             OpParams::SinkerBurn(p) => Some(&mut p.picks),
             OpParams::SinkerSideBurn(p) => Some(&mut p.burn.picks),

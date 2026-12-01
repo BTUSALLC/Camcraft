@@ -46,6 +46,11 @@ No catalog case yet.
 
 {{ <icon name="op-plasma-profile" /> }} ![Top view of torch travel from a pierce point along the lead and outer plate profile.](../../../operation-paths.svg#PlasmaProfile)
 
+Plasma Profile takes a start point and an exit point. The pierce is at
+the lead-in that lands on the start point. The lead-out and the torch off
+are at the exit point. A pick that a plasma law cannot hold is refused by
+name.
+
 ### Stored torch recipes
 
 A plasma torch can store cut-data recipes by material and exact plate
@@ -132,6 +137,12 @@ named on the line:
   through a part already cut";
 - "kerf crossing: contour C... comes within a kerf of contour C...'s cut -
   the torch height control can dive into the open kerf".
+
+The two warnings do not hold the post. Verify lists each one as a finding
+of the kind `plasma_kerf_crossing` or `plasma_tip_up`, with
+`blocks_post: false`. The same text is in the operation's warnings. Read
+them before you post: a clean verify result does not mean that there are
+no plasma warnings.
 
 **Common refusals:** "plasma profile: no contour to cut"; "picked contour
 ... crosses itself - a cut path cannot cross its own kerf"; "picked

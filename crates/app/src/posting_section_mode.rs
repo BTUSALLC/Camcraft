@@ -90,7 +90,7 @@ pub fn classify(params: &OpParams, path: &Toolpath) -> Option<SectionMode> {
         | OpParams::MultiPassTurning { .. }
         | OpParams::FormTurning { .. }
         | OpParams::BoringTurning { .. }
-        | OpParams::PlasmaProfile(_) | OpParams::WaterjetProfile(_)
+        | OpParams::PlasmaProfile(_) | OpParams::WaterjetProfile(_) | OpParams::LaserProfile(_)
         | OpParams::WireContour(_)
         | OpParams::SinkerBurn(_)
         | OpParams::SlotUndercut(_)
@@ -175,6 +175,10 @@ mod tests {
             retract_z: None,
             top_z: Height::fixed(15.0),
             bottom_z: Height::fixed(10.0),
+            clearance_r: None,
+            retract_r: None,
+            top_r: None,
+            bottom_r: None,
             feed: 400.0,
             plunge_feed: 100.0,
             climb: true,

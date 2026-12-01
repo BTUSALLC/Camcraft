@@ -205,6 +205,9 @@ pub struct StockDef {
 pub struct StockSourceOnly {
     pub source: String,
     pub print: GeomPrint,
+    /// Per-session acknowledgement to report unchanged deficits in
+    /// this incoming stock separately. Opening a project clears it.
+    pub incoming_stock_print: Option<GeomPrint>,
 }
 
 /// #2015: the workpiece material a setup's stock states. Rides the stock
@@ -247,11 +250,16 @@ pub struct GeomPrintMemo {
 /// source units, the join tolerance, the chains and the import summary;
 /// it is shared (`Arc`) and freed when the last holder goes. Written only
 /// by `ImportDxf`, `InsertText` (#2679: typed text as engraving strokes),
-/// `MoveSketch`, `DeleteEntity` and the project loader.
+/// `MoveSketch`, `CreateSketchRecipe` and `EditSketchRecipe` (#3194),
+/// `MoveChainsToLayer` and `SplitSketch` (#4581), `DeleteEntity` and the
+/// project loader. `recipe` is the shape a
+/// recipe profile was made from; `data` is always that recipe's outline.
+/// A drawing or a text has no recipe.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct Sketch {
     pub setup: Option<String>,
     pub data: std::sync::Arc<crate::sketch_data::SketchData>,
+    pub recipe: Option<crate::sketch_recipe::SketchRecipe>,
 }
 
 /// Unit tag marking an entity as a work coordinate system origin: a
@@ -282,6 +290,14 @@ pub struct ToolDef {
     /// import to the lowest unused number in `1-99999` and frozen at legacy
     /// list position on pre-#2442 load; changed only through `SetToolNumber`.
     pub number: Option<u32>,
+}
+
+/// Signals writes to the tool picker inputs. The observers start on first
+/// use; neither the counters nor the observers are saved.
+#[derive(Component, Clone, Default)]
+pub struct ToolPickerRevisions {
+    pub(crate) tools: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    pub(crate) machines: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
 
 /// A tool's modelled body (#368): a holder or assembly mesh (a vendor
@@ -482,6 +498,11 @@ pub struct ToolAssembly(pub Vec<AssemblyLink>);
 /// through-cut allowance, XY zero, clamp clearance); `None`, the default
 /// and every earlier file, states none. Read through [`crate::sheet_job`];
 /// written only by `SetSheetJob` and the project loader.
+/// `part_in_spindle` (#3406) is a mill setup's part-in-spindle mode: the
+/// mill spindle holds the stock, and lathe tools stand on the table at
+/// their own work offsets. `None`, the default and every earlier file,
+/// states none. Read through [`crate::part_in_spindle`]; written only by
+/// `SetPartInSpindle`, `SetTableStation` and the project loader.
 /// `order` (#3447) is the setup's place in the program: `CreateSetup`
 /// writes the next number, so a setup added later posts later whatever
 /// its name. `None`, every earlier file, sorts first and by name
@@ -503,6 +524,7 @@ pub struct SetupDef {
     pub nose_to_axis: Option<f64>,
     pub workholding_max_rpm: Option<f64>,
     pub sheet_job: Option<crate::sheet_job::SheetJob>,
+    pub part_in_spindle: Option<crate::part_in_spindle::PartInSpindle>,
     pub order: Option<u32>,
 }
 
@@ -605,6 +627,44 @@ pub struct ProgramEntry {
     pub setup: Option<String>,
     /// Left out of the posted program, like a suppressed operation.
     pub suppressed: bool,
+}
+
+/// How a pattern folder (#3012) puts its copies in the program.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PatternOrder {
+    /// Each member operation cuts every enabled copy in one section,
+    /// so its tool changes once.
+    #[default]
+    ByTool,
+    /// Every member operation cuts one copy, then the next copy.
+    ByPart,
+}
+
+/// The copies of a pattern folder (#3012). Directions are unit vectors
+/// in the XY plane of the setup's WCS; spacings are millimetres. Copy 1
+/// is the members' own place.
+#[derive(Debug, Clone, PartialEq)]
+pub enum PatternKind {
+    Linear { dir: [f64; 3], count: u32, spacing: f64 },
+    Grid { dir1: [f64; 3], count1: u32, spacing1: f64, dir2: [f64; 3], count2: u32, spacing2: f64 },
+}
+
+/// A pattern folder in the operation list (#3012): member operations of
+/// one setup, posted again at each enabled copy, all in the setup's WCS.
+/// Like a `ProgramEntry` it is not an `Operation` and takes its row by
+/// `OperationMeta::order`; its members stand directly after it.
+#[derive(Component, Debug, Clone, PartialEq)]
+pub struct PatternDef {
+    /// The setup it stands in, the `Operation::setup` law.
+    pub setup: Option<String>,
+    /// Suppressed: no copies; the members post once, as plain operations.
+    pub suppressed: bool,
+    pub order_mode: PatternOrder,
+    pub kind: PatternKind,
+    /// Member operation keys, in folder order.
+    pub members: Vec<String>,
+    /// 1-based copy numbers left out of the program.
+    pub disabled_instances: Vec<u32>,
 }
 
 /// The cached result of generating an operation: the path plus the
@@ -1025,6 +1085,7 @@ pub fn register_schema(world: &World) {
     world.component::<Sketch>();
     world.component::<WcsFlip>();
     world.component::<ToolDef>();
+    world.component::<ToolPickerRevisions>();
     world.component::<ToolBody>();
     world.component::<ToolCutter>();
     world.component::<DocumentComponents>();
@@ -1032,6 +1093,7 @@ pub fn register_schema(world: &World) {
     world.component::<Operation>();
     world.component::<OperationMeta>();
     world.component::<ProgramEntry>();
+    world.component::<PatternDef>();
     world.component::<Toolpath>();
     world.component::<Units>();
     world.component::<MachineDef>();

@@ -525,6 +525,7 @@ fn drill_plate_matches_golden() {
         },
     ];
     let p = CycleParams {
+        material_top: &[],
         through_clear: camcraft_app::drilling::THROUGH_CLEAR,
         break_through_from: BreakThroughFrom::Tip,
         clearance_z: 5.0,
@@ -563,6 +564,7 @@ fn drill_peck_matches_golden() {
         stepped: false,
     }];
     let p = CycleParams {
+        material_top: &[],
         through_clear: camcraft_app::drilling::THROUGH_CLEAR,
         break_through_from: BreakThroughFrom::Tip,
         clearance_z: 6.0,
@@ -599,6 +601,7 @@ fn tap_plate_matches_golden() {
         stepped: false,
     }];
     let p = CycleParams {
+        material_top: &[],
         through_clear: camcraft_app::drilling::THROUGH_CLEAR,
         break_through_from: BreakThroughFrom::Tip,
         clearance_z: 5.0,
@@ -1057,6 +1060,7 @@ fn plasma_plate_with_holes_matches_golden() {
         pierce_delay: Some(0.5),
         model_excess: 0.0,
         file_tolerance: false,
+        rules: Default::default(),
     };
     let path = plasma_profile(&loops, &[], &part, &p).unwrap();
     let text = gen_to_cltext(&path);
