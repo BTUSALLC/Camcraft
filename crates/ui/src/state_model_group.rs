@@ -1,15 +1,11 @@
 //! View state and command dispatch for persistent model groups (#4596).
 //!
 //! Provenance: CamCraft's own Browser grouping and undoable command law.
-
 use std::collections::HashSet;
-
-use camcraft_app::{commands, model_group};
-
+use camcraft_app::{commands, model, model_group};
 use crate::actions;
 use crate::egui_app::browser_tree::BrowserSection;
-use crate::state::{ErrorScope, LayoutRequest, Panel, State, TreeMenuTarget, UiTarget};
-
+use crate::state::{CommandKind, ErrorScope, LayoutRequest, Panel, State, TreeMenuTarget, UiTarget};
 #[derive(Clone, Debug, Default)]
 pub struct ModelGroupViewState {
     pub hidden_model_groups: Vec<String>,
@@ -228,14 +224,13 @@ impl State {
         }
     }
 
-    pub(crate) fn finish_model_group_action(&mut self, before_entries: Vec<u64>, before_doc: u64) {
+    pub(crate) fn run_action_with_model_groups(&mut self, action: CommandKind) {
+        let before_entries = self.history.done_entry_ids();
+        let before_doc = self.doc_version;
+        self.run_action(action);
         let history_changed = self.history.done_entry_ids() != before_entries;
-        if self.history.in_group() && history_changed {
-            self.history.cancel_group();
-        }
-        if history_changed || self.doc_version != before_doc {
-            self.reconcile_model_group_view();
-        }
+        if self.history.in_group() && history_changed { self.history.cancel_group(); }
+        if history_changed || self.doc_version != before_doc { self.reconcile_model_group_view(); }
     }
 
     pub(crate) fn note_external_model_group_change(&mut self) {
@@ -369,6 +364,12 @@ impl State {
                 definition.label
             ),
         );
+        true
+    }
+
+    pub(crate) fn refuse_model_group_name(&mut self, name: &str) -> bool {
+        if model::name_is_free(&self.world, name) { return false; }
+        self.status = format!("import refused: '{name}' is reserved by a model group");
         true
     }
 

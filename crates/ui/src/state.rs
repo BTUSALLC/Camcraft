@@ -874,6 +874,14 @@ pub enum CommandKind {
         name: String,
         delta: [f64; 3],
     },
+    /// The Model page's "Apply alignment" (#4565): turn `model` so the
+    /// picked face looks down or up along the active setup's Z, and set
+    /// it on Z = 0 when `lay.place`. One `AlignModelToZPlane`.
+    AlignModelToZ {
+        model: String,
+        picks: Vec<camcraft_app::operation::GeoSel>,
+        lay: camcraft_app::pick::ModelLay,
+    },
     /// A viewport ring drag's release (#2047): turn part `name` by
     /// `angle_rad` about SHOWN axis `axis` (0 X, 1 Y, 2 Z) through its
     /// bounding-box centre. The drain turns it into the one `MoveModel`
@@ -2175,6 +2183,9 @@ pub struct State {
     /// The Setups page's lay-on-a-plane draft (#330); `Some` routes
     /// Face picks into it ahead of the boundary and the selection.
     pub plane_pick: Option<crate::plane_pick::PlanePick>,
+    /// The Model page's align-to-Z-plane draft (#4565): the picked face,
+    /// its options and the previewed pose. View state, never saved.
+    pub model_align: Option<crate::model_align_pick::ModelAlignDraft>,
     /// The locate-in-fixture mate draft (#561); `Some` routes Face and
     /// Vertex picks into it ahead of everything else.
     pub locate_pick: Option<crate::locate_pick::LocateDraft>,
@@ -2405,8 +2416,7 @@ impl UiTarget {
             UiTarget::Model(name) => model::model_entities(world)
                 .into_iter()
                 .any(|(n, _)| *name == n),
-            UiTarget::ModelGroup(name) => model::find_by_name(world, name)
-                .is_some_and(|entity| camcraft_app::model_group::is_group(world, &entity)),
+            UiTarget::ModelGroup(name) => model::find_by_name(world, name).is_some_and(|entity| camcraft_app::model_group::is_group(world, &entity)),
             UiTarget::Tool(name) => {
                 name.is_empty()
                     || model::find_by_name(world, name).is_some_and(|e| model::is_tool(world, &e))
@@ -2462,6 +2472,7 @@ impl State {
             geo_pick: GeoPick::Model,
             boundary_pick: None,
             plane_pick: None,
+            model_align: None,
             locate_pick: None,
             locate_form_drawn: false,
             axis_pick: None,
@@ -3477,8 +3488,7 @@ impl State {
         // #31: a file the browser's picker has read since the last frame.
         self.take_picked_files();
         // #2428: non-blocking check for the one-shot startup update result.
-        self.poll_update_check();
-        self.sync_model_group_view();
+        self.poll_update_check(); self.sync_model_group_view();
         drop(s);
         // A refusal that no longer describes the page retires, with its
         // status-strip mirror (crate::feedback).
@@ -3519,10 +3529,7 @@ impl State {
     }
 
     pub(crate) fn run(&mut self, action: CommandKind) {
-        let before_entries = self.history.done_entry_ids();
-        let before_doc = self.doc_version;
-        self.run_action(action);
-        self.finish_model_group_action(before_entries, before_doc);
+        self.run_action_with_model_groups(action);
     }
 
     fn run_action(&mut self, action: CommandKind) {
@@ -4272,9 +4279,7 @@ impl State {
                 }
             }
             CommandKind::TagFixture { name, setup } => {
-                if self.refuse_grouped_fixture(&name) {
-                    return;
-                }
+                if self.refuse_grouped_fixture(&name) { return; }
                 match TagFixture::new(&self.world, &name, setup.as_deref()) {
                     Ok(command) => {
                         self.history.execute(&self.world, command);
@@ -4383,6 +4388,7 @@ impl State {
                 }
             }
             CommandKind::MoveModelBy { name, delta } => self.move_model_by(&name, delta),
+            CommandKind::AlignModelToZ { model, picks, lay } => self.align_model_to_z(&model, &picks, lay),
             CommandKind::TurnModelBy { name, axis, angle_rad } => self.turn_model_by(&name, axis, angle_rad),
             CommandKind::RepairModel { name, weld_tol, max_hole_edges } => {
                 match RepairModel::new(&self.world, &name, weld_tol, max_hole_edges) {
@@ -4670,9 +4676,7 @@ impl State {
                         }
                         Err(err) => self.status = format!("import refused: {err}"),
                     }
-                } else if !model::name_is_free(&self.world, &name) {
-                    self.status = format!("import refused: '{name}' is reserved by a model group");
-                } else {
+                } else if self.refuse_model_group_name(&name) {} else {
                     // Fresh model: the spawn path, unchanged.
                     self.history.execute(&self.world, command);
                     self.doc_version += 1;

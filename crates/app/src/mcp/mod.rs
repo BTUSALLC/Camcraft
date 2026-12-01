@@ -52,6 +52,7 @@ pub mod link_owner;
 mod port_flag;
 mod wire;
 mod live;
+mod model_align_tools;
 mod model_tools;
 // #4596: persistent Browser groups over ordinary part models.
 mod model_group_tools;
