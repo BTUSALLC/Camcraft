@@ -61,7 +61,16 @@ pub fn round_floor_refusal(width: f64, tool_diameter: f64, floor_radius: f64) ->
 /// doc. `rho` is the ball-centre arc's radius; a `d` past it (only by
 /// rounding) clamps to the arc's end.
 fn row_tip_z(bottom_z: f64, leave: f64, rho: f64, d: f64) -> f64 {
-    bottom_z + leave + rho - (rho * rho - d * d).max(0.0).sqrt()
+    // Rationalize rho - sqrt(rho^2 - d^2) before adding the depth.
+    // Normalizing by rho also avoids squaring a large finite radius.
+    let rise = if rho == 0.0 {
+        0.0
+    } else {
+        let d = d.abs().min(rho);
+        let q = d / rho;
+        d * q / (1.0 + ((1.0 - q) * (1.0 + q)).sqrt())
+    };
+    bottom_z + leave + rise
 }
 
 /// Mill the round-bottom slot between `a` and `b` with a ball end mill

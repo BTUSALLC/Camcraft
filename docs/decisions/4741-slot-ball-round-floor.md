@@ -59,3 +59,23 @@ laws of the flat slot apply without a second copy.
 **Cost to change.** `floor_radius` is in the project file when it is not
 zero. A rename needs a migration of those files. A change to one continuous
 3D pass changes the posted programs of round-bottom slots only.
+
+## #4741 - Keep the requested depth at large floor radii
+
+**What was decided.** Calculate the floor rise with the rationalized
+sagitta formula. Add the rise to Bottom Z and stock to leave after that
+calculation. Keep the separate refusal for a ball wider than the slot.
+An independent motion test pins that refusal.
+
+**Why.** The earlier expression adds the large radius to Bottom Z before
+it subtracts the arc height. Floating-point rounding can lose the requested
+depth. With a 6 mm ball, a 6 mm slot and floor radius `1e16`, the reported
+case cuts to Z16 instead of the requested Z17.
+
+**Considered and dropped.** Keep the subtractive formula, or only change
+its evaluation order. Both forms subtract nearly equal large values. The
+rationalized form avoids that loss for the floor rise. A radius limit would
+refuse inputs whose depth the stable formula can preserve.
+
+**Cost to change.** No project file change. The numerical formula and its
+pins must change together. The tool-fit refusal keeps its current behavior.

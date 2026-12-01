@@ -106,6 +106,63 @@ fn a_floor_wider_than_the_ball_is_cut_in_rows_that_follow_the_radius() {
 }
 
 #[test]
+fn a_large_floor_radius_keeps_the_requested_depth() {
+    // The floor's lowest point is Z17. Even a nearly flat arc must not
+    // change that depth when its radius is larger than Z's precision.
+    for radius in [1e16, f64::MAX] {
+        for width in [6.0, 10.0] {
+            let sp = SlotParams {
+                clearance_z: 30.0,
+                top_z: 20.0,
+                stepdown: 1.0,
+                ..params(width, 17.0)
+            };
+            let path =
+                slot_round(p(-10.0, 0.0), p(10.0, 0.0), &sp, radius).expect("large-radius floor");
+            assert!(
+                path.all_finite() && path.is_chained(),
+                "R{radius}, width {width}"
+            );
+            let rows = cuts(&path);
+            let deepest = rows.iter().map(|(f, _)| f.z).fold(f64::INFINITY, f64::min);
+            assert_eq!(
+                deepest, 17.0,
+                "R{radius}, width {width}: the tip reaches the stated floor"
+            );
+            assert!(
+                path.moves
+                    .iter()
+                    .all(|m| m.from.z >= 17.0 && m.to.z >= 17.0),
+                "R{radius}, width {width}: no overcut"
+            );
+            for d in [-2.0, -1.0, 0.0, 1.0, 2.0] {
+                if d != 0.0 && width == 6.0 {
+                    continue;
+                }
+                assert!(
+                    rows.iter().any(|(f, t)| f.y == d && t.y == d),
+                    "R{radius}, width {width}: row {d}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_ball_wider_than_the_slot_is_refused_by_name() {
+    // R5 reaches both walls and exceeds the ball radius. Only the
+    // separate tool-fit guard refuses this 6 mm ball in a 4 mm slot.
+    let e = slot_round(p(-10.0, 0.0), p(10.0, 0.0), &params(4.0, -5.0), 5.0)
+        .expect_err("6 mm ball in a 4 mm slot")
+        .to_string();
+    assert!(e.contains("slot is narrower than the tool"), "{e}");
+    assert!(
+        e.contains("slot is 4.000 mm wide") && e.contains("tool is 6.000 mm"),
+        "{e}"
+    );
+}
+
+#[test]
 fn a_floor_radius_smaller_than_the_ball_radius_is_refused_by_name() {
     let e = slot_round(p(-10.0, 0.0), p(10.0, 0.0), &params(6.0, -5.0), 2.0).expect_err("R2 floor, R3 ball").to_string();
     assert!(e.contains("floor radius is 2.000 mm and the ball radius is 3.000 mm"), "{e}");
