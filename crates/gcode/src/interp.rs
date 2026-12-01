@@ -23,6 +23,8 @@ pub(crate) struct Interpreter<'a> {
     /// The A index of an indexed 4th axis (#5091), degrees.
     pub(crate) index_a: f64,
     pub(crate) active_cycle: Option<ActiveCycle>,
+    /// The motion mode before the active canned cycle; `G80` in the cycle group returns to it.
+    pub(crate) motion_before_cycle: MotionMode,
     program_number: Option<u32>,
     pub(crate) sections: Vec<ParsedSection>,
     pub(crate) current: SectionBuilder,
@@ -47,6 +49,7 @@ impl<'a> Interpreter<'a> {
             pos,
             index_a: 0.0,
             active_cycle: None,
+            motion_before_cycle: MotionMode::None,
             program_number: None,
             sections: Vec::new(),
             current,
