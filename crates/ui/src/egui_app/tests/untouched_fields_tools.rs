@@ -11,7 +11,7 @@ use camcraft_app::holder_library::{self, BT40, HolderShape, ShapeClamp};
 use egui::accesskit::Role;
 use egui_kittest::kittest::NodeT;
 
-use super::untouched_fields::{Leave, click_in_and_out};
+use super::untouched_fields::{Leave, click_in_and_out, type_digits};
 use super::*;
 
 type H = Harness<'static, ShellUi>;
@@ -91,8 +91,11 @@ fn holder_form_gauge_length_left_untouched_keeps_the_draft() {
     let gauge = |h: &H| {
         h.state().state.tool_library.as_ref().and_then(|v| v.component_edit.as_ref()).and_then(|d| d.shape.as_ref()).map(|s| s.gauge_len.to_bits())
     };
+    assert!(gauge(&h).is_some(), "the holder form drafts a shape");
+    // #5038 red check: the gauge length holds more digits than it shows.
+    type_digits(&mut h, crate::egui_app::tool_library_dialog::holder_form::GAUGE, 0, "87.123456789");
     let before = gauge(&h);
-    assert!(before.is_some(), "the holder form drafts a shape");
+    assert_eq!(before, Some(87.123_456_789_f64.to_bits()), "the typed gauge length is in the draft");
     pin(&mut h, crate::egui_app::tool_library_dialog::holder_form::GAUGE);
     assert_eq!(gauge(&h), before);
     let _ = std::fs::remove_dir_all(&dir);
@@ -110,10 +113,14 @@ fn component_gauge_left_untouched_keeps_the_draft() {
     let lib = holder_library::find("BT40 Shrink 20 mm").expect("BT40 Shrink 20 mm");
     let shape = HolderShape { taper: BT40, clamp: ShapeClamp::Shrink, bore: 20.0, gauge_len: lib.gauge_len, nose_d: 33.0, largest_d: 50.0 };
     let (kind, geometry) = (shape.kind().expect("codes"), shape.geometry(ADAPTIVE_PORT).expect("draws"));
-    let g0 = super::tool_library_generic_gauge::open_holder(&mut h, "user:holder:5038", "BT40 Shrink 20 mm", kind, geometry);
+    let _ = super::tool_library_generic_gauge::open_holder(&mut h, "user:holder:5038", "BT40 Shrink 20 mm", kind, geometry);
+    // #5038 red check: the gauge holds more digits than it shows.
+    type_digits(&mut h, crate::egui_app::tool_library_dialog::component_edit::GAUGE, 0, "87.123456789");
+    let g = |h: &H| h.state().state.tool_library.as_ref().and_then(|v| v.component_edit.as_ref()).and_then(|d| d.gauge).map(f64::to_bits);
+    let g0 = g(&h);
+    assert_eq!(g0, Some(87.123_456_789_f64.to_bits()), "the typed gauge is in the draft");
     pin(&mut h, crate::egui_app::tool_library_dialog::component_edit::GAUGE);
-    let g1 = h.state().state.tool_library.as_ref().and_then(|v| v.component_edit.as_ref()).and_then(|d| d.gauge);
-    assert_eq!(g1.map(f64::to_bits), Some(g0.to_bits()));
+    assert_eq!(g(&h), g0);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -126,6 +133,11 @@ fn stack_turn_and_stick_out_left_untouched_keep_the_draft() {
     shop(&mut h, true);
     open_in_window(&mut h, A);
     let links = |h: &H| format!("{:?}", h.state().state.tool_library.as_ref().and_then(|v| v.stack.as_ref()).map(|d| d.links.clone()));
+    // #5038 red check: each cell holds more digits than it shows.
+    for (head, digits) in [("Turn", "12.3456789"), ("Stick-out", "45.6789123")] {
+        let name = name_starting(&h, head);
+        type_digits(&mut h, &name, 0, digits);
+    }
     let before = links(&h);
     for head in ["Turn", "Stick-out"] {
         let name = name_starting(&h, head);
