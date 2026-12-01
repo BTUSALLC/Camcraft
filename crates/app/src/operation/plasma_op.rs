@@ -137,3 +137,10 @@ pub fn torch_leads_refusal(params: &OpParams, tool: Option<&Tool>) -> Option<Str
     let torch = tool.filter(|t| t.kind == ToolKind::Torch).map(|t| t.diameter);
     op.leads_refusal_with(torch)
 }
+
+/// [`torch_leads_refusal`] with the op's tool read from the world by
+/// name: the command door of every make, edit and re-tool.
+pub fn torch_gate(world: &flecs_ecs::prelude::World, params: &OpParams, tool: &str) -> Result<(), String> {
+    let def = crate::model::find_by_name(world, tool).and_then(|e| crate::model::tool_of(world, &e));
+    torch_leads_refusal(params, def.as_ref()).map_or(Ok(()), Err)
+}

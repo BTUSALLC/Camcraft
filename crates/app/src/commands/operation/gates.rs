@@ -267,14 +267,8 @@ pub(super) fn tool_gate(world: &World, params: &OpParams, tool: &str) -> Result<
         return Err(CommandError::Invalid(msg));
     }
     thread_gate(world, params, tool)?;
-    torch_gate(world, params, tool)?;
+    operation::plasma_op::torch_gate(world, params, tool).map_err(CommandError::Invalid)?;
     rest_gate(world, params, tool)
-}
-
-/// #4586: a plasma lead override against the mounted torch's kerf.
-pub(super) fn torch_gate(world: &World, params: &OpParams, tool: &str) -> Result<(), CommandError> {
-    let def = model::find_by_name(world, tool).and_then(|e| model::tool_of(world, &e));
-    operation::plasma_op::torch_leads_refusal(params, def.as_ref()).map_or(Ok(()), |why| Err(CommandError::Invalid(why)))
 }
 
 /// The slot door (#3475): a plain Slot's tool must fit its width, by the
