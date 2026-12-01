@@ -170,7 +170,7 @@ pub fn mesh_refined(
     let mut kept: Vec<Option<FixturePart>> = vec![None; n];
     let mut dropped = vec![false; n];
     if !(plain_t.is_empty() && plain_f.is_empty()) {
-        let plain = Workholding { turning: &plain_t, fixed: &plain_f, axis: wh.axis };
+        let plain = Workholding { turning: &plain_t, fixed: &plain_f, axis: wh.axis, chain: wh.chain };
         for w in law(&plain) {
             if let Warning::FixtureHit { at, fixture_part } = w
                 && let Some(s) = kept.get_mut(at)
@@ -183,9 +183,9 @@ pub fn mesh_refined(
     for (fixed, b, f) in &meshed {
         let one = slice::from_ref(b);
         let sub = if *fixed {
-            Workholding { turning: &[], fixed: one, axis: wh.axis }
+            Workholding { turning: &[], fixed: one, axis: wh.axis, chain: wh.chain }
         } else {
-            Workholding { turning: one, fixed: &[], axis: wh.axis }
+            Workholding { turning: one, fixed: &[], axis: wh.axis, chain: wh.chain }
         };
         let mesh = f.mesh();
         for w in law(&sub) {
@@ -195,7 +195,7 @@ pub fn mesh_refined(
                 continue;
             };
             let read = match (&mesh, poses.get(at)) {
-                (Ok(mesh), Some(pose)) => judge(mesh, m, pose, steel, rapids, *fixed, wh.axis.as_ref()),
+                (Ok(mesh), Some(pose)) => judge(mesh, m, pose, steel, rapids, *fixed, wh.rotary().as_ref()),
                 _ => Read::Unjudged,
             };
             match read {

@@ -29,6 +29,7 @@ use super::c_steel::{fixed_hits, merge, station_poses};
 use super::laws::{bands_vs_fixtures_held, rapids_vs_fixtures_held};
 use super::posed_steel::{sweep, Verdict};
 use super::rotary::RotaryAxis;
+use super::turning_chain::TurningChain;
 use super::types::{FixturePart, Warning};
 
 /// The setup's steel, split by whether it turns with the part.
@@ -45,6 +46,19 @@ pub struct Workholding<'a> {
     /// frame can be stated, so the fixed boxes are judged as turning
     /// (the part-frame verdict, as before M13.8 (2)).
     pub axis: Option<RotaryAxis>,
+    /// The rotaries that turn the work, stacked (#1973): an A cradle
+    /// carrying a C platter, with the track the machine runs them
+    /// along. A chain of one link and no track reads as `axis`.
+    pub chain: Option<&'a TurningChain>,
+}
+
+impl Workholding<'_> {
+    /// The one rotary line the machine frame is stated by: `axis`, else
+    /// a one-link chain's line ([`TurningChain::single`]).
+    #[must_use]
+    pub fn rotary(&self) -> Option<RotaryAxis> {
+        self.axis.or_else(|| self.chain.and_then(TurningChain::single))
+    }
 }
 
 /// Law (c2) over split workholding: every non-rapid move.
@@ -80,7 +94,7 @@ pub fn bands_vs_workholding_held(
         |boxes| bands_vs_fixtures_held(path, tool, holder, boxes, spindle, chord_tol),
         |boxes, ax| sweep(path, tool, holder, boxes, spindle, chord_tol, false, Some(ax)),
     );
-    merge(warns, &fixed_hits(path, tool, holder, wh.fixed, wh.axis.as_ref(), spindle, chord_tol, false))
+    merge(warns, &fixed_hits(path, tool, holder, wh.fixed, wh.rotary().as_ref(), spindle, chord_tol, false))
 }
 
 /// Law (d2) over split workholding: every rapid, the spindle housing
@@ -113,7 +127,7 @@ pub fn rapids_vs_workholding_held(
         |boxes| rapids_vs_fixtures_held(path, tool, holder, boxes, spindle),
         |boxes, ax| sweep(path, tool, holder, boxes, spindle, 0.01, true, Some(ax)),
     );
-    merge(warns, &fixed_hits(path, tool, holder, wh.fixed, wh.axis.as_ref(), spindle, 0.01, true))
+    merge(warns, &fixed_hits(path, tool, holder, wh.fixed, wh.rotary().as_ref(), spindle, 0.01, true))
 }
 
 /// The merge: per move the turning boxes' verdict first; else the
@@ -127,7 +141,7 @@ fn judge(
     part_frame: impl Fn(&[FixtureBox]) -> Vec<Warning>,
     machine_frame: impl Fn(&[FixtureBox], &RotaryAxis) -> Vec<Verdict>,
 ) -> Vec<Warning> {
-    let Some(ax) = wh.axis.filter(|_| !wh.fixed.is_empty()) else {
+    let Some(ax) = wh.rotary().filter(|_| !wh.fixed.is_empty()) else {
         let all: Vec<FixtureBox> = wh.turning.iter().chain(wh.fixed).copied().collect();
         return part_frame(&all);
     };

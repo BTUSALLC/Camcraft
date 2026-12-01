@@ -16,4 +16,5 @@ mod machine_model_refusals;
 mod posed_band_cylinder;
 mod posed_fixture;
 mod posed_fixture_midpose;
+mod turning_chain;
 mod undercut_fixture_envelope;
