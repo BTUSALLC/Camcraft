@@ -4591,7 +4591,9 @@ impl State {
                     Some((linked, link)) => {
                         let mut command = if linked == command.name { command } else { command.renamed(&linked) };
                         if let Some(source) = command.source.as_mut() {
-                            source.path = link;
+                            // #3691: the folder the text is read against rides too.
+                            source.path = link.path;
+                            source.base = link.base;
                         }
                         command
                     }

@@ -2,12 +2,16 @@
 //! relative model link on the same file. A relative link is read against
 //! the folder of the project file (#3686), so after a save into a new
 //! folder the same text names a file that is not there. Before such a
-//! save, each relative link is written again relative to the new folder;
-//! when no relative path joins the two (another drive), the link becomes
-//! the absolute path. Absolute links and the recorded digests do not
-//! change. One undo step.
-//! Provenance: our own command over the app's model links; the path
-//! arithmetic is plain component work on `std::path`, no file is read.
+//! save, each relative link is written again relative to the new folder,
+//! and the link records that folder (`ModelSource::base`): an undo, a redo
+//! and a save from another door (the live MCP bridge) then read the same
+//! file, whatever folder the window holds. When the file or the folder
+//! cannot be read, or no relative path joins the two (another drive), the
+//! link becomes the absolute path. Absolute links and the recorded digests
+//! do not change. One undo step, recorded only when the save succeeds.
+//! Provenance: our own command over the app's model links; plain component
+//! work on `std::path` over `std::fs::canonicalize` folders, so a symlink
+//! keeps the meaning that the file system gives it.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -24,36 +28,44 @@ pub struct RebaseModelLinks {
     links: Vec<Rewrite>,
 }
 
-/// `path` with `.` dropped and each `..` taking off the part before it,
-/// made absolute against the working folder. No file is read.
-fn normal(path: &Path) -> PathBuf {
-    let abs = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-    let mut out = PathBuf::new();
-    for c in abs.components() {
-        match c {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                if !out.pop() {
-                    out.push(c);
-                }
-            }
-            other => out.push(other),
-        }
+/// `path` made absolute against the working folder. No `..` is folded:
+/// across a symlink that would change the file it names.
+fn absolute(path: &Path) -> PathBuf {
+    std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// The folder of the file `path` (the working folder for a bare name).
+fn folder_of(path: &Path) -> Option<PathBuf> {
+    let dir = path.parent()?;
+    Some(absolute(if dir.as_os_str().is_empty() { Path::new(".") } else { dir }))
+}
+
+/// True when `a` and `b` are one folder on disk (the same text when either
+/// cannot be read).
+fn same_folder(a: &Path, b: &Path) -> bool {
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => absolute(a) == absolute(b),
     }
-    out
 }
 
 /// The link text that names `target` from folder `dir`: a relative path
-/// with `/` between parts (read the same on each system), or the absolute
-/// path when the two have no common root (another drive).
+/// with `/` between parts (read the same on each system). The two are read
+/// through the file system first (each symlink resolved), so each `..` of
+/// the text is the folder above on disk. When either cannot be read (a
+/// missing file or folder) or the two have no common root (another
+/// drive), the text is `target` as an absolute path, with its `..` kept.
 #[must_use]
 pub fn link_from(dir: &Path, target: &Path) -> String {
-    let (dir, target) = (normal(dir), normal(target));
+    let as_is = || absolute(target).to_string_lossy().into_owned();
+    let (Ok(dir), Ok(target)) = (std::fs::canonicalize(dir), std::fs::canonicalize(target)) else {
+        return as_is();
+    };
     let (d, t): (Vec<Component>, Vec<Component>) = (dir.components().collect(), target.components().collect());
     let roots = |c: &[Component]| c.iter().take_while(|c| matches!(c, Component::Prefix(_) | Component::RootDir)).count();
     let (rd, rt) = (roots(&d), roots(&t));
     if rd != rt || d.get(..rd) != t.get(..rt) {
-        return target.to_string_lossy().into_owned();
+        return as_is();
     }
     let common = d.iter().zip(&t).take_while(|(a, b)| a == b).count();
     let mut parts: Vec<String> = vec!["..".to_owned(); d.len().saturating_sub(common)];
@@ -63,26 +75,32 @@ pub fn link_from(dir: &Path, target: &Path) -> String {
 
 impl RebaseModelLinks {
     /// The rewrites a save of the project from `from` (the file it was
-    /// opened or last saved as) to `to` needs. `None` when nothing
-    /// changes: a project not saved before, the same folder, or no
-    /// relative link.
+    /// opened or last saved as) to `to` needs. A link is read against its
+    /// own folder (`base`), else against the folder of `from`. `None` when
+    /// nothing changes: no relative link, or each one already in the
+    /// folder of `to`, or a relative link with no folder to read it from
+    /// (a project not saved before).
     #[must_use]
     pub fn new(world: &World, from: Option<&Path>, to: &Path) -> Option<Self> {
-        let old_dir = normal(from?.parent()?);
-        let new_dir = normal(to.parent()?);
-        if old_dir == new_dir {
-            return None;
-        }
+        let new_dir = folder_of(to)?;
+        let new_base = std::fs::canonicalize(&new_dir).unwrap_or_else(|_| new_dir.clone());
+        let from_dir = from.and_then(folder_of);
         let links: Vec<Rewrite> = model::model_entities(world)
             .into_iter()
             .filter(|(_, e)| !model::is_stock(world, e))
             .filter_map(|(name, e)| {
                 let prev = crate::model_source::of(world, &e)?;
-                if !Path::new(&prev.path).is_relative() || prev.path.is_empty() {
+                if prev.path.is_empty() || !Path::new(&prev.path).is_relative() {
                     return None;
                 }
-                let path = link_from(&new_dir, &old_dir.join(&prev.path));
-                (path != prev.path).then(|| (name, prev.clone(), ModelSource { path, sha256: prev.sha256 }))
+                let base = prev.base.clone().or_else(|| from_dir.clone())?;
+                if same_folder(&base, &new_dir) {
+                    return None;
+                }
+                let path = link_from(&new_dir, &base.join(&prev.path));
+                let before = ModelSource { base: Some(base), ..prev.clone() };
+                let next = ModelSource { path, sha256: prev.sha256, base: Some(new_base.clone()) };
+                Some((name, before, next))
             })
             .collect();
         (!links.is_empty()).then_some(RebaseModelLinks { links })
@@ -114,10 +132,11 @@ impl Command for RebaseModelLinks {
 }
 
 /// The save law of #3691, for each save door (the window, the script and
-/// MCP): run the rewrites `from` -> `to` need as one history step, then
-/// `save`. A failed save undoes the step, so the links stay right for the
-/// project file that is still current. Returns the save's result and the
-/// number of links rewritten.
+/// MCP): write the rewrites `from` -> `to` needs, then `save`. Only a save
+/// that succeeds records them, as one history step. A failed save puts
+/// the links back and leaves the history as it was: no redo step is added
+/// and none is lost. Returns the save's result and the number of links
+/// rewritten (0 when the save failed).
 pub fn save_rebased<E>(
     world: &World,
     history: &mut History,
@@ -125,14 +144,16 @@ pub fn save_rebased<E>(
     to: &Path,
     save: impl FnOnce(&World) -> Result<(), E>,
 ) -> (Result<(), E>, usize) {
-    let rebase = RebaseModelLinks::new(world, from, to);
-    let count = rebase.as_ref().map_or(0, RebaseModelLinks::count);
-    if let Some(cmd) = rebase {
-        history.execute(world, cmd);
-    }
+    let Some(rebase) = RebaseModelLinks::new(world, from, to) else {
+        return (save(world), 0);
+    };
+    rebase.apply(world);
     let result = save(world);
-    if result.is_err() && count > 0 {
-        history.undo(world);
+    rebase.invert(world);
+    if result.is_err() {
+        return (result, 0);
     }
+    let count = rebase.count();
+    history.execute(world, rebase);
     (result, count)
 }
