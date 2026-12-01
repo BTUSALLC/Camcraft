@@ -339,6 +339,7 @@ pub(super) fn cut(cs: &[Contour], order: &[usize], part: &Region, p: &PlasmaPara
             on,
             off,
             small: plan.small,
+            tabbed: plan.under.is_some(),
         });
     }
     b.push(MoveKind::Rapid, Point3::new(b.at().x, b.at().y, p.clearance_z), None);

@@ -118,7 +118,9 @@ feed** of the cut feed.
 **Tabs.** **Hold with tabs** leaves uncut gaps of **Tab width** that hold
 a part in the plate, so that it cannot tip up into the torch.
 **Automatic tabs** lays a count of tabs, or a tab each spacing, evenly
-around each outer contour, clear of sharp corners. A tab position holds
+around each outer contour, clear of sharp corners. With a spacing, no
+cut between two tabs is longer than the spacing: if a tab must move off
+a corner, CamCraft adds one more tab. A tab position holds
 the contour nearest its X, Y. A contour override gives the contour
 nearest its point its own automatic tabs, or none. A tabbed contour is
 cut in stretches: the torch goes out at each tab and is struck again

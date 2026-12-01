@@ -125,7 +125,7 @@ fn the_stretches_follow_the_cut_direction_so_each_hop_crosses_one_tab() {
 fn a_tabbed_cut_round_trips_the_text_dump() {
     let path = cut(&params(auto(4))).unwrap();
     let s = text::to_text(&path).unwrap();
-    assert_eq!(s.matches("; TORCH ON C2 OUTER\n").count(), 4, "{s}");
+    assert_eq!(s.matches("; TORCH ON C2 OUTER TAB\n").count(), 4, "{s}");
     assert_eq!(s.matches("; TORCH OFF C2\n").count(), 4, "{s}");
     let back = text::from_text(&s).unwrap();
     assert_eq!(back.plasma, path.plasma);
@@ -188,4 +188,22 @@ fn tabs_the_cut_cannot_hold_are_refused_by_name() {
     let t = SheetTabs { count: 1, width: 2.0, at: vec![Point2::new(500.0, 500.0)], ..SheetTabs::default() };
     let w = cut(&params(t)).unwrap_err();
     assert!(w.contains("tab 1 at X500.000 Y500.000 stands"), "{w}");
+}
+
+/// #4585 review: two 40 mm squares 3 mm apart. A tab on the left square
+/// faces the right square, whose kerf runs through the tab's bridge to
+/// the sheet: the tab holds nothing, and the cut is refused by name. The
+/// same tab on the far side of the left square holds, and the cut passes.
+#[test]
+fn a_tab_whose_bridge_a_later_cut_crosses_is_refused_by_name() {
+    let loops = vec![rect(0.0, 0.0, 40.0, 40.0), rect(43.0, 0.0, 83.0, 40.0)];
+    let part = Region::new(loops.clone()).unwrap();
+    let tab_at = |q: Point2| params(SheetTabs { count: 1, width: 4.0, at: vec![q], ..SheetTabs::default() });
+    let w = plasma_profile_picked(&loops, &[], &part, &tab_at(Point2::new(40.0, 20.0)), &PathPicks::default())
+        .map(|_| ())
+        .unwrap_err()
+        .to_string();
+    assert!(w.contains("tab 1 holds nothing") && w.contains("cuts through its bridge"), "{w}");
+    let held = plasma_profile_picked(&loops, &[], &part, &tab_at(Point2::new(0.0, 20.0)), &PathPicks::default());
+    assert!(held.is_ok(), "{:?}", held.err().map(|e| e.to_string()));
 }

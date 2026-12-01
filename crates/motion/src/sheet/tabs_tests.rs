@@ -73,6 +73,21 @@ fn automatic_tabs_by_spacing_lay_the_fewest_tabs_no_farther_apart() {
     }
 }
 
+/// #4585 review: on a 100 x 51 plate (1 mm kerf, 4 mm tabs) a tab each
+/// 102 mm lays four tabs, and the slide off the corners left 104.211 mm
+/// of cut between two gaps. The spacing is a bound: one more tab is laid.
+#[test]
+fn automatic_tabs_by_spacing_keep_each_stretch_within_the_spacing_after_the_slide() {
+    let loops = vec![rect(0.0, 0.0, 100.0, 51.0)];
+    let (cs, gaps) = laid(&loops, &auto(AutoTabs::Spacing(102.0))).unwrap();
+    let k = cs.iter().position(|c| c.role == ContourRole::Outer).unwrap();
+    let ring = kerf_ring(&cs[k], R, "contour", V).unwrap();
+    let len = super::super::arclen::ArcRing::new(&ring).len;
+    let longest = super::super::tabs_auto::longest_stretch(&gaps[k], &[], len);
+    assert!(longest <= 102.0 + 1e-9, "the longest stretch is {longest:.3} mm: {:?}", gaps[k]);
+    assert!(gaps[k].len() >= 4, "{:?}", gaps[k]);
+}
+
 #[test]
 fn an_automatic_tab_slides_off_a_sharp_corner() {
     // Three tabs: a third of the ring from a long mid-edge is 3.1 mm

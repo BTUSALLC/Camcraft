@@ -3,9 +3,10 @@
 //! `Toolpath::plasma` (#670), each span's lit moves chorded into its cut
 //! path, and the torch-off travel between spans as the rapid into each
 //! cut. Read from the records and the moves, never from re-parsed text.
-//! A contour held by tabs (#4585) is lit once for each stretch: its
-//! consecutive spans of one id become one cut, marked `tabbed`, whose
-//! path runs through every stretch and back to its first point.
+//! A contour held by tabs (#4585) is lit once for each stretch, each
+//! span marked `tabbed`: its consecutive spans of one id become one cut,
+//! marked `tabbed`, whose path runs through every stretch and back to
+//! its first point. One tab leaves one stretch; the mark closes it too.
 //!
 //! Provenance: our own reading of our own record (`camcraft_cl::cl::
 //! PlasmaCut`, `TorchSpan`); no vendor material.
@@ -55,10 +56,9 @@ impl PlasmaProgram {
             }
             // #4585: the next stretch of a tabbed contour joins its cut;
             // the hop over the tab is no rapid into a new cut.
-            if let Some(held) = cuts.last_mut().filter(|c: &&mut PlasmaCut| c.contour == sp.contour) {
+            if let Some(held) = cuts.last_mut().filter(|c: &&mut PlasmaCut| sp.tabbed && c.tabbed && c.contour == sp.contour) {
                 prev_off = path.last().copied();
                 held.path.extend(path);
-                held.tabbed = true;
                 continue;
             }
             rapids.push(prev_off.map(|a| (a, path[0])));
@@ -72,7 +72,7 @@ impl PlasmaProgram {
                 },
                 parent: sp.parent,
                 small: sp.small.is_some(),
-                tabbed: false,
+                tabbed: sp.tabbed,
                 path,
             });
         }

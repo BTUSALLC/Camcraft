@@ -10,7 +10,11 @@
 2. **Automatic tabs by count or by spacing.** A count lays that many tabs
    on a contour. A spacing lays `ceil(ring length / spacing)` tabs. The
    tabs are spread evenly by arc length on the kerf ring. The first ideal
-   place is the middle of the longest segment of the ring.
+   place is the middle of the longest segment of the ring. A spacing is a
+   bound (PR #5079 review): after the corner slide, no stretch of cut
+   between two gaps is longer than the spacing. If one is longer, the
+   generator lays one more tab and tries again, up to the tab limit. Then
+   it refuses by name.
 3. **Corner avoidance is a slide inside the tab's own share of the ring.**
    A sharp corner is a vertex of the part contour that turns the cut by
    30 degrees or more. A gap stays its half width plus one kerf width away
@@ -27,18 +31,24 @@
    cut as the stretches between its gaps. The torch goes out at each tab.
    Each stretch has straight leads, as the waterjet stretches have. The
    stretches are cut in the order of travel, so each hop crosses one tab.
-7. **The torch record permits one repeat of a contour id.**
-   `cl::PlasmaCut::is_sane` accepted each contour id one time. It now
-   accepts the next stretch of a tabbed contour: the span immediately
-   before has the same id, role and parent, the role is not `Open`, and
-   neither span is a small hole. Each other repeat is refused as before.
-   The `.cl` text and the project file keep their format.
+7. **Each stretch carries a tab mark, and the record permits a repeat of
+   a contour id only for marked stretches.** `cl::TorchSpan` has a new
+   field `tabbed`. The `.cl` text writes it as the word `TAB` on the
+   `; TORCH ON` line. The project file writes `tabbed: true` and omits the
+   key when it is false. So an untabbed cut keeps its text and file bytes,
+   and an older file reads unchanged. `cl::PlasmaCut::is_sane` refuses a
+   mark on an `Open` span or a small hole. It accepts a repeat of an id
+   only when the span immediately before has the same id, role and
+   parent, and both spans have the mark. The mark is necessary (PR #5079
+   review): one tab leaves one stretch, so a count of spans cannot show
+   that the contour is held.
 8. **The plasma laws read a tabbed contour as one cut that is not free.**
-   `sim::verify::plasma` joins the consecutive spans of one id into one
-   cut with `tabbed: true`. Its path goes through each stretch and back to
-   the first point, so the cut has a ring for the nesting, cut-order and
-   crossing laws. The tip-up law does not judge a tabbed contour: the tabs
-   hold it.
+   `sim::verify::plasma` reads the mark. It joins the consecutive marked
+   spans of one id into one cut with `tabbed: true`, also when there is
+   only one span. Its path goes through each stretch and back to the first
+   point, so the cut has a ring for the nesting, cut-order and crossing
+   laws. The tip-up law does not judge a tabbed contour: the tabs hold it.
+   An unmarked span that does not close is still refused as before.
 9. **Refusals by name on plasma.** A tab on a hole that the small-hole
    rule cuts is refused. A start or exit pick on a tabbed contour is
    refused. Under control compensation a tabbed contour uses the
@@ -67,8 +77,15 @@
 **Considered and dropped**
 
 - A new record type for a tabbed contour (a list of gaps beside the torch
-  spans). Dropped: it changes the `.cl` text format and the project file,
-  and the post needs a second source for torch on and off.
+  spans). Dropped: the post needs a second source for torch on and off.
+  The one `TAB` word on the span is a smaller, additive change.
+- Close any single unclosed outline span in the plasma laws. Dropped: it
+  removes the refusal of a closed contour that does not close, which is a
+  safety check on a malformed record.
+- The `TAB` word in the post's torch record lines. Dropped: the post
+  needs only torch on and off, and the posted output stays the same.
+- A spacing as an exact pitch (the old reading). Dropped: the corner
+  slide can then leave more cut between two tabs than the user asked for.
 - Stretches as `Open` torch spans with new ids. Dropped: a hole inside a
   tabbed outline then has no parent, and the plasma laws refuse an inner
   contour without a parent.

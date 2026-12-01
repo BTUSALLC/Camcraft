@@ -58,3 +58,30 @@ fn plasma_mcp_tabbed_outline_generates_verifies_saves_reopens_and_posts_a_torch_
     assert_eq!(nc.lines().filter(|line| *line == "M200").count(), 5, "{nc}");
     std::fs::remove_dir_all(dir).expect("clean temporary files");
 }
+
+/// #4585 review: one tab leaves one stretch - one torch span for the
+/// outline, which does not close on itself. The record marks it held, so
+/// the plasma laws read a closed, tabbed cut and the post is not blocked.
+#[test]
+fn plasma_mcp_outline_held_by_one_tab_verifies_reopens_and_posts() {
+    let dir = tmp_dir("tabs-one");
+    let mut c = plasma_job(&dir);
+    c.ok("edit_operation", json!({ "name": "Plasma1", "params": { "tabs": { "width": 4.0, "auto": { "count": 1 } } } }));
+    let generated = c.ok("generate", json!({ "name": "Plasma1" }));
+    assert_eq!(generated["generated"][0]["status"], json!("ok"), "{generated}");
+    assert!(generated.to_string().contains("1 tab(s)"), "{generated}");
+    let verified = c.ok("verify", json!({}));
+    assert_eq!(verified["ok"], json!(true), "{verified}");
+    assert_eq!(verified["gate"]["problems"], json!([]));
+    let file = dir.join("one-tab.camproj");
+    c.ok("save_project", json!({ "path": file }));
+    let mut d = Client::new();
+    d.ok("open_project", json!({ "path": file }));
+    assert_eq!(d.ok("get_job", json!({}))["operations"][0]["status"], json!("ok"), "the cached one-stretch cut loads");
+    let out = dir.join("one-tab.nc");
+    d.ok("post", json!({ "post": POST, "output": out }));
+    let nc = std::fs::read_to_string(&out).expect("posted file");
+    // The hole is lit once; the outline once, for its one stretch.
+    assert_eq!(nc.lines().filter(|line| *line == "M200").count(), 2, "{nc}");
+    std::fs::remove_dir_all(dir).expect("clean temporary files");
+}

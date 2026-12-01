@@ -3,8 +3,11 @@
 //! first tab's ideal place is the middle of the ring's longest segment;
 //! each tab then slides inside its own share of the ring until its gap
 //! stands clear of every sharp corner of the part contour (half a gap
-//! and one kerf width, in a straight line) and of every manual tab. A tab that finds no such place is refused by name; it is
-//! never laid on a corner.
+//! and one kerf width, in a straight line) and of every manual tab. A
+//! tab that finds no such place is refused by name; it is never laid on
+//! a corner. A spacing is a bound, not a pitch: after the slide no
+//! stretch of cut between two gaps is longer than the spacing. Where a
+//! slide makes one longer, one more tab is laid, up to the tab limit.
 //!
 //! Provenance: the behaviour of automatic tabs in the SheetCam TNG and
 //! LightBurn manuals (count or spacing, behaviour only) over plain
@@ -63,8 +66,8 @@ pub(super) fn place(
     if ring.len() < 3 || !(len.is_finite() && len > 0.0) {
         return Err(v.invalid(format!("{label} has no length - automatic tabs have nothing to lie on")));
     }
-    let n = match ask {
-        AutoTabs::Count(n) => n,
+    let (n, bound) = match ask {
+        AutoTabs::Count(n) => (n, None),
         AutoTabs::Spacing(s) => {
             let n = (len / s).ceil().max(1.0);
             if !(n.is_finite() && n <= f64::from(MAX_TABS)) {
@@ -72,9 +75,64 @@ pub(super) fn place(
                     "{label}: a tab each {s:.3} mm is more than {MAX_TABS} tabs on its {len:.3} mm cut - widen the spacing"
                 )));
             }
-            n as u32
+            (n as u32, Some(s))
         }
     };
+    let Some(s) = bound else {
+        return spread(n, &a, ring, edge, manual, (h, r), label, v);
+    };
+    // #4585 review: the slide off a corner can stretch the cut between
+    // two gaps past the spacing. Lay one more tab until none is longer.
+    let mut n = n;
+    loop {
+        let out = spread(n, &a, ring, edge, manual, (h, r), label, v)?;
+        let longest = longest_stretch(&out, manual, len);
+        if longest <= s + 1e-9 {
+            return Ok(out);
+        }
+        if n >= MAX_TABS {
+            return Err(v.invalid(format!(
+                "{label}: no {MAX_TABS} tabs or fewer keep each stretch of cut within the {s:.3} mm spacing clear of the sharp corners (the longest is {longest:.3} mm) - widen the spacing, or place its tabs by hand"
+            )));
+        }
+        n += 1;
+    }
+}
+
+/// The longest stretch of cut (mm along the ring of length `len`)
+/// between two consecutive gaps of `auto` and `manual`, gap edge to gap
+/// edge. One gap leaves the whole ring less its width.
+#[must_use]
+pub(super) fn longest_stretch(auto: &[Gap], manual: &[Gap], len: f64) -> f64 {
+    let mut at: Vec<(f64, f64)> =
+        auto.iter().chain(manual).map(|g| (((g.lo + g.hi) * 0.5).rem_euclid(len), g.half)).collect();
+    at.sort_by(|x, y| x.0.total_cmp(&y.0));
+    let mut longest: f64 = 0.0;
+    for (i, &(c, half)) in at.iter().enumerate() {
+        let (c2, half2) = at[(i + 1) % at.len()];
+        let mut d = (c2 - c).rem_euclid(len);
+        if d <= 1e-12 {
+            d = len;
+        }
+        longest = longest.max(d - half - half2);
+    }
+    longest
+}
+
+/// Spread `n` automatic tabs evenly around `ring`, each slid inside its
+/// own share clear of the corners and the manual tabs.
+#[allow(clippy::too_many_arguments)]
+fn spread(
+    n: u32,
+    a: &ArcRing,
+    ring: &[Point2],
+    edge: &[Point2],
+    manual: &[Gap],
+    (h, r): (f64, f64),
+    label: &str,
+    v: Voice,
+) -> Result<Vec<Gap>, GenError> {
+    let len = a.len;
     let pitch = len / f64::from(n.max(1));
     // Each tab keeps to its own share of the ring, so two automatic tabs
     // never meet; `slack` is how far it may slide from its ideal place.

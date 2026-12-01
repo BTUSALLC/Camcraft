@@ -66,7 +66,9 @@ impl ContourRole {
 ///
 /// A contour held by tabs (#4585) is lit once for each stretch between
 /// two tabs: consecutive spans that share its `contour`, `role` and
-/// `parent`, none of them `small`. The torch goes out over each tab.
+/// `parent`, each marked `tabbed`, none of them `small`. The torch goes
+/// out over each tab. The mark, not the count, says that the contour is
+/// held: one tab leaves one stretch, which does not close on itself.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TorchSpan {
     pub contour: u32,
@@ -75,6 +77,7 @@ pub struct TorchSpan {
     pub on: usize,
     pub off: usize,
     pub small: Option<f64>,
+    pub tabbed: bool,
 }
 
 /// The plasma statement of a path: the kerf the moves were offset by
@@ -102,11 +105,12 @@ pub struct PlasmaCut {
 impl PlasmaCut {
     /// Does every span sit inside a path of these moves, lit only over
     /// cutting motion, in increasing order without overlap, with ids
-    /// unique and every parent a contour of the path? One repeat of an
-    /// id is legal (#4585): the next stretch of a closed contour held by
-    /// tabs, straight after the span before it, with the same role and
-    /// parent, neither a small hole. The door the dump and the loader
-    /// check before trusting the records.
+    /// unique and every parent a contour of the path? A `tabbed` span is
+    /// a stretch of a closed contour that is not a small hole (#4585).
+    /// A repeat of an id is legal only for the next stretch of such a
+    /// contour: straight after the span before it, both `tabbed`, with
+    /// the same role and parent. The door the dump and the loader check
+    /// before trusting the records.
     #[must_use]
     pub fn is_sane(&self, moves: &[Move]) -> bool {
         let pos = |v: Option<f64>| v.is_none_or(|x| x.is_finite() && x >= 0.0);
@@ -128,14 +132,16 @@ impl PlasmaCut {
             if t.small.is_some_and(|f| !(f.is_finite() && f > 0.0 && f <= 1.0)) {
                 return false;
             }
+            if t.tabbed && (t.role == ContourRole::Open || t.small.is_some()) {
+                return false;
+            }
             if self.torches[..i].iter().any(|o| o.contour == t.contour) {
                 let stretch = self.torches[i - 1];
                 let next_stretch = stretch.contour == t.contour
                     && stretch.role == t.role
                     && stretch.parent == t.parent
-                    && t.role != ContourRole::Open
-                    && stretch.small.is_none()
-                    && t.small.is_none();
+                    && stretch.tabbed
+                    && t.tabbed;
                 if !next_stretch {
                     return false;
                 }
@@ -180,8 +186,8 @@ impl PlasmaCut {
 
 impl TorchSpan {
     /// The `; TORCH ON` line (no newline): `C<id> <ROLE>` then
-    /// `PARENT<id>` when nested and `SMALL<factor x 1000>` under the
-    /// small-hole rule.
+    /// `PARENT<id>` when nested, `SMALL<factor x 1000>` under the
+    /// small-hole rule and `TAB` on a stretch of a tabbed contour.
     #[must_use]
     pub fn on_line(&self) -> String {
         let mut s = format!("; TORCH ON C{} {}", self.contour, self.role.word());
@@ -190,6 +196,9 @@ impl TorchSpan {
         }
         if let Some(f) = self.small {
             s.push_str(&format!(" SMALL{}", (f * 1000.0).round() as i64));
+        }
+        if self.tabbed {
+            s.push_str(" TAB");
         }
         s
     }
@@ -234,8 +243,12 @@ pub fn parse_on(words: &str, on: usize) -> Result<TorchSpan, String> {
     let id = it.next().and_then(|w| w.strip_prefix('C')).ok_or("TORCH ON needs C<id>")?;
     let contour = id.parse::<u32>().map_err(|_| format!("contour id {id:?}"))?;
     let role = it.next().and_then(ContourRole::from_word).ok_or("TORCH ON needs OUTER, INNER or OPEN")?;
-    let mut t = TorchSpan { contour, role, parent: None, on, off: on, small: None };
+    let mut t = TorchSpan { contour, role, parent: None, on, off: on, small: None, tabbed: false };
     for w in it {
+        if w == "TAB" {
+            t.tabbed = true;
+            continue;
+        }
         let (k, v) = split_word(w);
         match k {
             "PARENT" => t.parent = Some(v.parse::<u32>().map_err(|_| format!("PARENT {v:?}"))?),

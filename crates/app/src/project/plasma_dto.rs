@@ -136,6 +136,9 @@ pub struct TorchSpanDto {
     pub off: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub small: Option<f64>,
+    /// #4585: a stretch of a contour held by tabs.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tabbed: bool,
 }
 
 /// The cached plasma record of a path.
@@ -179,6 +182,7 @@ impl PlasmaCutDto {
                     on: t.on as u64,
                     off: t.off as u64,
                     small: t.small,
+                    tabbed: t.tabbed,
                 })
                 .collect(),
             signals: p.signals.iter().map(SignalSpanDto::from_span).collect(),
@@ -200,6 +204,7 @@ impl PlasmaCutDto {
                     on: usize::try_from(t.on).ok()?,
                     off: usize::try_from(t.off).ok()?,
                     small: t.small,
+                    tabbed: t.tabbed,
                 })
             })
             .collect::<Option<Vec<_>>>()?;

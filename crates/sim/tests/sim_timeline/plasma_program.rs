@@ -30,7 +30,12 @@ fn lit(b: &mut PathBuilder, contour: u32, role: ContourRole, parent: Option<u32>
     for &(x, y) in &pts[1..] {
         b.push(MoveKind::Feed, at(x, y, Z), Some(2500.0));
     }
-    TorchSpan { contour, role, parent, on, off: b.moves_len() - 1, small: None }
+    TorchSpan { contour, role, parent, on, off: b.moves_len() - 1, small: None, tabbed: false }
+}
+
+/// One lit stretch of a contour held by tabs (#4585).
+fn held(b: &mut PathBuilder, contour: u32, role: ContourRole, parent: Option<u32>, pts: &[(f64, f64)]) -> TorchSpan {
+    TorchSpan { tabbed: true, ..lit(b, contour, role, parent, pts) }
 }
 
 /// The square hole (40..60) with a lead-in from the centre and no
@@ -96,7 +101,7 @@ fn lit_arcs_are_chorded_into_the_cut() {
     b.push(MoveKind::Feed, at(50.0, 40.0, Z), Some(2500.0));
     b.push_arc(MoveKind::Feed, at(50.0, 60.0, Z), Some(2500.0), Point2::new(50.0, 50.0), true);
     b.push_arc(MoveKind::Feed, at(50.0, 40.0, Z), Some(2500.0), Point2::new(50.0, 50.0), true);
-    let hole = TorchSpan { contour: 0, role: ContourRole::Inner, parent: Some(1), on, off: b.moves_len() - 1, small: Some(0.65) };
+    let hole = TorchSpan { contour: 0, role: ContourRole::Inner, parent: Some(1), on, off: b.moves_len() - 1, small: Some(0.65), tabbed: false };
     let outline = lit(&mut b, 1, ContourRole::Outer, None, OUTLINE);
     let mut t = b.finish();
     t.plasma = Some(Record { kerf: 1.5, torches: vec![hole, outline], ..Record::default() });
@@ -185,8 +190,8 @@ fn tabbed_plate() -> Toolpath {
     let mut b = PathBuilder::new(at(50.0, 50.0, UP));
     let torches = vec![
         lit(&mut b, 0, ContourRole::Inner, Some(1), HOLE),
-        lit(&mut b, 1, ContourRole::Outer, None, LOWER),
-        lit(&mut b, 1, ContourRole::Outer, None, UPPER),
+        held(&mut b, 1, ContourRole::Outer, None, LOWER),
+        held(&mut b, 1, ContourRole::Outer, None, UPPER),
     ];
     b.push(MoveKind::Rapid, at(b.at().x, b.at().y, UP), None);
     let mut t = b.finish();
@@ -234,18 +239,54 @@ fn a_repeated_contour_id_that_is_not_the_next_stretch_is_not_a_sane_record() {
     };
     // The same id again after another contour: refused.
     assert!(!build(&|b| vec![
-        lit(b, 1, ContourRole::Outer, None, LOWER),
+        held(b, 1, ContourRole::Outer, None, LOWER),
         lit(b, 0, ContourRole::Inner, Some(1), HOLE),
-        lit(b, 1, ContourRole::Outer, None, UPPER),
+        held(b, 1, ContourRole::Outer, None, UPPER),
     ]));
     // The same id with another role, or as an open run: refused.
-    assert!(!build(&|b| vec![lit(b, 1, ContourRole::Outer, None, LOWER), lit(b, 1, ContourRole::Inner, None, UPPER)]));
-    assert!(!build(&|b| vec![lit(b, 1, ContourRole::Open, None, LOWER), lit(b, 1, ContourRole::Open, None, UPPER)]));
+    assert!(!build(&|b| vec![held(b, 1, ContourRole::Outer, None, LOWER), held(b, 1, ContourRole::Inner, None, UPPER)]));
+    assert!(!build(&|b| vec![held(b, 1, ContourRole::Open, None, LOWER), held(b, 1, ContourRole::Open, None, UPPER)]));
+    // The same id without the tab mark: refused.
+    assert!(!build(&|b| vec![lit(b, 1, ContourRole::Outer, None, LOWER), lit(b, 1, ContourRole::Outer, None, UPPER)]));
     // A small hole is never tabbed.
     assert!(!build(&|b| {
-        let mut v = vec![lit(b, 1, ContourRole::Outer, None, LOWER), lit(b, 1, ContourRole::Outer, None, UPPER)];
+        let mut v = vec![held(b, 1, ContourRole::Outer, None, LOWER), held(b, 1, ContourRole::Outer, None, UPPER)];
         v[1].small = Some(0.65);
         v
     }));
-    assert!(build(&|b| vec![lit(b, 1, ContourRole::Outer, None, LOWER), lit(b, 1, ContourRole::Outer, None, UPPER)]));
+    assert!(build(&|b| vec![held(b, 1, ContourRole::Outer, None, LOWER), held(b, 1, ContourRole::Outer, None, UPPER)]));
+}
+
+/// #4585 review: one tab leaves one stretch. The outline (0..100) held
+/// by one tab at its corner (0, 0) is lit once, from (3, 0) round to
+/// (0, 3). The tab mark makes it a held cut that closes on its first
+/// point; the same span without the mark is an outline that never
+/// closes, and the shape law still refuses it.
+const ONE_STRETCH: &[(f64, f64)] = &[(3.0, -5.0), (3.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0), (0.0, 3.0), (-5.0, 3.0)];
+
+fn one_tab_plate(mark: bool) -> Toolpath {
+    let mut b = PathBuilder::new(at(50.0, 50.0, UP));
+    let outline = if mark { held } else { lit };
+    let torches = vec![lit(&mut b, 0, ContourRole::Inner, Some(1), HOLE), outline(&mut b, 1, ContourRole::Outer, None, ONE_STRETCH)];
+    b.push(MoveKind::Rapid, at(b.at().x, b.at().y, UP), None);
+    let mut t = b.finish();
+    let rec = Record { kerf: 1.5, torches, ..Record::default() };
+    assert!(rec.is_sane(&t.moves), "fixture: one stretch is a sane record");
+    t.plasma = Some(rec);
+    t
+}
+
+#[test]
+fn an_outline_held_by_one_tab_is_one_closed_cut_and_judged_clean() {
+    let p = PlasmaProgram::from_toolpath(&one_tab_plate(true)).expect("read");
+    assert_eq!(p.cuts.len(), 2);
+    let outline = &p.cuts[1];
+    assert_eq!((outline.contour, outline.role, outline.tabbed), (1, CutRole::Outer, true));
+    assert_eq!(outline.path.len(), ONE_STRETCH.len() + 1, "the stretch, then back to its first point");
+    assert_eq!(outline.ring().map(<[Point2]>::len), Some(ONE_STRETCH.len()));
+    assert_eq!(judge(&p), vec![], "a one-tab outline around its hole is clean");
+    // Without the mark the same span is an outline that never closes.
+    let open = PlasmaProgram::from_toolpath(&one_tab_plate(false)).expect("read");
+    assert!(!open.cuts[1].tabbed);
+    assert!(judge(&open).iter().any(PlasmaFinding::refuses), "{:?}", judge(&open));
 }

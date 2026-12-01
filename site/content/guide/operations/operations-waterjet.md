@@ -62,6 +62,8 @@ top; there are no depth steps.
 **Tabs.** **Hold with tabs** leaves uncut gaps of **Tab width** that hold
 a part in the sheet. **Automatic tabs** lays a count of tabs, or a tab
 each spacing, evenly around each outer contour, clear of sharp corners.
+With a spacing, no cut between two tabs is longer than the spacing: if a
+tab must move off a corner, CamCraft adds one more tab.
 A tab position holds the contour nearest its X, Y. A contour override
 gives the contour nearest its point its own automatic tabs, or none.
 
