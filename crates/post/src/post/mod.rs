@@ -66,6 +66,7 @@ pub mod rotary_cap;
 pub mod arc_fit;
 pub mod arc_guard;
 pub mod section_mode;
+pub mod table_station;
 pub mod tilt_chain;
 mod upright_after_tilt;
 pub mod work_offset;
