@@ -11,7 +11,7 @@ use camcraft_app::mcp::provider::{
     CORE_TOOLS, FallbackMode, Provider, ToolSet, is_read_only_tool, prompt_context, qa_context, tools_in,
 };
 use camcraft_app::mcp::requires_approval;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// Whether a preset targets a remote cloud API or a local/loopback model runtime.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -332,6 +332,7 @@ pub(crate) fn encode_base64(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn native_confirmation_covers_every_published_delete_tool() {
