@@ -181,3 +181,6 @@ fn a_stated_mount_rides_the_post_stream_or_refuses_the_post() {
     let why = posting::stream_records(&world).expect_err("no trunnion");
     assert!(why.contains("trunnion pivot or work datum"), "{why}");
 }
+
+#[path = "trunnion_datums.rs"]
+mod datums;

@@ -71,6 +71,30 @@ pub fn effective(world: &World, declared: Option<&str>) -> Result<Option<Mount>,
         .map_err(|why| format!("setup '{name}': {why}"))
 }
 
+/// The posted zero's shift from the part WCS at A = C = 0, mm.
+/// An unstated mount keeps the post's original zero. Compare this resolved
+/// shift, rather than datum modes, when setups share one work-offset register.
+///
+/// # Errors
+/// As [`effective`].
+pub(crate) fn datum_shift(world: &World, declared: Option<&str>) -> Result<[f64; 3], String> {
+    let Some(mount) = effective(world, declared)? else {
+        return Ok([0.0; 3]);
+    };
+    let machine = crate::machine::of_setup(world, declared)
+        .1
+        .ok_or_else(|| "the trunnion work datum needs a mounted machine".to_owned())?;
+    let platter = trunnion_mount::mount_of(
+        &machine,
+        Some(mount.a_pivot),
+        WorkDatum::CPlatter,
+        mount.wcs_offset,
+    )?;
+    Ok(std::array::from_fn(|i| {
+        platter.work_datum[i] + mount.wcs_offset[i] - mount.work_datum[i]
+    }))
+}
+
 /// Write the setup's mount PARAMs ahead of the section in `records`. A
 /// setup that states none leaves the stream as it is.
 ///

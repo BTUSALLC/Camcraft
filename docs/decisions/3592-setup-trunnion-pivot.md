@@ -33,3 +33,10 @@
 
 - The PARAM names are shared with #4991. A rename changes the two PRs and `docs/CNC-INTERMEDIATE.md`.
 - `WorkDatum` is serialized in the project file (`snake_case`). A new mode is additive. A removed mode needs a migration.
+
+**Review fix: one work offset has one resolved zero**
+
+- Chosen: compare the placement and the resolved trunnion datum shift for each shared work-offset index in one file. The existing shared-word helper applies this rule to a single program and to each mount's file. An unstated mount has zero shift.
+- Why: the controller holds one zero for each work offset. Two different shifts under G54 can move one setup's cuts away from their stated place. Datum transfer remains legal because it copies the mount.
+- Considered and dropped: compare the raw datum mode or the absolute machine datum. Different modes can resolve to the same shift. A pivot can move with its C-platter datum and still have zero shift. Those comparisons would refuse legal programs.
+- Cost to change later: a new datum mode or part offset must use the same resolved shift as the post. The one-file rule stays in the shared helper.

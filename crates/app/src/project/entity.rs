@@ -336,7 +336,7 @@ pub struct SetupDto {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part_in_spindle: Option<crate::part_in_spindle::PartInSpindle>,
     /// #3592: the setup's trunnion `A` pivot (machine mm) and the point
-    /// its work offset is set on, v87. Absent states none. Older readers
+    /// its work offset is set on, v88. Absent states none. Older readers
     /// must refuse the version rather than discard the mount and post
     /// the setup on the machine file's pivot and datum.
     #[serde(default, skip_serializing_if = "Option::is_none")]
