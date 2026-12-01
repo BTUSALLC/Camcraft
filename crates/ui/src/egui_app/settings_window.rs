@@ -1,7 +1,8 @@
 //! The Settings window (#4493, design on #3025): one in-app window for the
-//! per-user application settings, in four sections - Appearance (with the
-//! UI scale of #4563), Graphics,
-//! Graphics device (read-only) and Updates. Each choice applies at once and
+//! per-user application settings, in six sections - Appearance (with the
+//! UI scale of #4563), Graphics, Graphics device (read-only), Tools and
+//! import, AI and Updates. #4494 (F2) moved the last three per-user rows in
+//! (`settings_moved.rs`). Each choice applies at once and
 //! goes to the per-user file (`prefs.json`, `view.json`), outside the
 //! project file and the undo history (#877). Each section that holds a
 //! setting has "Reset to defaults". The ribbon's Settings button and the
@@ -45,11 +46,16 @@ pub enum Section {
     Appearance,
     Graphics,
     Device,
+    /// #4494: the tool library import choices.
+    Tools,
+    /// #4494: the AI Chat policy.
+    Ai,
     Updates,
 }
 
 impl Section {
-    pub(crate) const ALL: [Section; 4] = [Section::Appearance, Section::Graphics, Section::Device, Section::Updates];
+    pub(crate) const ALL: [Section; 6] =
+        [Section::Appearance, Section::Graphics, Section::Device, Section::Tools, Section::Ai, Section::Updates];
 
     /// The section's name in the list.
     pub(crate) const fn label(self) -> &'static str {
@@ -57,6 +63,8 @@ impl Section {
             Section::Appearance => "Appearance",
             Section::Graphics => "Graphics",
             Section::Device => "Graphics device",
+            Section::Tools => "Tools and import",
+            Section::Ai => "AI",
             Section::Updates => "Updates",
         }
     }
@@ -70,6 +78,12 @@ pub(crate) fn open(state: &mut State) {
     state.ribbon_view_open = false;
     state.ribbon_theme_open = false;
     state.ribbon_recent_open = None;
+}
+
+/// Open the window on one section (#4494: the links of the moved rows).
+pub(crate) fn open_at(state: &mut State, section: Section) {
+    open(state);
+    state.settings_section = section;
 }
 
 /// The entry label of a line width.
@@ -136,6 +150,8 @@ pub(crate) fn window(ctx: &egui::Context, state: &mut State) {
                     Section::Appearance => appearance(ui, state),
                     Section::Graphics => graphics(ui, state),
                     Section::Device => device(ui, state),
+                    Section::Tools => super::settings_moved::tools(ui, state),
+                    Section::Ai => super::settings_moved::ai(ui, state),
                     Section::Updates => updates(ui, state),
                 });
             });
@@ -146,7 +162,7 @@ pub(crate) fn window(ctx: &egui::Context, state: &mut State) {
 }
 
 /// The reset button at the foot of a section.
-fn reset_button(ui: &mut Ui, help: &str) -> bool {
+pub(crate) fn reset_button(ui: &mut Ui, help: &str) -> bool {
     ui.add_space(layout::GROUP_GAP);
     ui.button(RESET).on_hover_text(help).clicked()
 }
@@ -256,10 +272,14 @@ fn graphics(ui: &mut Ui, state: &mut State) {
             }
         },
     );
+    super::settings_moved::origin_names_row(ui, state);
     if reset_button(
         ui,
-        "Use a 1.5 pt line width and 4x anti-aliasing. If 4x is unavailable, use the highest offered count.",
+        "Use a 1.5 pt line width and 4x anti-aliasing, and show the origin names. If 4x is unavailable, use the highest offered count.",
     ) {
+        if !state.show_gizmo_names {
+            state.set_gizmo_names(true);
+        }
         if state.line_width != LineWidth::default() {
             state.select_line_width(LineWidth::default());
         }
