@@ -2602,6 +2602,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             feed,
             plunge_feed,
             climb,
+            link_style,
             lead_deg,
             lag_deg,
             max_tilt_deg,
@@ -2655,12 +2656,30 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 feed: *feed,
                 plunge_feed: *plunge_feed,
                 climb: *climb,
+                link_style: *link_style,
             };
             // M13.5 B: the letter is the machine's. The line the
             // kernel will turn the part about - stated (#2772) or
             // fitted - must be a rotary the mounted machine states
             // (A/B on a table, or the spindle's C - issue #33).
             let spindle_c = super::rotary_gate::letter_gate(machine_rotaries.as_ref(), lines.as_ref().map(|_| &ax), &material.facets, "Rotary Flow")?;
+            // #5084, decision 3: a spiral link keeps the tool in the
+            // cut a whole band, and the C unwind law rewinds only at
+            // clear retract links (cl::unwind_c) - a limited C travel
+            // cannot hold the continuous wind. Refused by name before
+            // a move is planned; the Lift link style is the way back.
+            if *link_style == crate::multiaxis::RotaryLinkStyle::Spiral
+                && spindle_c.is_some()
+                && let Some((c_lo, c_hi)) = super::rotary_gate::c_travel(machine_rotaries.as_ref())
+            {
+                let model = machine_rotaries.as_ref().map_or("this machine", |m| m.0.as_str());
+                return Err(GenError::Invalid(format!(
+                    "Rotary Flow: the spiral link keeps the tool in the cut a whole band with no \
+                     retract link to unwind the C at; {model}'s C travel {c_lo:.3}..{c_hi:.3} deg is \
+                     limited and cannot hold the continuous wind - use the Lift link style, or a \
+                     machine whose C turns without limit"
+                )));
+            }
             let path = crate::multiaxis::rotary_flow(&chains, &material.facets, &ax, &fp, &axis)?;
             super::plunge_solid::audit_posed(
                 "Rotary Flow", tool.center_cutting, stock_facets.as_deref(), m_gen, frame.as_ref(), &path, d * 0.5,

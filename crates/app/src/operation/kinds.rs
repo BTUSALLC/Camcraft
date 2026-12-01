@@ -1714,6 +1714,7 @@ fn seed_rotary_flow(c: &Carried) -> OpParams {
         feed: c.feed,
         plunge_feed: c.plunge,
         climb: c.climb,
+        link_style: crate::multiaxis::RotaryLinkStyle::Lift,
         lead_deg: 0.0,
         lag_deg: 0.0,
         max_tilt_deg: 90.0,

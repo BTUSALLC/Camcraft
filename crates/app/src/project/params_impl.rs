@@ -475,6 +475,7 @@ impl ParamsDto {
                 lag_deg,
                 max_tilt_deg,
                 stated_axis,
+                link_style,
             } => ParamsDto::RotaryFlow {
                 tolerance: *tolerance,
                 stepover: *stepover,
@@ -487,6 +488,7 @@ impl ParamsDto {
                 lag_deg: *lag_deg,
                 max_tilt_deg: *max_tilt_deg,
                 stated_axis: *stated_axis,
+                link_style: (*link_style).into(),
             },
             OpParams::Chamfer2D {
                 width,
@@ -1963,6 +1965,7 @@ impl ParamsDto {
                 lag_deg,
                 max_tilt_deg,
                 stated_axis,
+                link_style,
             } => OpParams::RotaryFlow {
                 tolerance: *tolerance,
                 stepover: *stepover,
@@ -1975,6 +1978,7 @@ impl ParamsDto {
                 lag_deg: *lag_deg,
                 max_tilt_deg: *max_tilt_deg,
                 stated_axis: *stated_axis,
+                link_style: (*link_style).into(),
             },
             ParamsDto::Chamfer2D {
                 width,
