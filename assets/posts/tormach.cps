@@ -650,8 +650,8 @@ function smoothOff() {
 // change: one G43 H<register> applies the STOCK's length (collet nose to
 // stock end), restated at every station because a milling section of the
 // same file may have changed it. Z then goes straight up in machine
-// coordinates (G53, liftZ) before the table moves the next tool under
-// the part; the first traverse crosses X Y at that height (xyFirst).
+// coordinates (G53, liftZ). The first traverse then states its work
+// clearance Z before crossing X Y (xyFirst), even for a table station.
 // X is a radius: a mill control has no diameter mode (LinuxCNC G-code
 // reference: G7 is lathe diameter mode), and the engine has already
 // mirrored a +X station's section, so the words are written as they come.
@@ -1153,15 +1153,6 @@ function xyFirst(x, y, z) {
         msg("first X/Y traverse" + inOp() + " with no clearance height stated (no ClearancePlane or RetractPlane) - the post will not rapid X/Y at an unknown height");
       }
       return false;
-    }
-    if (pisH > 0) {
-      // #4486: the table carries every station. Cross X Y at the machine
-      // Z the preamble lifted to (G53), then come down to the clearance.
-      block(["G0", wo("X", x, orgX), wo("Y", y, orgY)]);
-      block(["G0", wo("Z", tz, orgZ)]);
-      traversedAt = tz;
-      xyUnknown = false;
-      return true;
     }
     block(["G0", wo("Z", tz, orgZ)]);
     traversedAt = tz;

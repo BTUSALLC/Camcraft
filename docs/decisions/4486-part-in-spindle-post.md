@@ -18,8 +18,8 @@ declares `partInSpindle = true`. `tormach.cps` is the first one.
   line positions do not move.
 - **The script.** The preamble writes the station's work offset, then
   `G43 H<register>`, then `G53 G0 Z<safe>`, then `S.. M3` or `M4`. It
-  writes no `T`, no `M6` and no `G49`. The first traverse crosses X and Y
-  at the machine safe Z, then comes down to the clearance plane. The
+  writes no `T`, no `M6` and no `G49`. The first traverse states the
+  clearance Z before it crosses X and Y. The
   speed is fixed and the feed is per minute (`G94`).
 - **Refused by name.** An operation whose tool has no table station (the
   program gate, and the stream door). A post script without the flag. A
@@ -78,6 +78,19 @@ engine uses code that goldens and the trace suite already verify.
   A stop before each section needs no holding-identity comparison.
 - **Cost to change.** To omit repeated stops later, track the holding
   across sections and pin each transition, including the program start.
+
+**Review round 3 (review on 54fea575d).**
+- **Decided.** Apply the existing clearance-before-XY rule to each
+  part-in-spindle section. Write the stated clearance Z before the first
+  X/Y move. Use the retract plane when no clearance plane is stated.
+- **Why.** Machine-top Z does not prove clearance for a long spindle
+  holding. If the stated clearance is outside Z travel, the control must
+  stop on that Z block before the stock crosses a stationary table tool.
+- **Dropped.** Keep XY first after the machine retract. The post has no
+  physical station height or stock length-offset table that could prove
+  clearance for that traverse.
+- **Cost to change.** A different traverse order needs a physical
+  clearance proof for the holding and the table tool before posting.
 
 **Not decided here.** The setup's own work offset is not written for a
 part-in-spindle setup, but the one-file slot law (#196) still reads it.
