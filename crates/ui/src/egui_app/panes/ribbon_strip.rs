@@ -184,7 +184,7 @@ pub fn ribbon(
             egui::Align2::RIGHT_CENTER,
             top,
             egui::FontId::proportional(pal.font_row),
-            pal.text_faint,
+            pal.text_dim,
         );
         if !bottom.is_empty() {
             painter.text(
@@ -192,7 +192,7 @@ pub fn ribbon(
                 egui::Align2::RIGHT_CENTER,
                 bottom,
                 egui::FontId::proportional(pal.font_row),
-                pal.text_faint,
+                pal.text_dim,
             );
         }
     }

@@ -18,6 +18,12 @@ const HOUSE: TextInks = TextInks {
     missing: Color32::from_rgb(0xB8, 0xB8, 0xC8),
 };
 
+/// #655 (sn3ro's pre-check, finding 4): the house inks on a light panel.
+const HOUSE_LIGHT: TextInks = TextInks {
+    warn: Color32::from_rgb(164, 80, 0),
+    ..HOUSE
+};
+
 const OFF: Semantic = Semantic {
     clean: [0.42, 0.50, 0.62],
     rest: [0.98, 0.72, 0.20],
@@ -32,7 +38,7 @@ const OFF: Semantic = Semantic {
     bound_exclude: [0.92, 0.25, 0.60],
     bound_open: [0.98, 0.62, 0.12],
     text_dark: HOUSE,
-    text_light: HOUSE,
+    text_light: HOUSE_LIGHT,
 };
 
 const RED_GREEN: Semantic = Semantic {
@@ -118,6 +124,7 @@ const TRITAN_LIGHT_GROUND: Semantic = Semantic {
 #[test]
 fn each_colour_vision_palette_keeps_its_values_in_the_token_table() {
     assert_eq!(TextInks::HOUSE, HOUSE, "the house text inks");
+    assert_eq!(TextInks::HOUSE_LIGHT, HOUSE_LIGHT, "the house text inks on a light panel");
     for (name, got, want) in [
         ("OFF", Semantic::OFF, OFF),
         ("RED_GREEN", Semantic::RED_GREEN, RED_GREEN),
@@ -146,5 +153,24 @@ fn no_theme_key_sets_a_verdict_colour() {
         let text = format!(r##"{{"format":"camcraft-theme/1","descriptor":{{"name":"V"}},"base":"dark","colors":{{"{key}":"#123456"}}}}"##);
         let err = tf::parse_text(&text, "verdict").err().unwrap_or_default();
         assert!(err.contains(&format!("unknown token \"{key}\"")), "{key}: the verdict colours stay ours: {err}");
+    }
+}
+
+/// #655 (sn3ro's pre-check, finding 4): the stale and warning lines are
+/// body text, so the house warning ink of each built-in theme reads at
+/// 4.5:1 on the grounds the pages sit on. egui's orange read 2.2:1 on the
+/// light panel.
+#[test]
+fn the_house_warning_ink_reads_as_body_text_on_both_themes() {
+    use camcraft_ui_kit::contrast;
+    use camcraft_ui_kit::theme::Tokens;
+    let off = palette_for(ColorVision::Off, false);
+    for (name, t) in [("dark", Tokens::DARK), ("light", Tokens::LIGHT)] {
+        let warn = off.text_on(t.ink).warn;
+        assert_eq!(t.visuals().warn_fg_color, warn, "{name}: egui's warn slot is the house warn");
+        for (ground, bg) in [("ink", t.ink), ("ink_alt", t.ink_alt), ("field", t.field_bg)] {
+            let r = contrast::ratio(warn, bg);
+            assert!(r >= contrast::BODY, "{name}: warning text on {ground} reads {r:.2}:1");
+        }
     }
 }

@@ -22,6 +22,15 @@ impl TextInks {
         error: Color32::from_rgb(0xFF, 0x59, 0x59),
         missing: Color32::from_rgb(0xB8, 0xB8, 0xC8),
     };
+
+    /// The house inks on a light panel (#655, sn3ro's pre-check, finding
+    /// 4): the warning takes the light theme's warning ink
+    /// (`camcraft_ui_kit::theme::LIGHT_WARN`, 5.4:1 on the light panel);
+    /// egui's orange read 2.2:1 there. Error and missing stay.
+    pub const HOUSE_LIGHT: TextInks = TextInks {
+        warn: camcraft_ui_kit::theme::LIGHT_WARN,
+        ..TextInks::HOUSE
+    };
 }
 
 impl Semantic {
@@ -41,7 +50,7 @@ impl Semantic {
         bound_exclude: [0.92, 0.25, 0.60],
         bound_open: [0.98, 0.62, 0.12],
         text_dark: TextInks::HOUSE,
-        text_light: TextInks::HOUSE,
+        text_light: TextInks::HOUSE_LIGHT,
     };
 
     /// Protan and deutan share the red-green confusion line, so one

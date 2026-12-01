@@ -128,6 +128,32 @@ the name for marks).
 | strong text on panel, window, well (bold label) | 3.0 | pass | pass |
 | `selection_stroke`, text cursor, tool drawings (marks) | 3.0 | pass | pass |
 
+**sn3ro's UI/UX pre-check (#4245, 2026-11-30), findings 3 and 4.**
+
+- `text_faint` reads 2.32 to 2.69:1 (light) and 2.82 to 3.20:1 (dark) on
+  the grounds. It is the disabled tier only, which WCAG excuses. The live
+  small text that used it - the status note and the operation count
+  (`status_bar.rs`), the recent project paths and the empty-list line
+  (`home.rs`), and the build badge (`ribbon_strip.rs`) - now uses
+  `text_dim` (3:1 tier: 4.04 to 5.07:1). Chosen over a lighter
+  `text_faint`: a faint step above 3:1 would sit next to `text_dim` and
+  the disabled state would no longer read as disabled. Pinned by
+  `faint_ink::only_disabled_states_paint_the_faint_ink` (an allow-list of
+  the disabled sites) and `the_faint_ink_is_the_disabled_tier_and_live_dim_text_reads`
+  (contrast suite).
+- The house warning ink (egui's dark-theme orange `#FF8F00`) read 2.21:1
+  on the light panel; on `main` too. Warning and stale lines are body
+  text (4.5:1). A light ground now takes `LIGHT_WARN` = `#A45000`,
+  SolidCraft's light `surface_ink` (the same orange family): 5.44:1 on
+  the panel, 4.85:1 on the header, 5.64:1 on a field. It is both the
+  house text ink on a light panel (`TextInks::HOUSE_LIGHT`) and egui's
+  `warn_fg_color` on a light theme. The dark theme keeps `#FF8F00`. The
+  house error (`#FF5959`) and missing (`#B8B8C8`) inks were not part of
+  the finding and stay; on the light panel they are also under 4.5:1
+  (follow-up). Pinned by
+  `the_house_warning_ink_reads_as_body_text_on_both_themes`
+  (`theme_files`).
+
 A theme file's accent label uses `contrast::on_fill` (the better of white
 and black): a pale accent of a file needs it. A file that spells an accent
 strokes its selection at its hover: its own dark accent can fall under 3:1

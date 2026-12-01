@@ -63,6 +63,7 @@ use super::{theme, world};
 
 mod gpu_meshes;
 mod source_size;
+mod faint_ink;
 
 mod face_origin;
 mod harness_check;
