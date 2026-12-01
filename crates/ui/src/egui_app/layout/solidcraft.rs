@@ -38,6 +38,8 @@ pub(crate) fn kit_primary(ui: &mut Ui, enabled: bool, label: &str) -> Response {
 
 /// The kit's dropdown at `width` over `names`.
 pub(crate) fn kit_dropdown(ui: &mut Ui, id: &str, selected: &mut usize, names: &[&str], width: f32) -> Response {
+    // The kit draws its arrow from the host's icon set.
+    super::kit_icons::ensure_installed();
     let h = ui.spacing().interact_size.y;
     let r = ui
         .allocate_ui(Vec2::new(width, h), |ui| solidcraft_ui_kit::dropdown(ui, id, selected, names))

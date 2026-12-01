@@ -143,3 +143,22 @@ fn the_text_cursor_reads_on_the_text_field_in_both_themes() {
         }
     }
 }
+
+/// #655 (sn3ro's pre-check, finding 3): the faint ink is the disabled
+/// tier. On the two strip grounds it stays under the dim ink and visible,
+/// and the dim ink - the live small text of the status band, the home
+/// page and the build badge - clears the 3:1 tier on both. The faint ink
+/// may be under 3:1 (WCAG excuses disabled text), so live text never
+/// uses it (`only_disabled_states_paint_the_faint_ink` in camcraft-ui).
+#[test]
+fn the_faint_ink_is_the_disabled_tier_and_live_dim_text_reads() {
+    for (name, t) in [("dark", Tokens::DARK), ("light", Tokens::LIGHT)] {
+        for (ground, bg) in [("ink", t.ink), ("ink_alt", t.ink_alt), ("strip", t.strip_fill())] {
+            let dim = contrast::ratio(t.text_dim, bg);
+            let faint = contrast::ratio(t.text_faint, bg);
+            assert!(dim >= contrast::DIM, "{name}: text_dim on {ground} reads {dim:.2}:1");
+            assert!(faint < dim, "{name}: text_faint on {ground} ({faint:.2}:1) must stay under text_dim ({dim:.2}:1)");
+            assert!(faint >= 2.0, "{name}: disabled text on {ground} reads {faint:.2}:1, under 2:1 it vanishes");
+        }
+    }
+}

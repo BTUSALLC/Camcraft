@@ -94,8 +94,13 @@ pub fn ribbon(
         let gated = resp.clicked() && !fired && matches!(c, Cmd::Create(_));
         let pin = resp.secondary_clicked();
         let tip = tip_of(c, state);
-        ui.ctx()
-            .accesskit_node_builder(resp.id, |b| b.set_description(tip.as_str()));
+        let name = super::cmd::access_name(c);
+        ui.ctx().accesskit_node_builder(resp.id, |b| {
+            b.set_description(tip.as_str());
+            if let Some(name) = name {
+                b.set_label(name);
+            }
+        });
         resp.on_hover_text(tip);
         if fired {
             run_cmd(c, state);
@@ -179,7 +184,7 @@ pub fn ribbon(
             egui::Align2::RIGHT_CENTER,
             top,
             egui::FontId::proportional(pal.font_row),
-            pal.text_faint,
+            pal.text_dim,
         );
         if !bottom.is_empty() {
             painter.text(
@@ -187,7 +192,7 @@ pub fn ribbon(
                 egui::Align2::RIGHT_CENTER,
                 bottom,
                 egui::FontId::proportional(pal.font_row),
-                pal.text_faint,
+                pal.text_dim,
             );
         }
     }

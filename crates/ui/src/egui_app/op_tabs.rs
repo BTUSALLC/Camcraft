@@ -67,6 +67,7 @@ pub(crate) fn has_section(kind: OpType, s: usize) -> bool {
                 | OpType::Offset2D
                 | OpType::Circular
                 | OpType::Slot
+                | OpType::TrochoidalSlot
                 | OpType::Bore
                 | OpType::Pocket3D
                 | OpType::RotaryOffset
