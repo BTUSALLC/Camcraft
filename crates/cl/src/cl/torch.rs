@@ -22,6 +22,7 @@
 
 use super::mark::MarkSet;
 use super::moves::{Move, MoveKind};
+use super::torch_signal::{spans_sane, SignalSpan};
 
 /// What a cut contour is: the outer edge of a part (material inside,
 /// waste outside), a hole (waste inside), or an open run (a slit, cut
@@ -79,7 +80,9 @@ pub struct TorchSpan {
 /// the offset, the heights and delay the program states (`None` = the
 /// controller decides), whether the feed is the controller's (no F on
 /// the lit moves), whether the cut direction was reversed from the
-/// outer-CW / inner-CCW default, and the lit spans in cut order.
+/// outer-CW / inner-CCW default, the lit spans in cut order, and the
+/// signal spans (#4583: THC locks and named signals) inside them, in
+/// canonical order (`torch_signal::canonical`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlasmaCut {
     pub kerf: f64,
@@ -93,6 +96,7 @@ pub struct PlasmaCut {
     /// The marks of a centre-punch path (#4587, [`MarkSet`]): `None`
     /// for every cutting path.
     pub marks: Option<MarkSet>,
+    pub signals: Vec<SignalSpan>,
 }
 
 impl PlasmaCut {
@@ -129,7 +133,9 @@ impl PlasmaCut {
             }
             next = t.off + 1;
         }
-        self.marks.as_ref().is_none_or(|m| m.is_sane(moves))
+        let lit: Vec<(usize, usize)> = self.torches.iter().map(|t| (t.on, t.off)).collect();
+        spans_sane(&self.signals, &lit)
+            && self.marks.as_ref().is_none_or(|m| m.is_sane(moves))
     }
 
     /// The `; PLASMA` header line of the dump (no newline): kerf in
