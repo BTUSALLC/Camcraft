@@ -56,6 +56,7 @@ use crate::geometry::{Point3, Triangle};
 mod check;
 mod pose;
 pub mod shape;
+pub mod urdf;
 mod vec;
 
 pub use shape::SIDES;
