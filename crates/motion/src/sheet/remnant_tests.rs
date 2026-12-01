@@ -97,6 +97,7 @@ fn torch() -> PlasmaParams {
         pierce_delay: None,
         model_excess: 0.0,
         file_tolerance: false,
+        rules: Default::default(),
     }
 }
 
@@ -202,6 +203,46 @@ fn a_final_cut_that_would_reach_a_part_is_refused_by_name() {
     let graze = FinalCut { kind: FinalCutKind::Crop, points: vec![Point2::new(x, 0.0), Point2::new(x, 200.0)] };
     let msg = refused(append_final_phase(parts, &[graze], &part, &phase(Voice::WATERJET, Some(300.0))));
     assert!(msg.contains("crop cut 1") && msg.contains("kerf into a part"), "{msg}");
+}
+
+/// One part cut by a waterjet of kerf `kerf`, and the part silhouette.
+fn one_part(kerf: f64, r: Loop) -> (Toolpath, Region) {
+    let part = Region::new(vec![r.clone()]).unwrap();
+    let path = waterjet_profile(&[r], &[], &part, &WaterjetParams { kerf, lead_in: 0.2, ..jet() }).unwrap();
+    (path, part)
+}
+
+#[test]
+fn a_final_cut_across_a_part_narrower_than_a_sample_step_is_refused() {
+    // The pre-review case: a 0.1 mm part strip that a cut crosses
+    // between two samples 0.25 mm apart. The law reads the whole chord.
+    let kerf = 0.1;
+    let (parts, part) = one_part(kerf, rect(0.075, -1.0, 0.175, 1.0));
+    let across = FinalCut { kind: FinalCutKind::SkeletonChop, points: vec![Point2::new(0.0, 0.0), Point2::new(1.0, 0.0)] };
+    let p = FinalPhase { kerf, ..phase(Voice::WATERJET, Some(300.0)) };
+    let msg = refused(append_final_phase(parts.clone(), &[across], &part, &p));
+    assert!(msg.contains("skeleton chop 1") && msg.contains("kerf into a part"), "{msg}");
+    // The same chop, clear of the strip by more than the kerf radius, is laid.
+    let clear = FinalCut { kind: FinalCutKind::SkeletonChop, points: vec![Point2::new(0.0, 1.2), Point2::new(1.0, 1.2)] };
+    assert!(append_final_phase(parts, &[clear], &part, &p).is_ok());
+}
+
+#[test]
+fn a_model_excess_that_uses_up_the_kerf_tolerance_is_refused() {
+    // The pre-review case: kerf 1 mm, a crop cut 0.49 mm off the part
+    // edge, so its kerf reaches 0.01 mm into the part.
+    let kerf = 1.0;
+    let (parts, part) = one_part(kerf, rect(0.0, 0.0, 1.0, 1.0));
+    let crop = [FinalCut { kind: FinalCutKind::Crop, points: vec![Point2::new(1.49, 0.0), Point2::new(1.49, 1.0)] }];
+    let at = |excess: f64| FinalPhase { kerf, model_excess: excess, ..phase(Voice::WATERJET, Some(300.0)) };
+    // Some tolerance is left: the law judges, and refuses the incursion.
+    let msg = refused(append_final_phase(parts.clone(), &crop, &part, &at(0.024)));
+    assert!(msg.contains("crop cut 1") && msg.contains("kerf into a part"), "{msg}");
+    // No tolerance is left: refused by name, never judged at the full tolerance.
+    for excess in [0.025, 0.1] {
+        let msg = refused(append_final_phase(parts.clone(), &crop, &part, &at(excess)));
+        assert!(msg.contains("coarser than promised"), "{excess}: {msg}");
+    }
 }
 
 #[test]

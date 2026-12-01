@@ -14,7 +14,7 @@
 use camcraft_geometry::nesting::remnant::{FinalCut, FinalCutKind};
 
 use crate::cl::{ContourRole, MoveKind, PathBuilder, Toolpath, TorchSpan};
-use crate::geo2d::{Point2, Region};
+use crate::geo2d::{Point2, Region, point_segment_distance, segment_gap};
 use crate::geometry::Point3;
 use crate::machining2d::GenError;
 
@@ -25,8 +25,6 @@ use super::Voice;
 /// How close (mm) a lit move's kerf may come to the part before the law
 /// refuses it: the same figure as the plasma and waterjet kerf laws.
 pub const KERF_TOL: f64 = 0.025;
-/// How far apart (mm) a lit move is sampled.
-const STEP: f64 = 0.25;
 
 /// What the final phase reads, in plain numbers (mm, mm/min).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -69,7 +67,8 @@ fn name(kind: FinalCutKind) -> &'static str {
 }
 
 /// Every refusal of the numbers by name, before any geometry is read.
-fn door(parts: &Toolpath, p: &FinalPhase) -> Result<(), GenError> {
+/// Gives the kerf law's tolerance on this model.
+fn door(parts: &Toolpath, p: &FinalPhase) -> Result<f64, GenError> {
     let bad = |w: String| Err(p.voice.invalid(format!("final phase: {w}")));
     if !(p.kerf.is_finite() && p.kerf > 0.0) {
         return bad(format!("the kerf width must be a positive number (it is {})", p.kerf));
@@ -97,7 +96,47 @@ fn door(parts: &Toolpath, p: &FinalPhase) -> Result<(), GenError> {
             p.clearance_z, p.cut_z
         ));
     }
-    Ok(())
+    // #1053: the model's excess comes out of the tolerance. When nothing
+    // is left, the law cannot prove the kerf clear: refuse, never fall
+    // back to the full tolerance.
+    match crate::verify::excess_floor(KERF_TOL, p.model_excess) {
+        Some(tol) => Ok(tol),
+        None => bad(format!(
+            "the model is {} mm coarser than promised - that uses up the {KERF_TOL} mm kerf tolerance, so no final cut can be proved clear of the parts; import the model finer",
+            p.model_excess
+        )),
+    }
+}
+
+/// The point of the chord `a`-`c` nearest to `q`.
+fn foot(a: Point2, c: Point2, q: Point2) -> Point2 {
+    let (dx, dy) = (c.x - a.x, c.y - a.y);
+    let len2 = dx * dx + dy * dy;
+    let t = if len2 > 0.0 { (((q.x - a.x) * dx + (q.y - a.y) * dy) / len2).clamp(0.0, 1.0) } else { 0.0 };
+    Point2::new(a.x + t * dx, a.y + t * dy)
+}
+
+/// Where the kerf of the lit chord `a`-`c` reaches `part`, if it does:
+/// the chord starts inside a part, or it passes nearer than `reach` to
+/// an edge of the silhouette (a crossing is a gap of zero). The test is
+/// exact over the whole chord, not over samples of it, so no part is too
+/// narrow to be seen.
+fn reaches(part: &Region, a: Point2, c: Point2, reach: f64) -> Option<Point2> {
+    if part.contains(a) {
+        return Some(a);
+    }
+    let mut worst: Option<(f64, Point2)> = None;
+    for lp in part.loops() {
+        let pts = lp.points();
+        for (&e0, &e1) in pts.iter().zip(pts.iter().cycle().skip(1)) {
+            let gap = segment_gap(a, c, e0, e1);
+            if (gap < reach || gap <= 0.0) && worst.is_none_or(|(g, _)| gap < g) {
+                let near = if point_segment_distance(e0, a, c) <= point_segment_distance(e1, a, c) { e0 } else { e1 };
+                worst = Some((gap, foot(a, c, near)));
+            }
+        }
+    }
+    worst.map(|(_, q)| q)
 }
 
 /// One cut's centre line, checked: finite, without repeats, with length.
@@ -126,7 +165,7 @@ fn run_of(cut: &FinalCut, label: &str, v: Voice) -> Result<Vec<Point2>, GenError
 /// own torch span, so no final cut is posted with the torch off.
 pub fn append_final_phase(mut parts: Toolpath, cuts: &[FinalCut], part: &Region, p: &FinalPhase) -> Result<Sequenced, GenError> {
     let v = p.voice;
-    door(&parts, p)?;
+    let tol = door(&parts, p)?;
     let Some(end) = parts.end() else {
         return Err(v.invalid("final phase: there is no part cut to follow - cut the parts first".into()));
     };
@@ -136,8 +175,7 @@ pub fn append_final_phase(mut parts: Toolpath, cuts: &[FinalCut], part: &Region,
     if part.is_empty() {
         return Err(v.invalid("final phase: no part silhouette to judge the cuts against - refused".into()));
     }
-    let tol = crate::verify::excess_floor(KERF_TOL, p.model_excess).unwrap_or(KERF_TOL);
-    let forbidden = part.offset((p.kerf * 0.5 - tol).max(0.0))?;
+    let reach = p.kerf * 0.5 - tol;
 
     let mut b = PathBuilder::new(end);
     let mut local: Vec<(FinalCutKind, usize, usize, String)> = Vec::with_capacity(cuts.len());
@@ -167,22 +205,17 @@ pub fn append_final_phase(mut parts: Toolpath, cuts: &[FinalCut], part: &Region,
     b.push(MoveKind::Rapid, Point3::new(b.at().x, b.at().y, p.clearance_z), None);
     let tail = b.finish();
 
-    // The kerf law over the moves just laid down: every lit sample.
+    // The kerf law over the moves just laid down: every lit chord, whole.
     for (_, on, off, label) in &local {
         for (i, m) in tail.moves.iter().enumerate().take(off + 1).skip(*on) {
             for (a, c) in m.chords(FIT_TOL) {
-                let k = (dist(a, c) / STEP).ceil().clamp(1.0, 65536.0) as u32;
-                for j in 0..=k {
-                    let f = f64::from(j) / f64::from(k);
-                    let q = Point2::new(a.x + (c.x - a.x) * f, a.y + (c.y - a.y) * f);
-                    if forbidden.contains(q) {
-                        return Err(v
-                            .invalid(format!(
-                                "final phase: {label}: move {i} would carry the kerf into a part near X{:.3} Y{:.3} - refused",
-                                q.x, q.y
-                            ))
-                            .with_ghost(&tail));
-                    }
+                if let Some(q) = reaches(part, a, c, reach) {
+                    return Err(v
+                        .invalid(format!(
+                            "final phase: {label}: move {i} would carry the kerf into a part near X{:.3} Y{:.3} - refused",
+                            q.x, q.y
+                        ))
+                        .with_ghost(&tail));
                 }
             }
         }
