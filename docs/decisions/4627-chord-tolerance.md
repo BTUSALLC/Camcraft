@@ -9,19 +9,27 @@ are unchanged. The project key stays `chord_tolerance`; `None` means
 Auto.
 
 **The Auto value.** `chord_budget` returns a stated finite positive
-value as the user wrote it. Absent, it returns a quarter of cusp
+value up to the quarter-cusp cap; absent, it returns a quarter of cusp
 height. That is the split the ring arc fit and the march's chord
 bisection have always used. Auto therefore emits the same moves as
 before this field existed, byte for byte.
 
-**Fit limits and the cap.** Every ring fit uses
-`chord_budget(p).min(p.tolerance * 0.25)`. A coarse stated chord cannot
-bypass the quarter-cusp envelope; a finer stated chord still tightens
-the fit. The Contour, Project and Flat shadow march reads the same
-capped resolved budget. The raster keeps its own cap of 0.005 mm, and
-rotary arc conversion can still limit the field's effect there. The
-cap protects the posted program from the gouge a coarse chord would
-otherwise leave at a corner.
+**Fit limits and the cap.** The cap lives inside `chord_budget` itself
+(#5073): the return is `min(stated, tolerance * 0.25)`, so no caller can
+read a stated chord coarser than the quarter-cusp envelope. Every
+pattern's fit and march call `chord_budget(p)` - the ring fits
+(`rings.rs`), the shadow march (`shadow.rs`, Contour, Project and Flat,
+with the drape), the raster (`raster.rs`), the polar family
+(`polar.rs`: Radial, Spiral and MorphSpiral), morph (`morph.rs`) and
+flow (`flow.rs`). A stated finer chord still tightens the fit; the cap
+only ceilings, it never coarsens. The raster keeps its own cap of
+0.005 mm, and rotary arc conversion can still limit the field's effect
+there. The cap protects the posted program from the gouge a coarse
+chord would otherwise leave at a corner; the reviewer's ridge probe
+measured the uncapped fit shortcuts stacking on the tessellation sag
+(radial 0.01454 to 0.01907 mm at a stated 0.4). The editor shows the
+row only for the patterns that read the field; Pencil, Corner and
+Geodesic never read it, and their pane says nothing about it.
 
 **Why the project version advances on save.** A stated chord changes
 the posted moves. A reader below this rung would drop the field and post

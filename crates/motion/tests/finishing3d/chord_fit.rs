@@ -7,7 +7,7 @@
 
 use camcraft_motion::cl::Toolpath;
 use camcraft_motion::finishing3d::{
-    chord_budget, contour, flat, parallel, project, Finish3DParams, FinishPattern, GapLink,
+    chord_budget, contour, flat, parallel, project, radial, Finish3DParams, FinishPattern, GapLink,
 };
 use camcraft_motion::geometry::{Point3, Triangle};
 
@@ -55,6 +55,17 @@ fn a_garbage_stated_chord_falls_back_to_the_derived_quarter() {
     // `validate` refuses these by name first; this is the belt.
     for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
         assert_eq!(chord_budget(&params(Some(bad))), 0.05 * 0.25);
+    }
+}
+
+#[test]
+fn a_stated_coarse_chord_is_capped_at_the_quarter_cusp_envelope() {
+    // The cap lives INSIDE `chord_budget` (#5073): no caller can read
+    // a stated chord coarser than the quarter-cusp envelope the ring
+    // fits and the shadow march have always taken. A stated FINER
+    // chord still takes effect (`a_stated_chord_is_read_exactly_as_stated`).
+    for coarse in [0.04, 0.4, 10.0] {
+        assert_eq!(chord_budget(&params(Some(coarse))), 0.05 * 0.25, "chord {coarse}");
     }
 }
 
@@ -174,4 +185,46 @@ fn a_stated_finer_chord_reaches_the_shadow_march() {
         auto.moves.len(),
         fine.moves.len()
     );
+}
+
+/// The march callers that once read the stated chord UNCAPPED (#5073,
+/// review F1): the polar family (radial, spiral, morph spiral), the
+/// flow pass, morph and the drape. The cap now lives inside
+/// `chord_budget`, so a stated coarse chord rides the quarter-cusp
+/// envelope: the emitted moves are the Auto moves, and with them the
+/// worst ball penetration the reviewer measured on this fixture
+/// (radial 0.01454, flow 0.01285 - the uncapped stated chord 0.4 let
+/// the fit shortcuts stack on the tessellation sag to 0.01907).
+#[test]
+fn a_stated_coarse_chord_cannot_bypass_the_envelope_on_the_march_callers() {
+    // The two callers the reviewer measured: the polar family's radial
+    // and the flow pass. (Spiral, morph spiral, morph and the drape
+    // share these callers' march and the same `chord_budget`.)
+    fn case(
+        name: &str,
+        facets: &[Triangle],
+        run: impl Fn(&[Triangle], &Finish3DParams) -> Result<Toolpath, camcraft_motion::machining2d::GenError>,
+    ) {
+        let auto = run(facets, &params(None)).expect("auto generates");
+        assert!(!auto.moves.is_empty(), "{name}: fixture must cut");
+        for coarse in [0.4, 10.0] {
+            let stated = run(facets, &params(Some(coarse))).expect("the stated chord generates");
+            assert_eq!(
+                auto.moves, stated.moves,
+                "{name}: chord {coarse} bypassed the quarter-cusp envelope and moved the program"
+            );
+        }
+        let fine = run(facets, &params(Some(0.002))).expect("the fine chord generates");
+        assert!(
+            fine.moves.len() >= auto.moves.len(),
+            "{name}: a fine chord must not drop moves: auto {}, fine {}",
+            auto.moves.len(),
+            fine.moves.len()
+        );
+    }
+    let facets = ridge_facets();
+    // Flow rides the same `build_field` door the operation runs
+    // (`multiaxis::flow3d`), not the bare march.
+    case("radial", &facets, radial);
+    case("flow", &facets, camcraft_motion::multiaxis::flow3d);
 }

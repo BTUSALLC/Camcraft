@@ -216,7 +216,7 @@ pub(super) fn shadow_pass(
                 &sup,
                 delta0,
                 p.tolerance,
-                chord_budget(p).min(p.tolerance * 0.25),
+                chord_budget(p),
                 refinement_floor(delta0, p.min_step),
             ));
         }

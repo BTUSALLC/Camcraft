@@ -72,21 +72,26 @@ pub(super) fn scallop_ceiling(p: &Finish3DParams) -> Result<(), GenError> {
 }
 
 /// The chord budget the fitted lines and arcs ride, mm (#4627). A
-/// stated `chord_tolerance` is read exactly as the user said it: the
-/// largest error a fitted line or arc may leave against the model,
-/// the 2D tolerance's grammar. Absent - every file before #4627 and
-/// every op at Auto - rides the cusp height's own split of today: a
-/// quarter of it, the number the ring arc fit (`rings.rs`) and the
-/// march's chord bisection (`march_curve`) have always taken, so the
-/// emitted moves do not move. A non-finite or non-positive stated
-/// value loses to the derived one here; `validate` refuses it by name
-/// first, this is the belt.
+/// stated `chord_tolerance` is the largest fit error a fitted line or
+/// arc may leave against the model, the 2D tolerance's grammar - but
+/// never coarser than the quarter-cusp envelope: the return is
+/// `min(stated, tolerance * 0.25)` (#5073), so no caller - the ring
+/// fits, the shadow march, the raster, the polar family, morph, drape
+/// or flow - can ride a stated chord past the cap the ring arc fit
+/// and the march's chord bisection have always taken. A stated FINER
+/// chord takes effect: the cap only ceilings, it never coarsens.
+/// Absent - every file before #4627 and every op at Auto - rides the
+/// cusp height's own split of today: a quarter of it, so the emitted
+/// moves do not move. A non-finite or non-positive stated value loses
+/// to the derived one here; `validate` refuses it by name first, this
+/// is the belt.
 #[must_use]
 pub fn chord_budget(p: &Finish3DParams) -> f64 {
-    match p.chord_tolerance {
+    let stated = match p.chord_tolerance {
         Some(c) if c.is_finite() && c > 0.0 => c,
         _ => p.tolerance * 0.25,
-    }
+    };
+    stated.min(p.tolerance * 0.25)
 }
 
 /// The adaptive march's refinement floor, mm: `delta0/4096` by its
