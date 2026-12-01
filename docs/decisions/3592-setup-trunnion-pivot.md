@@ -12,7 +12,7 @@
   - A 3+2 or simultaneous section on a non-RTCP AC trunnion when the section states no `TrunnionAPivot` and the machine file states no finite `A.pivot`. This is an engine law for each script.
   - A setup that states a mount with no machine, on a machine that is not an AC trunnion, or with no finite pivot in the setup or the machine file (the app refuses the post).
 - A probing section under a work datum that is not on the part WCS is refused by name in `mach4.cps`. A probe writes work-offset values, and those would be set from the wrong point.
-- Project file: a conditional version step, v88 (`TRUNNION_MOUNT_PROJECT_VERSION`). Only a file with a setup that states a mount says 88. An older reader refuses that file. A file without a mount keeps its version.
+- Project file: a conditional version step, v89 (`TRUNNION_MOUNT_PROJECT_VERSION`). Only a file with a setup that states a mount says 89. An older reader refuses that file. A file without a mount keeps its version.
 
 **Why**
 

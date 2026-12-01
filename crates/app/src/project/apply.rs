@@ -14,7 +14,7 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
     {
         file.version = PROJECT_VERSION;
     }
-    // #3592: v88 adds the setup's trunnion mount to the v87 shape; the keys
+    // #3592: v89 adds the setup's trunnion mount to the v88 shape; the keys
     // are read natively.
     if file.version == super::file::TRUNNION_MOUNT_PROJECT_VERSION
         && super::file::TRUNNION_MOUNT_PROJECT_VERSION > PROJECT_VERSION
@@ -592,6 +592,14 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
         // nothing moves: pure step-up. An old reader must refuse v87
         // rather than drop the stated radii on resave; main's v86 door
         // would silently read the fields away, so the rung stands on 87.
+        // v87 -> v88 (#4627): the 3D and rotary finish kinds may state
+        // their chord tolerance (`chord_tolerance`); absent stays absent
+        // and rides the cusp height's quarter split, byte for byte, as
+        // every v84 file fit its lines and arcs. No rung between v87 and
+        // v88 rewrites an entity, so the step-up is the stamp itself.
+        // The rung stands above #4379's v87 (radial heights), whose
+        // fields an old reader would drop the same way; #3406's
+        // conditional v86 door below would read them away silently.
         notes = super::wcs_one::settle(&mut file, from)?;
         notes.extend(super::fidelity_migrate::settle(&mut file.entities, from));
         if from < 68 {
