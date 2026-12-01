@@ -231,6 +231,8 @@ fn menus_open_ordered_choosers_and_group_delete_keeps_models() {
             .map(|(label, _)| label.as_str())
             .collect::<Vec<_>>(),
         [
+            "Model",
+            "Duplicate model",
             "Fixture",
             "Use as fixture",
             "Delete",
@@ -240,7 +242,7 @@ fn menus_open_ordered_choosers_and_group_delete_keeps_models() {
         ],
     );
     assert!(matches!(
-        &rows[5].1,
+        &rows[7].1,
         Some(CommandKind::ModelGroup(ModelGroupAction::SetMembers {
             key: row_key,
             members,

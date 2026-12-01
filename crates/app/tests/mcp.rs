@@ -12,6 +12,8 @@
 //! app::model_group, app::commands::model_group, app::project::model_group_dto,
 //! app::mcp::model_group_tools (#4596),
 //! app::commands::face_to_size, app::mcp::face_to_size_tools (#3196).
+//! #5127 adds app::commands::duplicate_model and linked batch import through
+//! app::commands::linked_model_update and app::mcp::model_tools.
 
 mod common;
 #[path = "mcp/add_tool_spindle_warning.rs"]
@@ -46,6 +48,8 @@ mod laser_profile;
 // #3012: pattern folders - commands, project file, MCP and the post.
 #[path = "mcp/model_groups.rs"]
 mod model_groups;
+#[path = "mcp/model_duplicate.rs"]
+mod model_duplicate;
 #[path = "mcp/pattern_folder.rs"]
 mod pattern_folder;
 #[path = "mcp/pattern_folder_law.rs"]
