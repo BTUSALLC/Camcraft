@@ -57,7 +57,9 @@ pub fn op_hits(
         .1
         .and_then(|m| m.spindle_d.zip(m.spindle_len))
         .map(|(d, l)| (d * 0.5, l));
-    let wh = crate::verify::Workholding { turning, fixed, axis: fixture::rotary_axis_of(world, op), chain: None };
+    // #1973: an op that turns the work on nested rotaries rides their chain.
+    let chain = fixture::turning_chain_of(world, op, path);
+    let wh = crate::verify::Workholding { turning, fixed, axis: fixture::rotary_axis_of(world, op), chain: chain.as_ref() };
     // The holder stands where the real tool puts it; the steel laws
     // sweep the head's whole envelope (#1444: a lollipop's ball runs on
     // above its neck start).

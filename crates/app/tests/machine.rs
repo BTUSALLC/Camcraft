@@ -60,6 +60,8 @@ mod shipped_inventory;
 // #1973: the index-swing clauses on an AC table-table trunnion.
 #[path = "machine/ac_trunnion_swing.rs"]
 mod ac_trunnion_swing;
+#[path = "machine/ac_trunnion_ops.rs"]
+mod ac_trunnion_ops;
 
 fn catalog_tool(name: &str) -> camcraft_app::tools::Tool {
     catalog()

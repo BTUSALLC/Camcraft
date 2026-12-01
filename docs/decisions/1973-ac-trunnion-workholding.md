@@ -1,0 +1,96 @@
+## #1973 - Workholding and index-swing checks on an AC table-table trunnion
+
+**What was decided.**
+
+- `verify::Workholding` keeps its one-rotary `axis` and gains `chain:
+  Option<&TurningChain>`: the rotaries that turn the work, parent first,
+  each as its line in the path frame with every joint at zero, plus a
+  track (per path move, the solved stretches: tip and tool axis in the
+  path frame, joint angles at each end, joints linear between them). A
+  chain of one link and no track reads exactly as `axis`
+  (`Workholding::rotary`, pinned by an equality test). Every existing
+  caller states `chain: None` and keeps its result.
+- Under a stacked chain the fixed boxes are judged in the machine frame
+  of the track (`verify::chain_steel`). A table-table machine never
+  tilts its spindle, so each stretch is the upright move the machine
+  runs (tip placed through the chain at both ends) and is judged by the
+  prismatic laws themselves. A stretch whose joints do not stand its
+  pose upright, or a move the track does not cover, keeps the path-frame
+  verdict. The mesh refinement never acquits fixed steel under a chain.
+- `verify::chain_work_hits` poses the turning boxes along the track
+  against the fixed boxes (oriented-box separating axes, each stretch
+  walked in steps whose growth encloses the swept volume; a stretch that
+  cannot be read fails closed).
+- The chain comes from the machine file (`app::fixture_chain`): two
+  work-turning rotaries where the second states the first as `parent`.
+  The lines are placed by the 3+2 post's setup law: the WCS origin on the
+  C line at the platter centre with every joint at zero, the A line at
+  the WCS origin less C's stated `offset`. The A `pivot` is a
+  machine-frame position this frame does not need. The track is the
+  post's own solver (`camcraft_post::kinematics::solve_path`, #1965),
+  configured from the file's directions, travel, zero offsets, rollover
+  and sign convention; an agreement test checks the chain against
+  `forward_machine` for both conventions and stated zero offsets.
+- A pose along the C line (upright) leaves C free; it is read at C's
+  kinematic zero, where the 3+2 post (`mach4.cps`) stands an upright
+  section. Moves upright at both ends are left to the path-frame laws
+  (the frames agree there).
+- The index-swing clauses read a chain about the real A line: the work's
+  farthest reach through every C turn (exact for square A and C lines:
+  `sqrt(|P(c-a)|^2 + 2 rho |P(c-a).e| + rho^2)`; with the lines meeting
+  this is the old sphere), its span along the A line, the tip at the
+  safe Z by A's `nose_to_axis`, the face by A's `axis_to_table` (judged,
+  no longer named not judged), fixed fixtures by their distance from the
+  A line. Steel across the A line that a radius cannot read is judged
+  along the op's own track: a strike refuses by name, else it stays
+  named not judged.
+- Unstated numbers are named, never read as zero: no child `offset`, a
+  chain of three or more, links with different sign conventions, or a
+  root that is not level refuse the index swing by name.
+- The first-traverse law (#3084, #3127) reads nested rotaries whose
+  child states an `offset` about the point where their real lines meet,
+  instead of refusing it; lines that miss each other are refused by name.
+  With no offset stated it keeps its own law (#3084's sphere about the
+  WCS origin, #3127's refusal of a stated pivot) word for word: that law
+  is not this issue's to change.
+- `fixture::turning_chain_of` gives the chain for every operation that
+  turns the work (`first_traverse_posed`'s list: the multi-axis and
+  rotary kinds, a 3+2 `Tilt`, a cross drill) on nested rotaries; the post
+  gate's per-op law (`fixture_struck::op_hits`) rides it.
+
+**Why.** The single line could not state where an A cradle puts a C
+platter, and the stacked law assumed every line through the WCS origin.
+Taking the post's solver for the track and its setup law for the lines
+keeps the checker and the post on the same machine positions. The
+prismatic laws already judge an upright tool exactly; reusing them in the
+machine frame adds no second collision law.
+
+**Considered and dropped.**
+
+- Reading the `.mch` `pivot` as a world position: the world frame has no
+  machine datum until a setup states one (#5007, open), and the post
+  never uses it for part-relative motion.
+- Replacing `axis` by the chain everywhere: about forty callers and every
+  one-rotary law would change shape for no new reading.
+- A sim-side inverse kinematics: a second solver could disagree with the
+  post's branch and winding choice; `camcraft-sim` takes the track as
+  data instead (no new crate edge).
+- Holding C modal at an upright pose (the Rust solver's pole rule): the
+  3+2 post returns an upright section to kinematic zero. A simultaneous
+  post pass (#4991, open) may need the modal reading; the track builder
+  is the one place to change.
+- Judging the work's sweep per pose in the posting gate instead of the
+  cylinder: a turn between ops at the safe Z is on no op's track, so the
+  per-pose reading only adds certain strikes for steel the cylinder
+  cannot read.
+
+**Limits and follow-ups.** Generation-time warnings
+(`operation/generate.rs`) still use the one-line frame; the post gate
+and the struck-fixture view use the chain. Plumbing the chain into the
+generator job touches `generate.rs`, which several open PRs edit. A
+per-setup work datum or trunnion pivot (#5007) would replace the setup
+law above through `ChainMachine::links` and the solver's `wcs_offset`.
+
+**Cost to change later.** Low: the chain is built in one place
+(`fixture_chain`), the sim law takes it as data, and the one-line path is
+untouched.

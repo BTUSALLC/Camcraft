@@ -304,6 +304,29 @@ pub fn rotary_axis_of(
     }
 }
 
+/// The turning chain an operation's `path` rides (#1973): Some when the
+/// op turns the work (a multi-axis or rotary kind, a 3+2 `Tilt`, a cross
+/// drill - `operation::turns_work`) on a machine whose two work-turning
+/// rotaries nest (an A cradle carrying a C platter, `fixture_chain`),
+/// with the post's own solver's track of the path. The fixed steel is
+/// then judged where the trunnion puts the tool. None keeps the
+/// one-line law of [`rotary_axis_of`]; so does a chain the machine file
+/// cannot state (the index-swing clauses name it).
+#[must_use]
+pub fn turning_chain_of(
+    world: &World,
+    op: &crate::schema::Operation,
+    path: &crate::cl::Toolpath,
+) -> Option<camcraft_sim::verify::TurningChain> {
+    if !crate::operation::turns_work(&op.params) {
+        return None;
+    }
+    let m = machine::of_setup(world, op.setup.as_deref()).1?;
+    let crate::fixture_chain::ChainRead::Chain(cm) = crate::fixture_chain::chain_of(&m) else { return None };
+    let (_, wcs) = crate::posting::wcs_context(world, op.setup.as_deref());
+    Some(cm.turning(path, wcs))
+}
+
 /// Every name that occupies the context: the tagged models, then the
 /// table's virtual name when the machine states one. The fixtures page
 /// and the setup sheet draw this list; the commands treat the table row
