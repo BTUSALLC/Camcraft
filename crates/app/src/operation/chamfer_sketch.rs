@@ -4,7 +4,7 @@
 use flecs_ecs::prelude::World;
 
 use crate::cl::Toolpath;
-use crate::geo2d::{Loop, Region};
+use crate::geo2d::{Loop, Point2, Region, SCALE};
 use crate::machining2d::{self, ChamferParams, GenError, Side};
 
 use super::contour_sketch::{SketchContourPlan, can_group_natural};
@@ -13,6 +13,9 @@ use super::{AreaCtx, FeatureSel, OpParams, SrcRef, apply_area_controls, stitch};
 
 // Depth budget in mm; geo2d's lattice unit is 1e-6 mm. See the #4649 decision.
 const PAIR_GRID_DEPTH: f64 = 16e-6;
+
+#[path = "chamfer_pair.rs"]
+mod pair;
 
 pub(crate) fn is_sketch_chamfer(world: &World, src: &SrcRef, params: &OpParams) -> bool {
     matches!(params, OpParams::Chamfer2D { .. })
@@ -47,54 +50,93 @@ pub(super) fn resolve_plan(
     // Inspect singleton regions before their union can hide an internal edge,
     // and before Auto's per-profile nesting error can suggest a side change.
     // The planner cuts sampled regions, not the original analytic curves.
-    // Partial overlap depth is twice the intersection's inradius. Ignore
-    // depth within the two actual chord errors plus the numeric grid pad;
-    // otherwise even a shared arc with different samples could be refused.
-    // Lines have no curve sagitta, so this still catches straight slivers.
+    // Check both overlap width and penetration into either sampled region:
+    // a thin tongue can reach deeply even when it retains no inset disc.
+    // Near-nested analytic curves can cross after sampling and refuse here;
+    // acceptance is not a certificate about the original analytic curves.
     let regions = region_loops.iter().map(|ring| Region::new(vec![ring.clone()]))
         .collect::<Result<Vec<_>, _>>()?;
+    for (item, region) in items.iter().zip(&regions) {
+        if region.is_empty() {
+            return Err(GenError::Invalid(format!(
+                "{}: shape is too thin to keep on the grid - 2D Chamfer needs a nonempty sampled closed chain",
+                item.label,
+            )));
+        }
+    }
+    let boxes = regions.iter().map(Region::bounds).collect::<Vec<_>>();
+    // Lazy preparation preserves the existing separated-box skip. Every
+    // region that needs a pair check gets one index, shared by all its pairs.
+    let prepared = regions.iter().map(|_| std::cell::OnceCell::new()).collect::<Vec<_>>();
     for (index, region) in regions.iter().enumerate() {
         for (other, previous) in regions[..index].iter().enumerate() {
+            if separated_boxes(boxes[index], boxes[other]) {
+                continue;
+            }
+            let allowance = items[index].sample_error + items[other].sample_error + PAIR_GRID_DEPTH;
+            if !allowance.is_finite() {
+                return Err(GenError::Invalid(format!(
+                    "{} and {}: cannot bound sketch sampling error",
+                    items[other].label, items[index].label,
+                )));
+            }
+            // A closed-polygon Boolean can erase a deep but very thin
+            // crossing. Retained boundary witnesses must precede that exit.
+            let a = prepared[index].get_or_init(|| pair::Prepared::new(region));
+            let b = prepared[other].get_or_init(|| pair::Prepared::new(previous));
+            let conflict = match (a, b) {
+                (Ok(a), Ok(b)) => pair::boundary_conflict(a, b, allowance),
+                _ => Err(()),
+            }.map_err(|()| GenError::Invalid(format!(
+                "{} and {}: cannot determine sampled boundary relation",
+                items[other].label, items[index].label,
+            )))?;
+            if conflict {
+                return Err(GenError::Invalid(format!(
+                    "{} and {}: sampled boundaries conflict - 2D Chamfer needs nonconflicting sampled closed chains; change the drawing or selection",
+                    items[other].label, items[index].label,
+                )));
+            }
             let intersection = region.intersect(previous)?;
-            if intersection.area() <= 0.0 {
-                continue; // disjoint regions and boundary-only touches
+            if intersection.is_empty() {
+                continue; // no closed overlap and no retained-boundary witness
             }
             let ours = region.difference(previous)?;
             let theirs = previous.difference(region)?;
-            let reason = match (ours.area() > 0.0, theirs.area() > 0.0) {
+            let reason = match (!ours.is_empty(), !theirs.is_empty()) {
                 (true, true) => {
-                    // Input rounds, Boolean/offset cleanup, endpoint
-                    // suppression and 1-grid-unit round flattening fit in
-                    // 16 grid units of depth (grid unit = 1e-6 mm).
-                    let allowance = items[index].sample_error + items[other].sample_error + PAIR_GRID_DEPTH;
-                    if !allowance.is_finite() {
-                        return Err(GenError::Invalid(format!(
-                            "{} and {}: cannot bound sketch sampling error",
-                            items[other].label, items[index].label,
-                        )));
-                    }
-                    // Half the depth: eroding by the full allowance would
-                    // silently double the promised strip/lens threshold.
-                    // Round joins retain Euclidean erosion at re-entrant
-                    // corners. Default machining flattening (0.005 mm) is
-                    // too coarse here; use one existing lattice unit.
-                    (!intersection.offset_with_arc_tolerance(-allowance / 2.0, 1e-6)?.is_empty())
-                        .then_some("partly overlap beyond their sampling allowance")
+                    // Retain the width refusal and also test penetration.
+                    // Round erosion uses the existing one-grid-unit bridge.
+                    // A remnant thinner than that grid can still disappear.
+                    let wide = !intersection.offset_fine(-allowance / 2.0, 1e-6)?.is_empty();
+                    let conflict = wide
+                        || !region.intersect(&previous.offset_fine(-allowance, 1e-6)?)?.is_empty()
+                        || !previous.intersect(&region.offset_fine(-allowance, 1e-6)?)?.is_empty();
+                    conflict.then_some("sampled boundaries conflict")
                 }
-                (false, false) => Some("are identical and would repeat an edge"),
+                (false, false) => Some("coincident sampled boundaries"),
                 _ => {
-                    let remainder = if ours.area() > 0.0 { &ours } else { &theirs };
+                    let remainder = if !ours.is_empty() { &ours } else { &theirs };
                     // Strict containment leaves one shell and one hole. A
                     // contained strip that shares two sides can leave two
                     // shells, so loop count alone is not sufficient.
-                    let holes = remainder.loops().iter().filter(|ring| !ring.is_ccw()).count();
+                    let mut holes = 0;
+                    for ring in remainder.loops() {
+                        let Some(ccw) = pair::grid_winding(ring.points()) else {
+                            return Err(GenError::Invalid(format!(
+                                "{} and {}: cannot determine sampled boundary winding",
+                                items[other].label, items[index].label,
+                            )));
+                        };
+                        holes += usize::from(!ccw);
+                    }
                     (remainder.loops().len() != 2 || holes != 1)
-                        .then_some("are nested but share a boundary")
+                        .then_some("contained sampled boundaries share an edge")
                 }
             };
             if let Some(reason) = reason {
                 return Err(GenError::Invalid(format!(
-                    "{} and {} {reason} - 2D Chamfer needs separate or strictly nested closed chains; change the drawing or selection",
+                    "{} and {}: {reason} - 2D Chamfer needs nonconflicting sampled closed chains; change the drawing or selection",
                     items[other].label, items[index].label,
                 )));
             }
@@ -117,6 +159,16 @@ pub(super) fn resolve_plan(
         items.len().saturating_sub(inside)
     )];
     Ok(SketchContourPlan { items, region_loops, notes })
+}
+
+// Use exactly the Boolean bridge's monotone quantizer on the normalized
+// region extrema. A strict gap on this integer grid means no quantized
+// segment or interior can meet; contact still takes the full Boolean path.
+fn separated_boxes(a: Option<(Point2, Point2)>, b: Option<(Point2, Point2)>) -> bool {
+    let (Some((amin, amax)), Some((bmin, bmax))) = (a, b) else { return false };
+    let q = |v: f64| (v * SCALE).round() as i64;
+    q(amax.x) < q(bmin.x) || q(bmax.x) < q(amin.x)
+        || q(amax.y) < q(bmin.y) || q(bmax.y) < q(amin.y)
 }
 
 pub(super) fn account(
@@ -222,4 +274,33 @@ fn check_neighbor_rides(chains: &[ChainRide], radius: f64) -> Result<(), GenErro
         bands.push(band);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod pair_tests {
+    use super::*;
+
+    #[test]
+    fn box_broad_phase_keeps_quantized_contact_and_skips_only_a_strict_grid_gap() {
+        let bounds = |x0, y0, x1, y1| Some((Point2::new(x0, y0), Point2::new(x1, y1)));
+        let a = bounds(-1.0, -1.0, 0.0, 0.0);
+        assert!(!separated_boxes(a, bounds(0.0, -1.0, 1.0, 0.0)), "edge contact");
+        assert!(!separated_boxes(a, bounds(0.0, 0.0, 1.0, 1.0)), "point contact");
+        assert!(!separated_boxes(a, bounds(0.4e-6, -1.0, 1.0, 0.0)), "gap rounds to contact");
+        assert!(separated_boxes(a, bounds(1e-6, -1.0, 1.0, 0.0)), "strict X lattice gap");
+        assert!(separated_boxes(bounds(0.0, 1e-6, 1.0, 1.0), a), "strict Y lattice gap");
+        assert!(!separated_boxes(a, None), "empty regions use the normal empty Boolean");
+    }
+
+    #[test]
+    fn remainder_winding_uses_the_exact_grid_at_both_translations() {
+        for (x, y) in [(0.0, 0.0), (2968.0, 0.0), (0.0, 2968.0), (2968.0, 2968.0)] {
+            let points = vec![Point2::new(x, y), Point2::new(x + 50e-6, y),
+                Point2::new(x + 50e-6, y + 50e-6), Point2::new(x, y + 50e-6)];
+            let ccw = Loop::new(points.clone()).expect("tiny square");
+            let cw = Loop::new(points.into_iter().rev().collect()).expect("reversed tiny square");
+            assert_eq!(pair::grid_winding(ccw.points()), Some(true));
+            assert_eq!(pair::grid_winding(cw.points()), Some(false));
+        }
+    }
 }

@@ -68,8 +68,12 @@ with the curve and grid allowance described below. It is not an exact
 intersection test for the original curves. Identical chains and nested
 chains sharing a boundary are also refused. These checks apply before
 generation at every tip offset and material side, including Auto.
-Separate, strictly nested, edge-touching and point-touching chains remain
-eligible, subject to the side, tool and offset-clearance checks below.
+Separate, strictly nested, edge-touching and point-touching sampled
+regions remain eligible, subject to the side, tool and offset-clearance
+checks below. Analytically nested curves closer than their sampling error
+can have crossing sampled boundaries and be refused. Tiny grid aliases
+can also turn a real touch into a coincident-boundary refusal; this is
+not a guarantee that every true touch or nested curve will generate.
 
 ## Face
 
@@ -789,53 +793,64 @@ stated width on 2D edges.
 taper (chamfer) tool whose cone matches the angle.
 
 On an upright setup with stock, a placed DXF profile or selected closed
-sketch chains can drive the operation. **Auto** reads nesting within
-each profile: outer loops are boss edges and holes are bore edges.
-**Inside** and **Outside** use the specified material side. Every
-selected sketch chain must be closed; an open chain refuses the whole
-input by name, including a profile containing both open and closed
-chains. Select only closed chains to machine them separately.
+sketch chains can drive the operation without a part model. **Auto** reads
+nesting within each profile: outer loops are boss edges and holes are bore
+edges. **Inside** and **Outside** use the specified material side.
+Every selected chain must be closed and retain a nonempty region on the
+0.000001 mm grid. An open or grid-collapsed chain refuses the entire
+selection by name rather than silently disappearing beside another chain.
 
-The existing cone, reach, tip-offset, clearance and post checks still
-apply. A sketch grants no permission to cut a kept part. Circular sketch
-chains use tolerance-bounded XY arc fitting and can post G2/G3 moves;
-straight-sided chains stay linear. Before generation, the whole selection
-is checked for sampled-region overlap deeper than its pair allowance,
-identical chains and nested chains that share a boundary. A refusal names
-both chains, even at zero tip offset; choosing another material side does
-not bypass it. Separate chains, strict nesting, and chains that only touch
-at an edge or point can generate if the remaining checks pass.
-Generation does not guarantee a post: turned T-junctions and shared curved
-edges can still receive the existing "cross in XY at shared depth"
-finding on the combined rides. That finding continues to block posting;
-the overlap allowance does not grant an exception to it.
+A sketch grants no permission to cut a kept part. The existing cone,
+reach, tip-offset, clearance and post checks apply. Circular sketch chains
+use tolerance-bounded XY arc fitting and can post G2/G3; straight sides
+stay linear. Before generating any path, every selected pair is checked
+at all tip offsets and material sides. Coincident chains, conflicting
+sampled boundaries and contained chains sharing an edge refuse by both
+names. Choosing another side does not bypass the check.
 
-The overlap rule has a sampling limit. For a circular segment of radius
-`R`, sweep `a` radians and its actual `n` sampling steps, its chord error
-is `2 R sin²(a / (4 n))`. A chain uses the largest error of its segments;
-straight segments contribute zero. The requested sampling sagitta is
-`(Tolerance × 0.05)` clamped to 0.0001–0.0005 mm, but each arc or circle
-stops at 1,024 steps. The actual error can therefore exceed 0.0005 mm on
-a large radius; it must be computed from `n`, not from that requested
-value. Moving or turning a profile does not change the error. The pair
-allowance is the sum of both chain errors, a coordinate-scaled floating
-arithmetic pad for each placement, and a 0.000016 mm fixed-point grid
-budget. For two R4 circles at tolerance 0.01, the actual count is
-199 steps per circle and the pair allowance is about 0.001012884 mm.
-For R200 circles the 1,024-step cap raises it to about 0.001898476 mm.
-Overlap depth here means twice the largest inscribed radius
-of the sampled intersection, not its area. A round inward offset by half
-the pair allowance must leave an area before a partial overlap is refused.
-Its 0.000001 mm arc flattening error is included in the grid budget;
-ordinary path offsets keep their existing tolerance.
-This does not find every overlap of the original curves. For example,
-R4 circles overlapping by 0.0001 mm can generate and post, just as a
-tangent pair can, because their samples can be separate. Inspect the
-drawing and generated path when chains meet within this allowance.
+The check uses the sampled, grid-rounded outlines, not exact relations
+between the original curves. A connected boundary that is strictly outside
+another region somewhere and farther than the pair allowance inside it
+elsewhere refuses, even if Boolean cleanup loses its thin clipped area.
+The existing intersection-depth and inward-penetration checks also apply.
+Invalid or overflowing checked grid arithmetic refuses by name.
+
+The pair allowance adds both chains' actual chord errors, placement
+arithmetic pads and 0.000016 mm for grid effects. The requested chord
+error is 0.0001 to 0.0005 mm, but the 1,024-step cap can make a large arc's
+actual error greater. At tolerance 0.01, equal R4 circles have an allowance
+of about 0.001012884 mm; equal R200 circles about 0.001898476 mm.
+Some sub-allowance crossings remain accepted; every overlap is not found.
+
+Touching and strict nesting are not universally accepted. In particular:
+
+- R4 circles overlapping by 0.0001 mm can have separate samples and post.
+- Concentric R4/R3.9999 circles can refuse after a relative half-sample
+  rotation makes their sampled boundaries cross, despite the drawn gap.
+- Tiny real straight-edge touches can round to coincident grid boundaries
+  and refuse.
+- A straight-sided shape **as drawn** can touch another from inside, then
+  round partly outside. If that same connected outline reaches farther
+  than the allowance inside, it refuses. Stored binary coordinates need
+  not touch exactly; the contact is in the drawn decimal coordinates.
+
+The straight-wall, stay-in slanted-edge, separate and nested grid controls
+can generate and post. The arc/slanted-wall controls also post at default
+and 0.00001 mm join tolerance. An internal axis-touch circle control
+generates but the existing "cross in XY at shared depth" finding blocks
+its post. An off-grid inside slant and a nonsampled-direction internal
+circle touch refuse. These are specific controls, not a promise for every
+drawing with the same broad description. Review the named refusal and
+generated motion; generation alone does not guarantee permission to post.
 
 At a nonzero tip offset, an offset ride that overlaps a neighboring
 selected ride is also refused by chain name; the existing clearance
-check is not relaxed by the sampling allowance. Keep **Boundary**
+check is not relaxed by the sampling allowance.
+The existing offset-band test also has a grid limit: a sub-grid band
+overlap or gap can round away. For walls at X=0 and X=2 and minimum cone
+radius 1.0000002 mm, an ideal 0.0000004 mm band overlap is below that grid.
+The new selection check does not change this existing limit.
+Keep **Boundary**
 settings at their defaults: a chamfer's cone lies on the picked wall, so
 its ride cannot be offset or clipped. This existing refusal applies to
 model and sketch sources alike; select other chains instead.
@@ -843,8 +858,16 @@ model and sketch sources alike; select other chains instead.
 Through MCP, name the profile as the `add_operation` source, or use
 `list_features` and `set_operation_geometry` to select its chain or layer
 IDs. Side and direction remain operation parameters. Generate and verify
-before posting. Save and reopen preserve the selected chains and path;
-changing an input makes its cached path Stale through the existing rules.
+before posting. Save and reopen preserve the selected chains and path.
+The new sketch-Chamfer-only stamp term makes paths saved by earlier PR
+builds stale, so an old overlapping path cannot post merely because its
+inputs are unchanged. Regenerate it under the new selection checks.
+Sketch Chamfer also fingerprints each used drawing's exact primitive
+geometry once. Replacing a drawing under the same name can no longer
+leave the old path current just because its chain IDs are unchanged.
+Editing any other part of that same drawing can also make the operation
+stale; regenerate it. Chain IDs used for selection stay stable.
+Model Chamfer, Deburr and other operation stamps are unchanged.
 
 To chamfer only part of a solid model's edge loop, pick one or more open
 chains. Connected picks make one run. Separate chains get separate runs.

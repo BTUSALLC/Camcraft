@@ -5,7 +5,7 @@
 //! sagitta r(1-cos(pi/n)) and Euclidean point-to-segment distance.
 
 use super::*;
-use super::overlap::selection_fixture;
+use super::overlap::{named_refusal, selection_fixture};
 use camcraft_app::commands::MoveSketch;
 use camcraft_app::geo2d::Point2;
 
@@ -30,7 +30,7 @@ fn points(world: &World, name: &str) -> Vec<Point2> {
     sketch.data.chains().all().next().expect("closed chain").sample(0.01)
 }
 
-fn generate_touch(world: &World, history: &mut History, label: &str) {
+fn generate_touch(world: &World, history: &mut History, label: &str, must_post: bool) {
     run(world, history, GenerateOperation::new(world, "Break"), "touching profiles generate");
     let entity = model::find_by_name(world, "Break").expect("operation");
     let cache = model::toolpath_of(world, &entity).expect("touching profiles keep their path");
@@ -41,10 +41,12 @@ fn generate_touch(world: &World, history: &mut History, label: &str) {
         "only the existing crossing check may hold this generated control: {blocking:?}");
     posting::post_set(world, &camcraft_app::schema::PostRef::Named("Haas".into()));
     let result = posting::post_setup_unwritten(world);
-    if blocking.is_empty() {
+    if must_post {
+        assert!(blocking.is_empty(), "this fixed clean control must not gain a blocker: {label}: {blocking:?}");
         assert!(!result.expect("clean touching path posts").program.is_empty());
         eprintln!("{label}: generated two rides, no blocking warnings, posted");
     } else {
+        assert!(!blocking.is_empty(), "this fixed held control must retain Crossing: {label}");
         let message = result.expect_err("existing crossings must still block normal post").to_string();
         assert!(message.contains("post blocked -") && message.contains("cross in XY at shared depth"), "{message}");
         eprintln!("{label}: generated two rides, unchanged warnings {blocking:?}; {message}");
@@ -64,27 +66,7 @@ fn midpoint_clearance(points: &[Point2]) -> f64 {
 }
 
 fn early_refusal_ok(world: &World, history: &mut History, labels: &[String]) -> bool {
-    let named = match GenerateOperation::new(world, "Break") {
-        Err(error) => {
-            let message = error.to_string();
-            eprintln!("curved overlap refused: {message}");
-            labels.iter().all(|label| message.contains(label))
-                && !message.contains("set the operation's material side")
-        }
-        Ok(command) => {
-            history.execute(world, command);
-            let entity = model::find_by_name(world, "Break").expect("operation");
-            let cache = model::toolpath_of(world, &entity).expect("generated path");
-            posting::post_set(world, &camcraft_app::schema::PostRef::Named("Haas".into()));
-            let result = posting::post_setup_unwritten(world).map(|output| output.program.lines().count());
-            eprintln!("curved overlap generated {} moves, warnings {:?}, post {result:?}", cache.path.moves.len(), cache.warnings);
-            false
-        }
-    };
-    let entity = model::find_by_name(world, "Break").expect("operation");
-    let no_path = model::toolpath_of(world, &entity).is_none();
-    posting::post_set(world, &camcraft_app::schema::PostRef::Named("Haas".into()));
-    named && no_path && posting::post_setup_unwritten(world).is_err()
+    named_refusal(world, history, labels, "sampled boundaries conflict", "curved overlap")
 }
 
 fn above_pair_allowance(radius: f64, steps: usize) {
@@ -200,7 +182,7 @@ fn turned_partial_edge_t_junction_remains_a_zero_offset_touch() {
             for name in ["rim", "other"] {
                 run(&world, &mut history, MoveSketch::new(&world, name, 0.0, 0.0, angle), "turn touching profiles");
             }
-            generate_touch(&world, &mut history, &format!("turned T-junction {angle} {side:?}"));
+            generate_touch(&world, &mut history, &format!("turned T-junction {angle} {side:?}"), false);
             std::fs::remove_dir_all(dir).expect("remove fixture");
         }
     }
@@ -240,9 +222,52 @@ fn opposite_material_shared_arcs_generate_with_equal_and_unequal_samples() {
                 for name in ["rim", "other"] {
                     run(&world, &mut history, MoveSketch::new(&world, name, 0.0, 0.0, angle), "turn shared arcs");
                 }
-                generate_touch(&world, &mut history, &format!("shared arc split={split} angle={angle} {side:?}"));
+                let must_post = !split && angle == 31.0;
+                generate_touch(&world, &mut history, &format!("shared arc split={split} angle={angle} {side:?}"), must_post);
                 std::fs::remove_dir_all(dir).expect("remove fixture");
             }
         }
     }
+}
+
+#[test]
+fn near_concentric_circle_phase_is_an_explicit_sampled_region_limit() {
+    let mut failures = Vec::new();
+    for half_step in [false, true] {
+        for reverse in [false, true] {
+            let case = format!("near-concentric-half-step-{half_step}-reverse-{reverse}");
+            let (dir, world, mut history, labels) = selection_fixture(
+                &case, &circle(0.0, 0.0, 4.0, "first"), &circle(0.0, 0.0, 3.9999, "second"),
+                Side::Outside, 0.0, 2, reverse,
+            );
+            assert_eq!(points(&world, "rim").len(), 199);
+            assert_eq!(points(&world, "other").len(), 199);
+            if half_step {
+                run(&world, &mut history, MoveSketch::new(&world, "other", 0.0, 0.0, 180.0 / 199.0), "half-step inner circle phase");
+                // The authored circles are nested, but these rotated sampled
+                // boundaries interpenetrate. This case is explicitly held;
+                // it does not claim an analytic nesting classifier.
+                if !early_refusal_ok(&world, &mut history, &labels) { failures.push(case); }
+            } else {
+                run(&world, &mut history, GenerateOperation::new(&world, "Break"), "equal-phase nested circles generate");
+                let entity = model::find_by_name(&world, "Break").expect("operation");
+                let cache = model::toolpath_of(&world, &entity).expect("two nested rides");
+                assert_eq!(cache.path.breaks.len(), 2);
+                posting::post_set(&world, &camcraft_app::schema::PostRef::Named("Haas".into()));
+                let result = posting::post_setup_unwritten(&world).map(|output| output.program.lines().count());
+                eprintln!("{case}: generated two rides; normal post diagnostic {result:?}; no clean-post claim");
+            }
+            std::fs::remove_dir_all(dir).expect("remove fixture");
+        }
+    }
+    for reverse in [false, true] {
+        let case = format!("coincident-circle-control-{reverse}");
+        let (dir, world, mut history, labels) = selection_fixture(
+            &case, &circle(0.0, 0.0, 4.0, "first"), &circle(0.0, 0.0, 4.0, "second"),
+            Side::Outside, 0.0, 2, reverse,
+        );
+        if !named_refusal(&world, &mut history, &labels, "coincident sampled boundaries", &case) { failures.push(case); }
+        std::fs::remove_dir_all(dir).expect("remove fixture");
+    }
+    assert!(failures.is_empty(), "known phase limit and coincident control need specific named holds: {failures:?}");
 }

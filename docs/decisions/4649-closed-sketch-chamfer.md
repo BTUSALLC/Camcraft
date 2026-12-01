@@ -10,6 +10,10 @@ a boss and a hole is a bore.
 The entire input is checked before any ride is generated. An open chain
 refuses the operation by chain name, including a profile that also contains
 closed chains. There is no partial generation of the closed subset.
+Each selected singleton is also normalized and required to be nonempty
+before Auto grouping. A selected shape that collapses on the grid refuses
+by name as too thin to keep on the grid; it must not silently disappear
+beside another selected chain.
 
 **Why:** The existing sketch picker owns chain identity, placement and
 nesting. The existing closed chamfer generator owns the cone ride, tip
@@ -28,10 +32,11 @@ identify overlapping neighboring offset ride bands and refuse them by
 chain name. The existing per-chain offset topology checks still apply.
 
 Before grouping or generating a ride, the selection is checked as
-singleton sampled regions with the existing intersection, difference and
-inward-offset operations. The rule deliberately follows the geometry the
-planner samples. It is not an exact relation classifier for the original
-curves and does not claim to find every overlap.
+singleton sampled regions, retaining their boundary segments as well as
+using intersection, difference and inward-offset operations. The rule
+deliberately follows the geometry the planner samples. It is not an exact
+relation classifier for the original curves and does not claim to find
+every overlap.
 
 Let `e(A)` be the largest chord error of any segment of chain A after
 sampling. Lines contribute zero. For a circular segment of radius `R`,
@@ -71,32 +76,81 @@ ordinary-coordinate arithmetic terms, two
 R4 circles at tolerance 0.01 have E 0.00101288385874 mm; two R200 circles
 have E 0.00189847616953 mm.
 
-A partial overlap requires area outside both singleton regions and a
-nonempty intersection after a round inward offset by `E/2`. The intended
-sampled overlap depth is twice the largest inscribed radius of the
-intersection; the offset evaluates it within the numerical budget above.
-This is not the same as testing area,
-and E is not a promised bound on which analytic intersections are found:
-replacing each curve by its chords can already hide a small lens. The
-same allowance handles a false sampled overlap at a real shared curve.
-Straight-edge slivers have no curve allowance; a 0.0001 mm rectangular
-overlap must still refuse.
+For every pair not skipped by the disjoint-box broad phase, first require
+a finite E. Before the empty-Boolean-intersection exit, inspect each
+connected ring of the normalized singleton boundary. Refuse if that same
+ring has both a strictly outside portion and a portion inside the other
+region farther than E from its boundary. Repeat with the roles reversed.
+Disconnected rings cannot supply one witness each.
 
-Use the existing Clipper round-offset operation through
-`Region::offset_with_arc_tolerance`, a thin parameterized wrapper with
-0.000001 mm arc flattening tolerance for this guard. Ordinary
-`Region::offset` retains its existing 0.005 mm setting and output. The
-smaller tolerance is necessary because that default exceeds this guard's
-error budget. A sharp/mitered erosion is unsuitable: at re-entrant
-corners it can remove more than a Euclidean erosion and hide a deeper
-overlap. No offset engine or alternate geometry representation is added.
+The outside test has no distance allowance. Use checked integer
+orientation, even-odd parity and local corner transitions on the existing
+Boolean grid, including proper crossings and strict outside vertices.
+The deep-inside test subtracts the union of parameter intervals within E
+of the other boundary's segments. Classify a remaining positive-length
+interval at its reconstructed midpoint only after a local-coordinate
+`point_segment_distance` recheck is strictly greater than E. A failed or
+ambiguous floating recheck supplies no witness; it is not proof that a
+crossing is absent. No new tolerance is applied to the outside test.
+
+This catches an entering boundary even when its outside portion hugs
+the other boundary within E and its clipped area disappears on the grid.
+Ordinary strict sampled containment has no outside portion. Crossings
+without a surviving deep-inside witness can still be accepted. The new
+rule adds refusals, leaves E unchanged, and retains the existing pair
+refusals below.
+
+For a partial overlap, both singleton differences must be nonempty. Keep
+the existing refusal when round erosion of the intersection by `E/2`
+remains nonempty. This is the width-related test, subject to grid cleanup.
+Also refuse when either
+`A intersect erode(B, E)` or `B intersect erode(A, E)` is nonempty. The
+directed tests retain the earlier representable-polygon penetration
+refusals. They cannot by themselves detect an entering boundary when
+Boolean cleanup erases its thin clipped area. The segment-interval test
+above addresses that case, adding refusals while retaining all three
+existing erosion tests and leaving E unchanged.
+
+Use normalized Boolean `is_empty()` results for the intersection and
+both differences, never an absolute-coordinate floating area as an
+emptiness test. Such an area can cancel to zero after translation even
+when a 50-grid-unit square remains. Determine containment remainder
+direction from its exact doubled area on the Boolean's integer grid,
+using the same SCALE rounding and checked `i128` products and sum in a
+private helper, relative to the first vertex. Conversion uses the same
+rounded integer coordinates as the outside test, requires finite values
+within 2^51 grid units per coordinate and an exact grid round trip, and
+uses checked local `i128` arithmetic. Reject the pair if conversion or
+accumulation fails rather than changing the relation at a large placement.
+Zero doubled area is neither shell nor hole and also refuses the pair.
+Shared `Loop::area` and `is_ccw` are unchanged. Relative floating
+shoelace is not used: it can give the wrong sign even for a ring whose
+exact doubled area is one grid unit squared.
+
+Use existing `Region::offset_fine` for all three round erosions: its arc
+flattening tolerance is one grid unit (0.000001 mm). Ordinary
+`Region::offset` is unchanged from the PR base, with its 0.005 mm setting.
+The duplicate public `offset_with_arc_tolerance` API is removed. A
+sharp/mitered erosion is unsuitable: at re-entrant corners it can remove
+more than a Euclidean erosion and hide a deeper overlap. No offset engine
+or alternate geometry representation is added.
+
+E is not a promised bound on every analytic intersection found. Replacing
+curves by chords can hide a small lens; crossings within E can remain
+accepted, and grid cleanup can erase or alter topology before these
+checks. The 16-grid-unit numerical budget is not a uniform Clipper-
+conditioning theorem or a guarantee for every thin piece. Straight-edge
+slivers have no curve allowance; the 0.0001 mm rectangular regression
+must still refuse.
 
 Identical distinct chains are refused as duplicate passes. A contained
 chain must leave one shell with one hole when subtracted; shared
 boundaries are refused, including a strip that splits the outer region
 into two shells. Both chains are named. The rule applies to all sides
 and tip offsets. Separate, strictly nested and boundary-only touching
-regions remain eligible for the existing checks. The side of an explicit
+sampled regions remain eligible for the existing checks. This does not
+promise acceptance of every analytically nested curve or true touch: see
+the sampling-phase and grid-alias limits below. The side of an explicit
 selection still applies independently to each chain. Existing nonzero
 tip-offset ride-band clearance checks are unchanged.
 
@@ -105,8 +159,12 @@ T-junction or two chains sharing a curved edge can generate both rides
 and still receive the existing `Crossing` finding on their combined
 motion. That finding continues to hold normal posting. Do not weaken the
 crossing law or suppress its warning to make a touching-selection control
-post. The control checks generation and retains that separate post hold;
-tangent-circle and known tiny-overlap controls also require a clean post.
+post. Each control fixes its expected outcome: blocked fixtures require a
+Crossing warning and refused post, while clean fixtures require no
+blocking warning and a nonempty post. They also require two generated
+rides; they cannot accept a new outcome merely because the warning
+vector changed. Tangent-circle and known tiny-overlap controls also
+require a clean post.
 
 **Known limit:** Two R4 circles centred at X = -3.99995 and +3.99995
 overlap analytically by 0.0001 mm. Their 199-point samples can instead
@@ -115,6 +173,90 @@ sampled-region contract, as does the exact tangent control at X = -4
 and +4. It is retained as an explicit known-limit pin, not described as
 an overlap the check catches. No new analytic geometry engine or blanket
 refusal of curved contacts is added.
+
+**Near-nested sampling limit:** Concentric R4 and R3.9999 circles have a
+true radial gap of 0.0001 mm. At tolerance 0.01 each samples to 199 sides.
+Equal phases give nested polygons. Turning only the inner profile by
+`pi/199` radians gives two sampled boundaries that cross: an inner vertex
+stands approximately 0.000398442 mm beyond the outer apothem. That phase
+is refused as a sampled-region conflict, not described as a detected
+overlap of the original circles. This refusal is retained; no new
+analytic containment solver or broader acceptance is added.
+
+**Grid-alias touch limit:** Two distinct real triangles can touch along
+the base `(0,0)` to `(20,0.000001)` while their third vertices are
+`(8,0.00000030)` and `(8,0.00000046)`, on opposite sides of that base.
+Both third vertices round to `(8,0)` on the 0.000001 mm grid, producing
+coincident sampled-region boundaries. The coincident refusal is retained.
+Thus even a real shared straight-edge touch is not universally accepted;
+this is a grid-topology limit, not a detected real overlap.
+
+**Inside-touch round-out limit:** A straight-sided outline as drawn can
+be entirely inside or on another outline and touch it exactly, yet
+acquire a strictly outside portion after grid rounding. If that same
+connected outline also has a deep-inside portion farther than E, the
+boundary rule refuses the pair. Accepting every such touch would also
+admit deep thin intersections whose outside portion hugs the boundary.
+
+For straight sides, the contact proof uses the exact decimal DXF text,
+including edges rather than only vertices. Each stored coordinate being
+rounded must be the nearest binary64 value to its drawn decimal, with no
+placement/import displacement; exact rounding of those decimals to the
+grid must give the same normalized outline as the planner. Stored
+binary64 numbers need not touch exactly. No fixture is admitted by name.
+For curves the proof still uses exact stored sampled points: a crossing
+introduced by curve sampling is not a newly permitted touch refusal.
+Strictly nested drawn outlines and outside-only touches are also separate
+cases. The fixed touch controls distinguish these cases; there is no
+universal touch-acceptance claim.
+
+**Existing offset-band limit:** At nonzero tip offset, an overlap or gap
+smaller than the grid can round away in the existing ride-band check.
+For example, facing walls at X=0 and X=2 with minimum cone radius
+1.0000002 mm have an ideal band overlap of 0.0000004 mm. That existing
+limit is not changed by the sampled-boundary rule.
+
+**Pair cost:** A bounding-box broad phase quantizes each region-bound
+extreme with the Boolean bridge's own `(coordinate * SCALE).round()`
+integer quantizer. It skips Boolean work only for a strict gap on that
+same grid in either axis. Monotone quantization preserves bounds on all
+vertices and segments, so a skipped pair can only have an empty Boolean
+intersection. Exact box contact, or a floating gap that rounds to contact,
+still receives the complete pair check. The optimization changes no
+accepted/refused pair and adds no geometry engine.
+Each region that needs a pair check prepares one conservative segment
+index, reused by its pairs for capsule, exact-boundary and parity queries.
+Inclusive boxes retain contact; distance-query boxes are padded outward
+for arithmetic without widening E in the final witness recheck. Distant
+segments can be skipped, but crowded or coincident geometry can still
+require substantial work. Indexed/brute comparisons retain the same pair
+results. The measured work counters for 24 nested circles were 3,641,916
+at 512 points per circle and 7,104,776 at 1,024 points. These are counted
+operations for those fixtures, not elapsed-time measurements or a general
+complexity or speed guarantee.
+
+**Touch test contracts:** Each control records import, normalized chains,
+planner result, generation and normal post separately. Both pick orders
+are covered. The following are fixed outcomes, not a comparison-only
+oracle that would tolerate an arbitrary change. Execution on the final
+source and comparison with the published PR head still require completion.
+
+| Test | Fixed result |
+|---|---|
+| `inside_and_outside_straight_wall_touches_record_each_stage` | Grid-aligned inside/outside point touches and the outside off-grid slant generate and post. The inside off-grid near-origin slant refuses with both names. |
+| `inside_touch_rounded_outside_requires_the_named_deep_conflict` | The drawn-inside-touch triangle that rounds outside refuses `sampled boundaries conflict` with both names. |
+| `slanted_shared_edge_round_out_and_stay_in_record_each_stage` | Decimal and dyadic round-out shared edges refuse the named conflict; their stay-in controls generate and post. |
+| `internal_circle_axis_and_non_sampled_angle_touches_record_each_stage` | Axis-touch circles generate, but normal post is held by `Crossing`. The nonsampled rational-direction touch refuses with both names. |
+| `arc_inside_a_slanted_wall_records_each_stage_at_both_join_tolerances` | The arc/slanted-wall controls generate and post at default join tolerance and 0.00001 mm. |
+| `strictly_nested_and_external_separate_controls_generate` | The nested and separate grid controls generate and post. |
+
+The inside off-grid slant and nonsampled circle were refused before the
+latest outside-witness correction as well; their earlier rules were,
+respectively, a shared contained boundary and a sampled conflict. The
+decimal-contact proof distinguishes newly added round-out refusals from
+those prior limits. Their behavior on published PR head `c274e77e5` must
+be reported separately rather than calling them established upstream
+limits.
 
 **Boundary compatibility:** Keep the existing 2D Chamfer refusal of
 edited Boundary settings. Its cone lies on the picked wall, so the ride
@@ -138,12 +280,34 @@ simulation use that gate. Existing generation and live post solid checks
 are unchanged. This only tightens sketch chamfer simulation; model-edge
 chamfers and deburr keep their existing credit and generation paths.
 
-**Cache compatibility:** Keep the generator-output version and stamp
-terms unchanged. The base cannot generate a successful sketch chamfer,
-so it cannot hold an older valid path for this new source. Save and
-reopen retain the new path and geometry. The existing input-based stale
-mechanism continues to invalidate a cache when its inputs change; there
-is no project schema change or unrelated cache churn.
+**Cache compatibility:** Add the term
+`closed-sketch-chamfer-selection-4649-v2` for sketch Chamfer only,
+using the same shared predicate as its other source decisions. Keep
+`GENERATOR_OUTPUT_VERSION`, model Chamfer, Deburr and every other stamp
+unchanged. The published PR head could generate and save an overlapping
+sketch path; unchanged inputs alone do not make that old cache valid
+under the new selection law. Reopening that real old project must mark
+the path stale and refuse normal posting before regeneration; regeneration
+must give the named sampled-overlap refusal. The cross-version fixture
+is produced by the old build without editing its stamp.
+
+The shared predicate still classifies missing typed chain/layer picks as
+sketches, but failed source resolution produces no usable current stamp.
+An untyped missing whole-profile entity cannot be classified as a sketch
+by lookup; its missing source digest already prevents a current cache.
+A renamed resolved profile receives the term and a changed source digest.
+For sketch Chamfer only, also hash the precomputed
+`SketchData::primitive_signature()` once per drawing used by the source,
+for whole-profile and picked-source routes alike. Stable chain IDs remain
+unchanged for selection. They deliberately quantize identity and cannot
+alone detect a same-name radius replacement that changes the sample
+count or pair verdict. The exact primitive signature closes that cache
+gap. An edit elsewhere in the same drawing can now stale the operation,
+even when its picked chain is unchanged; regenerate it. Other operations'
+stamps, including other sketch operations, remain unchanged.
+No released build generated sketch
+Chamfer, so no released project is invalidated by this sketch-only term.
+There is no project schema change or global cache churn.
 
 **Dropped:** Open sketch chains, per-chain side or direction controls,
 new motion kernels and drawing-based part-cut allowances are outside
