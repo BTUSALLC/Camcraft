@@ -77,3 +77,14 @@
   meaning needs a file migration.
 - `ContourFinish` is a motion type that the three app operation types
   hold directly. A field added to it reaches each of them in one place.
+
+
+## PR #5068 review fix: loop reach
+
+- Chosen: report the maximum distance of the laid loops from the offset-edge
+  intersection. The arc's farthest point is an explicit move endpoint.
+  The maximum uses only accepted loops after shortening and overlap skips.
+- Why: the straight run `size` does not bound an arc's reach. A 5 mm run
+  at a 90 degree turn reaches 12.071 mm from that intersection.
+- Dropped: limit the arc radius to make `size` bound its reach. That changes
+  the stored parameter's meaning and the generated cut.

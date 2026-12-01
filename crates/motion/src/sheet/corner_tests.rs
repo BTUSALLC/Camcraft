@@ -186,6 +186,20 @@ fn an_arc_loop_turns_on_one_circle_that_touches_both_edges() {
 }
 
 #[test]
+fn the_loop_note_reports_the_true_reach_from_the_offset_edge_intersection() {
+    let chamfered = vec![poly(&[(0.0, 0.0), (100.0, 0.0), (100.0, 80.0), (80.0, 100.0), (0.0, 100.0)])];
+    for (contours, shape, angle, reach) in [
+        (square(), LoopShape::Triangle, 60.0, "5.000"),
+        (square(), LoopShape::Arc, 60.0, "12.071"),
+        (chamfered, LoopShape::Arc, 45.0, "25.137"),
+    ] {
+        let path = cut(&contours, &jet(loops_of(5.0, angle, shape))).unwrap();
+        let expected = format!("maximum reach {reach} mm from the offset-edge intersection");
+        assert!(path.notes.iter().any(|note| note.contains(&expected)), "{shape:?}: {:?}", path.notes);
+    }
+}
+
+#[test]
 fn only_outside_corners_at_or_past_the_minimum_angle_take_a_loop() {
     // A chamfered plate: three 90 degree corners and two of 45 degrees.
     let chamfered = vec![poly(&[(0.0, 0.0), (100.0, 0.0), (100.0, 80.0), (80.0, 100.0), (0.0, 100.0)])];

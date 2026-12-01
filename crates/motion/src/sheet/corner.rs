@@ -51,7 +51,8 @@ impl LoopShape {
 }
 
 /// Corner loops: an outside corner that turns the cut by `min_angle`
-/// degrees or more takes a loop that runs `size` mm past the corner.
+/// degrees or more takes a loop. `size` is its straight run from the
+/// offset-edge intersection; an arc reaches farther into the scrap.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CornerLoops {
     pub min_angle: f64,
@@ -284,6 +285,7 @@ pub fn ride_looped(walk: &[Point2], loops: Option<&CornerLoops>, seat: Seat<'_>,
     cuts.sort_by(|p, q| p.a.total_cmp(&q.a));
     let mut out: Vec<Piece> = Vec::new();
     let mut laid = 0usize;
+    let mut reach = 0.0f64;
     // The ride so far stands on `cur`; `next` is the first walk vertex
     // not yet ridden.
     let (mut cur, mut next, mut reached) = (walk.first().copied(), 1usize, 0.0f64);
@@ -307,6 +309,11 @@ pub fn ride_looped(walk: &[Point2], loops: Option<&CornerLoops>, seat: Seat<'_>,
         }
         push(cut.x, &mut sub);
         out.extend(ride(&sub));
+        // The arc midpoint is its farthest point from the intersection.
+        // It is an explicit endpoint; triangle extrema are endpoints too.
+        for piece in &cut.pieces {
+            reach = reach.max(dist(cut.x, piece.to()));
+        }
         out.extend(cut.pieces);
         cur = Some(cut.x);
         next = cut.b.floor() as usize + 1;
@@ -320,9 +327,9 @@ pub fn ride_looped(walk: &[Point2], loops: Option<&CornerLoops>, seat: Seat<'_>,
     out.extend(ride(&sub));
     if laid > 0 {
         notes.push(format!(
-            "{short}: {label} takes {laid} corner loop(s) in the scrap ({}, up to {:.3} mm past the corner) at its outside corners of {:.1} degrees and more",
+            "{short}: {label} takes {laid} corner loop(s) in the scrap ({}, maximum reach {:.3} mm from the offset-edge intersection) at its outside corners of {:.1} degrees and more",
             loops.shape.word(),
-            loops.size,
+            reach,
             loops.min_angle
         ));
     }
