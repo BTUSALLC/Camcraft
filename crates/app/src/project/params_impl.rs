@@ -1398,6 +1398,7 @@ impl ParamsDto {
                 tilt,
                 extend_start,
                 extend_end,
+                floor_radius,
                 picks,
             } => ParamsDto::Slot {
                 links: links_to_dto(links, &p.default_links()),
@@ -1424,6 +1425,7 @@ impl ParamsDto {
                 tilt: (*tilt).map(Into::into),
                 extend_start: *extend_start,
                 extend_end: *extend_end,
+                floor_radius: *floor_radius,
                 picks: PathPicksDto::from_picks(picks),
             },
             OpParams::Trace {
@@ -2840,6 +2842,7 @@ impl ParamsDto {
                 tilt,
                 extend_start,
                 extend_end,
+                floor_radius,
                 picks,
             } => OpParams::Slot {
                 links: links_from_dto(links.as_ref(), crate::links::Links::PLANAR),
@@ -2866,6 +2869,7 @@ impl ParamsDto {
                 tilt: (*tilt).map(Into::into),
                 extend_start: *extend_start,
                 extend_end: *extend_end,
+                floor_radius: *floor_radius,
                 picks: legacy_picks(picks, links.as_ref()),
             },
             ParamsDto::Trace {

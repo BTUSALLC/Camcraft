@@ -1,0 +1,135 @@
+//! Pins of the round-bottom slot (#4741): the centre-line path and the
+//! depths by hand, the rows of a floor wider than the ball, the refusals.
+
+use super::*;
+use crate::cl::MoveKind;
+use crate::entry::Entry3D;
+use crate::links::Links;
+
+fn p(x: f64, y: f64) -> Point2 {
+    Point2::new(x, y)
+}
+
+/// A slot from (-10, 0) to (10, 0), top at Z0, cut with a 6 mm ball.
+fn params(width: f64, bottom_z: f64) -> SlotParams {
+    SlotParams {
+        tool_diameter: 6.0,
+        width,
+        stock_to_leave: 0.0,
+        clearance_z: 10.0,
+        retract_z: None,
+        top_z: 0.0,
+        bottom_z,
+        stepdown: 2.0,
+        stepover: 1.0,
+        feed: 600.0,
+        plunge_feed: 200.0,
+        climb: true,
+        entry: Entry3D::Plunge,
+        helix_radius: 1.0,
+        blend_turns: false,
+        blend_radius: None,
+        links: Links::PLANAR,
+    }
+}
+
+/// The moves that cut along a row (feed moves that travel in XY).
+fn cuts(path: &Toolpath) -> Vec<(Point3, Point3)> {
+    path.moves
+        .iter()
+        .filter(|m| m.kind != MoveKind::Rapid && (m.from.x != m.to.x || m.from.y != m.to.y))
+        .map(|m| (m.from, m.to))
+        .collect()
+}
+
+use crate::geometry::Point3;
+
+#[test]
+fn an_r3_slot_5_deep_is_the_centre_line_with_the_tip_on_the_floor() {
+    // By hand: the floor radius is the ball radius, so one row on the
+    // centre line. The floor's lowest point is Z-5: the tip is at Z-5
+    // and the ball centre at Z-2, one ball radius over it.
+    let sp = params(6.0, -5.0);
+    let path = slot_round(p(-10.0, 0.0), p(10.0, 0.0), &sp, 3.0).expect("round-bottom slot");
+    let rows = cuts(&path);
+    assert!(!rows.is_empty());
+    for (from, to) in &rows {
+        assert_eq!((from.y, to.y), (0.0, 0.0), "on the centre line");
+        assert!(from.x.abs() <= 10.0 && to.x.abs() <= 10.0, "between the ends: {from:?} {to:?}");
+        assert_eq!(from.z, to.z, "a row is level");
+    }
+    let deepest = rows.iter().map(|(f, _)| f.z).fold(f64::INFINITY, f64::min);
+    assert_eq!(deepest, -5.0, "the tip on the floor's lowest point");
+    assert_eq!(deepest + 3.0, -2.0, "the ball centre");
+    // Stepdowns: no level is more than one stepdown under the one before.
+    let mut zs: Vec<f64> = rows.iter().map(|(f, _)| f.z).collect();
+    zs.dedup();
+    assert!(zs.len() >= 3, "5 mm at a 2 mm stepdown is 3 levels or more: {zs:?}");
+    assert!(zs.windows(2).all(|w| w[0] - w[1] <= 2.0 + 1e-9 && w[0] > w[1]), "{zs:?}");
+    // The flat slot's centre-line path, to the byte.
+    assert_eq!(path, slot(p(-10.0, 0.0), p(10.0, 0.0), &sp).expect("flat twin"));
+}
+
+#[test]
+fn a_floor_wider_than_the_ball_is_cut_in_rows_that_follow_the_radius() {
+    // By hand: width 10, floor R5, ball R3. The centre band is
+    // h = 5 - 3 = 2 and the ball centre rides rho = 5 - 3 = 2 about the
+    // floor centre (y 0, Z0). Rows at d = -2..2 by 1: the tip is at
+    // -5 + 2 - sqrt(4 - d^2) = -3, -4.268, -5, -4.268, -3.
+    let sp = params(10.0, -5.0);
+    let path = slot_round(p(-10.0, 0.0), p(10.0, 0.0), &sp, 5.0).expect("round-bottom slot");
+    assert!(path.is_chained());
+    let rows = cuts(&path);
+    let floor_of = |d: f64| -5.0 + 2.0 - (4.0 - d * d).sqrt();
+    for d in [-2.0, -1.0, 0.0, 1.0, 2.0] {
+        let on_row: Vec<f64> = rows.iter().filter(|(f, t)| f.y == d && t.y == d).map(|(f, _)| f.z).collect();
+        let deepest = on_row.iter().copied().fold(f64::INFINITY, f64::min);
+        assert!((deepest - floor_of(d)).abs() < 1e-12, "row {d}: {deepest} vs {}", floor_of(d));
+        // The ball touches the floor arc there: its centre is rho from the floor centre.
+        let zc = deepest + 3.0;
+        assert!(((d * d + zc * zc).sqrt() - 2.0).abs() < 1e-12, "row {d}");
+        // Each row reaches the round end as far as the stadium lets it.
+        let q = (4.0 - d * d).sqrt();
+        let reach = rows.iter().filter(|(f, _)| f.y == d).flat_map(|(f, t)| [f.x, t.x]).fold(0.0_f64, |m, x| m.max(x.abs()));
+        assert!((reach - (10.0 + q)).abs() < 1e-12, "row {d}: {reach}");
+    }
+    assert!(rows.iter().all(|(f, t)| f.y == t.y && [-2.0, -1.0, 0.0, 1.0, 2.0].contains(&f.y)), "no cut between rows");
+    // No cut goes under the floor: every ball centre stays inside rho, or over the floor centre.
+    for (f, _) in &rows {
+        let zc = f.z + 3.0;
+        assert!(zc >= 0.0 || (f.y * f.y + zc * zc).sqrt() <= 2.0 + 1e-12, "{f:?}");
+    }
+    // Between rows the tool travels on the clearance plane only.
+    for m in path.moves.iter().filter(|m| m.kind == MoveKind::Rapid && (m.from.x != m.to.x || m.from.y != m.to.y)) {
+        assert_eq!((m.from.z, m.to.z), (10.0, 10.0), "{m:?}");
+    }
+}
+
+#[test]
+fn a_floor_radius_smaller_than_the_ball_radius_is_refused_by_name() {
+    let e = slot_round(p(-10.0, 0.0), p(10.0, 0.0), &params(6.0, -5.0), 2.0).expect_err("R2 floor, R3 ball").to_string();
+    assert!(e.contains("floor radius is 2.000 mm and the ball radius is 3.000 mm"), "{e}");
+    assert!(e.contains("4.000 mm diameter or less"), "{e}");
+}
+
+#[test]
+fn a_floor_radius_that_does_not_reach_the_walls_is_refused_by_name() {
+    let e = slot_round(p(-10.0, 0.0), p(10.0, 0.0), &params(10.0, -5.0), 3.0).expect_err("R3 floor, 10 wide").to_string();
+    assert!(e.contains("floor radius is 3.000 mm and the slot is 10.000 mm wide"), "{e}");
+}
+
+#[test]
+fn a_slot_too_shallow_for_its_round_floor_is_refused_by_name() {
+    // Width 10, R5 floor, R3 ball: the wall rows stand 2 mm over the centre row.
+    let e = slot_round(p(-10.0, 0.0), p(10.0, 0.0), &params(10.0, -1.5), 5.0).expect_err("1.5 deep").to_string();
+    assert!(e.contains("too shallow for its round floor") && e.contains("2.000 mm higher") && e.contains("1.500 mm deep"), "{e}");
+}
+
+#[test]
+fn numbers_no_floor_can_have_are_refused_cleanly() {
+    for r in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+        assert!(slot_round(p(-10.0, 0.0), p(10.0, 0.0), &params(6.0, -5.0), r).is_err(), "{r}");
+    }
+    assert!(round_floor_refusal(6.0, 6.0, 3.0).is_none());
+    assert!(round_floor_refusal(10.0, 6.0, 5.0).is_none());
+}
