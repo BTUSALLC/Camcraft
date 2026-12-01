@@ -92,7 +92,9 @@ var codesOk = false;
 var refused = {};
 
 // ------------------------------------------------------------ helpers
-function has(v) { return v !== null && v !== undefined && isFinite(v); }
+// #3265: a number only - the global isFinite would read "" as 0, true as 1
+// and "0x1A" as 26, and post them as wire words.
+function has(v) { return typeof v === "number" && isFinite(v); }
 function trim(s) {
   if (s.indexOf(".") >= 0) s = s.replace(/0+$/, "").replace(/\.$/, "");
   return s === "-0" ? "0" : s;
@@ -210,7 +212,7 @@ function onOpen() {
 function onParameter(name, value) {
   if (WIRE_NUMBERS.indexOf(name) >= 0 && !has(value)) {
     notFinite = name;
-    refuse("nf" + name + opName, who() + "PARAM " + name + " is not a finite number (" + (value === null || value === undefined ? "null" : clean(value)) + ") - refused, the wire post writes no cut from it");
+    refuse("nf" + name + opName, who() + "PARAM " + name + " is not a finite number (" + (value === null || value === undefined ? "null" : value === "" ? "an empty text" : clean(value)) + ") - refused, the wire post writes no cut from it");
     return;
   }
   if (name === "WorkOffset" && value) wcsWord = String(value);
@@ -264,7 +266,8 @@ function onSection() {
     ? "SIDE CENTRE - CENTRE-LINE SLIT THROUGH THE AIR, NO KERF IN THE PATH (THE KERF LAW IS SKIPPED)"
     : "SIDE " + side.toUpperCase() + " - KERF IN THE PATH");
   taperOk = true;
-  if (dialect === "angle" && (taper === 0 || fourAxis !== "")) {
+  // #3265: a refused WireTaper is named once, not again as "no angle".
+  if (dialect === "angle" && notFinite !== "WireTaper" && (taper === 0 || fourAxis !== "")) {
     refuse("angle4" + opName, who() + "an angle-word taper needs one stated angle - refused");
     taperOk = false;
   } else if (dialect === "angle") {
