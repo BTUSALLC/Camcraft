@@ -101,7 +101,8 @@ impl OpParams {
             OpParams::SinkerSideBurn(p) => p.refusal(),
             OpParams::SlotUndercut(p) => p.refusal(),
             // #3334: an exit pick beside control compensation.
-            OpParams::PlasmaProfile(p) => p.pick_refusal(),
+            // #4583: the path rules' numbers, in the generator's words.
+            OpParams::PlasmaProfile(p) => p.pick_refusal().or_else(|| p.rules_refusal()),
             OpParams::Pocket { corner_relief, .. }
             | OpParams::Offset2D { corner_relief, .. } => corner_relief.validate().err().map(|e| e.to_string()),
             OpParams::Adaptive2D { method, troch, corner_relief, pass_start, .. } => troch.refusal().or_else(|| {
@@ -798,6 +799,22 @@ impl OpParams {
                     && (match self {
                         OpParams::RotaryContour { stated_axis, .. } | OpParams::RotaryParallel { stated_axis, .. } => {
                             direction(stated_axis)
+                        }
+                        _ => true,
+                    })
+                    // #2774 review: the radial fields are part of the
+                    // door - a radius whose offset is not finite (or an
+                    // absolute one under the axis) is refused before it
+                    // is stored, on create, edit, paste and retype alike.
+                    && (match self {
+                        OpParams::RotaryContour { clearance_r, retract_r, top_r, bottom_r, .. }
+                        | OpParams::RotaryParallel { clearance_r, retract_r, top_r, bottom_r, .. } => {
+                            let radial = |h: &Option<crate::operation::RadialHeight>| h.as_ref().is_none_or(crate::operation::RadialHeight::is_sane);
+                            radial(clearance_r) && radial(retract_r) && radial(top_r) && radial(bottom_r)
+                        }
+                        OpParams::RotaryOffset { clearance_r, top_r, .. } => {
+                            clearance_r.as_ref().is_none_or(crate::operation::RadialHeight::is_sane)
+                                && top_r.as_ref().is_none_or(crate::operation::RadialHeight::is_sane)
                         }
                         _ => true,
                     })

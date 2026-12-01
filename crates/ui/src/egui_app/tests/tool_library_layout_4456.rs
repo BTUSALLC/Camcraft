@@ -126,6 +126,15 @@ fn each_recipe_row_has_its_vc_and_fz_under_it() {
     assert!(vc.left() < fz.left() && vc.right() <= fz.left() + 1.0, "Vc stands left of fz");
 }
 
+/// #5018: the material cell of a recipe row has no visible label of its
+/// own; its accessible name is `Material` (#4617).
+#[test]
+fn each_recipe_row_material_combo_has_its_name() {
+    let (h, _) = recipes_open(Some(WorkMaterial::Brass));
+    let n = library_window(&h).query_all_by_role_and_label(Role::ComboBox, "Material").count();
+    assert!(n >= 1, "the recipe table has a ComboBox named Material, found {n}");
+}
+
 /// A tool in a library holder reads "holder x gauge" in the list.
 #[test]
 fn a_row_with_a_holder_reads_holder_x_gauge() {
