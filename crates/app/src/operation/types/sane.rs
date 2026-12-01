@@ -839,6 +839,7 @@ impl OpParams {
                 feed,
                 plunge_feed,
                 climb: _,
+                link_style: _,
                 lead_deg,
                 lag_deg,
                 max_tilt_deg,
