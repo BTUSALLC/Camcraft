@@ -57,6 +57,9 @@ mod urdf_block;
 // #287, #3244: the shipped machine inventory against the Setup pane.
 #[path = "machine/shipped_inventory.rs"]
 mod shipped_inventory;
+// #1973: the index-swing clauses on an AC table-table trunnion.
+#[path = "machine/ac_trunnion_swing.rs"]
+mod ac_trunnion_swing;
 
 fn catalog_tool(name: &str) -> camcraft_app::tools::Tool {
     catalog()
