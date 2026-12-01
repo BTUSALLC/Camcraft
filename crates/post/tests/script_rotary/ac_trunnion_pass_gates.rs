@@ -6,11 +6,13 @@
 //! post::kinematics.
 
 use crate::ac_trunnion_pass::{lines, mirror, reference, spec, stream, OFFSET, OPT_IN, PIVOT, POINTS};
-use crate::ac_trunnion_support::trunnion_mch_json;
-use camcraft_post::kinematics::{forward_part, MachinePose, RotarySignConvention};
-use camcraft_post::machine::parse_mch;
+use crate::ac_trunnion_support::{trunnion_mch_json, TrunnionSpec};
+use camcraft_post::kinematics::{
+    analytical_branches, forward_machine, forward_part, MachinePose, PartPose, RotarySignConvention,
+};
+use camcraft_post::machine::{parse_mch, Machine};
 use camcraft_post::post::trunnion_config::{ac_trunnion, machine_of, TrunnionOverrides};
-use camcraft_post::post::{engine, PostError};
+use camcraft_post::post::{engine, machine, PostError};
 use serde_json::{json, Value};
 
 fn post(cps: &str, mch: &Value, stream: &str) -> Result<String, PostError> {
@@ -85,6 +87,78 @@ fn incomplete_trunnion_geometry_is_refused_by_name() {
     assert!(why.contains("exactly the rotaries A and C"), "{why}");
 }
 
+/// Each class of machine that is not an AC table-table is refused by name.
+#[test]
+fn a_machine_that_is_not_an_ac_table_table_is_refused_by_name() {
+    let m = parse_mch(&trunnion_mch_json(&spec(Some(false)))).expect("parses");
+    let refused = |edit: &dyn Fn(&mut Machine)| {
+        let mut x = m.clone();
+        edit(&mut x);
+        ac_trunnion(&x, &TrunnionOverrides::default()).expect_err("refused")
+    };
+    let on = |x: &mut Machine, name: &str, f: &dyn Fn(&mut camcraft_post::machine::AxisLimits)| {
+        x.axes.iter_mut().filter(|a| a.name == name).for_each(f);
+    };
+    type Edit<'e> = &'e dyn Fn(&mut Machine);
+    let cases: [(Edit<'_>, &str); 6] = [
+        (
+            &|x| {
+                let mut b = x.axes.iter().find(|a| a.name == "A").cloned().expect("A");
+                b.name = "B".into();
+                x.axes.push(b);
+            },
+            "exactly the rotaries A and C",
+        ),
+        (&|x| on(x, "C", &|a| a.parent = None), "rotary C must ride on rotary A"),
+        (&|x| on(x, "A", &|a| a.parent = Some("C".into())), "rotary C must ride on rotary A"),
+        (&|x| on(x, "C", &|a| a.turns_part = Some(false)), "rotary C turns the head"),
+        (&|x| on(x, "A", &|a| a.axis = None), "rotary A states no axis vector"),
+        (&|x| on(x, "C", &|a| a.axis = None), "rotary C states no axis vector"),
+    ];
+    for (edit, want) in cases {
+        let why = refused(edit);
+        assert!(why.contains(want), "want {want:?}: {why}");
+    }
+}
+
+#[test]
+fn a_foreign_record_in_a_simultaneous_section_is_refused_by_name() {
+    let sim = stream("simultaneous 5-axis");
+    for (rec, name) in [
+        ("CYCLE DRILL X 10000 Y 5000 Z 0 R 11000 ENTRY 10000 Q 0 P 500 F 1", "a canned cycle"),
+        ("COMP LEFT 3000", "cutter compensation"),
+        ("PROBE 50", "a probing record"),
+    ] {
+        let with = sim.replacen("ENDSECTION", &format!("{rec}\nENDSECTION"), 1);
+        let why = refusal(&mirror(Some(false)), &with);
+        assert!(why.contains(&format!("operation S5: {name} in a simultaneous 5-axis section")), "{rec}: {why}");
+    }
+}
+
+/// The mirror of `s`, with the travel of each linear axis set to `lim`.
+fn mirror_with_travel(s: &TrunnionSpec<'_>, lim: [f64; 2]) -> Value {
+    let mut v = machine::mirror(&parse_mch(&trunnion_mch_json(s)).expect("parses"));
+    for a in v.pointer_mut("/kinematics/static/axes").and_then(Value::as_array_mut).into_iter().flatten() {
+        if matches!(a.get("letter").and_then(Value::as_str), Some("X" | "Y" | "Z")) {
+            a["travel"] = json!(lim);
+        }
+    }
+    v
+}
+
+#[test]
+fn a_solved_pose_outside_the_linear_travel_is_refused_by_name() {
+    // A machine-zero datum: each stream point is inside the travel, but the
+    // tilt about the far A pivot swings Y out of it.
+    let s = TrunnionSpec { pivot: [0.0, -12.5, -400.0], offset: [0.0, 12.5, 400.0], ..spec(Some(false)) };
+    assert!(POINTS.iter().all(|(p, _)| p.iter().all(|v| v.abs() <= 35.0)));
+    let sim = stream("simultaneous 5-axis");
+    let why = refusal(&mirror_with_travel(&s, [-35.0, 35.0]), &sim);
+    assert!(why.contains("operation S5") && why.contains("outside the Y travel [-35, 35]"), "{why}");
+    // A travel that holds each solved pose posts.
+    assert!(post(OPT_IN, &mirror_with_travel(&s, [-500.0, 500.0]), &sim).is_ok());
+}
+
 #[test]
 fn setup_params_override_the_datum_and_a_bad_value_is_refused() {
     let base = stream("simultaneous 5-axis");
@@ -136,4 +210,41 @@ fn the_builder_reads_both_doors_and_each_axis_sign() {
     for k in 0..3 {
         assert!((p.tip[k] - q.tip[k]).abs() < 1e-9 && (p.axis[k] - q.axis[k]).abs() < 1e-12, "{p:?} {q:?}");
     }
+    let part = PartPose { tip: [3.0, -4.0, 5.0], axis: [0.3, -0.2, 0.93] };
+    let (mp, ap) = forward_machine(&mixed, part, 25.0, 40.0).expect("a own");
+    let (mq, aq) = forward_machine(&from_raw, part, -25.0, 40.0).expect("table");
+    for k in 0..3 {
+        assert!((mp.xyz[k] - mq.xyz[k]).abs() < 1e-9, "{mp:?} {mq:?}");
+        assert!((ap[k] - aq[k]).abs() < 1e-12, "{ap:?} {aq:?}");
+    }
+    let a_key = |b: &camcraft_post::kinematics::AcCandidate, flip: f64| ((flip * b.a_deg * 1e6).round(), (b.c_deg * 1e6).round());
+    let mut own: Vec<_> = analytical_branches(&mixed, part.axis, 0.0).expect("a own").iter().map(|b| a_key(b, -1.0)).collect();
+    let mut table: Vec<_> = analytical_branches(&from_raw, part.axis, 0.0).expect("table").iter().map(|b| a_key(b, 1.0)).collect();
+    own.sort_by(|x, y| x.partial_cmp(y).expect("finite"));
+    table.sort_by(|x, y| x.partial_cmp(y).expect("finite"));
+    assert_eq!(own, table);
+    // The same for C: tool right-hand C at +t is table right-hand C at -t,
+    // in the forward maps and in the IK branches.
+    let mut v: Value = serde_json::from_str(&trunnion_mch_json(&spec(Some(false)))).expect("json");
+    v["kinematics"]["default"]["parts"][0]["parts"][0]["parts"][0]["sign_convention"] = json!("tool_rh");
+    let (c_own, _) = ac_trunnion(&parse_mch(&v.to_string()).expect("parses"), &TrunnionOverrides::default()).expect("c");
+    assert_eq!((c_own.a.sign, c_own.c.sign), (None, Some(RotarySignConvention::ToolRightHand)));
+    let at = |a: f64, c: f64| MachinePose { xyz: [3.0, -4.0, 5.0], a_deg: a, c_deg: c };
+    let p = forward_part(&c_own, at(-25.0, 40.0)).expect("c own");
+    let q = forward_part(&from_raw, at(-25.0, -40.0)).expect("table");
+    for k in 0..3 {
+        assert!((p.tip[k] - q.tip[k]).abs() < 1e-9 && (p.axis[k] - q.axis[k]).abs() < 1e-12, "{p:?} {q:?}");
+    }
+    let part = PartPose { tip: [3.0, -4.0, 5.0], axis: [0.3, -0.2, 0.93] };
+    let (mp, _) = forward_machine(&c_own, part, -25.0, 40.0).expect("c own");
+    let (mq, _) = forward_machine(&from_raw, part, -25.0, -40.0).expect("table");
+    for k in 0..3 {
+        assert!((mp.xyz[k] - mq.xyz[k]).abs() < 1e-9, "{mp:?} {mq:?}");
+    }
+    let key = |b: &camcraft_post::kinematics::AcCandidate, flip: f64| ((b.a_deg * 1e6).round(), (flip * b.c_deg * 1e6).round());
+    let mut own: Vec<_> = analytical_branches(&c_own, part.axis, 0.0).expect("c own").iter().map(|b| key(b, -1.0)).collect();
+    let mut table: Vec<_> = analytical_branches(&from_raw, part.axis, 0.0).expect("table").iter().map(|b| key(b, 1.0)).collect();
+    own.sort_by(|x, y| x.partial_cmp(y).expect("finite"));
+    table.sort_by(|x, y| x.partial_cmp(y).expect("finite"));
+    assert_eq!(own, table);
 }

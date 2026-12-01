@@ -93,7 +93,7 @@ Exit: 0 stood, 1 refused, 2 usage.
 ";
 
 const MCP_USAGE: &str = "\
-camcraft-cli mcp [--allow-post-save | --connect <host:port> | reference | prompt]
+camcraft-cli mcp [--allow-post-save | --connect <host:port> | reference | prompt | --schemas]
 
     a Model Context Protocol server on stdio (JSON-RPC 2.0): an AI agent
     drives one headless document through tools. Stdout carries the
@@ -109,6 +109,8 @@ OPTIONS:
                             from the live tool table, and exit 0
     prompt                  print the compact prompt for a local model
                             (rules and one line per tool), and exit 0
+    --schemas               print each tool with its input and output
+                            schemas as one JSON document, and exit 0
     -h, --help              print this usage and exit 0
 
 Exit: 0 stood, 1 session ended with an error, 2 usage.
@@ -364,13 +366,9 @@ fn lane_mcp(args: &[String]) -> i32 {
         [] => {}
         // #4688: the person who starts the server opts in to post file writes.
         [flag] if flag == "--allow-post-save" => server.allow_post_save(),
-        // #1947: the generated agent docs, from the same tool table.
-        [word] if word == "reference" => {
-            print!("{}", crate::mcp::catalog::reference_markdown());
-            return 0;
-        }
-        [word] if word == "prompt" => {
-            print!("{}", crate::mcp::catalog::local_prompt());
+        // #1947, #4445: the generated agent docs and schemas, from the same tool table.
+        [word] if crate::mcp::catalog::document(word).is_some() => {
+            print!("{}", crate::mcp::catalog::document(word).unwrap_or_default());
             return 0;
         }
         // #183: bridge stdio to a running app's live session.
@@ -384,7 +382,7 @@ fn lane_mcp(args: &[String]) -> i32 {
             };
         }
         _ => {
-            eprintln!("camcraft-cli: mcp takes no arguments, --allow-post-save, --connect <host:port>, reference or prompt");
+            eprintln!("camcraft-cli: mcp takes no arguments, --allow-post-save, --connect <host:port>, reference, prompt or --schemas");
             return 2;
         }
     }

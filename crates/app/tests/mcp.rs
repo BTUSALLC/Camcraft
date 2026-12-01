@@ -57,6 +57,9 @@ mod pocket_tool_fit;
 // #3915: import_model's `changes` when it updates a model.
 #[path = "mcp/reimport_changes.rs"]
 mod reimport_changes;
+// #4445: `mcp --schemas` and the output schemas.
+#[path = "mcp/schemas.rs"]
+mod schemas;
 #[path = "mcp/slot_tool_fit.rs"]
 mod slot_tool_fit;
 // #3915: SolidCraft face names on features and picks.
@@ -76,6 +79,9 @@ mod part_in_spindle;
 // #4608: the New setup guide's Finish as one undo step.
 #[path = "mcp/setup_guide.rs"]
 mod setup_guide;
+// #3568: the Multi-Axis Deburr's Axis4 reads the machine's tilting rotary.
+#[path = "mcp/multiaxis_deburr_rotary.rs"]
+mod multiaxis_deburr_rotary;
 // #3592: a setup's trunnion pivot and work datum.
 #[path = "mcp/setup_trunnion.rs"]
 mod setup_trunnion;

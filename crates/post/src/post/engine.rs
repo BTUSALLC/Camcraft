@@ -150,9 +150,7 @@ pub fn run_program_with(
     // #374: an inverted machine axis - the one place the stream is
     // mirrored into the controller's frame, or refused by name.
     let records = super::invert::apply(records, mch, &s)?;
-    // #3590: a simultaneous 5-axis section on a non-RTCP AC trunnion posts
-    // pre-compensated machine X Y Z A C and a G93 F per block (opt-in).
-    let (records, trunnion) = super::trunnion_ik::apply(records, mch, &mut s)?;
+    let (records, trunnion) = super::trunnion_ik::apply(records, mch, &mut s)?; // #3590 non-RTCP AC
     // #3477: a section that opens upright after a tilted section, on a
     // script that does not declare the return - refused by name below.
     let upright = super::upright_after_tilt::refusal(&mut s, &records)?;
@@ -356,6 +354,9 @@ pub fn run_program_with(
                 // last record's (a header the previous ENDSECTION cleared).
                 if *begin {
                     s.set_properties(&merged(&base, &BTreeMap::new(), pos))?;
+                    // #4417: nothing is held at a section's start, as the
+                    // machine check starts each toolpath (`JointTrack`).
+                    s.eval_src("_tiltHeld = null;")?;
                 }
                 s.call(if *begin { "onSection" } else { "onSectionEnd" }, "")?;
                 if !*begin {
@@ -380,6 +381,14 @@ pub fn run_program_with(
                     super::cnc_torch::fire(&mut s, t)?;
                 }
             }
+            Record::Signal(g) => {
+                // #4583: a THC lock or a named signal inside a lit span.
+                if torch.signal(g, &s, &base, &mut warnings) {
+                    s.set_properties(&merged(&base, &g.props(), pos))?;
+                    s.set_current(pos.0, pos.1, pos.2)?;
+                    super::cnc_signal::fire_signal(&mut s, g)?;
+                }
+            }
             // #4680: a saved stream can hold an arc that the writer
             // refuses. Its start is a nominal point at best, so a short
             // arc could post as a full circle. Refuse it, never guess.
@@ -392,20 +401,14 @@ pub fn run_program_with(
                     torch.rapid(&base, &mut warnings);
                     jet.rapid(&base, &mut warnings);
                 }
-                // #1882: under `linearizeArcs` an arc posts as its chords.
-                let pieces = match (chord_tol, m.center) {
-                    (Some(t), Some(_)) => super::program_bounds::arc_pieces(pos, m, t)?,
-                    _ => vec![m.clone()],
-                };
+                let pieces = super::program_bounds::pieces(pos, m, chord_tol)?; // #1882
                 let mut at = pos;
                 for (k, piece) in pieces.iter().enumerate() {
                     let mut p = piece.props();
                     // A chord must retain the complete move's Z change for
                     // posts that refuse a non-planar cut before writing XY.
                     p.insert("OriginalZChange".into(), json!(m.z - pos.2));
-                    if let Some(Some(extra)) = trunnion.get(i) {
-                        p.extend(extra.clone());
-                    }
+                    super::trunnion_ik::extend(&mut p, &trunnion, i);
                     s.set_properties(&merged(&base, &p, at))?;
                     s.set_current(at.0, at.1, at.2)?;
                     let cmd = p.get("command").cloned().unwrap_or(Value::Null);
