@@ -139,19 +139,26 @@ fn the_spiral_link_flows_the_groove_without_a_hop() {
     let path = rotary_flow(&chains, &facets, &stated_axis(), &q, &AxisControl::default()).unwrap();
     no_gouge(&path, &facets, 1.0);
     no_swept_gouge(&path, &facets, 1.0);
+    // THIS fixture must SPIRAL: the groove's straight diagonal seam
+    // certifies at every seam, so the whole band is one continuous
+    // cut - exactly one plunge, and no fallback note. A pin that
+    // accepted the fallback too would stay green while the spiral
+    // never works (the #5090 review, mutations A and C).
     let plunges = path
         .moves
         .iter()
         .filter(|m| m.kind == MoveKind::Plunge)
         .count();
-    let hopped = path.notes.iter().any(|n| n.contains("takes the retract hop"));
-    if hopped {
-        // The fallback ladder: a refused seam takes the hop, said in
-        // the notes - never a silent link.
-        assert!(plunges > 1, "a fallback note without a hop: {plunges} plunges");
-    } else {
-        assert_eq!(plunges, 1, "the spiral groove hopped without saying so: {:?}", path.notes);
-    }
+    assert_eq!(
+        plunges, 1,
+        "the spiral groove re-entered the band: {:?}",
+        path.notes
+    );
+    assert!(
+        !path.notes.iter().any(|n| n.contains("takes the retract hop")),
+        "the spiral groove fell back to the hop without a change to the fixture: {:?}",
+        path.notes
+    );
     // The passes still wind the groove's whole three turns: the ramp
     // changed the links, never the passes.
     let centers = first_pass_centers(&path, 14.0, 1.0);

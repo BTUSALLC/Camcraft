@@ -10,6 +10,7 @@ use crate::geometry::{cube, Point3, Triangle};
 
 use super::super::rotary_flow_set::pass_count;
 use super::super::rotary_flow_unwrap::{align_pair, Unwrapped};
+use crate::tools::ToolKind;
 
 const TAU: f64 = std::f64::consts::TAU;
 
@@ -309,7 +310,16 @@ fn align_pair_takes_the_nearest_whole_turn() {
 /// ends, feed, pose and C, then the notes - the digest the Lift-off
 /// pin holds (the outline's byte-identical law: with the option off,
 /// the program is the one the kernel rode before #5084).
+///
+/// Every float is quantized to the CL's own micron lattice
+/// (`cl::lattice`) before it is formatted: the stations come from
+/// `sin`/`cos`/`sqrt`, whose last bits differ between platforms, and
+/// a digest over full-precision text would be a pin per OS (#5090
+/// review). One micron of position and 1e-6 of a pose is far finer
+/// than the chord tolerance, so a refactor that moves the program
+/// still trips the pin, on every platform.
 fn digest(path: &Toolpath) -> u64 {
+    use crate::cl::lattice;
     let mut h: u64 = 0xcbf29ce484222325;
     let mut eat = |s: &str| {
         for b in s.as_bytes() {
@@ -321,11 +331,33 @@ fn digest(path: &Toolpath) -> u64 {
     };
     for m in &path.moves {
         eat(format!("{:?}", m.kind).as_str());
-        eat(format!("{:.9}|{:.9}|{:.9}", m.from.x, m.from.y, m.from.z).as_str());
-        eat(format!("{:.9}|{:.9}|{:.9}", m.to.x, m.to.y, m.to.z).as_str());
-        eat(format!("{:?}", m.feed).as_str());
-        eat(format!("{:?}", m.axis).as_str());
-        eat(format!("{:?}", m.rotary).as_str());
+        eat(
+            format!(
+                "{:.6}|{:.6}|{:.6}",
+                lattice(m.from.x),
+                lattice(m.from.y),
+                lattice(m.from.z)
+            )
+            .as_str(),
+        );
+        eat(
+            format!(
+                "{:.6}|{:.6}|{:.6}",
+                lattice(m.to.x),
+                lattice(m.to.y),
+                lattice(m.to.z)
+            )
+            .as_str(),
+        );
+        eat(format!("{:?}", m.feed.map(lattice)).as_str());
+        eat(
+            format!(
+                "{:?}",
+                m.axis.map(|a| [lattice(a[0]), lattice(a[1]), lattice(a[2])])
+            )
+            .as_str(),
+        );
+        eat(format!("{:?}", m.rotary.map(lattice)).as_str());
     }
     for n in &path.notes {
         eat(n);
@@ -341,12 +373,14 @@ fn flow_digest(chains: &[Vec<Point3>], facets: &[Triangle], q: &RotaryFlowParams
 fn the_lift_link_is_the_program_the_kernel_rode_before_spirals() {
     // The Lift-off regression (#5084): with `link_style: Lift` the
     // band loop is the pre-spiral code path verbatim - moves, poses,
-    // feeds and notes byte-identical. The digest is read off the
-    // pre-spiral kernel and pinned; a refactor that touches the Lift
-    // program breaks this pin, never silently.
+    // feeds and notes unchanged. The digest is read off the
+    // pre-spiral kernel and pinned, over values quantized to the CL's
+    // micron lattice (see `digest`) - so the pin holds on every
+    // platform, and a refactor that touches the Lift program breaks
+    // it, never silently.
     let t = ball(6.0);
     let d = flow_digest(&[front(), inner()], &boxy(), &params(&t));
-    assert_eq!(d, 0xd4ab22ffc3fbd181, "the Lift program moved: {d:#x}");
+    assert_eq!(d, 0x473ba0a87e8ea6a7, "the Lift program moved: {d:#x}");
 }
 
 #[test]
@@ -519,7 +553,7 @@ fn a_seam_the_ramp_cannot_certify_is_refused_by_name() {
     // within five radii, while the seam's endpoints stand clear) is
     // refused by name at the station's own spot - the caller then
     // takes the hop and the notes say so.
-    use super::super::rotary_flow_pass::{boxes_of, flow_ramp};
+    use super::super::rotary_flow_ramp::flow_ramp;
     use super::super::rotary_flow_unwrap::basis;
     let ax = Axis {
         origin: Point3::ZERO,
@@ -550,7 +584,8 @@ fn a_seam_the_ramp_cannot_certify_is_refused_by_name() {
     let facets = slab(0.3);
     let boxes = boxes_of(&facets);
     let e = flow_ramp(&ax, &b, &facets, &boxes, &a, &pair, 1.0, 0.0, 0.0, 0.04, 0.1, 0.001)
-        .unwrap_err();
+        .err()
+        .expect("the blocked seam is refused by name");
     let msg = format!("{e}");
     assert!(msg.contains("spiral seam"), "{msg}");
     assert!(e.location().is_some(), "the refusal names its spot: {msg}");
@@ -558,5 +593,5 @@ fn a_seam_the_ramp_cannot_certify_is_refused_by_name() {
     let open = slab(2.0);
     let boxes = boxes_of(&open);
     let got = flow_ramp(&ax, &b, &open, &boxes, &a, &pair, 1.0, 0.0, 0.0, 0.04, 0.1, 0.001).unwrap();
-    assert!(got.len() >= 2, "the clear seam held {} stations", got.len());
+    assert!(got.centers.len() >= 2, "the clear seam held {} stations", got.centers.len());
 }

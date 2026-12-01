@@ -163,21 +163,26 @@ fn the_single_chain_lap_spirals_without_a_hop() {
     q.link_style = camcraft_motion::multiaxis::RotaryLinkStyle::Spiral;
     let path = rotary_flow(&[alone], &facets, &stated_axis(), &q, &AxisControl::default()).unwrap();
     no_gouge(&path, &facets, 3.0);
+    // THIS fixture must SPIRAL: the lap's own diagonal seam
+    // certifies, so the whole revolution is one continuous cut -
+    // exactly one plunge, and no fallback note. A pin that accepted
+    // the fallback too would stay green while the spiral never works
+    // (the #5090 review, mutations A and C).
     let plunges = path
         .moves
         .iter()
         .filter(|m| m.kind == MoveKind::Plunge)
         .count();
-    let hopped = path.notes.iter().any(|n| n.contains("takes the retract hop"));
-    if hopped {
-        assert!(plunges > 1, "a fallback note without a hop: {plunges} plunges");
-    } else {
-        assert_eq!(
-            plunges, 1,
-            "the spiral lap hopped between passes without saying so: {:?}",
-            path.notes
-        );
-    }
+    assert_eq!(
+        plunges, 1,
+        "the spiral lap re-entered the band: {:?}",
+        path.notes
+    );
+    assert!(
+        !path.notes.iter().any(|n| n.contains("takes the retract hop")),
+        "the spiral lap fell back to the hop without a change to the fixture: {:?}",
+        path.notes
+    );
     // The pitch author is unchanged: the notes still state the
     // full revolution's own division at the 2.0 mm stepover.
     assert!(

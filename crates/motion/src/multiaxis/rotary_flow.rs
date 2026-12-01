@@ -1,4 +1,4 @@
-//! Rotary Flow (issue #2824, the first slice of #2804): the
+﻿//! Rotary Flow (issue #2824, the first slice of #2804): the
 //! 4-axis cylindrical flow-line finishing kind. The caller PICKS
 //! the guide chains - the edges of a helical band on a rotor - and
 //! states the rotation axis (the #2772 seam: the axis is a
@@ -39,14 +39,16 @@ use crate::cl::Toolpath;
 use crate::finishing3d::scallop_stepover;
 use crate::geometry::{Point3, Triangle};
 use crate::machining2d::{GenError, ARC_FIT_TOL};
-use crate::tools::{Tool, ToolKind};
+use crate::tools::Tool;
 
 use super::axis::Axis;
 use super::retip::radial_at;
+use super::rotary_flow_checks::{validate_axis, validate_facets, validate_numbers};
 use super::rotary_flow_cross::refuse_crossed_set;
 use super::rotary_flow_emit::Emitter;
 use super::rotary_flow_guard::prove_path;
-use super::rotary_flow_pass::{blend_station, boxes_of, flow_pass, flow_ramp};
+use super::rotary_flow_pass::{boxes_of, flow_pass};
+use super::rotary_flow_ramp::{SeamLink, seam_link};
 use super::rotary_flow_set::{
     band_shape, lap_of, meet_or_cross, normalize_set, refuse_backtrack, refuse_ring_lap,
 };
@@ -295,21 +297,12 @@ pub fn rotary_flow(
                 k + 1
             ));
         }
-        // The #5084 spiral link: does the pair's lap seam close on
-        // itself in the development? A pair whose end station and
-        // start station meet at one place (the closed-ring pick)
-        // takes the short tail ramp at the seam; an open pair takes
-        // the straight diagonal across the band. Both live in the
-        // same (place, cross) square the passes live in, so a refused
-        // station falls back to the Lift hop and the notes say so.
+        // The #5084 spiral link: the seam ramp rides the band surface
+        // (rotary_flow_ramp). A closed pair holds the lap-seam place;
+        // an open one walks the straight diagonal. Where the ramp
+        // cannot certify the way across, the Lift hop stands and the
+        // notes say so (the GapLink ladder).
         let spiral = p.link_style == RotaryLinkStyle::Spiral;
-        let seam_closed = spiral
-            && {
-                let end_station = blend_station(ax, &basis, a, &b, 0.5, 1.0);
-                let start_station = blend_station(ax, &basis, a, &b, 0.5, 0.0);
-                let d = end_station - start_station;
-                d.dot(d).sqrt() <= cell
-            };
         for (e, centers) in band.iter().enumerate() {
             let Some(first) = centers.first().copied() else { continue };
             if !opened {
@@ -323,39 +316,34 @@ pub fn rotary_flow(
                 emit.exit(last)?;
                 emit.link(last, first, p.clearance)?;
             } else if spiral {
-                // The #5084 spiral: one surface-riding ramp advances
-                // the cross fraction one stepover, pitch = stepover,
-                // no retract. A closed pair holds the lap-seam place;
-                // an open one walks the straight diagonal. Where the
-                // ramp cannot certify the way across, the Lift hop
-                // stands and the notes say so (the GapLink ladder).
                 let last = prev_last.ok_or_else(|| {
                     GenError::Invalid("Rotary Flow lost the last pass's end".into())
                 })?;
                 let i_prev = start + e - 1;
-                let (t0, t1) = (
-                    i_prev as f64 / (count - 1) as f64,
-                    (i_prev + 1) as f64 / (count - 1) as f64,
-                );
-                let (x0, x1) = if seam_closed {
-                    let x_end = if p.climb { 1.0 } else { 0.0 };
-                    (x_end, x_end)
-                } else if p.climb {
-                    (1.0, 0.0)
-                } else {
-                    (0.0, 1.0)
-                };
-                let ramped = flow_ramp(ax, &basis, facets, &boxes, a, &b, x0, t0, x1, t1, r, tol_chord)
-                    .and_then(|c| if c.len() >= 2 { Ok(c) } else { Err(GenError::Invalid("Rotary Flow: the spiral seam held no chord to walk".into())) });
-                match ramped {
-                    Ok(ramp) => {
+                match seam_link(
+                    ax, &basis, facets, &boxes, a, &b, i_prev, count, p.climb, cell, r, tol_chord,
+                ) {
+                    SeamLink::Ramp {
+                        centers: ramp,
+                        depth_capped,
+                    } => {
                         // The ramp's end and the next pass's first
                         // station are one place (exact for the
                         // diagonal, within the closure dust for the
                         // tail ramp): the pass continues the chain.
+                        if depth_capped {
+                            notes.push(format!(
+                                "Rotary Flow: the spiral seam between passes {} and {} of band \
+                                 {} reached the chord depth cap at tolerance {tol_chord} mm - \
+                                 check the picks",
+                                e,
+                                e + 1,
+                                k + 1
+                            ));
+                        }
                         emit.pass(&ramp)?;
                     }
-                    Err(why) => {
+                    SeamLink::Hop { why } => {
                         notes.push(format!(
                             "Rotary Flow: the spiral seam between passes {} and {} of band {} \
                              cannot stay on the surface ({why}) - it takes the retract hop",
@@ -406,99 +394,3 @@ pub fn rotary_flow(
     Ok(path)
 }
 
-/// The model, or the refusal that names its first non-finite facet:
-/// the bounds and the distance oracle would read past a NaN.
-fn validate_facets(facets: &[Triangle]) -> Result<(), GenError> {
-    match facets
-        .iter()
-        .position(|f| !(f.a.is_finite() && f.b.is_finite() && f.c.is_finite()))
-    {
-        Some(i) => Err(GenError::Invalid(format!(
-            "Rotary Flow: model facet {} carries a non-finite vertex - repair the model before \
-             it is machined",
-            i + 1
-        ))),
-        None => Ok(()),
-    }
-}
-
-/// The tool and the numbers, or the refusal that names them.
-fn validate_numbers(p: &RotaryFlowParams) -> Result<f64, GenError> {
-    if p.tool.kind != ToolKind::BallNose {
-        return Err(GenError::Invalid(format!(
-            "Rotary Flow cuts with a ball-nose tool; the setup's tool is a {} - mount a \
-             ball-nose tool, or finish the band with a kind that takes it",
-            p.tool.kind
-        )));
-    }
-    let r = p.tool.diameter * 0.5;
-    if !(r.is_finite() && r > 0.0) {
-        return Err(GenError::Invalid(format!(
-            "Rotary Flow needs a finite positive ball diameter; the tool states {} mm",
-            p.tool.diameter
-        )));
-    }
-    for (name, v) in [("feed", p.feed), ("plunge feed", p.plunge_feed)] {
-        if !v.is_finite() {
-            return Err(GenError::Invalid(format!(
-                "Rotary Flow needs a finite {name}, not {v}"
-            )));
-        }
-    }
-    if !(p.clearance.is_finite() && p.retract.is_none_or(f64::is_finite)) {
-        return Err(GenError::Invalid(
-            "Rotary Flow needs finite clearance and retract radii".into(),
-        ));
-    }
-    if let Some(s) = p.stepover
-        && !(s.is_finite() && s > 0.0)
-    {
-        return Err(GenError::Invalid(format!(
-            "Rotary Flow needs a positive finite stepover, not {s} mm"
-        )));
-    }
-    if !(p.tolerance.is_finite() && p.tolerance > 0.0) {
-        return Err(GenError::Invalid(format!(
-            "Rotary Flow needs a positive finite tolerance, not {} mm",
-            p.tolerance
-        )));
-    }
-    // The scallop ceiling, the finishing kinds' own law (params.rs): a
-    // stepover a ball diameter apart leaves uncut ground, and the auto
-    // law reaches a full diameter at half the ball radius.
-    if let Some(s) = p.stepover
-        && s >= p.tool.diameter
-    {
-        return Err(GenError::Invalid(format!(
-            "Rotary Flow stepover {s} mm reaches the scallop ceiling: passes a ball diameter \
-             ({} mm) apart leave uncut ground, not a cusp",
-            p.tool.diameter
-        )));
-    }
-    if p.tolerance >= r / 2.0 {
-        return Err(GenError::Invalid(format!(
-            "Rotary Flow tolerance {} mm reaches the scallop ceiling: at half the ball radius \
-             ({:.3} mm) the scallop stepover is a full ball diameter",
-            p.tolerance,
-            r / 2.0
-        )));
-    }
-    Ok(r)
-}
-
-/// The stated axis, or the refusal that names what is wrong with it.
-fn validate_axis(ax: &Axis) -> Result<(), GenError> {
-    if !ax.origin.is_finite() || !ax.dir.is_finite() {
-        return Err(GenError::Invalid(
-            "the stated rotation axis carries a non-finite point or direction".into(),
-        ));
-    }
-    let l = ax.dir.dot(ax.dir).sqrt();
-    if (l - 1.0).abs() > 1e-6 {
-        return Err(GenError::Invalid(format!(
-            "the stated rotation axis direction is not unit length ({l:.6}) - the stated-axis \
-             resolver or the caller must normalize it"
-        )));
-    }
-    Ok(())
-}
