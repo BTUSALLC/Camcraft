@@ -17,6 +17,8 @@ use crate::model_align_pick;
 
 use super::*;
 
+mod collectors;
+
 type H = Harness<'static, ShellUi>;
 
 /// The seed block's (60 x 60 x 30) faces that a roll about X tilts, in
@@ -304,13 +306,22 @@ fn layout_model_align_controls_stay_inside_a_narrow_properties_pane() {
     let leaf = super::layout::leaf_rect(&h.state().dock, &Tab::Properties).expect("the Properties leaf");
     assert!(leaf.width() < 420.0, "the pane is narrow at the hand-test window size: {leaf:?}");
     let mut last = f32::MIN;
-    for label in ["Align to Z plane", "Pick a face", "Face direction", "Down", "Place face at Z = 0", "Apply alignment"] {
+    for label in ["Align to Z plane", "Pick a face", "Face direction", "Place face at Z = 0", "Apply alignment"] {
         let r = h.get_by_label(label).rect();
         assert!(r.left() >= leaf.left() - 1.0 && r.right() <= leaf.right() + 1.0, "{label:?} {r:?} leaves the pane {leaf:?} across");
         assert!(r.top() > last, "{label:?} stacks under the control before it");
         last = r.top();
     }
-    for label in ["Up", "Cancel"] {
+    let caption = h.get_by_label("Face direction").rect();
+    for label in ["Down", "Up"] {
+        let r = h.get_by_label(label).rect();
+        assert!((r.center().y - caption.center().y).abs() < 1.0, "{label} shares the direction property row");
+        assert!(r.left() >= caption.right(), "{label} is in the property control column");
+    }
+    let place = h.get_by_label("Place face at Z = 0").rect();
+    let down = h.get_by_label("Down").rect();
+    assert!((place.right() - down.right()).abs() < 1.0, "the checkbox shares the property control column");
+    for label in ["Down", "Up", "Cancel"] {
         let r = h.get_by_label(label).rect();
         assert!(r.left() >= leaf.left() - 1.0 && r.right() <= leaf.right() + 1.0, "{label:?} {r:?} leaves the pane {leaf:?} across");
     }

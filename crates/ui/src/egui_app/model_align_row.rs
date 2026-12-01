@@ -11,7 +11,9 @@
 //! Provenance: our own UI over plain datum-face practice; no vendor
 //! material consulted.
 
-use egui::{RichText, Ui};
+use egui::Ui;
+
+use super::layout;
 
 use camcraft_app::geometry::quat_to_euler;
 use camcraft_app::pick::FaceDir;
@@ -31,8 +33,8 @@ pub(super) fn section(ui: &mut Ui, state: &mut State, name: &str) {
         state.model_align = None;
     }
     ui.add_space(6.0);
-    ui.label("Align to Z plane");
-    ui.label(RichText::new(TARGET).weak());
+    layout::list_row(ui, "Align to Z plane");
+    layout::note(ui, TARGET);
     let armed = model_align_pick::collecting(state);
     let pick_text = if armed { "Stop picking" } else { "Pick a face" };
     if super::pick_button::pick_button(ui, armed, pick_text)
@@ -45,27 +47,34 @@ pub(super) fn section(ui: &mut Ui, state: &mut State, name: &str) {
             model_align_pick::arm(state, name);
         }
     }
-    let Some((mut dir, mut place, picks, refusal)) =
-        state.model_align.as_ref().map(|d| (d.dir, d.place, d.picks.clone(), d.refusal.clone()))
+    let Some((mut dir, mut place, picks, refusal)) = state
+        .model_align
+        .as_ref()
+        .map(|d| (d.dir, d.place, d.picks.clone(), d.refusal.clone()))
     else {
         return;
     };
     let picked = match picks.first() {
-        Some(g) => format!("{} ({})", camcraft_app::pick::geo_label(&state.world, g), pick_words::selected(&picks)),
+        Some(g) => format!(
+            "{} ({})",
+            camcraft_app::pick::geo_label(&state.world, g),
+            pick_words::selected(&picks)
+        ),
         None => "nothing picked yet".to_owned(),
     };
-    ui.label(RichText::new(format!("Picked: {}", pick_words::plain(&picked))).weak());
+    layout::note(ui, format!("Picked: {}", pick_words::plain(&picked)));
     if let Some(why) = &refusal {
-        ui.label(RichText::new(format!("Not taken: {why}")).weak());
+        layout::note(ui, format!("Not taken: {why}"));
     }
-    ui.label("Face direction");
-    ui.horizontal(|ui| {
-        ui.radio_value(&mut dir, FaceDir::Down, "Down")
+    layout::prop_row(ui, "Face direction", |ui| {
+        layout::radio_value(ui, &mut dir, FaceDir::Down, "Down")
             .on_hover_text("The picked face looks along -Z: the part stands above the plane.");
-        ui.radio_value(&mut dir, FaceDir::Up, "Up").on_hover_text("The picked face looks along +Z.");
+        layout::radio_value(ui, &mut dir, FaceDir::Up, "Up")
+            .on_hover_text("The picked face looks along +Z.");
     });
-    ui.checkbox(&mut place, "Place face at Z = 0")
-        .on_hover_text("On: the picked face is set on the setup Z = 0 plane. Off: only the orientation changes.");
+    layout::check_row(ui, "Place face at Z = 0", &mut place).on_hover_text(
+        "On: the picked face is set on the setup Z = 0 plane. Off: only the orientation changes.",
+    );
     if let Some(d) = state.model_align.as_mut() {
         d.dir = dir;
         d.place = place;
@@ -76,47 +85,59 @@ pub(super) fn section(ui: &mut Ui, state: &mut State, name: &str) {
     let why = match &solved {
         Some(Ok(s)) => {
             let (r, p, y) = quat_to_euler(s.pose.rot);
-            ui.label(format!(
-                "Lands at X {}, Y {}, Z {} {}",
-                units::len(s.pose.pos.x, u, 3),
-                units::len(s.pose.pos.y, u, 3),
-                units::len(s.pose.pos.z, u, 3),
-                u.suffix()
-            ));
-            ui.label(format!(
-                "Rotation: roll {:.3}\u{b0}, pitch {:.3}\u{b0}, yaw {:.3}\u{b0}",
-                r.to_degrees(),
-                p.to_degrees(),
-                y.to_degrees()
-            ));
+            layout::list_row_wrapped(
+                ui,
+                format!(
+                    "Lands at X {}, Y {}, Z {} {}",
+                    units::len(s.pose.pos.x, u, 3),
+                    units::len(s.pose.pos.y, u, 3),
+                    units::len(s.pose.pos.z, u, 3),
+                    u.suffix()
+                ),
+            );
+            layout::list_row_wrapped(
+                ui,
+                format!(
+                    "Rotation: roll {:.3}\u{b0}, pitch {:.3}\u{b0}, yaw {:.3}\u{b0}",
+                    r.to_degrees(),
+                    p.to_degrees(),
+                    y.to_degrees()
+                ),
+            );
             None
         }
         Some(Err(why)) => Some(why.clone()),
         None => Some("no face is picked".to_owned()),
     };
     if let Some(why) = &why {
-        ui.label(RichText::new(format!("Cannot apply: {why}")).weak());
+        layout::note(ui, format!("Cannot apply: {why}"));
     }
     ui.horizontal(|ui| {
-        let tip = why.clone().unwrap_or_else(|| "Move this model to the previewed pose (one undo step).".to_owned());
-        if ui
-            .add_enabled(why.is_none(), egui::Button::new("Apply alignment"))
+        let tip = why
+            .clone()
+            .unwrap_or_else(|| "Move this model to the previewed pose (one undo step).".to_owned());
+        if layout::button_enabled(ui, why.is_none(), "Apply alignment")
             .on_hover_text(&tip)
             .on_disabled_hover_text(&tip)
             .clicked()
             && let Some(d) = state.model_align.as_ref()
         {
-            state.pending.push_back(CommandKind::AlignModelToZ { model: d.model.clone(), picks: d.picks.clone(), lay: d.lay() });
+            state.pending.push_back(CommandKind::AlignModelToZ {
+                model: d.model.clone(),
+                picks: d.picks.clone(),
+                lay: d.lay(),
+            });
         }
-        if ui.button("Cancel").on_hover_text("Drop the pick and the preview. The model does not move.").clicked() {
+        if layout::button(ui, "Cancel")
+            .on_hover_text("Drop the pick and the preview. The model does not move.")
+            .clicked()
+        {
             model_align_pick::cancel(state);
         }
     });
-    ui.label(
-        RichText::new(
-            "Stock made from this model, or the stock of a one-model document, moves with it. Shared stock stays. \
+    layout::note(
+        ui,
+        "Stock made from this model, or the stock of a one-model document, moves with it. Shared stock stays. \
              Paths that read this model must be generated again.",
-        )
-        .weak(),
     );
 }

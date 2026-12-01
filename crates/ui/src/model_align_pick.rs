@@ -87,12 +87,7 @@ pub fn live(state: &State) -> Option<&ModelAlignDraft> {
 /// Start (or resume) the draft for `model` and collect a face: Face
 /// mode, so a click anywhere on a face takes the face.
 pub fn arm(state: &mut State, model: &str) {
-    crate::axis_pick::disarm(state); // one draft collects at a time
-    crate::plane_pick::disarm(state);
-    crate::wcs_pick::disarm(state);
-    state.points_pick = None;
-    state.cylinder_pick = None;
-    state.origin_pick = None;
+    crate::pick_collectors::activate(state, crate::pick_collectors::Collector::ModelAlign);
     match state.model_align.as_mut().filter(|d| d.model == model) {
         Some(d) => d.picking = true,
         None => state.model_align = Some(ModelAlignDraft::new(model)),
