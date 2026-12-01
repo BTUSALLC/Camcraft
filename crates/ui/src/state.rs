@@ -3522,13 +3522,7 @@ impl State {
         let before_entries = self.history.done_entry_ids();
         let before_doc = self.doc_version;
         self.run_action(action);
-        let history_changed = self.history.done_entry_ids() != before_entries;
-        if self.history.in_group() && history_changed {
-            self.history.cancel_group();
-        }
-        if history_changed || self.doc_version != before_doc {
-            self.reconcile_model_group_view();
-        }
+        self.finish_model_group_action(before_entries, before_doc);
     }
 
     fn run_action(&mut self, action: CommandKind) {

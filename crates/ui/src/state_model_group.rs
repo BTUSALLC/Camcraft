@@ -228,6 +228,16 @@ impl State {
         }
     }
 
+    pub(crate) fn finish_model_group_action(&mut self, before_entries: Vec<u64>, before_doc: u64) {
+        let history_changed = self.history.done_entry_ids() != before_entries;
+        if self.history.in_group() && history_changed {
+            self.history.cancel_group();
+        }
+        if history_changed || self.doc_version != before_doc {
+            self.reconcile_model_group_view();
+        }
+    }
+
     pub(crate) fn note_external_model_group_change(&mut self) {
         self.close_model_group_editors();
         self.reconcile_model_group_view();
