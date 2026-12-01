@@ -162,7 +162,9 @@ the name for marks).
   (`skin::light_text_inks`). The dark theme keeps the house literals.
   Open point: the dark house red reads 4.61:1 on the dark panel but
   4.06:1 on the dark header (SolidCraft's own dark error: 3.98:1 there);
-  it is not changed here. Pinned by
+  it is not changed here. The dark theme also keeps egui's own
+  `error_fg_color` (pure red: 3.55:1 on the dark panel, 3.12:1 on the header) for the
+  refusal lines drawn through it. Pinned by
   `the_house_text_inks_read_as_body_text_on_both_themes` (`theme_files`).
 
 A theme file's accent label uses `contrast::on_fill` (the better of white
