@@ -63,6 +63,7 @@ mod tool_change;
 pub mod rotary_cap;
 pub mod arc_fit;
 pub mod arc_guard;
+pub mod cut_resume;
 pub mod section_mode;
 mod upright_after_tilt;
 pub mod work_offset;
