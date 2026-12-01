@@ -60,8 +60,9 @@
 
 14. **One collector owns viewport clicks.** `pick_collectors::activate` stops
     every incompatible collector when a pick action starts. It keeps the
-    current action's resumable draft. The ten arm paths use this rule,
-    including fixture locating and model alignment.
+    current action's resumable draft. The pick actions use this rule,
+    including fixture locating, model alignment, boundaries, and WCS
+    circle and anchor picks.
 
 **Why**
 
