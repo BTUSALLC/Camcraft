@@ -172,6 +172,8 @@ pub const HOOKS: &[&str] = &[
     "onPlasma",
     "onTorchOn",
     "onTorchOff",
+    // #4587: a mark at a hole centre.
+    "onMark",
     // #1882: the waterjet jet spans.
     "onJetOn",
     "onJetOff",

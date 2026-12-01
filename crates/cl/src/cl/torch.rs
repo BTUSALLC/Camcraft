@@ -20,6 +20,7 @@
 //! by - so a post can voice the arc on/off and a verifier can judge
 //! cut order and kerf crossings from the CL alone (#671, #672).
 
+use super::mark::MarkSet;
 use super::moves::{Move, MoveKind};
 
 /// What a cut contour is: the outer edge of a part (material inside,
@@ -89,6 +90,9 @@ pub struct PlasmaCut {
     pub auto_feed: bool,
     pub reversed: bool,
     pub torches: Vec<TorchSpan>,
+    /// The marks of a centre-punch path (#4587, [`MarkSet`]): `None`
+    /// for every cutting path.
+    pub marks: Option<MarkSet>,
 }
 
 impl PlasmaCut {
@@ -125,7 +129,7 @@ impl PlasmaCut {
             }
             next = t.off + 1;
         }
-        true
+        self.marks.as_ref().is_none_or(|m| m.is_sane(moves))
     }
 
     /// The `; PLASMA` header line of the dump (no newline): kerf in
@@ -152,6 +156,10 @@ impl PlasmaCut {
         }
         if self.reversed {
             s.push_str(" REVERSED");
+        }
+        // #4587: a marking path's `MARK<ms>` and `HEAD`.
+        if let Some(m) = &self.marks {
+            s.push_str(&m.header_words());
         }
         s
     }
@@ -184,11 +192,13 @@ impl TorchSpan {
 pub fn parse_header(words: &str) -> Result<PlasmaCut, String> {
     let mut p = PlasmaCut::default();
     let mut kerf = None;
+    let (mut mark, mut head) = (None, false);
     for w in words.split_whitespace() {
         match w {
             "CONTROL" => p.control_comp = true,
             "AUTOFEED" => p.auto_feed = true,
             "REVERSED" => p.reversed = true,
+            "HEAD" => head = true,
             _ => {
                 let (k, v) = split_word(w);
                 let v = milli(v)?;
@@ -197,12 +207,18 @@ pub fn parse_header(words: &str) -> Result<PlasmaCut, String> {
                     "PIERCE" => p.pierce_height = Some(v),
                     "CUTH" => p.cut_height = Some(v),
                     "DELAY" => p.pierce_delay = Some(v),
+                    "MARK" => mark = Some(v),
                     other => return Err(format!("unknown PLASMA word {other:?}")),
                 }
             }
         }
     }
     p.kerf = kerf.ok_or("PLASMA needs KERF")?;
+    match mark {
+        Some(dwell) => p.marks = Some(MarkSet { dwell, head, at: Vec::new() }),
+        None if head => return Err("PLASMA HEAD needs MARK<ms>".into()),
+        None => {}
+    }
     Ok(p)
 }
 

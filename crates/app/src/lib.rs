@@ -91,6 +91,8 @@ pub use camcraft_motion::plasma;
 pub use camcraft_motion::{sheet, waterjet};
 // #4081: the laser profile generator (the waterjet's laws, its own voice).
 pub use camcraft_motion::laser;
+// #4587: the center punch generator (marks at circle centres).
+pub use camcraft_motion::sheet::punch as center_punch;
 pub use camcraft_motion::wire_edm;
 pub use camcraft_motion::probing;
 // #541: sinker EDM burn to depth.

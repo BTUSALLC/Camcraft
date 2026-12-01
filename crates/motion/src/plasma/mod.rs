@@ -220,6 +220,7 @@ pub fn header(p: &PlasmaParams) -> PlasmaCut {
         auto_feed: p.feed.is_none(),
         reversed: p.reversed,
         torches: Vec::new(),
+        marks: None,
     }
 }
 

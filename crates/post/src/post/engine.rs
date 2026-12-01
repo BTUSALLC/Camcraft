@@ -374,6 +374,14 @@ pub fn run_program_with(
                     super::cnc_torch::fire(&mut s, t)?;
                 }
             }
+            Record::Mark => {
+                // #4587: a mark at the point the last motion ended at.
+                if torch.mark(&s, &base, &mut warnings) {
+                    s.set_properties(&merged(&base, &BTreeMap::new(), pos))?;
+                    s.set_current(pos.0, pos.1, pos.2)?;
+                    s.call("onMark", "")?;
+                }
+            }
             // #4680: a saved stream can hold an arc that the writer
             // refuses. Its start is a nominal point at best, so a short
             // arc could post as a full circle. Refuse it, never guess.

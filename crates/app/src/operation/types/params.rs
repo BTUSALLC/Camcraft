@@ -1558,6 +1558,8 @@ pub enum OpParams {
     /// with a laser beam - the waterjet's sheet laws under the laser's
     /// voice, with the beam power (see [`crate::laser`]).
     LaserProfile(super::laser::LaserOp),
+    /// #4587: the center punch - marks at circle centres, no cut.
+    CenterPunch(super::punch::CenterPunchOp),
     /// Wire EDM contour (#532): one closed profile cut by a vertical
     /// wire at the kerf offset of the machine's condition, on a stated
     /// punch / die side, from a stated start hole (see
@@ -1625,6 +1627,7 @@ impl OpParams {
             OpParams::PlasmaProfile(_) => OpType::PlasmaProfile,
             OpParams::WaterjetProfile(_) => OpType::WaterjetProfile,
             OpParams::LaserProfile(_) => OpType::LaserProfile,
+            OpParams::CenterPunch(_) => OpType::CenterPunch,
             OpParams::WireContour(_) => OpType::WireContour,
             OpParams::SinkerBurn(_) => OpType::SinkerBurn,
             OpParams::SinkerSideBurn(_) => OpType::SinkerSideBurn,
@@ -1657,7 +1660,7 @@ impl OpParams {
             // The probe touches along the machine's axes (#108); the
             // torch stands vertical over a flat plate (#670); the
             // trochoid carries no index (#220 slice 1).
-            OpParams::Probe { .. } | OpParams::PlasmaProfile(_) | OpParams::WaterjetProfile(_) | OpParams::LaserProfile(_) | OpParams::TrochoidalSlot { .. } => None,
+            OpParams::Probe { .. } | OpParams::PlasmaProfile(_) | OpParams::WaterjetProfile(_) | OpParams::LaserProfile(_) | OpParams::CenterPunch(_) | OpParams::TrochoidalSlot { .. } => None,
             // The wire stands vertical (#532): a taper is a pose per
             // move (#290 D2, #536), never a 3+2 index.
             OpParams::WireContour(_) => None,
@@ -1741,6 +1744,7 @@ impl OpParams {
             OpParams::PlasmaProfile(p) => p.clearance_z,
             OpParams::WaterjetProfile(p) => p.clearance_z,
             OpParams::LaserProfile(p) => p.clearance_z,
+            OpParams::CenterPunch(p) => p.clearance_z,
             // A wire has no rapids plane (#532): it never lifts out of
             // the work; its travel plane is the workpiece's top.
             OpParams::WireContour(p) => p.top_z,
@@ -1807,6 +1811,7 @@ impl OpParams {
             OpParams::PlasmaProfile(p) => p.top_z,
             OpParams::WaterjetProfile(p) => p.top_z,
             OpParams::LaserProfile(p) => p.top_z,
+            OpParams::CenterPunch(p) => p.top_z,
             // The wire's profile is drawn on the workpiece's top (#532).
             OpParams::WireContour(p) => p.top_z,
             // The electrode enters at the work top (#541).
@@ -1901,6 +1906,10 @@ impl OpParams {
                 f(p.clearance_z);
                 f(p.top_z);
                 f(p.bottom_z);
+            }
+            OpParams::CenterPunch(p) => {
+                f(p.clearance_z);
+                f(p.top_z);
             }
             OpParams::WireContour(p) => {
                 f(p.top_z);

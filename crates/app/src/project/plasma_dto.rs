@@ -124,6 +124,20 @@ pub struct PlasmaCutDto {
     #[serde(default)]
     pub reversed: bool,
     pub torches: Vec<TorchSpanDto>,
+    /// #4587: the marks of a center punch path. Absent on a cut.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marks: Option<MarkSetDto>,
+}
+
+/// The marks of a cached center punch path (#4587): the dwell in
+/// seconds, the marking head's word (absent = the torch), and the
+/// index of the rapid each mark follows.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct MarkSetDto {
+    pub dwell: f64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub head: bool,
+    pub at: Vec<u64>,
 }
 
 impl PlasmaCutDto {
@@ -148,6 +162,11 @@ impl PlasmaCutDto {
                     small: t.small,
                 })
                 .collect(),
+            marks: p.marks.as_ref().map(|m| MarkSetDto {
+                dwell: m.dwell,
+                head: m.head,
+                at: m.at.iter().map(|&i| i as u64).collect(),
+            }),
         }
     }
 
@@ -169,6 +188,15 @@ impl PlasmaCutDto {
                 })
             })
             .collect::<Option<Vec<_>>>()?;
+        // #4587: a mark index that does not fit is a record not trusted.
+        let marks = match &self.marks {
+            Some(m) => Some(crate::cl::MarkSet {
+                dwell: m.dwell,
+                head: m.head,
+                at: m.at.iter().map(|&i| usize::try_from(i).ok()).collect::<Option<Vec<_>>>()?,
+            }),
+            None => None,
+        };
         let cut = PlasmaCut {
             kerf: self.kerf,
             control_comp: self.control_comp,
@@ -178,6 +206,7 @@ impl PlasmaCutDto {
             auto_feed: self.auto_feed,
             reversed: self.reversed,
             torches,
+            marks,
         };
         cut.is_sane(moves).then_some(cut)
     }

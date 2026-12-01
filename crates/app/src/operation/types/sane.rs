@@ -102,6 +102,8 @@ impl OpParams {
             OpParams::SlotUndercut(p) => p.refusal(),
             // #3334: an exit pick beside control compensation.
             OpParams::PlasmaProfile(p) => p.pick_refusal(),
+            // #4587: a band or a dwell the mark cannot mean.
+            OpParams::CenterPunch(p) => p.refusal(),
             OpParams::Pocket { corner_relief, .. }
             | OpParams::Offset2D { corner_relief, .. } => corner_relief.validate().err().map(|e| e.to_string()),
             OpParams::Adaptive2D { method, troch, corner_relief, pass_start, .. } => troch.refusal().or_else(|| {
@@ -169,6 +171,8 @@ impl OpParams {
             // The waterjet door (#1883).
             OpParams::WaterjetProfile(p) => p.is_sane(),
             OpParams::LaserProfile(p) => p.is_sane(),
+            // The center punch door (#4587).
+            OpParams::CenterPunch(p) => p.is_sane(),
             // The wire door (#532): the parameter set's own sanity; the
             // condition is the command door's world question.
             OpParams::WireContour(p) => p.is_sane(),

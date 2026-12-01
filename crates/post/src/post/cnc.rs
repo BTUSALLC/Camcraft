@@ -105,6 +105,10 @@ pub enum Record {
     /// hooks is refused by name - a cut posted without its torch is
     /// a dry run at best, and a mill post's spindle words at worst.
     Torch(super::cnc_torch::TorchRec),
+    /// A mark (#4587): made at the point the previous motion record
+    /// ends at, for the time the plasma header states. A script
+    /// without `onMark` is refused by name.
+    Mark,
     /// The waterjet header of a section (#1882): abrasive on or off and
     /// the stated dwells (`cnc_jet`). It precedes the section's
     /// `SECTION`, and its properties hold until `ENDSECTION`.
@@ -317,6 +321,7 @@ impl Record {
             Record::Guard(g) => format!("probe protected move → {}", pos(g.to[0], g.to[1], g.to[2])),
             Record::Plasma(p) => p.label(),
             Record::Torch(t) => t.label(),
+            Record::Mark => "mark".to_owned(),
             Record::Waterjet(w) => w.label(),
             Record::Jet(j) => j.label(),
             Record::Found(f) => match f.set_wcs {
@@ -497,6 +502,7 @@ pub fn serialize(records: &[Record]) -> String {
             }
             Record::Plasma(p) => s.push_str(&p.line()),
             Record::Torch(t) => s.push_str(&t.line()),
+            Record::Mark => s.push_str("MARK\n"),
             Record::Waterjet(w) => s.push_str(&w.line()),
             Record::Jet(j) => s.push_str(&j.line()),
         }
@@ -712,6 +718,11 @@ pub fn parse(text: &str) -> Result<Vec<Record>, CncError> {
             }
             if let Some(w) = t.strip_prefix("TORCH ") {
                 out.push(Record::Torch(super::cnc_torch::parse_torch(w).map_err(fail)?));
+                continue;
+            }
+            // #4587: the mark of the move just read.
+            if t.trim_end() == "MARK" {
+                out.push(Record::Mark);
                 continue;
             }
             // #1882: the waterjet records, read in both spellings.
@@ -1052,6 +1063,12 @@ pub fn parse(text: &str) -> Result<Vec<Record>, CncError> {
                 } else {
                     Record::Torch(super::cnc_torch::parse_torch(words).map_err(fail)?)
                 });
+            }
+            "MARK" => {
+                if line.trim() != "MARK" {
+                    return Err(fail("MARK takes no words".into()));
+                }
+                out.push(Record::Mark);
             }
             "WATERJET" | "JET" => {
                 let words = line.trim_start()[head.len()..].trim_start();
