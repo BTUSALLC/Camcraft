@@ -34,7 +34,8 @@
 //! state its own origin and start point, a flipped or rotated work
 //! offset, a constant-surface-speed ask (the mill posts a fixed speed), a
 //! threading cycle (no synchronized spindle is written), a point off the
-//! meridian, an arc about the spindle axis, a tilted move, probing, a
+//! meridian, a section that turns from one meridian plane to the other
+//! (its radius along X, then along Y), an arc about the spindle axis, a tilted move, probing, a
 //! canned cycle off the spindle axis, and everything the mirror refuses.
 
 use serde_json::{Value, json};
@@ -136,53 +137,85 @@ fn word<'a>(value: Option<&'a Value>, allowed: [&'static str; 2], name: &str, wh
     }
 }
 
+/// The meridian plane of a section: the radius along world X (the XZ
+/// plane) or along world Y (the YZ plane).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Lie {
+    Xz,
+    Yz,
+}
+
 /// Lay one section onto the XZ meridian of the spindle axis through
 /// `(ox, oy)`: each point at its signed radius along X, Y on the axis.
+/// The whole section lies in ONE meridian plane, fixed by its first point
+/// off the axis: a later point in the other plane is a move around the
+/// axis, which the laying would fold onto X and so collapse.
 fn meridian(chunk: Vec<Record>, [ox, oy, sx, sy]: [f64; 4], who: &str) -> Result<Vec<Record>, PostError> {
     let refuse = |what: &str| PostError::Refused(format!("{who}the part is held in the mill spindle (part-in-spindle mode): {what}"));
-    let radius = |x: f64, y: f64, what: &str| {
+    let mut lie: Option<Lie> = None;
+    let mut radius = |x: f64, y: f64, what: &str| {
         let (dx, dy) = (x - ox, y - oy);
-        if dx.abs() <= EPS {
-            Ok(dy)
-        } else if dy.abs() <= EPS {
-            Ok(dx)
-        } else {
-            Err(refuse(&format!("{what} stands off the spindle axis meridian (X and Y both leave the axis) - that is milling work, not turning")))
+        let (here, r) = match (dx.abs() <= EPS, dy.abs() <= EPS) {
+            (true, true) => return Ok(0.0),
+            (true, false) => (Lie::Yz, dy),
+            (false, true) => (Lie::Xz, dx),
+            (false, false) => {
+                return Err(refuse(&format!(
+                    "{what} stands off the spindle axis meridian (X and Y both leave the axis) - that is milling work, not turning"
+                )));
+            }
+        };
+        match lie {
+            Some(l) if l != here => Err(refuse(&format!(
+                "{what} leaves the section's meridian plane for the other one (the radius turns between X and Y) - a section lies in one meridian plane of the spindle axis"
+            ))),
+            _ => {
+                lie = Some(here);
+                Ok(r)
+            }
         }
     };
     let start = radius(sx, sy, "the section's start point")?;
-    chunk
-        .into_iter()
-        .map(|r| match r {
-            Record::Param { name, .. } if name == "StartX" => Ok(Record::Param { name, value: json!(ox + start) }),
-            Record::Param { name, .. } if name == "StartY" => Ok(Record::Param { name, value: json!(oy) }),
+    let mut out = Vec::with_capacity(chunk.len());
+    for r in chunk {
+        out.push(match r {
+            Record::Param { name, .. } if name == "StartX" => Record::Param { name, value: json!(ox + start) },
+            Record::Param { name, .. } if name == "StartY" => Record::Param { name, value: json!(oy) },
             Record::Move(mut m) => {
                 if m.abc.is_some() {
                     return Err(refuse("a tilted (A/B/C rotary) move is not turning work"));
                 }
-                let r = radius(m.x, m.y, "a move")?;
-                if let Some((a, b)) = m.center {
+                if m.center.is_some() {
                     match m.plane {
                         ArcPlane::Xz if (m.y - oy).abs() <= EPS => {}
-                        ArcPlane::Yz if (m.x - ox).abs() <= EPS => {
-                            m.center = Some((ox + (a - oy), b));
-                            m.ccw = !m.ccw;
-                            m.plane = ArcPlane::Xz;
-                        }
+                        ArcPlane::Yz if (m.x - ox).abs() <= EPS => {}
                         ArcPlane::Xy => return Err(refuse("an arc about the spindle axis is not turning work in the meridian plane")),
                         _ => return Err(refuse("an arc stands off the spindle axis meridian")),
                     }
                 }
+                let r = radius(m.x, m.y, "a move")?;
+                if let Some((a, b)) = m.center {
+                    // The centre lies in the section's meridian plane too.
+                    if m.plane == ArcPlane::Yz {
+                        radius(ox, a, "an arc centre")?;
+                        m.center = Some((ox + (a - oy), b));
+                        m.ccw = !m.ccw;
+                        m.plane = ArcPlane::Xz;
+                    } else {
+                        radius(a, oy, "an arc centre")?;
+                    }
+                }
                 m.x = ox + r;
                 m.y = oy;
-                Ok(Record::Move(m))
+                Record::Move(m)
             }
             Record::Cycle(c) if (c.x - ox).abs() > EPS || (c.y - oy).abs() > EPS => {
-                Err(refuse("a canned cycle off the spindle axis would cut a ring into the turning part"))
+                return Err(refuse("a canned cycle off the spindle axis would cut a ring into the turning part"));
             }
-            other => Ok(other),
-        })
-        .collect()
+            other => other,
+        });
+    }
+    Ok(out)
 }
 
 /// Check every part-in-spindle section, lay it onto the XZ meridian and

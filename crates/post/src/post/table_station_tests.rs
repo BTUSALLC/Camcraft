@@ -97,6 +97,45 @@ fn what_the_mode_cannot_post_is_refused_by_name() {
 }
 
 #[test]
+fn a_section_that_turns_from_one_meridian_plane_to_the_other_is_refused_by_name() {
+    let plane = "leaves the section's meridian plane";
+    // A feed from the X meridian to the Y meridian at the same radius: laid
+    // point by point, the two ends fold onto one X and the move collapses.
+    let turn = "Feed X 16000 Y 0 Z 5000 F 100000\nFeed X 10000 Y 6000 Z 5000 F 100000\n";
+    for side in [MINUS, PLUS] {
+        let why = run(VOICES, &text(START_X, side, turn)).err().unwrap_or_default();
+        assert!(why.contains("operation F1") && why.contains(plane), "{side:?}: {why}");
+    }
+    // The start point fixes the plane: a Y-meridian start, then an X-meridian move.
+    let why = run(VOICES, &text(START_Y, MINUS, ON_X)).err().unwrap_or_default();
+    assert!(why.contains(plane), "{why}");
+    // An XZ arc of a Y-meridian section that ends on the axis: its end is in
+    // each plane, but its centre (X 15) lies in the X meridian.
+    let arc = "Feed X 10000 Y 6000 Z 1000 F 100000\nArc CW X 10000 Y 0 Z 0 F 100000 I 15000 K 0\n";
+    let why = run(VOICES, &text(START_Y, MINUS, arc)).err().unwrap_or_default();
+    assert!(why.contains("an arc centre") && why.contains(plane), "{why}");
+    // A pass through the axis keeps its plane: X +6, the axis, then X -6.
+    let through = "Feed X 16000 Y 0 Z 1000 F 100000\nFeed X 10000 Y 0 Z 1000 F 100000\nFeed X 4000 Y 0 Z 1000 F 100000\n";
+    assert!(run(VOICES, &text(START_X, MINUS, through)).is_ok(), "the axis belongs to each plane");
+}
+
+/// The end record of a threading cycle: any thread record is refused.
+const THREAD: &str = "THREAD END\n";
+/// A guarded probe move.
+const PROBE: &str = "GUARD 16000 0 1000 F 100000\n";
+
+#[test]
+fn threading_probing_and_rotary_moves_are_refused_by_name() {
+    let refused = |body: &str| run(VOICES, &text(START_X, MINUS, body)).err().unwrap_or_default();
+    let thread = refused(&format!("{ON_X}{THREAD}"));
+    assert!(thread.contains("operation F1") && thread.contains("threading cycle"), "{thread}");
+    let probe = refused(&format!("{ON_X}{PROBE}"));
+    assert!(probe.contains("operation F1") && probe.contains("probing is not posted"), "{probe}");
+    let tilt = refused("Feed X 16000 Y 0 Z 1000 F 100000 A 15000 B 0 C 0\n");
+    assert!(tilt.contains("operation F1") && tilt.contains("tilted (A/B/C rotary) move"), "{tilt}");
+}
+
+#[test]
 fn state_writes_the_three_params_before_the_section_opens() {
     let mut records = cnc::parse(&text(START_Y, "", ON_Y)).expect("the stream parses");
     state(&mut records, 255, "+X", "M4");

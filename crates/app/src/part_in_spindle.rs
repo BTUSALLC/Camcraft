@@ -247,16 +247,35 @@ pub(crate) fn station_of(world: &World, declared: Option<&str>, tool: &str) -> O
     }))
 }
 
+/// The table stations that the unsuppressed operations of setup `name`
+/// post at, each one time, in program order.
+fn used_stations(world: &World, name: &str) -> Vec<TableStation> {
+    let mut used: Vec<TableStation> = Vec::new();
+    for (_, op) in ops_of(world, name).into_iter().filter(|(_, op)| !op.suppressed) {
+        if let Some(Ok((_, station))) = station_of(world, Some(name), &op.tool)
+            && !used.contains(&station)
+        {
+            used.push(station);
+        }
+    }
+    used
+}
+
 /// A table station's work offset that another setup of the program also
 /// posts at: the control holds one zero for the word, and the two zeros
-/// differ (a tool tip on the table, a part datum).
+/// differ (a tool tip on the table, a part datum). Another part-in-spindle
+/// setup clashes where it posts a different station at the offset (another
+/// tool, side or spindle word); the same station is the same zero.
 fn shared_offset(world: &World, name: &str, station: &TableStation) -> Option<String> {
     let offset = u32::try_from(station.work_offset).ok()?;
     let other = setup::setups(world).into_iter().map(|(n, _)| n).find(|n| {
-        n != name
-            && !active(world, Some(n))
-            && crate::setup_offsets::index(world, Some(n)) == offset
-            && ops_of(world, n).iter().any(|(_, op)| !op.suppressed)
+        if n == name {
+            return false;
+        }
+        if active(world, Some(n)) {
+            return used_stations(world, n).iter().any(|s| s.work_offset == station.work_offset && s != station);
+        }
+        crate::setup_offsets::index(world, Some(n)) == offset && ops_of(world, n).iter().any(|(_, op)| !op.suppressed)
     })?;
     Some(format!(
         "setup '{name}' posts table tool {} at work offset {offset}, and setup '{other}' posts at the same work offset - the control holds one zero for it; give the table tool a work offset of its own",
@@ -289,15 +308,12 @@ pub fn program_problems(world: &World) -> Vec<String> {
                 "setup '{name}' holds the part in the mill spindle (part-in-spindle mode) but states no workholding maximum rpm for its collet - state it before posting"
             ));
         }
-        let mut used: Vec<TableStation> = Vec::new();
         for (op_name, op) in ops_of(world, &name).into_iter().filter(|(_, op)| !op.suppressed) {
-            match station_of(world, Some(&name), &op.tool) {
-                Some(Err(why)) => out.push(format!("{op_name}: {why}")),
-                Some(Ok((_, station))) if !used.contains(&station) => used.push(station),
-                _ => {}
+            if let Some(Err(why)) = station_of(world, Some(&name), &op.tool) {
+                out.push(format!("{op_name}: {why}"));
             }
         }
-        out.extend(used.iter().filter_map(|s| shared_offset(world, &name, s)));
+        out.extend(used_stations(world, &name).iter().filter_map(|s| shared_offset(world, &name, s)));
     }
     out
 }

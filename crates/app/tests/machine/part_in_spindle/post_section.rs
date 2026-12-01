@@ -170,6 +170,28 @@ fn a_station_work_offset_that_another_setup_posts_at_is_refused_by_name() {
 }
 
 #[test]
+fn two_part_in_spindle_setups_with_different_stations_at_one_work_offset_are_refused_by_name() {
+    let (world, mut h) = bench();
+    h.execute(&world, SetTableStation::put(&world, "Setup1", station(LEFT, 3)).expect("-X station"));
+    face(&world, &mut h, "F1", LEFT);
+    // A second part-in-spindle setup of the same program.
+    h.execute(&world, CreateSetup::new(&world, Some("Setup2"), None).expect("Setup2"));
+    h.execute(&world, SetPartInSpindle::new(&world, "Setup2", Some(holding())).expect("mode on"));
+    h.execute(&world, SetSetupWorkholdingRpm::new(&world, "Setup2", Some(4000.0)).expect("collet rating"));
+    h.execute(&world, SetTableStation::put(&world, "Setup2", station(LEFT, 3)).expect("the same station"));
+    // The clause reads the operations and their tools, not their toolpaths.
+    h.execute(&world, create(&world, "F2", LEFT, facing()).expect("turning is admitted in Setup2"));
+    let shared = |lines: &[String]| lines.iter().any(|l| l.contains("work offset 3") && l.contains("Setup1") && l.contains("Setup2"));
+    let lines = gate(&world);
+    assert!(!shared(&lines), "the same station in two setups is one zero: {lines:?}");
+    // Setup2 now posts a different station (the other side, M4) at work offset 3.
+    let other = TableStation { side: ApproachSide::PlusX, spindle: SpindleDir::M4, ..station(LEFT, 3) };
+    h.execute(&world, SetTableStation::put(&world, "Setup2", other).expect("+X station"));
+    let lines = gate(&world);
+    assert!(shared(&lines), "the gate names the offset and the two setups: {lines:?}");
+}
+
+#[test]
 fn a_mill_post_that_does_not_voice_the_mode_is_refused_by_name() {
     let (world, mut h) = bench();
     h.execute(&world, SetTableStation::put(&world, "Setup1", station(LEFT, 2)).expect("-X station"));

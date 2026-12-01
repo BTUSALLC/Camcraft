@@ -52,6 +52,18 @@ engine uses code that goldens and the trace suite already verify.
 - The other mill posts: each needs its own golden. They refuse the
   section by name until then.
 
+**Review round 1 (pre-review on 45ff87ec4).**
+- Two part-in-spindle setups can post at the same work offset only with
+  the same station (tool, side and spindle word). A different station at
+  that offset is refused by name. Dropped: a refusal of each shared
+  offset. The same station is the same tool tip, so it is one zero.
+- A section lies in one meridian plane. Its first point off the spindle
+  axis selects the plane (radius along X or along Y), and a later point
+  or arc centre in the other plane is refused by name. A point on the
+  axis is in each plane. Dropped: a split of the section at each change
+  of plane. A move between the two planes goes around the axis, and that
+  is not turning work.
+
 **Not decided here.** The setup's own work offset is not written for a
 part-in-spindle setup, but the one-file slot law (#196) still reads it.
 The arc sense on a `-X` and a `+X` station needs a PathPilot check on the
