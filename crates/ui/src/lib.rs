@@ -73,6 +73,7 @@ pub(crate) mod sketch_overlay;
 mod height_display;
 mod height_memo;
 pub mod locate_pick;
+pub mod model_align_pick;
 pub mod move_drag;
 pub mod turn_drag;
 pub mod machined;
