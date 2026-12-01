@@ -89,8 +89,8 @@ impl OpParams {
         if let Some(why) = self.pick_refusal() {
             return Some(why);
         }
-        // #3745: the approach distance outside the stock, by name.
-        if let Some(why) = self.links().and_then(|l| l.approach.approach_distance_refusal()) {
+        // #3745 / #4720: the approach distance and the plunge's feed-start height, by name.
+        if let Some(why) = self.links().and_then(|l| l.approach.approach_distance_refusal().or_else(|| l.approach.feed_start.validate().err())) {
             return Some(why.into());
         }
         match self {
