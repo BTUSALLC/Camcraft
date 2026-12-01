@@ -17,6 +17,10 @@ pub mod lead_plan;
 pub mod nest;
 pub mod open;
 pub mod order;
+// #4588: the crop cut and the skeleton chops, laid after every part cut.
+pub mod remnant;
+#[cfg(test)]
+mod remnant_tests;
 pub mod ring;
 pub mod start;
 pub mod rules;
