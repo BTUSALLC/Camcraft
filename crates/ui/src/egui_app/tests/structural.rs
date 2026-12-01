@@ -167,10 +167,10 @@ fn shell_structure_model_group() {
         .state_mut()
         .state
         .pending
-        .push_back(CommandKind::CreateModelGroup {
+        .push_back(CommandKind::ModelGroup(crate::state::ModelGroupAction::Create {
             label: None,
             members: vec!["Block".into()],
-        });
+        }));
     harness.run_steps(5);
     for label in [
         "Model Group: ModelGroup1",

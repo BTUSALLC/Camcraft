@@ -231,10 +231,10 @@ fn layout_page_model_group_narrow() {
     h.state_mut()
         .state
         .pending
-        .push_back(CommandKind::CreateModelGroup {
+        .push_back(CommandKind::ModelGroup(crate::state::ModelGroupAction::Create {
             label: Some("Assembly".into()),
             members: vec!["Block".into()],
-        });
+        }));
     h.run_steps(5);
     assert_page_layout(
         &h,

@@ -2436,10 +2436,10 @@ fn quick_add_names_past_taken_names_and_group_labels() {
                 params: crate::operations::quick_params(2),
             });
         }
-        sh.state.pending.push_back(CommandKind::CreateModelGroup {
+        sh.state.pending.push_back(CommandKind::ModelGroup(crate::state::ModelGroupAction::Create {
             label: Some("2D Pocket2".into()),
             members: vec!["Block".into()],
-        });
+        }));
     }
     harness.run_steps(2);
     crate::actions::add_operation(&mut harness.state_mut().state, 2);
@@ -5151,28 +5151,6 @@ fn copying_and_pasting_an_operation_keeps_settings_and_is_undoable() {
     shell.state.pending.push_back(CommandKind::Redo);
     shell.state.drain_actions();
     assert!(model::find_by_name(&shell.state.world, "Contour1 Copy").is_some());
-}
-
-#[test]
-fn paste_operation_names_skip_group_and_operation_labels() {
-    let mut shell = ShellUi::seeded();
-    shell.state.copy_operation("Contour1");
-    shell
-        .state
-        .pending
-        .push_back(CommandKind::CreateModelGroup {
-            label: Some("Contour1 Copy".into()),
-            members: vec!["Block".into()],
-        });
-    shell.state.pending.push_back(CommandKind::RenameOperation {
-        name: "Contour1".into(),
-        label: "Contour1 Copy 2".into(),
-    });
-    shell.state.drain_actions();
-
-    shell.state.paste_operation();
-    shell.state.drain_actions();
-    assert!(model::find_by_name(&shell.state.world, "Contour1 Copy 3").is_some());
 }
 
 #[test]

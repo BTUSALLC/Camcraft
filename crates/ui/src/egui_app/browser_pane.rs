@@ -45,7 +45,7 @@ pub fn browser(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
                     .clicked()
                 {
                     state.browser_expanded = [true; 3];
-                    state.expanded_model_groups = camcraft_app::model_group::groups(&state.world)
+                    state.model_groups.expanded_model_groups = camcraft_app::model_group::groups(&state.world)
                         .into_iter()
                         .map(|(key, _)| key)
                         .collect();
@@ -56,7 +56,7 @@ pub fn browser(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
                     .clicked()
                 {
                     state.browser_expanded = [false; 3];
-                    state.expanded_model_groups.clear();
+                    state.model_groups.expanded_model_groups.clear();
                 }
             });
         });
