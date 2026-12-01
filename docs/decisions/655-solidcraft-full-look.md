@@ -123,8 +123,10 @@ height belongs to its kit form rows, which are not used).
 6. App bar inks, window shadows and the white label on the accent apply
    to the built-in tables only; a theme file keeps CamCraft's behaviour
    (`contrast::on_fill` on its accent).
-7. Number fields are egui's `DragValue` under CamCraft's commit policy,
-   with the kit bevel, not the kit's `number_field`.
+7. Number fields are the kit's `number_field` under CamCraft's commit
+   policy (decision 4603), not a SolidCraft form row.
+8. At 1280 x 720 the Display menu's rows pass the room above its button
+   and scroll (#4491); its tests scroll a row into view before the click.
 
 **Contrast rule (the user's decision, 2026-11-30: "Lets adopt that rule
 and be done with it").** CamCraft takes SolidCraft's contrast rule (#9468,
