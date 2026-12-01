@@ -25,15 +25,12 @@ pub(in crate::egui_app) struct Field<'s> {
     /// At most this many decimals in the shown text (egui's
     /// `max_decimals`); `None` keeps egui's count from the speed.
     pub max_decimals: Option<usize>,
-    /// Keep a stored value outside `range` until the user edits it
-    /// (egui's `clamp_existing_to_range(false)`).
-    pub preserve: bool,
 }
 
 impl Field<'_> {
     /// A field with egui's number text at the layout's size.
     pub(in crate::egui_app) fn new(speed: f64) -> Self {
-        Field { speed, suffix: "", decimals: None, size: None, max_decimals: None, preserve: false }
+        Field { speed, suffix: "", decimals: None, size: None, max_decimals: None }
     }
 }
 
@@ -64,8 +61,10 @@ pub(super) fn refused(ui: &Ui, id: Id) -> bool {
 /// until Enter, Tab or focus loss; Escape drops it. Invalid text never
 /// enters the draft and names its refusal. A drag, an arrow step or an
 /// AccessKit value writes at once. Text the field showed and that was not
-/// edited keeps the exact value (the kit's rule, SolidCraft #24233). The
-/// response is `changed()` only when `value` was written.
+/// edited keeps the exact value (the kit's rule, SolidCraft #24233). A
+/// draw never writes: a stored value outside `range` stays until the user
+/// edits it, and the edit is clamped to `range`. The response is
+/// `changed()` only when `value` was written.
 pub(in crate::egui_app) fn add<T: Numeric>(ui: &mut Ui, value: &mut T, range: RangeInclusive<T>, field: Field<'_>) -> Response {
     // Commit on the outside press before later controls read the draft.
     // Earlier toolbar actions defer their draft read until action dispatch.
@@ -86,7 +85,11 @@ pub(in crate::egui_app) fn add<T: Numeric>(ui: &mut Ui, value: &mut T, range: Ra
     let escape = ui.input(|i| i.key_pressed(Key::Escape));
     let step = ui.input(|i| i.key_pressed(Key::ArrowUp) || i.key_pressed(Key::ArrowDown));
     let events = ui.ctx().output(|o| o.events.len());
-    let mut response = draw(ui, &mut draft, range, field);
+    let mut response = draw(ui, &mut draft, range.clone(), field);
+    if draft.to_f64().to_bits() != base {
+        // An edit of a stored out-of-range value: the edit keeps the range.
+        draft = clamped(draft, &range);
+    }
     if let Some(text) = typed_text(ui, events) {
         ui.data_mut(|d| d.insert_temp(typed_key, text));
     }
@@ -139,17 +142,21 @@ fn draw<T: Numeric>(ui: &mut Ui, draft: &mut T, range: RangeInclusive<T>, field:
             ui.style_mut().number_formatter =
                 NumberFormatter::new(move |n, d| egui::emath::format_with_decimals_in_range(n, (*d.start()).min(max)..=max));
         }
-        if field.preserve {
-            crate::egui_app::layout::kit_number_field_preserving(ui, draft, range, field.speed, field.suffix)
-        } else {
-            crate::egui_app::layout::kit_number_field(ui, draft, range, field.speed, field.suffix)
-        }
+        // The kit's preserving field: its draw does not clamp a stored value.
+        crate::egui_app::layout::kit_number_field_preserving(ui, draft, range, field.speed, field.suffix)
     };
     match (field.size, styled) {
         (Some(size), _) => ui.allocate_ui_with_layout(size, Layout::centered_and_justified(ui.layout().main_dir()), place).inner,
         (None, true) => ui.scope(place).inner,
         (None, false) => place(ui),
     }
+}
+
+/// `value` inside `range`, for either order of the range's ends. A NaN
+/// gives the low end; no call panics.
+fn clamped<T: Numeric>(value: T, range: &RangeInclusive<T>) -> T {
+    let (a, b) = (range.start().to_f64(), range.end().to_f64());
+    T::from_f64(value.to_f64().max(a.min(b)).min(a.max(b)))
 }
 
 /// The last text typed into the field drawn since output event `from`:
