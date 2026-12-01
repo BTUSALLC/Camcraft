@@ -118,8 +118,9 @@ Where an arc's end radii differ, the walker makes its radius linear in
 the sweep, so the error is the walker's own bound for that curve at the
 chord count it used. It still holds at the 1024 cap. No contour generator
 is known to make a spiral that reaches the cap. A vertical entry arc's
-end radii may differ by up to 0.0001 mm, and its error stays at the
-requested 0.001 mm, to within rounding.
+end radii may differ by up to 0.0001 mm. Where the walker meets the
+requested 0.001 mm, its error stays there, to within rounding. An entry
+arc large enough to reach the cap is charged its larger error.
 This adds no exact curve kernel and changes no sampler.
 
 Only motion at or below the material top cuts. Straight moves and XY arcs
