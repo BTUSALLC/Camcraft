@@ -94,12 +94,13 @@ existing rotary chain. It adds no parallel turning system.
   the work offset.
 - Each change is an undoable command with its MCP tool. A command refuses an operation that names a spindle or channel
   the machine lacks, and the gate refuses it again after a machine change.
-- **Conditional version step (v87).** A project file that states a setup's `spindle` or holds a Transfer operation
-  (with or without its `part_off` cut) says v87; every other file keeps the version it would write without them (v85,
-  or v86 for #3406's part-in-spindle mode). Older readers refuse a v87 file by its version, so none can drop the key and
-  post a sub-spindle setup on the main spindle, or drop the hand-off. This build reads a v87 file as the v85 shape plus
-  these keys. The step was first an unconditional v85; #3194 then made v85 unconditional and #3406 took v86, so the
-  step moved to v87 and became conditional like #3406's. Compile-time assertions keep it above both.
+- **Conditional version step (v88).** A project file that states a setup's `spindle` or holds a Transfer operation
+  (with or without its `part_off` cut) says v88; every other file keeps the version it would write without them
+  (`PROJECT_VERSION`, v87 since #3490). Older readers refuse a v88 file by its version, so none can drop the key and
+  post a sub-spindle setup on the main spindle, or drop the hand-off. This build reads a v88 file as the
+  `PROJECT_VERSION` shape plus these keys. The step was first an unconditional v85; #3194 then made v85
+  unconditional and #3406 took v86, so the step moved to v87 and became conditional like #3406's; #3490 then made
+  v87 the unconditional rung, so the step moved to v88. Compile-time assertions keep it above both.
 
 ### 4.3 The pick-off sequence, in order
 
@@ -243,7 +244,7 @@ Expected values come from closed form or from the public FANUC manual, never fro
   place before the section end. The section turns at the sync speed with G97 (no constant surface speed): both
   spindles must turn at one speed while they hold the part together.
 - File: `transfer.part_off` in the Part operation's own keys (`kept` and `back_stock` written only when not the
-  default, `picks` only when not empty). Absent is no cut. No further version step (the v87 step
+  default, `picks` only when not empty). Absent is no cut. No further version step (the v88 step
   covers it).
 - The legacy `Part{bar_transfer: true}` is not migrated (4.2). The Part page shows its check box only when the flag
   is set, with a hover text that a Transfer operation replaces it.

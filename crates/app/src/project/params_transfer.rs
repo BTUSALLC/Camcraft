@@ -1,7 +1,7 @@
-//! The Transfer operation's file mirror (#4599 part b2, declared at v87): the hand-off's
+//! The Transfer operation's file mirror (#4599 part b2, declared at v88): the hand-off's
 //! numbers as plain keys (mm, rpm, degrees). No older file names the `transfer` tag; a file
-//! that holds one says v87 (`sub_spindle_wire`), and an older reader refuses it by its version
-//! before it could drop the operation. The optional `part_off` object (b3, also v87) holds the
+//! that holds one says v88 (`sub_spindle_wire`), and an older reader refuses it by its version
+//! before it could drop the operation. The optional `part_off` object (b3, also v88) holds the
 //! owned cut in the Part operation's own keys; a
 //! transfer without a cut writes no key, so a b2 file reads and writes the same bytes.
 //! Provenance: our own file format (`project/mod.rs`); the names are ours.
