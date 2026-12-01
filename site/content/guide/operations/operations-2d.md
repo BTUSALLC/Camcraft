@@ -922,10 +922,14 @@ Touching and strict nesting are not universally accepted. In particular:
   rotation makes their sampled boundaries cross, despite the drawn gap.
 - Tiny real straight-edge touches can round to coincident grid boundaries
   and refuse.
-- A straight-sided shape **as drawn** can touch another from inside, then
-  round partly outside. If that same connected outline reaches farther
-  than the allowance inside, it refuses. Stored binary coordinates need
-  not touch exactly; the contact is in the drawn decimal coordinates.
+- A straight-sided shape **as drawn** can touch another from inside or
+  have a positive gap smaller than the grid, then round partly outside.
+  If that same connected outline reaches farther than the allowance
+  inside, it refuses. A small drawn gap can be lost; no exact largest
+  lost gap or guarantee for every touch or nested shape is given. This
+  concerns grid rounding, not a new exception for curve sampling or
+  outside-only touches. A shape that stays inside after rounding is not
+  newly refused by this limit.
 
 The straight-wall, stay-in slanted-edge, separate and nested grid controls
 can generate and post. The arc/slanted-wall controls also post at default

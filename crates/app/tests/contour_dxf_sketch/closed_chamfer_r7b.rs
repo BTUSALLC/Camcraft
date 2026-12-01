@@ -58,9 +58,17 @@ enum PostExpected {
 #[derive(Default)]
 struct Batch(Vec<String>);
 
+type CaseGrids = Vec<Vec<Vec<[i64;2]>>>;
+
 impl Batch {
     fn run(&mut self, case: &str, drawings: &[Drawing], settings: &Settings, expected: Expected<'_>) {
-        self.0.extend(run_case(case,drawings,settings,expected));
+        self.run_grids(case,drawings,settings,expected);
+    }
+
+    fn run_grids(&mut self, case: &str, drawings: &[Drawing], settings: &Settings, expected: Expected<'_>) -> CaseGrids {
+        let (failures,grids)=run_case(case,drawings,settings,expected);
+        self.0.extend(failures);
+        grids
     }
 }
 
@@ -94,7 +102,7 @@ fn record(case: &str, stage: &str, value: Value) {
     eprintln!("R7B_CASE {}", json!({"case":case, "stage":stage, "value":value}));
 }
 
-fn run_case(case: &str, drawings: &[Drawing], settings: &Settings, expected: Expected<'_>) -> Vec<String> {
+fn run_case(case: &str, drawings: &[Drawing], settings: &Settings, expected: Expected<'_>) -> (Vec<String>,CaseGrids) {
     record(case, "input", json!({"join":settings.join,"operation_tolerance":0.01,"width":0.5,
         "tip_offset":0.0,"side":format!("{:?}",settings.side),"whole":settings.whole,
         "reverse":settings.reverse,"stock_center":[settings.stock_center.x,settings.stock_center.y],
@@ -116,6 +124,7 @@ fn run_case(case: &str, drawings: &[Drawing], settings: &Settings, expected: Exp
     let mut picks = Vec::new();
     let mut labels = Vec::new();
     let mut empty_labels = Vec::new();
+    let mut grids = Vec::new();
     for doc in drawings {
         let path = write_dxf(&dir, &format!("{}.dxf", doc.name), &dxf(&doc.entities));
         let options = DxfOptions { join_tolerance: settings.join, ..Default::default() };
@@ -161,6 +170,8 @@ fn run_case(case: &str, drawings: &[Drawing], settings: &Settings, expected: Exp
                 Err(error) => json!({"label":label,"source":source,"source_bits":bits,"error":error.to_string()}),
             });
             if region.as_ref().is_ok_and(Region::is_empty) { empty_labels.push(label.clone()); }
+            grids.push(region.as_ref().map(|region|region.loops().iter().map(|ring|ring.points().iter().map(|p|
+                [(p.x*1e6).round() as i64,(p.y*1e6).round() as i64]).collect::<Vec<_>>()).collect::<Vec<_>>()).unwrap_or_default());
             labels.push(label);
             picks.push(pick);
         }
@@ -249,5 +260,5 @@ fn run_case(case: &str, drawings: &[Drawing], settings: &Settings, expected: Exp
         }
     }
     std::fs::remove_dir_all(dir).expect("remove synthetic fixture");
-    failures
+    (failures,grids)
 }

@@ -85,6 +85,47 @@ fn slanted_shared_edge_round_out_and_stay_in_record_each_stage() {
     }
 }
 
+#[test]
+fn almost_inside_gap_and_touch_share_the_grid_and_refuse_whole_and_picked() {
+    let mut batch=Batch::default();
+    // Exact decimal arithmetic in 1e-7 mm units, before import or f64.
+    // Convexity extends these strict inside signs over each whole edge.
+    for (x,y) in [(195206160_i64,8149527_i64),(185206160,25149527)] {
+        assert_eq!(17*x+10*y-3_400_000_000,-10);
+        assert_eq!((y+5)/10,(y+1+5)/10,"gap and touching decimal y round to the same 1e-6 grid");
+    }
+    for whole in [true,false] {
+        for reverse in [false,true] {
+            let mut compared=Vec::new();
+            for (tag,x,y,x2,y2,expected) in [
+                ("touch",19.520616,0.8149528,18.520616,2.5149528,
+                    Expected::Refuse { reason:"sampled boundaries conflict",labels:&[0,1] }),
+                ("gap",19.520616,0.8149527,18.520616,2.5149527,
+                    Expected::Refuse { reason:"sampled boundaries conflict",labels:&[0,1] }),
+                ("stay-in",19.520614,0.8149562,18.520614,2.5149562,
+                    Expected::GeneratePost(PostExpected::Clean)),
+            ] {
+                // The gap's first two exact drawn wall residuals are
+                // -1e-6 for 17*x+10*y-340: every edge lies strictly
+                // inside the convex outer triangle. Its rounded ring
+                // nevertheless equals the touch's native normalized ring.
+                let inner=polygon("inner",&[(x,y),(x2,y2),(8.0,6.8),(4.0,6.8)]);
+                let outer=polygon("outer",&[(0.0,0.0),(20.0,0.0),(0.0,34.0)]);
+                // A whole profile has no pick order. Reverse authored
+                // entity order there; the picked route reverses the picks.
+                let (first,second)=if whole&&reverse {(outer,inner)}else{(inner,outer)};
+                let doc=Drawing { name:"rim",entities:format!("{}{}",first.0,second.0),
+                    chains:vec![first.1,second.1] };
+                let grids=batch.run_grids(&format!("almost-inside-gap-{tag}-whole-{whole}-reverse-{reverse}"),
+                    &[doc],&Settings { whole,reverse,touch_contract:true,..Settings::default() },expected);
+                if tag!="stay-in" { compared.push(grids); }
+            }
+            require(&mut batch.0,compared[0]==compared[1],
+                format!("drawn positive gap and touch must have identical actual normalized grids: whole={whole}, reverse={reverse}"));
+        }
+    }
+}
+
 fn circular(x: f64, y: f64, radius: f64, layer: &'static str) -> (String, Chain) {
     (format!("0\nCIRCLE\n8\n{layer}\n10\n{x}\n20\n{y}\n40\n{radius}\n"),
         Chain { layer, corners: Vec::new(), segments:1 })

@@ -14,10 +14,10 @@ pub(super) fn grid_winding(points: &[Point2]) -> Option<bool> { exact::grid_wind
 
 #[derive(Clone, Copy)]
 #[repr(usize)]
-enum Kind { Build, Box, Capsule, Recheck, Exact, Pip, Walk }
+enum Kind { Build, Box, Capsule, Recheck, Exact, Pip, Walk, Sort, Join }
 
 #[cfg(test)]
-thread_local! { static COUNTS: std::cell::RefCell<[u64; 7]> = const { std::cell::RefCell::new([0; 7]) }; }
+thread_local! { static COUNTS: std::cell::RefCell<[u64; 9]> = const { std::cell::RefCell::new([0; 9]) }; }
 
 #[inline]
 fn work(kind: Kind) {
@@ -88,11 +88,12 @@ fn deep_inside(ring: &[exact::GridPoint], b: &Prepared, e: f64) -> Result<bool, 
         clear_state = None;
         let mut intervals = Vec::new();
         for &(u, v) in &local { capsule(d, u, v, e, &mut intervals); }
-        intervals.sort_by(|a, b| a.0.total_cmp(&b.0));
+        intervals.sort_by(|a, b| { work(Kind::Sort); a.0.total_cmp(&b.0) });
         let mut start = 0.0;
         // The final sentinel also tests a remaining tail. Unioning capsule
         // intervals removes every portion within E of any boundary segment.
         for (lo, hi) in intervals.into_iter().chain(std::iter::once((1.0, 1.0))) {
+            work(Kind::Join);
             if lo > start {
                 let t = start + (lo - start) / 2.0;
                 let p = Point2::new(origin.x + t * d.x, origin.y + t * d.y);
