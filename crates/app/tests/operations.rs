@@ -16,6 +16,8 @@
 mod common;
 #[path = "operations/rotary_contact.rs"]
 mod rotary_contact;
+#[path = "operations/slot_round_floor.rs"]
+mod slot_round_floor;
 
 use flecs_ecs::prelude::World;
 
