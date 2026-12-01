@@ -184,7 +184,32 @@ and +4. It is retained as an explicit known-limit pin, not described as
 an overlap the check catches. No new analytic geometry engine or blanket
 refusal of curved contacts is added.
 
-**Near-nested sampling limit:** Concentric R4 and R3.9999 circles have a
+**Inside curve-sampling limit:** A shape drawn inside another, touching
+it or separated by a tiny gap, can already refuse when independently
+sampling curves into straight segments makes the outlines cross. This
+limit covers every supported curve type, not only circles. It is distinct
+from losing a straight-sided gap during grid rounding: the sampled
+outlines can cross before quantization. The sampler and planner are not
+changed to waive that crossing or use a common partition. Outside-only
+touches and unrelated new refusals are not covered by this limit.
+
+At tolerance 0.01 mm, take R4 at `(0,0)` and R2 at
+`(1.19994,1.59992)`. The centre vector is exactly `1.9999 * (0.6,0.8)`,
+so the drawn radial gap is exactly 0.0001 mm. The current independent
+samples have 199 and 141 vertices. With `a=2*pi*21/141` and
+`b=2*pi*29.5/199`, inner vertex 21 is past the supporting line of outer
+chord 29 by
+`1.19994*cos(b) + 1.59992*sin(b) + 2*cos(a-b) - 4*cos(pi/199)`,
+approximately 0.000362304385 mm before grid rounding. Inner vertex 91
+is about 0.0275642 mm from the outer centre, well inside its approximately
+3.99950156 mm polygon inradius. Thus this same sampled ring has an
+outside portion and a portion nearly 4 mm inside, beyond the pair
+allowance of approximately 0.001011 mm, and refuses the named conflict.
+These are derivations for this example, not native execution or a maximum
+gap bound. No claim is made that every larger gap is accepted: curve
+phase, type and the 1,024-step cap affect actual chord error.
+
+The concentric phase control remains useful: R4 and R3.9999 circles have a
 true radial gap of 0.0001 mm. At tolerance 0.01 each samples to 199 sides.
 Equal phases give nested polygons. Turning only the inner profile by
 `pi/199` radians gives two sampled boundaries that cross: an inner vertex
@@ -227,8 +252,9 @@ rounded must be the nearest binary64 value to its drawn decimal, with no
 placement/import displacement; exact rounding of those decimals to the
 grid must give the same normalized outline as the planner. Stored
 binary64 numbers need not touch exactly. No fixture is admitted by name.
-For curves the proof still uses exact stored sampled points: a crossing
-introduced by curve sampling is not a newly permitted touch refusal.
+For curves the proof uses exact stored sampled points and the separate
+curve-sampling limit above; it does not require grid rounding to cause
+their existing conflict.
 Outside-only touches and outlines that stay inside after rounding are
 separate cases, not newly covered refusals. The fixed controls distinguish
 these cases from loss of a positive drawn gap.
@@ -257,7 +283,9 @@ results. Boundary-check work includes interval-sort comparisons and the
 steps that join intervals, as well as preparation, query, capsule,
 arithmetic, parity and boundary-walk work. The nested-circle and crowded
 near-boundary controls compare sizes without raising the existing
-20-million-work limit. In particular,
+20-million-work test threshold. This counter is compiled out of production;
+it excludes pair enumeration, Clipper Booleans and allocation costs and
+does not stop a generated job at that number. In particular,
 `closed_chamfer_crowded_near_boundary_counts_sort_and_join_growth` checks
 the added Sort and Join accounting at two crowded-boundary sizes.
 Earlier totals omitted sort/union work and are not
@@ -280,6 +308,26 @@ reported separately from the candidate head's validation.
 | `arc_inside_a_slanted_wall_records_each_stage_at_both_join_tolerances` | The arc/slanted-wall controls generate and post at default join tolerance and 0.00001 mm. |
 | `strictly_nested_and_external_separate_controls_generate` | The nested and separate grid controls generate and post. |
 | `almost_inside_gap_and_touch_share_the_grid_and_refuse_whole_and_picked` | Touch and positive-gap outlines must normalize to the same grid and refuse the named conflict with no path or post; the stay-inside control must generate and post. Covers all three drawings as whole/picked selections in both orders: 12 inputs. |
+| `sampled_curve_positive_drawn_gap_refuses_before_generation` | The reviewed R4/R2 pair with drawn gap 0.0001 mm must show a crossing in the actual imported samples before rounding, then refuse the named conflict with both names and no path/post. |
+| `sampled_curve_inside_touch_refuses_before_generation` | R4 at the origin and R2 at `(1.2,1.6)` must show the corresponding pre-grid sampled crossing and named refusal with no path/post. |
+| `sampled_curve_clear_nested_gap_generates_and_posts` | Concentric R4/R2 circles have a 2 mm drawn gap; both rides must generate and normal posting must succeed. |
+| `sampled_curve_real_crossing_refuses_before_generation` | R4 at the origin and R2 at `(3,0)` really cross; require the named early refusal, both names and no path/post. |
+
+Each curve test covers whole-profile and picked routes in both orders,
+four inputs per test. Actual sampled points, normalization, planner,
+generation and post are recorded separately; analytic tangency alone
+does not supply a sampled-crossing proof.
+
+**Corner coverage:** Each randomized group expected to normalize must
+have its own nonzero directed-comparison count. Neither raw diagnostic
+inputs nor a different group's successful comparisons can satisfy it.
+`each_supported_group_has_a_fixed_accepted_normalization` requires the
+one-ring shared-edge and two-ring union controls to normalize and agree
+with the unchanged rational oracle. Here accepted means normalization,
+not toolpath generation or posting.
+`supported_normalization_guard_rejects_either_missing_group` checks that
+zero coverage for either supported group fails, while the positive control
+succeeds. These checks strengthen tests without changing production.
 
 The inside off-grid slant and nonsampled circle were refused before the
 latest outside-witness correction as well; their earlier rules were,

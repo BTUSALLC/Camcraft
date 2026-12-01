@@ -918,8 +918,13 @@ Some sub-allowance crossings remain accepted; every overlap is not found.
 Touching and strict nesting are not universally accepted. In particular:
 
 - R4 circles overlapping by 0.0001 mm can have separate samples and post.
-- Concentric R4/R3.9999 circles can refuse after a relative half-sample
-  rotation makes their sampled boundaries cross, despite the drawn gap.
+- A shape drawn inside another, touching it or with a tiny gap, can
+  refuse when sampling any supported curve type into straight segments
+  makes the outlines cross before grid rounding. At tolerance 0.01 mm,
+  R4 at `(0,0)` and R2 at `(1.19994,1.59992)` have a drawn 0.0001 mm gap,
+  yet their sampled outlines cross and refuse. There is no promised
+  largest gap or guarantee that every larger gap works; large curves at
+  the 1,024-step cap can have larger sampling errors.
 - Tiny real straight-edge touches can round to coincident grid boundaries
   and refuse.
 - A straight-sided shape **as drawn** can touch another from inside or
@@ -927,9 +932,9 @@ Touching and strict nesting are not universally accepted. In particular:
   If that same connected outline reaches farther than the allowance
   inside, it refuses. A small drawn gap can be lost; no exact largest
   lost gap or guarantee for every touch or nested shape is given. This
-  concerns grid rounding, not a new exception for curve sampling or
-  outside-only touches. A shape that stays inside after rounding is not
-  newly refused by this limit.
+  concerns grid rounding, separately from curve sampling. Outside-only
+  touches and a sampled shape that stays inside after rounding are not
+  newly refused by this rounding limit.
 
 The straight-wall, stay-in slanted-edge, separate and nested grid controls
 can generate and post. The arc/slanted-wall controls also post at default
