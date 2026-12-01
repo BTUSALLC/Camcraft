@@ -1,12 +1,11 @@
-//! The turning chain a setup's machine states (#1973): the rotaries that
+//! The turning chain a machine file states (#1973): the rotaries that
 //! turn the work, as the `.mch` tree nests them (`kinematics.default.
 //! parts`, read into `AxisLimits.parent` by #1962) - a table-table
 //! trunnion's A cradle carrying its C platter - with each line where the
-//! machine file puts it and the track the post's own solver
-//! (`camcraft_post::kinematics`, #1965) runs a path along. The fixture
-//! laws judge the fixed steel through it (`verify::Workholding::chain`)
-//! and the index-swing clauses read the work's sweep about the real A
-//! line (`posting::swing_chain`).
+//! machine file puts it, and the track the post runs a path along. The
+//! fixture laws judge the fixed steel through it (`camcraft_sim::verify::
+//! TurningChain`, filled by the app) and the index-swing clauses read the
+//! work's sweep about the real A line.
 //!
 //! The laws:
 //! - **Who is a chain.** Two work-turning rotaries (no `head` below
@@ -22,11 +21,18 @@
 //!   C centre from the A pivot). The A `pivot` itself is a machine-frame
 //!   position that this frame never needs. An unstated child `offset` is
 //!   named not judged - never read as zero.
-//! - **Which turn.** The post's solver picks the branch and the C
-//!   winding (`AcSolver`: the stated travel, zero offsets, rollover and
-//!   sign convention, the least weighted turn from the pose held). A
-//!   pose along the C line (upright) leaves C free: it is read at C's
-//!   kinematic zero, where the 3+2 post stands an upright section.
+//! - **Which turn** ([`Posting`]). A simultaneous section on a machine
+//!   whose control has no RTCP is posted by the non-RTCP AC trunnion
+//!   pass (`post::trunnion_ik`): its moves, its seed (the pose the
+//!   previous section ended at) and its options, so the track is the
+//!   pass's own solution, C included where the pose stands on the C line
+//!   (the pass keeps the C it holds there, or turns it before A tilts).
+//!   Any other section is solved fresh, as the 3+2 post stands it: a pose
+//!   along the C line leaves C free and reads at C's kinematic zero.
+//! - **Which stretches.** Every solved stretch whose joints move the work
+//!   off its home at either end - an inverted (-Z) pose among them. Only
+//!   a stretch with every joint at home at both ends is left out: there
+//!   the path frame is the machine frame.
 //! - **The sign.** A command `cmd` turns the work by `s (cmd - zero)`
 //!   right-handed about the stated direction, `s` +1 for `table_rh` and
 //!   -1 for `tool_rh` (the solver's `forward_machine`); two links stating
@@ -36,21 +42,23 @@
 //! Robotics"); RS-274 / ISO 841 rotary addresses and sign senses; our own
 //! `.mch` grammar (`assets/machines/AGENTS.md`). No vendor source.
 
-use camcraft_post::kinematics::{
-    solve_path, AcSolver, AcTrunnionConfig, PathMove, PathOptions, RotaryAxisConfig, RotarySignConvention,
-};
+use camcraft_cl::cl::{MoveKind, Toolpath};
+use camcraft_geometry::geometry::Point3;
 
-use crate::cl::{MoveKind, Toolpath};
-use crate::geometry::Point3;
+use super::math::forward_part;
+use super::path::{solve_path, solve_path_from};
+use super::solve::AcSolver;
+use super::types::{AcTrunnionConfig, MachinePose, PartPose, PathMove, PathOptions, RotaryAxisConfig, RotarySignConvention};
 use crate::machine::{AxisLimits, Machine, RotarySignConvention as MchSign};
-use crate::posting::index_swing::{rotary_line, RotaryLine};
-use crate::verify::{ChainLink, ChainSpan, RotaryAxis, TurningChain};
+use crate::post::trunnion_ik::{pass_options, same_pose};
 
 /// A pose this close to the C line (sine of the angle) is upright: the
 /// solver's own pole tolerance.
 const POLE_SIN: f64 = 1e-6;
 /// Chord tolerance (mm) the track's stretches keep on the part.
 const CHORD_MM: f64 = 0.01;
+/// A joint turn (rad) this close to a whole turn is at home.
+const HOME_RAD: f64 = 1e-12;
 
 /// What a machine states about its work-turning chain.
 #[derive(Clone, Debug)]
@@ -78,17 +86,64 @@ pub struct ChainMachine {
     pub cfg: AcTrunnionConfig,
 }
 
+/// One line of the chain in the world frame, every joint at zero.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChainLine {
+    /// The rotary's letter.
+    pub name: String,
+    /// A point on the line.
+    pub origin: Point3,
+    /// Its unit direction: a positive joint turns the work right-handed about it.
+    pub dir: [f64; 3],
+}
+
+/// One stretch of a path move as the machine runs it: the tip and the
+/// tool axis in the path frame, and the physical joint turns (radians,
+/// parent first) at each end; joints move linearly between the ends.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TrackStretch {
+    /// The path move this stretch belongs to.
+    pub at: usize,
+    pub tip: [Point3; 2],
+    pub axis: [[f64; 3]; 2],
+    pub joints: [[f64; 2]; 2],
+}
+
+/// The track of a path and the machine pose its last stretch ends at
+/// (the next simultaneous section's seed).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Track {
+    pub stretches: Vec<TrackStretch>,
+    pub end: Option<MachinePose>,
+}
+
+/// How the post runs a section on the chain.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Posting {
+    /// Solved fresh, a pose on the C line at C's kinematic zero: a 3+2
+    /// index, or a section the non-RTCP pass leaves alone.
+    Indexed,
+    /// The non-RTCP AC trunnion pass: seeded with the pose the previous
+    /// simultaneous section ended at (none: the machine's home), its
+    /// options, C as it solves it.
+    Simultaneous { seed: Option<MachinePose> },
+}
+
 fn unit(d: [f64; 3]) -> Option<[f64; 3]> {
     let n = d[0].hypot(d[1]).hypot(d[2]);
     (n.is_finite() && n > 0.0).then(|| [d[0] / n, d[1] / n, d[2] / n])
 }
 
-/// The rotary's direction: its stated vector, else its RS-274 letter's.
+/// The rotary's direction: its stated vector, else its RS-274 letter's
+/// (A about X, B about Y, C about Z).
 fn dir_of(a: &AxisLimits) -> Option<[f64; 3]> {
-    match (a.axis, rotary_line(a)) {
-        (Some(d), _) => unit(d),
-        (None, RotaryLine::Horizontal(u)) => Some(u),
-        (None, RotaryLine::Vertical) => Some([0.0, 0.0, 1.0]),
+    if let Some(d) = a.axis {
+        return unit(d);
+    }
+    match a.name.trim().to_ascii_uppercase().as_str() {
+        "A" => Some([1.0, 0.0, 0.0]),
+        "B" => Some([0.0, 1.0, 0.0]),
+        "C" => Some([0.0, 0.0, 1.0]),
         _ => None,
     }
 }
@@ -193,32 +248,28 @@ pub fn chain_of(m: &Machine) -> ChainRead {
     if let Err(e) = AcSolver::new(&cfg) {
         return ChainRead::Unstated(format!("{}'s {}-{} chain cannot be solved: {e}", m.model, root.name, child.name));
     }
-    ChainRead::Chain(Box::new(ChainMachine {
-        root: root.clone(),
-        child: child.clone(),
-        root_dir,
-        child_dir,
-        offset,
-        cfg,
-    }))
+    ChainRead::Chain(Box::new(ChainMachine { root: root.clone(), child: child.clone(), root_dir, child_dir, offset, cfg }))
+}
+
+/// Whether a physical turn `t` (rad) leaves the work at home.
+fn home(t: f64) -> bool {
+    t.sin().abs() <= HOME_RAD && t.cos() > 0.0
 }
 
 impl ChainMachine {
-    /// The chain's links in the world frame of a setup whose WCS origin
-    /// is `wcs`: the A line at the origin less the child's offset, the C
-    /// line through the origin.
+    /// The chain's lines in the world frame of a setup whose WCS origin
+    /// is `wcs`, parent first: the A line at the origin less the child's
+    /// offset, the C line through the origin.
     #[must_use]
-    pub fn links(&self, wcs: [f64; 3]) -> Vec<ChainLink> {
+    pub fn lines(&self, wcs: [f64; 3]) -> [ChainLine; 2] {
         let o = self.offset;
-        vec![
-            ChainLink {
+        [
+            ChainLine {
                 name: self.root.name.clone(),
-                line: RotaryAxis { origin: Point3::new(wcs[0] - o[0], wcs[1] - o[1], wcs[2] - o[2]), dir: self.root_dir },
+                origin: Point3::new(wcs[0] - o[0], wcs[1] - o[1], wcs[2] - o[2]),
+                dir: self.root_dir,
             },
-            ChainLink {
-                name: self.child.name.clone(),
-                line: RotaryAxis { origin: Point3::new(wcs[0], wcs[1], wcs[2]), dir: self.child_dir },
-            },
+            ChainLine { name: self.child.name.clone(), origin: Point3::new(wcs[0], wcs[1], wcs[2]), dir: self.child_dir },
         ]
     }
 
@@ -243,51 +294,50 @@ impl ChainMachine {
     pub fn first_index(&self, path: &Toolpath) -> f64 {
         let Some(a) = path.moves.iter().find_map(|m| m.axis.filter(|a| !self.at_pole(*a))) else { return 0.0 };
         AcSolver::new(&self.cfg)
-            .and_then(|mut s| {
-                s.solve_pose(camcraft_post::kinematics::PartPose { tip: [0.0; 3], axis: a }, Default::default())
-            })
+            .and_then(|mut s| s.solve_pose(PartPose { tip: [0.0; 3], axis: a }, Default::default()))
             .map_or(0.0, |p| p.a_deg)
     }
 
-    /// The track the post's solver runs `path` (world frame, WCS origin
-    /// `wcs`) along: every move that leans at either end, as solved
-    /// stretches. Moves upright at both ends stand at kinematic zero
-    /// (the frames agree) and are left to the path-frame laws. Err names
-    /// the solver's refusal.
-    pub fn track(&self, path: &Toolpath, wcs: [f64; 3]) -> Result<Vec<ChainSpan>, String> {
-        let (moves, owner) = self.path_moves(path, wcs);
-        let solved = solve_path(&self.cfg, &moves, &PathOptions::default()).map_err(|e| e.to_string())?;
-        let mut out = Vec::with_capacity(solved.len());
+    /// The track the post runs `path` (world frame, WCS origin `wcs`)
+    /// along, posted as `posting` says ([`Posting`]). Err names the
+    /// solver's refusal.
+    pub fn track(&self, path: &Toolpath, wcs: [f64; 3], posting: Posting) -> Result<Track, String> {
+        let (moves, owner) = match posting {
+            Posting::Indexed => self.path_moves(path, wcs),
+            Posting::Simultaneous { seed } => self.pass_moves(path, wcs, seed)?,
+        };
+        let solved = match posting {
+            Posting::Indexed => solve_path(&self.cfg, &moves, &PathOptions::default()),
+            Posting::Simultaneous { seed } => solve_path_from(&self.cfg, seed, &moves, &pass_options()),
+        }
+        .map_err(|e| e.to_string())?;
+        let indexed = posting == Posting::Indexed;
+        let tip = |t: [f64; 3]| Point3::new(t[0] + wcs[0], t[1] + wcs[1], t[2] + wcs[2]);
+        let joints = |p: &MachinePose, axis: [f64; 3]| {
+            let c = if indexed && self.at_pole(axis) { 0.0 } else { self.physical(1, p.c_deg) };
+            [self.physical(0, p.a_deg), c]
+        };
+        let mut out = Track { stretches: Vec::with_capacity(solved.len()), end: solved.last().map(|s| s.to) };
         for s in solved {
-            let Some(&(at, leans)) = owner.get(s.source_index) else { continue };
-            if !leans {
+            let Some(&at) = owner.get(s.source_index) else { continue };
+            let j = [joints(&s.from, s.axis_from), joints(&s.to, s.axis_to)];
+            if j.iter().flatten().all(|t| home(*t)) {
                 continue;
             }
-            let joints = |p: &camcraft_post::kinematics::MachinePose, axis: [f64; 3]| {
-                let c = if self.at_pole(axis) { 0.0 } else { self.physical(1, p.c_deg) };
-                vec![self.physical(0, p.a_deg), c]
-            };
-            let tip = |t: [f64; 3]| Point3::new(t[0] + wcs[0], t[1] + wcs[1], t[2] + wcs[2]);
-            out.push(ChainSpan {
-                at,
-                tip: [tip(s.tip_from), tip(s.tip_to)],
-                axis: [s.axis_from, s.axis_to],
-                joints: [joints(&s.from, s.axis_from), joints(&s.to, s.axis_to)],
-            });
+            out.stretches.push(TrackStretch { at, tip: [tip(s.tip_from), tip(s.tip_to)], axis: [s.axis_from, s.axis_to], joints: j });
         }
         Ok(out)
     }
 
     /// The path as the solver's straight moves (arcs as their chords),
-    /// each with its owner move and whether that move leans.
-    fn path_moves(&self, path: &Toolpath, wcs: [f64; 3]) -> (Vec<PathMove>, Vec<(usize, bool)>) {
+    /// each with its owner move, for a section solved fresh.
+    fn path_moves(&self, path: &Toolpath, wcs: [f64; 3]) -> (Vec<PathMove>, Vec<usize>) {
         let rel = |p: Point3| [p.x - wcs[0], p.y - wcs[1], p.z - wcs[2]];
         let mut held = path.moves.first().and_then(|m| m.axis).unwrap_or([0.0, 0.0, 1.0]);
         let (mut out, mut owner) = (Vec::new(), Vec::new());
         for (i, m) in path.moves.iter().enumerate() {
             let (a0, a1) = (held, m.axis.unwrap_or(held));
             held = a1;
-            let leans = !(self.at_pole(a0) && self.at_pole(a1));
             let chords = m.segments3(CHORD_MM);
             let n = chords.len().max(1) as f64;
             for (k, (p, q)) in chords.iter().enumerate() {
@@ -299,17 +349,54 @@ impl ChainMachine {
                     && (t[0] - f[0]).hypot(t[1] - f[1]) <= 1e-6
                     && from_axis == to_axis;
                 out.push(PathMove { kind: m.kind, from_tip: f, to_tip: t, from_axis, to_axis, feed: m.feed, safe_retract: retract });
-                owner.push((i, leans));
+                owner.push(i);
             }
         }
         (out, owner)
     }
 
-    /// The chain with the track of `path` (world frame, WCS origin `wcs`);
-    /// a path the solver refuses gets no track (its fixed steel keeps
-    /// the path-frame verdict - the post refuses that path by name).
-    #[must_use]
-    pub fn turning(&self, path: &Toolpath, wcs: [f64; 3]) -> TurningChain {
-        TurningChain { links: self.links(wcs), track: self.track(path, wcs).unwrap_or_default() }
+    /// The path as the non-RTCP pass builds it (`post::trunnion_ik`): one
+    /// straight move from the pose held to each move's end (arcs as their
+    /// chords), from the seed's part pose when there is one, the first
+    /// move kept to position the machine, a move to the pose held
+    /// dropped, no safe retract.
+    fn pass_moves(&self, path: &Toolpath, wcs: [f64; 3], seed: Option<MachinePose>) -> Result<(Vec<PathMove>, Vec<usize>), String> {
+        let rel = |p: Point3| [p.x - wcs[0], p.y - wcs[1], p.z - wcs[2]];
+        let mut held = path.moves.first().and_then(|m| m.axis).unwrap_or([0.0, 0.0, 1.0]);
+        let mut prev: Option<([f64; 3], [f64; 3])> = match seed {
+            Some(m) => {
+                let p = forward_part(&self.cfg, m).map_err(|e| e.to_string())?;
+                Some((p.tip, p.axis))
+            }
+            None => None,
+        };
+        let (mut out, mut owner) = (Vec::new(), Vec::new());
+        for (i, m) in path.moves.iter().enumerate() {
+            let (a0, a1) = (held, m.axis.unwrap_or(held));
+            held = a1;
+            let chords = m.segments3(CHORD_MM);
+            let n = chords.len().max(1) as f64;
+            for (k, (_, q)) in chords.iter().enumerate() {
+                let axis = unit([0, 1, 2].map(|j| a0[j] + (a1[j] - a0[j]) * ((k + 1) as f64 / n))).unwrap_or(a1);
+                let now = (rel(*q), axis);
+                let from = match prev {
+                    Some(p) if same_pose(p, now) && !out.is_empty() => continue,
+                    Some(p) => p,
+                    None => now,
+                };
+                out.push(PathMove {
+                    kind: m.kind,
+                    from_tip: from.0,
+                    to_tip: now.0,
+                    from_axis: from.1,
+                    to_axis: now.1,
+                    feed: m.feed,
+                    safe_retract: false,
+                });
+                owner.push(i);
+                prev = Some(now);
+            }
+        }
+        Ok((out, owner))
     }
 }

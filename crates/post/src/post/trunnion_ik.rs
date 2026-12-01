@@ -87,6 +87,13 @@ pub fn apply(records: Vec<Record>, mch: &Value, script: &mut Script) -> Result<(
     Ok((out, extra))
 }
 
+/// The solver options of the pass. A rapid that turns A or C is
+/// subdivided as a feed is: else the tip leaves the stated line during
+/// the block. The fixture track solves with them too (`kinematics::chain`).
+pub(crate) fn pass_options() -> PathOptions {
+    PathOptions { subdivide_rapids: true, ..PathOptions::default() }
+}
+
 /// Where the machine is when a section starts.
 #[derive(Clone, Copy, Debug)]
 enum Start {
@@ -159,7 +166,10 @@ fn within_travel(machine: &Machine, solved: &[SolvedMove]) -> Result<(), String>
     Ok(())
 }
 
-fn same(a:([f64; 3], [f64; 3]), b: ([f64; 3], [f64; 3])) -> bool {
+/// Whether two part poses (tip, unit axis) are one for the pass: a move
+/// from one to the other is not posted. The fixture track reads it too
+/// (`kinematics::chain`).
+pub(crate) fn same_pose(a: ([f64; 3], [f64; 3]), b: ([f64; 3], [f64; 3])) -> bool {
     let near = |p: [f64; 3], q: [f64; 3], tol: f64| p.iter().zip(q).all(|(x, y)| (x - y).abs() <= tol);
     near(a.0, b.0, 1e-9) && near(a.1, b.1, 1e-12)
 }
@@ -223,7 +233,7 @@ fn section(
         let now = ([m.x, m.y, m.z], axis);
         let from = match prev {
             // The first move is kept: it positions the machine for the section.
-            Some(p) if same(p, now) && !path.is_empty() => continue,
+            Some(p) if same_pose(p, now) && !path.is_empty() => continue,
             Some(p) => p,
             None => now,
         };
@@ -241,10 +251,7 @@ fn section(
         });
         prev = Some(now);
     }
-    // A rapid that turns A or C is subdivided as a feed is: else the tip
-    // leaves the stated line during the block.
-    let opts = PathOptions { subdivide_rapids: true, ..PathOptions::default() };
-    let solved = solve_path_from(&cfg, seed, &path, &opts).map_err(|e| refuse(e.to_string()))?;
+    let solved = solve_path_from(&cfg, seed, &path, &pass_options()).map_err(|e| refuse(e.to_string()))?;
     within_travel(machine, &solved).map_err(refuse)?;
     let feeds = solve_g93_solved_moves(&solved, &limits, &G93Options::default()).map_err(|e| refuse(e.to_string()))?;
     let mut segs = solved.iter().zip(feeds).peekable();

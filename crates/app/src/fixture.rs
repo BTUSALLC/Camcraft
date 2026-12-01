@@ -308,10 +308,10 @@ pub fn rotary_axis_of(
 /// op turns the work (a multi-axis or rotary kind, a 3+2 `Tilt`, a cross
 /// drill - `operation::turns_work`) on a machine whose two work-turning
 /// rotaries nest (an A cradle carrying a C platter, `fixture_chain`),
-/// with the post's own solver's track of the path. The fixed steel is
-/// then judged where the trunnion puts the tool. None keeps the
-/// one-line law of [`rotary_axis_of`]; so does a chain the machine file
-/// cannot state (the index-swing clauses name it).
+/// with the track the post runs the path along ([`chain_posting`]). The
+/// fixed steel is then judged where the trunnion puts the tool. None
+/// keeps the one-line law of [`rotary_axis_of`]; so does a chain the
+/// machine file cannot state (the index-swing clauses name it).
 #[must_use]
 pub fn turning_chain_of(
     world: &World,
@@ -324,7 +324,108 @@ pub fn turning_chain_of(
     let m = machine::of_setup(world, op.setup.as_deref()).1?;
     let crate::fixture_chain::ChainRead::Chain(cm) = crate::fixture_chain::chain_of(&m) else { return None };
     let (_, wcs) = crate::posting::wcs_context(world, op.setup.as_deref());
-    Some(cm.turning(path, wcs))
+    let posting = chain_posting(world, op, path, &m, &cm, wcs);
+    Some(chain_turning(&cm, path, wcs, posting))
+}
+
+/// Whether the post runs `op` through the non-RTCP AC trunnion pass: a
+/// simultaneous section (`posting_section_mode::classify`) on a machine
+/// whose control states no RTCP.
+fn simultaneous(m: &crate::machine::Machine, op: &crate::schema::Operation, path: &crate::cl::Toolpath) -> bool {
+    m.controller_rtcp == Some(false)
+        && crate::posting::section_mode_of(&op.params, path).is_some_and(crate::post::SectionMode::is_simultaneous)
+}
+
+/// How the post runs `op` on the chain `cm` (#1973, review of #5105). A
+/// simultaneous section through the non-RTCP pass starts where the
+/// previous section of the program left the machine: the end of the
+/// run of simultaneous sections of the same setup just before it, each
+/// solved from the one before (the pass's own seed). Any other section
+/// before it leaves the rotaries at zero (the pass refuses one that does
+/// not), and so does the start of the program: no seed.
+fn chain_posting(
+    world: &World,
+    op: &crate::schema::Operation,
+    path: &crate::cl::Toolpath,
+    m: &crate::machine::Machine,
+    cm: &crate::fixture_chain::ChainMachine,
+    wcs: [f64; 3],
+) -> crate::fixture_chain::Posting {
+    use crate::fixture_chain::Posting;
+    if !simultaneous(m, op, path) {
+        return Posting::Indexed;
+    }
+    let Ok(ops) = crate::posting::program_ops(world) else { return Posting::Simultaneous { seed: None } };
+    let read = |e: &Entity| model::operation_of(world, e).zip(model::toolpath_of(world, e).map(|t| t.path));
+    let Some(at) = ops.iter().position(|(_, e)| read(e).is_some_and(|(o, p)| &o == op && &p == path)) else {
+        return Posting::Simultaneous { seed: None };
+    };
+    // The run of simultaneous sections of this setup just before `op`.
+    let mut run = Vec::new();
+    for (_, e) in ops[..at].iter().rev() {
+        match read(e) {
+            Some((o, p)) if o.setup == op.setup && simultaneous(m, &o, &p) => run.push(p),
+            _ => break,
+        }
+    }
+    let mut seed = None;
+    for p in run.iter().rev() {
+        seed = cm.track(p, wcs, Posting::Simultaneous { seed }).ok().and_then(|t| t.end);
+    }
+    Posting::Simultaneous { seed }
+}
+
+/// The chain's lines as the fixture laws read them.
+#[must_use]
+pub fn chain_links(cm: &crate::fixture_chain::ChainMachine, wcs: [f64; 3]) -> Vec<camcraft_sim::verify::ChainLink> {
+    cm.lines(wcs)
+        .into_iter()
+        .map(|l| camcraft_sim::verify::ChainLink {
+            name: l.name,
+            line: camcraft_sim::verify::RotaryAxis { origin: l.origin, dir: l.dir },
+        })
+        .collect()
+}
+
+/// The chain with the track the post runs `path` (world frame, WCS
+/// origin `wcs`) along, posted as `posting` says. A path the solver
+/// refuses gets no track (its fixed steel keeps the path-frame verdict -
+/// the post refuses that path by name).
+#[must_use]
+pub fn chain_turning(
+    cm: &crate::fixture_chain::ChainMachine,
+    path: &crate::cl::Toolpath,
+    wcs: [f64; 3],
+    posting: crate::fixture_chain::Posting,
+) -> camcraft_sim::verify::TurningChain {
+    let track = cm.track(path, wcs, posting).map(|t| t.stretches).unwrap_or_default();
+    camcraft_sim::verify::TurningChain {
+        links: chain_links(cm, wcs),
+        track: track
+            .into_iter()
+            .map(|s| camcraft_sim::verify::ChainSpan {
+                at: s.at,
+                tip: s.tip,
+                axis: s.axis,
+                joints: [s.joints[0].to_vec(), s.joints[1].to_vec()],
+            })
+            .collect(),
+    }
+}
+
+/// [`turning_chain_of`] for the op at `op_entity` on the chain `cm`.
+#[must_use]
+pub fn chain_turning_of(
+    world: &World,
+    op_entity: &Entity,
+    path: &crate::cl::Toolpath,
+    cm: &crate::fixture_chain::ChainMachine,
+    wcs: [f64; 3],
+) -> camcraft_sim::verify::TurningChain {
+    let posting = model::operation_of(world, op_entity)
+        .and_then(|op| machine::of_setup(world, op.setup.as_deref()).1.map(|m| chain_posting(world, &op, path, &m, cm, wcs)))
+        .unwrap_or(crate::fixture_chain::Posting::Indexed);
+    chain_turning(cm, path, wcs, posting)
 }
 
 /// Every name that occupies the context: the tagged models, then the

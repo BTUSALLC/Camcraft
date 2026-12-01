@@ -11,7 +11,7 @@
 //! trunnion file (round numbers, vendor "Camcraft"); RS-274 / ISO 841
 //! rotary lettering; rigid motion about fixed lines.
 //!
-//! Gate map (M4.4): covers app::posting (index_swing, swing_standing, swing_chain, verification_gate), app::fixture_chain.
+//! Gate map (M4.4): covers app::posting (index_swing, swing_standing, swing_chain, verification_gate), app::fixture (chain_links, chain_turning).
 
 use camcraft_app::commands::{
     AddTool, CreateOperation, GenerateOperation, History, ImportModel, LoadMachine, SelectPost, SetFixtureFixed,
@@ -251,7 +251,7 @@ fn the_chain_places_the_work_exactly_as_the_post_solver_does() {
     for sign in ["tool_rh", "table_rh"] {
         for zeros in [(0.0, 0.0), (10.0, -45.0)] {
             let ChainRead::Chain(cm) = chain_of(&signed(sign, zeros)) else { panic!("a chain") };
-            let chain = TurningChain { links: cm.links(wcs), track: Vec::new() };
+            let chain = TurningChain { links: camcraft_app::fixture::chain_links(&cm, wcs), track: Vec::new() };
             for (a, c) in [(0.0, 0.0), (-30.0, 45.0), (90.0, -120.0), (-110.0, 300.0)] {
                 for p in [[0.0, 0.0, 0.0], [12.0, -7.0, 18.0], [-20.0, 20.0, 0.0]] {
                     let (mach, _) = ok(forward_machine(&cm.cfg, PartPose { tip: p, axis: [0.0, 0.0, 1.0] }, a, c), "fk");
@@ -284,7 +284,7 @@ fn the_solved_track_stands_every_tilted_pose_upright() {
     ]);
     for sign in ["tool_rh", "table_rh"] {
         let ChainRead::Chain(cm) = chain_of(&signed(sign, (10.0, -45.0))) else { panic!("a chain") };
-        let chain = cm.turning(&path, [0.0; 3]);
+        let chain = camcraft_app::fixture::chain_turning(&cm, &path, [0.0; 3], camcraft_app::fixture_chain::Posting::Indexed);
         assert!(!chain.track.is_empty(), "{sign}: tracked");
         assert!(chain.track.iter().all(|s| s.at >= 1), "the upright first move is left to the path frame");
         for s in &chain.track {

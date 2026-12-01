@@ -153,8 +153,8 @@ fn reach(cm: &ChainMachine, a: [f64; 3], o_c: [f64; 3], p: [f64; 3]) -> (f64, (f
 /// The setup's turning bodies swept on the chain about the A line of a
 /// setup whose WCS origin is `wcs`.
 pub(super) fn swept_chain(world: &World, declared: Option<&str>, wcs: [f64; 3], cm: &ChainMachine) -> ChainSweep {
-    let links = cm.links(wcs);
-    let a = links.first().map_or(wcs, |l| [l.line.origin.x, l.line.origin.y, l.line.origin.z]);
+    let [root, _] = cm.lines(wcs);
+    let a = [root.origin.x, root.origin.y, root.origin.z];
     let mut out = Swept { r: 0.0, span: None };
     for e in turning_bodies(world, declared) {
         for t in setup_align::facets_in(world, &e, declared).unwrap_or_default() {
@@ -192,7 +192,7 @@ pub(super) fn across_strike(
     (fname, steel): (&str, &Entity),
 ) -> Option<String> {
     let path = model::toolpath_of(world, op_entity)?.path;
-    let chain = cm.turning(&path, wcs);
+    let chain = crate::fixture::chain_turning_of(world, op_entity, &path, cm, wcs);
     if chain.track.is_empty() {
         return None;
     }

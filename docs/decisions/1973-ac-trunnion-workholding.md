@@ -21,20 +21,40 @@
   against the fixed boxes (oriented-box separating axes, each stretch
   walked in steps whose growth encloses the swept volume; a stretch that
   cannot be read fails closed).
-- The chain comes from the machine file (`app::fixture_chain`): two
-  work-turning rotaries where the second states the first as `parent`.
+- The chain comes from the machine file (`camcraft_post::kinematics::
+  chain`, re-exported as `app::fixture_chain`): two work-turning rotaries
+  where the second states the first as `parent`.
   The lines are placed by the 3+2 post's setup law: the WCS origin on the
   C line at the platter centre with every joint at zero, the A line at
   the WCS origin less C's stated `offset`. The A `pivot` is a
   machine-frame position this frame does not need. The track is the
-  post's own solver (`camcraft_post::kinematics::solve_path`, #1965),
-  configured from the file's directions, travel, zero offsets, rollover
-  and sign convention; an agreement test checks the chain against
-  `forward_machine` for both conventions and stated zero offsets.
-- A pose along the C line (upright) leaves C free; it is read at C's
+  post's own solver (#1965), configured from the file's directions,
+  travel, zero offsets, rollover and sign convention; an agreement test
+  checks the chain against `forward_machine` for both conventions and
+  stated zero offsets.
+- The track follows how the post runs the section (`Posting`). A
+  simultaneous section on a machine whose control states `rtcp: false`
+  is posted by the non-RTCP AC trunnion pass (`post::trunnion_ik`): the
+  track is built from the pass's moves (one straight move from the pose
+  held, a move to the pose held dropped, no safe retract), solved with
+  the pass's options (`pass_options`: rapids subdivided) from the pass's
+  seed, and keeps C as the pass solves it where the pose is on the C
+  line: the pass holds C there, or turns it before A tilts. The seed is
+  the pose the run of simultaneous sections of the same setup just
+  before it ended at (`fixture::chain_posting`, program order); any
+  other section before it leaves the rotaries at zero. Any other section
+  (a 3+2 index) is solved fresh, and a pose on the C line reads at C's
   kinematic zero, where the 3+2 post (`mach4.cps`) stands an upright
-  section. Moves upright at both ends are left to the path-frame laws
-  (the frames agree there).
+  section.
+- Every stretch whose joints move the work off its home at either end is
+  judged in the machine frame, an inverted (-Z) tool axis among them. A
+  stretch with every joint at home at both ends is left to the
+  path-frame laws: there the frames are one.
+- The chain code works on machine values only, so it lives in
+  `camcraft-post` (the machine file and the solver) and `camcraft-sim`
+  (the judgment, `verify::TurningChain` as data). `app` maps the post's
+  track into the sim's chain where it reads the document (`fixture.rs`),
+  with no new crate edge.
 - The index-swing clauses read a chain about the real A line: the work's
   farthest reach through every C turn (exact for square A and C lines:
   `sqrt(|P(c-a)|^2 + 2 rho |P(c-a).e| + rho^2)`; with the lines meeting
@@ -75,10 +95,11 @@ machine frame adds no second collision law.
 - A sim-side inverse kinematics: a second solver could disagree with the
   post's branch and winding choice; `camcraft-sim` takes the track as
   data instead (no new crate edge).
-- Holding C modal at an upright pose (the Rust solver's pole rule): the
-  3+2 post returns an upright section to kinematic zero. A simultaneous
-  post pass (#4991, open) may need the modal reading; the track builder
-  is the one place to change.
+- One reading for every section. The 3+2 post returns an upright
+  section to C's kinematic zero, while the non-RTCP simultaneous pass
+  keeps the C it holds; one reading is wrong for one of them.
+- Leaving out every move upright at both ends: a pose on the C line at a
+  C other than zero, and an inverted pose, are not in the path frame.
 - Judging the work's sweep per pose in the posting gate instead of the
   cylinder: a turn between ops at the safe Z is on no op's track, so the
   per-pose reading only adds certain strikes for steel the cylinder
@@ -89,8 +110,11 @@ machine frame adds no second collision law.
 and the struck-fixture view use the chain. Plumbing the chain into the
 generator job touches `generate.rs`, which several open PRs edit. A
 per-setup work datum or trunnion pivot (#5007) would replace the setup
-law above through `ChainMachine::links` and the solver's `wcs_offset`.
+law above through `ChainMachine::lines` and the solver's `wcs_offset`. A
+simultaneous section on a control with `rtcp: false` is read as the
+pass posts it; a post script that does not run the pass is not told
+apart.
 
 **Cost to change later.** Low: the chain is built in one place
-(`fixture_chain`), the sim law takes it as data, and the one-line path is
-untouched.
+(`camcraft_post::kinematics::chain`), the sim law takes it as data, and
+the one-line path is untouched.

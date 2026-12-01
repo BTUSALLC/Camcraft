@@ -62,6 +62,8 @@ mod shipped_inventory;
 mod ac_trunnion_swing;
 #[path = "machine/ac_trunnion_ops.rs"]
 mod ac_trunnion_ops;
+#[path = "machine/ac_trunnion_track.rs"]
+mod ac_trunnion_track;
 
 fn catalog_tool(name: &str) -> camcraft_app::tools::Tool {
     catalog()
