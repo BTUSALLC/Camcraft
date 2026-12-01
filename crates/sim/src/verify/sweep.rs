@@ -113,7 +113,7 @@ pub(super) fn mid_turn_sweeps(
 /// so for a single path these are the replay timeline's own seg
 /// letters.
 pub(super) fn held_letters(path: &Toolpath, travel: &crate::cl::RotaryTravel) -> Vec<([f64; 3], [f64; 3])> {
-    let steps = crate::cl::letters(&path.moves, travel);
+    let steps = crate::cl::pose_walk(&path.moves, travel);
     path.moves
         .iter()
         .zip(&steps)

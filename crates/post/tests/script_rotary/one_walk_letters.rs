@@ -19,8 +19,9 @@
 
 use camcraft_post::cl::{Move, MoveKind, RotaryTravel, Toolpath, angles_to_axis};
 use camcraft_post::geometry::Point3;
+use camcraft_post::machine::tilt_chain::Chain;
 use camcraft_post::machine::{MachineCheck, parse_mch};
-use camcraft_post::post::{self, Dump};
+use camcraft_post::post::{self, Dump, cnc, engine};
 
 fn p(x: f64, y: f64, z: f64) -> Point3 {
     Point3 { x, y, z }
@@ -75,14 +76,20 @@ fn program() -> (Toolpath, Toolpath) {
     (op1, op2)
 }
 
-/// A tilting-head machine JSON with stated strokes per letter, in the
-/// parts-tree shape the post's own reader parses.
+/// A tilting machine JSON with stated strokes per letter, in the
+/// parts-tree shape the post's own reader parses. The nest is stated
+/// by structure (#4417): B hangs off A (a table chain, #804 - B is the
+/// rotary nearest the work), so `tilt_nest` is Letters - the chain's
+/// joint angles ARE the letters, and the check judges the words the
+/// record commands, move for move.
 fn head(a: (f64, f64), b: (f64, f64)) -> serde_json::Value {
     serde_json::json!({
         "general": { "model": "ONE WALK TILTHEAD" },
         "kinematics": { "default": { "parts": [
-            { "id": "a", "name": "A", "type": "rotary", "axis": [1.0, 0.0, 0.0], "travel": { "min": a.0, "max": a.1 } },
-            { "id": "b", "name": "B", "type": "rotary", "axis": [0.0, 1.0, 0.0], "travel": { "min": b.0, "max": b.1 } }
+            { "id": "a", "name": "A", "type": "rotary", "axis": [1.0, 0.0, 0.0], "travel": { "min": a.0, "max": a.1 },
+              "parts": [
+                { "id": "b", "name": "B", "type": "rotary", "axis": [0.0, 1.0, 0.0], "travel": { "min": b.0, "max": b.1 } }
+              ] }
         ] } }
     })
 }
@@ -235,5 +242,144 @@ fn a_lean_no_branch_fits_is_refused_by_name() {
             .any(|s| s.contains("move 0") && s.contains("B") && s.contains("the travel is")),
         "refused by name: {:?}",
         check.problems
+    );
+}
+
+#[test]
+fn the_posted_joints_are_the_judged_joints_after_a_branch_change() {
+    // #5013 x #4417: on an A-and-B chain whose outer rotary is A
+    // (B hangs off A with a head below - #804's head chain), the
+    // machine's A/B words are the JOINTS the prelude's chainAngles
+    // solves from the record's letters, not the letters. The merged
+    // check must judge the same solve: the walk's letters step the
+    // JointTrack, so the travel gate names the joint word and never a
+    // canonical re-derivation of the axis.
+    let aouter = |b: (f64, f64)| {
+        serde_json::json!({
+            "general": { "model": "A OUTER CHAIN" },
+            "kinematics": { "default": { "parts": [
+                { "id": "a", "name": "A", "type": "rotary", "axis": [1.0, 0.0, 0.0],
+                  "travel": { "min": -180.0, "max": 180.0 },
+                  "parts": [
+                    { "id": "b", "name": "B", "type": "rotary", "axis": [0.0, 1.0, 0.0],
+                      "travel": { "min": b.0, "max": b.1 },
+                      "parts": [ { "id": "sp", "type": "head" } ] }
+                  ] }
+            ] } }
+        })
+    };
+    let lat = |v: f64| (v * 1000.0).round() / 1000.0;
+    // The branch-change probe: an upright rapid, a lean at the
+    // canonical A80 B170, then a lean whose canonical pair A85 B-175
+    // resolves to the near branch A95 B5 (the letters the machine
+    // holds, not the canonical pair).
+    let t = Toolpath::new(vec![
+        rapid([0.0, 0.0, 50.0], [0.0, 0.0, 20.0], Some([0.0, 0.0, 1.0])),
+        feed([0.0, 0.0, 20.0], [10.0, 0.0, 20.0], Some(axis(80.0, 170.0))),
+        feed(
+            [0.0, 0.0, 20.0],
+            [12.0, 0.0, 20.0],
+            Some(axis(85.0, -175.0)),
+        ),
+    ]);
+    let m = parse_mch(&aouter((-2.5, 2.0)).to_string()).expect("the roomy machine parses");
+    let records = dump_of(&t, "Joint", m.rotary_travel());
+    let read = letters_of(&records);
+    assert_eq!(read.len(), 3, "{read:?}");
+    assert!(
+        close(read[1], [80.0, 170.0, 0.0]) || close(read[1], [100.0, -10.0, 0.0]),
+        "the first lean commands a branch of its canonical pair: {:?}",
+        read[1]
+    );
+    // The posted joints: what chainAngles solves from the record's
+    // letters, with the held state it keeps (#4417's own law).
+    let chain = Chain::of_machine(&m);
+    let s1 = chain
+        .solve(read[1], None, true)
+        .expect("the first lean solves");
+    let s2 = chain
+        .solve(read[2], s1.held, true)
+        .expect("the second lean solves");
+    assert!(
+        !close(s2.joints, read[2]),
+        "on an AOuter nest the joints differ from the letters: {:?} vs {:?}",
+        s2.joints,
+        read[2]
+    );
+    // The roomy machine: the check passes the record - it judged the
+    // joints of the RESOLVED letters, which sit in the strokes.
+    let mut check = MachineCheck::default();
+    check.check_path(&m, None, &t, [0.0; 3], [false; 3], true);
+    assert!(
+        check.problems.is_empty(),
+        "the check judged the same solve: {:?}",
+        check.problems
+    );
+    // And the NC carries the joint words, never the letter words.
+    let cps = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/posts/fanuc.cps"
+    ))
+    .expect("fanuc.cps");
+    let out = engine::run(&cps, &aouter((-2.5, 2.0)), &cnc::serialize(&records))
+        .expect("the roomy machine posts");
+    let want = format!("B{}", lat(s2.joints[1]));
+    let got: Vec<String> = out
+        .program
+        .lines()
+        .filter_map(|l| {
+            l.split_whitespace()
+                .find(|w| w.starts_with('B'))
+                .map(str::to_owned)
+        })
+        .collect();
+    assert!(
+        got.contains(&want),
+        "the NC carries the joint word {want}: {got:?}
+program:
+{}",
+        out.program
+    );
+    assert!(
+        got.iter().all(|w| {
+            let Ok(v) = w[1..].parse::<f64>() else {
+                return true;
+            }; // "BN-0600" and kin
+            let v = lat(v);
+            v == 0.0 || v == lat(s1.joints[1]) || v == lat(s2.joints[1])
+        }),
+        "no letter word rides out: {got:?}"
+    );
+    // The narrow machine: the second lean's joints leave the stroke.
+    // (The band keeps 0 and the first lean's joints - a stroke that
+    // shut out the rest state could not home at all.) The check
+    // refuses them BY THE JOINT WORD - never the letters
+    // (5.000 / 170.000 / -175.000), which a canonical re-derivation or
+    // a letter-judging gate would name.
+    let narrow = parse_mch(&aouter((-0.2, 2.0)).to_string()).expect("the narrow machine parses");
+    let mut check = MachineCheck::default();
+    check.check_path(&narrow, None, &t, [0.0; 3], [false; 3], true);
+    let word = format!("{:.3}", lat(s2.joints[1]));
+    assert!(
+        check
+            .problems
+            .iter()
+            .any(|s| s.contains(&word) && s.contains("the travel is")),
+        "the gate names the joint word {word}: {:?}",
+        check.problems
+    );
+    assert!(
+        !check
+            .problems
+            .iter()
+            .any(|s| s.contains("170.000") || s.contains("-175.000") || s.contains("5.000")),
+        "no letter word is judged: {:?}",
+        check.problems
+    );
+    let err = engine::run(&cps, &aouter((-0.2, 2.0)), &cnc::serialize(&records))
+        .expect_err("the prelude refuses the same joints");
+    assert!(
+        format!("{err}").contains(&word),
+        "the prelude names the same joint word: {err}"
     );
 }

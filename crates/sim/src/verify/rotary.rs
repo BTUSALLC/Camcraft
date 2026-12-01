@@ -110,14 +110,16 @@ pub fn rotary_hits(
     let fl = cutter.flute_len;
     let mut out = Vec::new();
     let mut at = path.moves.first().map_or(Point3::ZERO, |m| m.from);
-    // Letters: THE one walk (`cl::pose::letters`, #5013) under the
-    // law's stated strokes - the same walk the replay, the post
-    // record, the other laws and the travel check read. The first
-    // move starts on its own pose - the path holds no record of the
-    // approach that brought the head there (the post's own
+    // Letters: THE one POSE walk (`cl::pose::pose_walk`, #5013) under
+    // the law's stated strokes - the same branch law the replay, the
+    // post record, the other laws and the travel check read, with the
+    // C live-tool words put down (a C word is a spindle angle, not a
+    // lean: the tool's own pose is the stated axis's branch). The
+    // first move starts on its own pose - the path holds no record of
+    // the approach that brought the head there (the post's own
     // positioning before the first block), so no turn is invented
     // for it.
-    let steps = crate::cl::letters(&path.moves, &law.travel);
+    let steps = crate::cl::pose_walk(&path.moves, &law.travel);
     let mut prev: Option<[f64; 3]> = None;
     for (i, m) in path.moves.iter().enumerate() {
         if !(m.from.is_finite() && m.to.is_finite()) {

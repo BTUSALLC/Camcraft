@@ -28,12 +28,19 @@ fn read(rel: &str) -> String {
 /// A tilting head with A and B rates stated (deg/min), as on
 /// `tilthead.mch`: the rate guard is armed.
 fn rated_head() -> serde_json::Value {
-    let rot = |l: &str, d: [f64; 3]| {
-        serde_json::json!({ "letter": l, "type": "rotary", "direction": d,
-            "travel": [-120.0, 120.0], "speeds": { "normal": 2000.0 } })
+    // A head chain whose outer rotary is B (#4417's Letters nest): the
+    // chain's joint angles ARE the letters, so the check judges the
+    // words the record commands, move for move.
+    let rot = |l: &str, d: [f64; 3], parent: Option<&str>| {
+        let mut r = serde_json::json!({ "letter": l, "type": "rotary", "direction": d,
+            "travel": [-120.0, 120.0], "speeds": { "normal": 2000.0 }, "turnsPart": false });
+        if let Some(p) = parent {
+            r["parent"] = serde_json::json!(p);
+        }
+        r
     };
     serde_json::json!({ "name": "RATED TILTHEAD", "feedRateMax": 5000.0,
-        "kinematics": { "static": { "rotaries": [rot("A", [1.0, 0.0, 0.0]), rot("B", [0.0, 1.0, 0.0])] } } })
+        "kinematics": { "static": { "rotaries": [rot("A", [1.0, 0.0, 0.0], Some("B")), rot("B", [0.0, 1.0, 0.0], None)] } } })
 }
 
 fn dump_of(path: &Toolpath) -> String {

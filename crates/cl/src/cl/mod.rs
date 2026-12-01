@@ -58,7 +58,7 @@ pub use rotary::{stamp_c, unwrap_near};
 pub use rotary_unwind::unwind_c;
 pub use pose::{
     angles_to_axis, axis_to_angles, is_vertical, letters, nearest_letters, nearest_letters_in_travel, normalize_axis,
-    RotaryTravel, Step,
+    pose_walk, RotaryTravel, Step,
 };
 
 #[cfg(test)]

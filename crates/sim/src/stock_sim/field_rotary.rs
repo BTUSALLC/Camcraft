@@ -207,12 +207,13 @@ pub fn rotary_chords_law(moves: &[Move], ax: &RotaryAxis, law: &ChordLaw) -> Res
     let mut stats = RotaryChordStats::default();
     let mut held: Option<[f64; 3]> = moves.first().and_then(|m| m.axis);
     // The letters the chords lerp, branch-continuous as every consumer
-    // holds them (#5013): THE one walk, `cl::pose::letters`, under the
-    // law's stated strokes - the same walk the replay, the post
-    // record, the laws and the travel check read. A turn starts from
-    // the letters the previous move resolved to; the first stated
-    // pose keeps its canonical pair.
-    let steps = crate::cl::letters(moves, &travel);
+    // holds them (#5013): THE one POSE walk, `cl::pose::pose_walk`,
+    // under the law's stated strokes - the same branch law the replay,
+    // the post record, the laws and the travel check read, with the C
+    // live-tool words down (a C word is a spindle angle, not a lean).
+    // A turn starts from the letters the previous move resolved to;
+    // the first stated pose keeps its canonical pair.
+    let steps = crate::cl::pose_walk(moves, &travel);
     for (k, m) in moves.iter().enumerate() {
         if !m.is_finite() {
             return Err(StockError::Invalid(format!("rotary chords: move {k} has a non-finite endpoint")));

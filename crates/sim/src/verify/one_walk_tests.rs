@@ -234,3 +234,58 @@ fn the_one_walk_feeds_every_consumer() {
         );
     }
 }
+
+#[test]
+fn the_steel_laws_sweep_the_walks_own_branch() {
+    // The round-4 supplemental's S2 class: the fixture steel laws
+    // (`posed_steel::sweep`, and through `letter_poses` the mesh law's
+    // own poses) must read the machine's strokes, or they sweep a
+    // branch the record does not command - a fixture collision in the
+    // real swing passes without a warning. On an A -90..90 machine
+    // after the stated upright rapid, the lean at canonical A80 B170
+    // keeps the IN-STROKE branch [80, 170]; the stroke-less walk takes
+    // the nearer [100, -10]. A box standing in the [80, 170] swing's
+    // stack path and clear of the [100, -10] swing's convicts only
+    // the walk that read the strokes.
+    let up = [0.0, 0.0, 1.0];
+    let t = Toolpath::new(vec![
+        rapid([0.0, 0.0, 50.0], [0.0, 0.0, 20.0], Some(up)),
+        feed([0.0, 0.0, 20.0], [10.0, 0.0, 20.0], Some(axis(80.0, 170.0))),
+    ]);
+    let travel = RotaryTravel { a: Some((-90.0, 90.0)), b: Some((-180.0, 180.0)) };
+    // The laws' pose reads are the pose walk's own pairs.
+    let mp = super::mesh_steel::move_poses(&t, travel);
+    let mp_bare = super::mesh_steel::move_poses(&t, RotaryTravel::unstated());
+    assert!(close(mp[1].lb, [80.0, 170.0, 0.0]), "the mesh law reads the in-stroke branch: {:?}", mp[1].lb);
+    assert!(close(mp_bare[1].lb, [100.0, -10.0, 0.0]), "the stroke-less read takes the nearer branch: {:?}", mp_bare[1].lb);
+    // The posed sweep: the box the in-stroke swing's shank sweeps
+    // (the branch leans toward +X), clear of the nearer branch's
+    // (whose axis stays near the Y/Z plane - its x never reaches the
+    // box).
+    let box_on_the_x_swing = [crate::fixture::FixtureBox {
+        min: p(15.0, -20.0, 20.0),
+        max: p(25.0, -10.0, 24.0),
+    }];
+    let tool = crate::tools::ToolGeom {
+        radius: 3.0,
+        nose_radius: 0.0,
+        flute_len: 10.0,
+        shank_radius: 3.0,
+        shank_len: 20.0,
+        holder_radius: 15.0,
+        holder_len: 30.0,
+    };
+    let holder = camcraft_tools::holder_profile::HolderStack::cylinder(&tool);
+    let v = super::posed_steel::sweep(&t, &tool, &holder, &box_on_the_x_swing, None, 0.01, false, None, travel);
+    assert!(
+        matches!(v[1], super::posed_steel::Verdict::Hit(_)),
+        "the in-stroke swing sweeps the box: {:?}",
+        v[1]
+    );
+    let bare = super::posed_steel::sweep(&t, &tool, &holder, &box_on_the_x_swing, None, 0.01, false, None, RotaryTravel::unstated());
+    assert!(
+        matches!(bare[1], super::posed_steel::Verdict::Clear),
+        "the nearer branch's swing does not: {:?}",
+        bare[1]
+    );
+}

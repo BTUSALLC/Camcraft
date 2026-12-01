@@ -45,7 +45,7 @@
 use std::slice;
 
 use super::upright::is_upright;
-use crate::cl::{axis_to_angles, nearest_letters, normalize_axis, Move, Toolpath};
+use crate::cl::{Move, Toolpath};
 use crate::fixture::{FixtureBox, FIXTURE_HIT_TOL};
 use crate::fixture_mesh::{FixtureMesh, MeshedFixture};
 use crate::geometry::Point3;
@@ -142,6 +142,7 @@ pub fn mesh_refined(
     wh: &Workholding<'_>,
     steel: &MeshSteel<'_>,
     rapids: bool,
+    travel: crate::cl::RotaryTravel,
     law: impl Fn(&Workholding<'_>) -> Vec<Warning>,
 ) -> Vec<Warning> {
     let joint = law(wh);
@@ -179,7 +180,7 @@ pub fn mesh_refined(
             }
         }
     }
-    let poses = move_poses(path);
+    let poses = move_poses(path, travel);
     for (fixed, b, f) in &meshed {
         let one = slice::from_ref(b);
         let sub = if *fixed {
@@ -222,49 +223,36 @@ pub fn mesh_refined(
 /// the only C a turning move is known to start from - and the
 /// branch-continuous letters the mid-move turn lerps between (#5013).
 #[derive(Clone, Copy, Debug)]
-struct MovePose {
+pub(super) struct MovePose {
     from: Option<[f64; 3]>,
     to: Option<[f64; 3]>,
     from_c: Option<f64>,
     to_c: Option<f64>,
     prev_c: Option<f64>,
-    la: [f64; 3],
-    lb: [f64; 3],
+    /// The letters the move's turn lerps between - the one pose walk's
+    /// own pair, read here (and pinned by the one-walk class pin).
+    pub(super) la: [f64; 3],
+    pub(super) lb: [f64; 3],
 }
 
-fn move_poses(path: &Toolpath) -> Vec<MovePose> {
+pub(super) fn move_poses(path: &Toolpath, travel: crate::cl::RotaryTravel) -> Vec<MovePose> {
     let mut held: Option<[f64; 3]> = path.moves.first().and_then(|m| m.axis);
     let mut held_c: Option<f64> = path.moves.first().and_then(|m| m.rotary);
-    // The held letters, branch-continuous (#5013): the first stated
-    // pose keeps its canonical pair, a later one takes the equivalent
-    // branch nearest the held letters - the ONE branch choice,
-    // `cl::pose::nearest_letters`, the same call the replay makes.
-    let mut held_l = held.map_or([0.0f64; 3], axis_to_angles);
-    let mut has_posed = held.is_some();
+    // The held letters, branch-continuous (#5013): THE one POSE walk,
+    // `cl::pose::pose_walk` - the same branch law the replay, the
+    // post record and the travel check read, with the C live-tool
+    // words down (a C word is a spindle angle, not a lean). The first
+    // stated pose keeps its canonical pair.
+    let letters = super::midpose::letter_poses(path, &travel);
     let mut prev: Option<&Move> = None;
     path.moves
         .iter()
-        .map(|m| {
+        .zip(&letters)
+        .map(|(m, step)| {
             let (from, from_c) = (held, held_c);
-            let la = held_l;
+            let (la, lb) = *step;
             held = m.axis.or(held);
             held_c = m.rotary.or(held_c);
-            let lb = match m.axis {
-                Some(axis) => match normalize_axis(axis) {
-                    Some(unit) => {
-                        let next = nearest_letters(axis_to_angles(unit), has_posed.then_some(held_l));
-                        has_posed = true;
-                        next
-                    }
-                    // Stated but no direction: the move fails closed,
-                    // the hold carries.
-                    None => [f64::NAN; 3],
-                },
-                None => held_l,
-            };
-            if lb.iter().all(|x| x.is_finite()) {
-                held_l = lb;
-            }
             let prev_c = prev.filter(|p| p.to == m.from).and_then(|p| p.rotary);
             prev = Some(m);
             MovePose { from, to: held, from_c, to_c: held_c, la, lb, prev_c }

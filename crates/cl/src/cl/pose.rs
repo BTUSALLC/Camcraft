@@ -179,6 +179,24 @@ pub struct Step {
     pub commanded: bool,
 }
 
+/// The branch-continuous tool POSE of every move (#5013): THE one walk
+/// with the C live-tool words put down. A C word is a spindle angle,
+/// not a lean - the pose law reads no axis from it - so a C-stamped
+/// radial program (a live tool stands radial) keeps its tilt instead
+/// of the record's vacuous upright zeros. The field laws, the radial
+/// rapids, the sweep and the replay's tool orientation read this; the
+/// record and the travel check read [`letters`].
+#[must_use]
+pub fn pose_walk(moves: &[Move], travel: &RotaryTravel) -> Vec<Step> {
+    let mut bare: Vec<Move> = Vec::with_capacity(moves.len());
+    bare.extend(moves.iter().map(|m| {
+        let mut m = *m;
+        m.rotary = None;
+        m
+    }));
+    letters(&bare, travel)
+}
+
 /// The commanded letters of every move of one path, in order - THE one
 /// walk (#5013). One state threads the path: the letters the machine
 /// holds (`held`), whether any were commanded yet (`armed` - before
@@ -210,6 +228,16 @@ pub struct Step {
 /// per-section dump and the per-path laws start there; the replay
 /// timeline threads the letters across operations and starts each
 /// operation's walk here (see `sim::script`).
+///
+/// A C live-tool word commands the SPINDLE's angle and nothing else:
+/// the tool axis is the station's own (fixed in the machine), so its
+/// arm hands the A/B pose home for the record. The consumers that lerp
+/// the tool's own pose - the field laws, the radial rapids, the sweep
+/// and the replay's tool orientation - read [`pose_walk`] instead: the
+/// same walk with the C words put down, so a C-stamped radial program
+/// keeps its branch-continuous tilt (a live tool stands radial, and
+/// the upright zeros are the machine's vacuous A/B words, no pose the
+/// head turns through).
 #[must_use]
 pub fn letters(moves: &[Move], travel: &RotaryTravel) -> Vec<Step> {
     // The post's own #3300 predicate: the path states a lean somewhere

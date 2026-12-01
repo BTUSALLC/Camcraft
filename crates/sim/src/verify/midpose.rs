@@ -73,19 +73,21 @@ pub(super) fn poses(path: &Toolpath) -> Vec<(Pose, Pose)> {
 }
 
 /// The (from, to) LETTERS of every move, the modal rule of [`poses`]
-/// read in letters with branch continuity (#5013): THE one walk,
-/// `cl::pose::letters`, under the caller's stated strokes - the same
-/// walk `sim::script`, the post record, the stock chords and the
-/// machine travel check read, so the letters the laws lerp are the
-/// letters the NC commands. The first stated pose keeps its canonical
-/// pair (no branch is in play before it - the same guard the replay
-/// keeps), a move that states nothing holds the held letters, and the
-/// first move starts on its own pose, as `poses` always read it (its
-/// own resolved letters, no approach turn invented for it). A stated
-/// axis that is no direction holds - the travel check's to refuse by
-/// name, never a NaN letter to guess downstream from.
+/// read in letters with branch continuity (#5013): THE one POSE walk,
+/// [`cl::pose::pose_walk`], under the caller's stated strokes - the
+/// same branch law `sim::script`, the post record, the stock chords
+/// and the machine travel check read, so the letters the laws lerp
+/// keep the branch the tool holds (a C live-tool word is a spindle
+/// angle, not a lean: the record's upright zeros are no pose the head
+/// turns through). The first stated pose keeps its canonical pair (no
+/// branch is in play before it - the same guard the replay keeps), a
+/// move that states nothing holds the held letters, and the first
+/// move starts on its own pose, as `poses` always read it (its own
+/// resolved letters, no approach turn invented for it). A stated axis
+/// that is no direction holds - the travel check's to refuse by name,
+/// never a NaN letter to guess downstream from.
 pub(super) fn letter_poses(path: &Toolpath, travel: &crate::cl::RotaryTravel) -> Vec<([f64; 3], [f64; 3])> {
-    let steps = crate::cl::letters(&path.moves, travel);
+    let steps = crate::cl::pose_walk(&path.moves, travel);
     let mut prev: Option<[f64; 3]> = None;
     path.moves
         .iter()

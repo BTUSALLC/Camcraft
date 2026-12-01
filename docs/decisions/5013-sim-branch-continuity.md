@@ -150,3 +150,51 @@ reconstruction with the controller's own words.
   the post's record pins - the reviewer's F2 path, both sides identical.
 - `script_goldens` unchanged (493 tests): same-branch programs keep
   byte-identical output.
+
+## Round 4 rework (this PR's merge with main and the supplemental round)
+
+The stroke source, the JointTrack resolution and the C words, one law each:
+
+- **The replay's strokes** come from the same machine document the post
+  walks: `Traverse::from_machine` now reads the mirror's own keys
+  (`travel` as the array `[lo, hi]`, `signConvention` per rotary and at
+  the top level, the snake words and the legacy camel word), next to the
+  raw file's object and pointer forms. Pinned by
+  `app::tests::replay_strokes` - `from_machine(&machine_value_for(&m))`
+  vs `post::dump`, the same letters on an A -90..90 machine.
+- **The JointTrack** (#4417, merged to main in the conflict) and the
+  walk's letters are one state: `pose_problems` judges the walk's
+  `step.to` letters and steps the track with `JointTrack::step_letters`
+  (the same `Chain::solve` the prelude's `chainAngles` runs), never a
+  canonical re-derivation. Pinned by
+  `the_posted_joints_are_the_judged_joints_after_a_branch_change` - on an
+  AOuter chain the check's refusal names the joint word the NC carries,
+  never the letter word.
+- **A C live-tool word** commands the SPINDLE's angle and nothing else:
+  the record's arm hands the A/B pose home (`A0 B0 Cc`), but the pose
+  the field laws, the radial rapids, the sweep and the replay's tool
+  orientation lerp is THE POSE WALK (`cl::pose::pose_walk`) - the same
+  walk with the C words down - so a C-stamped radial program keeps its
+  tilt (the upright zeros are the machine's vacuous A/B words, no pose
+  the head turns through). This clears the legal C live-tool programs
+  the round-4 supplemental saw refused (705 rapid-through-stock and
+  shank warnings): `c_axis_live_world` passes 3 of 3 again.
+- **The fixture steel laws** (`posed_steel::sweep` and the mesh law's
+  own poses) read the machine's strokes like every other consumer - the
+  supplemental's S2 class. Pinned by
+  `the_steel_laws_sweep_the_walks_own_branch` (red when the strokes do
+  not reach the sweep), which extends the class pin.
+- The full-turn wrap's refusal names the branch the record commands
+  (the A word on a head that cannot reach under), so
+  `rotary_verify`'s expectation moved from the canonical B word to the
+  walk's A word; the program is still refused.
+- `sim.rs` split along the test seam: the tests live in
+  `sim_tests.rs` (743 lines remain in `sim.rs`, still over the
+  400-line rule - a further split is a follow-up).
+- The PR title: the change posts the A/B words, so it is
+  `fix(post)!` (breaking post-output change), not `fix(sim)`.
+
+Dropped: making the stated-axis rapid TURN in the replay's tool pose
+(the pose walk keeps the rapid's hold; the record's own arm owns the
+NC words), and carrying the C word in the pose consumers (it convicted
+legal live-tool programs).
