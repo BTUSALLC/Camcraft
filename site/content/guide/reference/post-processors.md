@@ -96,6 +96,8 @@ The table describes events, rather than a requirement to call every row.
 | Measurement request | `onProbe()`. This is separate from probing motion. |
 | Probing motion and result | `onProbeMove()`, `onProbeRetreat()`, `onProbeGuard()`, `onProbeResult()`. |
 | Plasma header and torch | `onPlasma()`, `onTorchOn()`, `onTorchOff()`. |
+| Plasma THC lock | `onThcOff()` starts the height-control lock before its first motion. `onThcOn()` ends the lock after its last motion. Both hooks take no arguments. |
+| Plasma named signal | `onSignalOn()` starts the signal before its first motion. `onSignalOff()` ends it after its last motion. Both hooks take no arguments; the name is in `properties.Signal`. |
 | Waterjet jet | `onJetOn()` and `onJetOff()`: the jet opens before the next motion record and closes after the previous one, under the section's `WATERJET` header. |
 | Program end | `onClose()` |
 
@@ -104,6 +106,7 @@ The engine counts filtered records and shows them in the trace.
 Lifecycle hooks, including probing and torch events, bypass `onCommand`.
 Most hooks can be absent, but the engine refuses missing hooks for
 compensation, protected probing, or torch control when those records occur.
+THC locks and named signals require both hooks of their pair and a lit torch.
 Other unsupported behavior must call `message()` with a clear cause.
 
 ## Input records

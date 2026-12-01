@@ -356,6 +356,9 @@ pub fn run_program_with(
                 // last record's (a header the previous ENDSECTION cleared).
                 if *begin {
                     s.set_properties(&merged(&base, &BTreeMap::new(), pos))?;
+                    // #4417: nothing is held at a section's start, as the
+                    // machine check starts each toolpath (`JointTrack`).
+                    s.eval_src("_tiltHeld = null;")?;
                 }
                 s.call(if *begin { "onSection" } else { "onSectionEnd" }, "")?;
                 if !*begin {
@@ -378,6 +381,14 @@ pub fn run_program_with(
                     s.set_properties(&merged(&base, &t.props(), pos))?;
                     s.set_current(pos.0, pos.1, pos.2)?;
                     super::cnc_torch::fire(&mut s, t)?;
+                }
+            }
+            Record::Signal(g) => {
+                // #4583: a THC lock or a named signal inside a lit span.
+                if torch.signal(g, &s, &base, &mut warnings) {
+                    s.set_properties(&merged(&base, &g.props(), pos))?;
+                    s.set_current(pos.0, pos.1, pos.2)?;
+                    super::cnc_signal::fire_signal(&mut s, g)?;
                 }
             }
             // #4680: a saved stream can hold an arc that the writer
