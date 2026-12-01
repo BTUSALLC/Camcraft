@@ -300,6 +300,15 @@ word, spindle words (`S.. M3` vs Heidenhain's own `M3` block), tool-change words
 exists to write at all (DIN families retract to R by documented
 default — inventing a word is the same lying as omitting one).
 
+`haas.cps` has the option `control` (#5083): `ngc` (the default) or
+`classic` (the pre-NGC control). Classic always writes the O word, writes
+no G187 (one note says so) and refuses the coolant codes M7 and M73 by
+name. Each classic difference removes or refuses a word, or adds the O
+word. Its pins and golden are in
+`crates/post/tests/script_dialects/haas_classic_control.rs`; the sources
+and the unconfirmed facts are in
+`docs/decisions/5083-haas-classic-control.md`.
+
 ## The plasma post
 
 `tormach-plasma.cps` (#671, "Tormach PathPilot Plasma") is the one

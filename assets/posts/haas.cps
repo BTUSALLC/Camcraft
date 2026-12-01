@@ -57,6 +57,19 @@ declaredOptions = {
     ],
     default: "G28",
   },
+  // #5083: ngc posts as it always did. classic posts for the pre-NGC
+  // control: see "the classic control" below.
+  control: {
+    type: "enum",
+    title: "Control generation",
+    group: "Behavior",
+    description: "The Haas control that runs the program",
+    choices: [
+      { id: "ngc", title: "NGC (Next Generation Control)" },
+      { id: "classic", title: "Classic (pre-NGC)" },
+    ],
+    default: "ngc",
+  },
   useRadiusArcs: { type: "boolean", title: "Use radius (R) arcs", group: "Cycles & arcs", description: "Write R word instead of I/J/K arc centers", default: false },
 };
 
@@ -362,6 +375,42 @@ function coolantFor(ask) {
   return "";
 }
 
+// ------------------------------------------------- the classic control
+// #5083: the `control` option. "classic" is the pre-NGC Haas control
+// (Haas Mill Operator's Manual 96-8000, the classic control's manual).
+// Each classic difference removes or refuses a word, or adds the O word,
+// which the NGC output writes too when the document states a number: a
+// classic program never holds a word that the NGC output cannot hold.
+//  - The O word is always written (oWord): the classic control stores
+//    a program under its Onnnnn number.
+//  - G187 is not written (smoothOn): its P smoothness level is only on
+//    later classic software. The program says so one time.
+//  - A coolant code that this post has from the NGC manual only is
+//    refused by name (classicCoolant): M7 shower coolant and M73 tool air
+//    blast are not in the classic M-code list. M8/M9, M88/M89 and M83/M84
+//    are in it.
+// Sources and what stays unconfirmed: docs/decisions/5083-haas-classic-control.md.
+function classic() { return optStr("control", "ngc") === "classic"; }
+// The host checks the option at its own door. A value that comes past it
+// (a raw options object) is refused by name here: a script error stops
+// the post, and nothing is written.
+function controlCheck() {
+  var c = (typeof postOptions !== "undefined" && postOptions) ? postOptions.control : undefined;
+  if (c === undefined || c === null) return;   // unstated: ngc
+  if (c !== "ngc" && c !== "classic") throw new Error("post option control '" + c + "' is not a Haas control generation; expected ngc or classic");
+}
+var NGC_ONLY_COOLANT = { 7: "shower coolant", 73: "tool air blast" };
+function classicCoolant(code) {  // the code, or "" when classic refuses it
+  if (!code || !classic()) return code;
+  var n = /^M0*(\d+)$/i.exec(String(code).trim());
+  var what = n ? NGC_ONLY_COOLANT[Number(n[1])] : undefined;
+  if (!what) return code;
+  msg(coolantWho() + "coolant code " + code + " (" + what + ") is not a code of the classic Haas control - " +
+    "change the machine's coolant code, pick another coolant for the operation, or set the post option Control generation to NGC");
+  return "";
+}
+var smoothNoted = false;   // classic: the G187 note is written one time for each program
+
 // -------------------------------------------------------------- header
 // The NGC family needs no program number to start: the % fence and one
 // identity comment are the whole header. Plane select joins the
@@ -424,8 +473,11 @@ function progComment() { return clean(typeof program !== "undefined" ? program.c
 // a program with none keeps the header it always had. Haas's published
 // mill operator's manual names a program O followed by five digits,
 // O00000-O99999; O00000 is not a program this post writes (from O00001).
+// #5083: the classic control stores a program under its O number, so
+// "classic" always writes it (the engine's number is 1 when the document
+// states none: O00001).
 function oWord() {
-  if (!progNumbered()) return "";
+  if (!progNumbered() && !classic()) return "";
   var n = progNo();
   if (n < 1 || n > 99999) throw new Error("program number " + n + " is outside O00001-O99999, the control's program numbers");
   var t = String(n);
@@ -503,6 +555,7 @@ function unitBlock() {
 }
 
 function onOpen() {
+  controlCheck();  // #5083
   inch = typeof postOptions !== "undefined" && postOptions.Units === "inch";
   var nm = (typeof machine !== "undefined" && machine.name) || "CAMCRAFT";
   writeln("%");
@@ -612,6 +665,11 @@ function onToolChange(number, name) {
 // tolerance leaks into the next operation.
 function smoothOn() {
   if (!(smoothTol > 0)) return;
+  if (classic()) {  // #5083: no G187 for the classic control; smoothActive stays false, so no cancel either
+    if (!smoothNoted) note("G187 SMOOTHING NOT WRITTEN - CLASSIC CONTROL");
+    smoothNoted = true;
+    return;
+  }
   block(["G187", smoothMode === "finish" ? "P3" : "P1", "E" + fu(smoothTol)]);
   smoothActive = true;
 }
@@ -656,7 +714,7 @@ function startPreamble() {
   probeSection = probeStop && kindProbe;
   // #995: a touch probe section starts no coolant, whatever its ask -
   // fluid on the stylus and the measured faces spoils the reading.
-  coolant = probeStop ? "" : coolantFor(coolantAsk);
+  coolant = probeStop ? "" : classicCoolant(coolantFor(coolantAsk));  // #5083
   if (coolant) block([coolant]);
   smoothOn();
   if (wcsRotControl()) {
