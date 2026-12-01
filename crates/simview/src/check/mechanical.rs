@@ -2,25 +2,27 @@
 //! file with a URDF model, each move is posed at its machine position
 //! (work position + origin) and each driven joint must stay inside its
 //! URDF `<limit>`. A move past a stop fails with its NC line; nothing is
-//! clamped. The `.mch` travel stays the program limit ("machine limits");
-//! this is the stop of the steel. A machine with no URDF model has no
+//! clamped. Each joint is driven by one program axis (its value is the
+//! joint zero plus the sign times the axis), so along a move it is
+//! extreme at an end or, on an arc, at a quarter point that the sweep
+//! passes: those points are judged, exactly. The `.mch` travel stays the
+//! program limit ("machine limits"); this is the stop of the steel. A machine with no URDF model has no
 //! mechanical limit, and this check prints nothing.
 //! Provenance: the limit law of research #2593 (report, never clamp);
 //! the `<limit lower upper>` element of the public URDF XML
-//! specification; the limit report is `MachineModel::limit_findings`.
+//! specification; the limit report is `MachineModel::limit_findings`;
+//! the extreme points of a move are `camcraft_post::machine::move_extremes`.
 
+use camcraft_post::machine::move_extremes;
 use camcraft_sim::machine_model::{BodySource, LimitFinding};
 
 use super::frames::span;
 use super::inputs::MachineFile;
 use super::program::Program;
 use super::report::Report;
-use super::stock::samples;
 use super::urdf;
 
 const CHECK: &str = "mechanical limits";
-/// The step between two poses along a move, mm.
-const STEP: f64 = 2.0;
 
 /// How far `f` is past its stop (mm or degrees).
 fn excess(f: &LimitFinding) -> f64 {
@@ -43,9 +45,11 @@ pub fn check(program: &Program, m: Option<&MachineFile>, report: &mut Report) {
                 continue;
             }
             judged += 1;
-            // The worst finding of the move: the sample farthest past a stop.
+            // The worst finding of the move: the extreme point farthest
+            // past a stop. A chord stops short of an arc's bulge, so the
+            // quarter points are read, not samples along the chords.
             let mut worst: Option<(LimitFinding, [f64; 3])> = None;
-            for p in samples(mv, STEP) {
+            for p in move_extremes(mv) {
                 let at = [p.x + o[0], p.y + o[1], p.z + o[2]];
                 let values: Vec<(&str, f64)> = u
                     .letters

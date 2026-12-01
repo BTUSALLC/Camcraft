@@ -137,3 +137,21 @@ fn check_names_the_model_as_not_judged_when_the_urdf_states_no_tool_link() {
     );
     assert!(!out.contains("generated model"), "{out}");
 }
+
+#[test]
+fn check_fails_an_arc_whose_bulge_passes_a_urdf_joint_limit() {
+    // Review of #5123, request 1. Line 14 is a half circle of radius 10
+    // about X240.3 Y0: both ends are at X240.3, but the arc reaches
+    // X250.3 at Y0, past the URDF stop of x_rail at 250 mm. Its chords
+    // stop short of that point, so the arc's own extreme must be judged.
+    let m = Mill::new("arc-stop");
+    let (code, out) = run(&m, "urdf-arc-stop.nc", "G0 Z10.\nG0 X240.3 Y-10.\nG3 X240.3 Y10. I0. J10. F300.\n", STOCK, &[]);
+    assert_eq!(code, Some(2), "{out}");
+    assert!(
+        out.contains(
+            "FAIL        mechanical limits: line 14: axis X (URDF joint x_rail): the joint value 250.3 mm is past the mechanical limit -250..250 mm (at machine X250.300 Y0.000 Z60.000)"
+        ),
+        "{out}"
+    );
+    assert!(!out.contains("mechanical limits: line 13"), "the arc's start is inside the stop:\n{out}");
+}
