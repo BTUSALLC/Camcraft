@@ -89,8 +89,8 @@ The tiny collinear return join `(0,0), (10,0), (9.9999995,0), (20,0)` does
 not establish a bad offset by source trace. Its return segment is contained
 in the forward segments, and nearest-segment ties keep the earlier forward
 segment. Do not change the offset or remove its ride points on that
-evidence alone. The small transverse-gap case keeps its existing refusal. The lead left
-that roughly 1e-6 mm distinction unchanged because it is far below what a
+evidence alone. The small transverse-gap case keeps its existing refusal. That
+roughly 1e-6 mm distinction stays because it is far below what a
 cutter can hold; this is not evidence for changing the ride construction.
 
 **Approximation:** The added wall-clearance check reuses sampled geometry,
