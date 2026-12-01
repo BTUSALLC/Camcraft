@@ -49,6 +49,16 @@ pub struct AvoidSpec {
 }
 
 impl AvoidSpec {
+    /// The machine-less spec (#5013): no rotary stroke stated, so the
+    /// keep-out letter walk resolves branches on letter travel alone,
+    /// exactly as before the travel law existed. A caller that holds a
+    /// mounted machine's strokes builds the literal with them instead,
+    /// so every future field is closed in this one place.
+    #[must_use]
+    pub fn new(items: Vec<AvoidItem>, cutter: Cutter, clearance: f64) -> Self {
+        Self { items, cutter, clearance, rotary_travel: crate::cl::RotaryTravel::unstated() }
+    }
+
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()

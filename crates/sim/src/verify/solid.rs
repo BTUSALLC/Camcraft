@@ -59,6 +59,18 @@ pub struct SolidLaw {
     pub travel: crate::cl::RotaryTravel,
 }
 
+impl SolidLaw {
+    /// The machine-less law (#5013): no rotary stroke stated, so the
+    /// stack intervals resolve branches on letter travel alone, exactly
+    /// as before the travel law existed. A caller that holds a mounted
+    /// machine's strokes builds the literal with them instead, so every
+    /// future field is closed in this one place.
+    #[must_use]
+    pub fn new(step: f64, allow: f64, hole_walls: bool) -> Self {
+        Self { step, allow, hole_walls, travel: crate::cl::RotaryTravel::unstated() }
+    }
+}
+
 /// Sagitta of the chords an XY arc is swept along, mm; every atom is
 /// widened by it, so the chord sweep encloses the arc's (conservative by
 /// at most this much, never blind).

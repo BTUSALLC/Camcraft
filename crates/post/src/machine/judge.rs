@@ -81,8 +81,6 @@ pub fn say(out: &mut MachineCheck, s: String) {
 ///
 /// A machine whose ONLY rotary is about X (a 4th-axis table) is judged
 /// through the tool axis: [`x_rotary_problem`]. Every other machine is
-/// A machine whose ONLY rotary is about X (a 4th-axis table) is judged
-/// through the tool axis: [`x_rotary_problem`]. Every other machine is
 /// judged on the joint angles of its nest (#4417, `tilt_chain`), solved
 /// from the walk's letters (#5013 - the words the record commands, the
 /// RESOLVED branch, never a canonical re-derivation): except on an

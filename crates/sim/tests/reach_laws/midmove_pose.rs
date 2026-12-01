@@ -36,9 +36,7 @@ fn cutter() -> Cutter {
 }
 
 fn law() -> SolidLaw {
-    SolidLaw { step: 0.25, allow: 0.01, hole_walls: false, travel: Default::default(),
-        
-    }
+    SolidLaw::new(0.25, 0.01, false)
 }
 
 /// A solid box as facet soup, outward CCW.

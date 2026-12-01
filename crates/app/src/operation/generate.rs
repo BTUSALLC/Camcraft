@@ -4862,13 +4862,12 @@ pub(super) fn contain_into(
     params: &OpParams,
     bores: &[verify::ThreadBore],
 ) {
-    let law = verify::SolidLaw {
-        step: CONTAIN_STEP,
+    let law = verify::SolidLaw::new(
+        CONTAIN_STEP,
         // #864: less a coarse model's excess, while that is honest.
-        allow: verify::excess_floor_for(GOUGE_TOL, excess, file_tolerance).unwrap_or(GOUGE_TOL) + (-stl).max(0.0),
-        hole_walls: law == DepthLaw::Contain,
-        travel: Default::default(),
-    };
+        verify::excess_floor_for(GOUGE_TOL, excess, file_tolerance).unwrap_or(GOUGE_TOL) + (-stl).max(0.0),
+        law == DepthLaw::Contain,
+    );
     let holes = match params {
         OpParams::Drill { holes, .. } | OpParams::Bore { holes, .. } | OpParams::Thread { holes, .. } => holes.as_slice(),
         _ => &[],

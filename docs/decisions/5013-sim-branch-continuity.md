@@ -213,3 +213,29 @@ was fixed was wrong until now: this pass actually removes it.
 
 Dropped: folding the pin into `posted_gates` or `machine` (domain stretch),
 and fixing the file-length follow-ups (the reviewer left them unblocking).
+
+## Round 6 (the motion literals, 2026-12-01)
+
+Chosen: the class closes in two constructors, `AvoidSpec::new(items,
+cutter, clearance)` and `SolidLaw::new(step, allow, hole_walls)`, both the
+machine-less form (`RotaryTravel::unstated()`), not per-literal field
+edits. Every machine-less literal in every crate now calls them (65
+sites: the 41 that broke the `camcraft-motion` test build - lib,
+adaptive2d, entry_links, machining2d, machining3d - and the 24 that
+spelled `travel`/`rotary_travel: Default::default()`). The literals that
+carry a real machine's strokes stay literals: `operation::avoid`,
+`nc_sim::checks` and `verify::engine` build them.
+
+Why: a constructor closes the class for every future field of the two
+laws in one place, which the round-4 review offered as the alternative;
+a `Default` was dropped because `AvoidSpec` has no honest default cutter,
+and a constructor keeps the fields a caller must think about in its
+signature. The split-literal shape debris the review named (the app and
+sim test files) is gone with the literals, so no whole-file `rustfmt`
+pass was run: those files are not rustfmt-clean at `main`, and a
+full-file pass would pull unrelated churn into this fix. The doubled
+sentence in `post::machine::judge`'s doc comment is fixed.
+
+Dropped: `..Default::default()` at the literals (keeps every future
+field open at every call site), and converting the three real-stroke
+literals to a builder (no call site needs one today).
