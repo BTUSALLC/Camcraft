@@ -152,3 +152,52 @@ pub fn centre(body: &Body) -> [f64; 3] {
     let (lo, hi) = bbox(&body.triangles);
     [0.5 * (lo[0] + hi[0]), 0.5 * (lo[1] + hi[1]), 0.5 * (lo[2] + hi[2])]
 }
+
+/// The valid machine that each refusal test breaks in one place: a base,
+/// a slide on prismatic `x_way` (an ASCII STL), an arm on revolute
+/// `a_turn`, and a tip on fixed `tip_mount`. Axes: X -> x_way, A -> a_turn.
+pub const REFUSAL_BASE: &str = r#"<robot name="r">
+  <link name="base"><collision><geometry><box size="0.1 0.1 0.1"/></geometry></collision></link>
+  <link name="slide"><collision><geometry><mesh filename="m/slide.stl"/></geometry></collision></link>
+  <link name="arm"><collision><geometry><cylinder radius="0.01" length="0.1"/></geometry></collision></link>
+  <link name="tip"><collision><geometry><sphere radius="0.01"/></geometry></collision></link>
+  <joint name="x_way" type="prismatic"><parent link="base"/><child link="slide"/><axis xyz="1 0 0"/>
+    <limit lower="-0.1" upper="0.1"/></joint>
+  <joint name="a_turn" type="revolute"><parent link="slide"/><child link="arm"/><axis xyz="1 0 0"/>
+    <limit lower="-1" upper="1"/></joint>
+  <joint name="tip_mount" type="fixed"><parent link="arm"/><child link="tip"/></joint>
+</robot>"#;
+
+/// One refusal case: [`REFUSAL_BASE`] with its mesh in a temp dir.
+pub struct Case {
+    pub dir: TempDir,
+    pub spec: UrdfLoadSpec,
+}
+
+impl Case {
+    pub fn new() -> Self {
+        let dir = TempDir::new("refuse");
+        dir.write("m/slide.stl", ascii_stl(&box_tris([-0.02; 3], [0.02; 3])).as_bytes());
+        let axes = vec![axis("X", AxisKind::Linear, "x_way", 1.0), axis("A", AxisKind::Rotary, "a_turn", 1.0)];
+        let spec = spec(dir.path(), REFUSAL_BASE, axes);
+        Self { dir, spec }
+    }
+
+    /// The URDF text with `from` (which must be in it) replaced by `to`.
+    pub fn text(mut self, from: &str, to: &str) -> Self {
+        let UrdfSource::Text(t) = &self.spec.source else { panic!("a text source") };
+        assert!(t.contains(from), "the base URDF has no {from:?}");
+        self.spec.source = UrdfSource::Text(t.replacen(from, to, 1));
+        self
+    }
+
+    /// The load refuses, naming each of `words`.
+    #[track_caller]
+    pub fn refuses(&self, words: &[&str]) {
+        let why = camcraft_sim::machine_model::urdf::load(&self.spec).expect_err("the load must refuse");
+        assert!(why.starts_with("machine model: "), "{why}");
+        for w in words {
+            assert!(why.contains(w), "the refusal does not name {w:?}: {why}");
+        }
+    }
+}

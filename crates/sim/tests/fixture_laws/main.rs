@@ -21,4 +21,8 @@ mod undercut_fixture_envelope;
 mod urdf_fixture;
 mod urdf_load;
 mod urdf_read;
+mod urdf_refuse_map;
+mod urdf_refuse_mesh;
+mod urdf_refuse_tree;
+mod urdf_refuse_values;
 mod urdf_units;

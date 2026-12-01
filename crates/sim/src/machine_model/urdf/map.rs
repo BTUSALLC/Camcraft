@@ -8,7 +8,7 @@
 
 use super::doc::{UrdfDoc, UrdfJoint, UrdfJointType};
 use super::tree::Node;
-use super::{AxisKind, UrdfAxis, UrdfLoadSpec, LIMIT_TOLERANCE, MM_PER_M};
+use super::{check, AxisKind, UrdfAxis, UrdfLoadSpec, LIMIT_TOLERANCE, MM_PER_M};
 use crate::machine_model::pose::Drive;
 use crate::machine_model::limits::shown;
 use crate::machine_model::MechanicalLimit;
@@ -17,18 +17,55 @@ fn err(why: String) -> String {
     format!("machine model: URDF {why}")
 }
 
-/// The index in [`UrdfDoc::joints`] of the joint of each axis, in axis order.
+/// Joints that move: each must be driven by one axis.
+fn moves(kind: &UrdfJointType) -> bool {
+    matches!(kind, UrdfJointType::Revolute | UrdfJointType::Continuous | UrdfJointType::Prismatic)
+}
+
+/// The index in [`UrdfDoc::joints`] of the joint of each axis, in axis
+/// order. The map is one to one between the driven axes and the moving
+/// joints, each linear axis on a prismatic joint and each rotary axis on
+/// a revolute or continuous joint; each other map refuses by name.
 pub(super) fn joints(spec: &UrdfLoadSpec, doc: &UrdfDoc) -> Result<Vec<usize>, String> {
-    let mut out = Vec::with_capacity(spec.axes.len());
+    for (i, a) in spec.axes.iter().enumerate() {
+        check::axis(i, a)?;
+        if let Some(first) = spec.axes[..i].iter().find(|b| b.letter.trim().eq_ignore_ascii_case(a.letter.trim())) {
+            let (letter, first) = (a.letter.trim(), first.letter.trim());
+            return Err(err(format!("axis {letter}: the letter is stated two times ({first} and {letter})")));
+        }
+    }
+    let mut out: Vec<usize> = Vec::with_capacity(spec.axes.len());
     for a in &spec.axes {
-        let letter = &a.letter;
+        let letter = a.letter.trim();
         let Some(name) = a.joint.as_deref() else {
             return Err(err(format!("axis {letter}: no URDF joint is mapped to the driven axis")));
         };
-        let Some(j) = doc.joints.iter().position(|j| j.name == name) else {
+        let Some((j, joint)) = doc.joints.iter().enumerate().find(|(_, j)| j.name == name) else {
             return Err(err(format!("axis {letter}: joint {name} is not a <joint> of the file")));
         };
+        match (a.kind, &joint.kind) {
+            (_, UrdfJointType::Fixed) => {
+                return Err(err(format!("axis {letter}: joint {name} is fixed and cannot be driven")));
+            }
+            (AxisKind::Linear, UrdfJointType::Prismatic)
+            | (AxisKind::Rotary, UrdfJointType::Revolute | UrdfJointType::Continuous) => {}
+            (kind, other) => {
+                let kind = if kind == AxisKind::Linear { "linear" } else { "rotary" };
+                return Err(err(format!("axis {letter}: a {kind} axis cannot drive the {} joint {name}", other.word())));
+            }
+        }
+        if let Some(k) = out.iter().position(|&seen| seen == j) {
+            let first = spec.axes.get(k).map_or("", |b| b.letter.trim());
+            return Err(err(format!("joint {name}: driven by two axes (axis {first} and axis {letter})")));
+        }
         out.push(j);
+    }
+    if let Some((_, j)) = doc.joints.iter().enumerate().find(|(i, j)| moves(&j.kind) && !out.contains(i)) {
+        return Err(err(format!(
+            "joint {}: the {} joint is driven by no axis; map it to a machine-file axis",
+            j.name,
+            j.kind.word()
+        )));
     }
     Ok(out)
 }
@@ -91,10 +128,10 @@ pub(super) fn drives(
         let part = nodes.iter().position(|n| n.joint == Some(j)).ok_or_else(|| {
             err(format!("axis {}: joint {} does not join a link to the tree", a.letter, joint.name))
         })?;
-        drives.push(Drive { letter: a.letter.clone(), part, sign: a.sign, zero: a.zero });
+        drives.push(Drive { letter: a.letter.trim().to_owned(), part, sign: a.sign, zero: a.zero });
         if let Some((lower, upper)) = stop(joint) {
             notes.extend(disagreement(a, &joint.name, (lower, upper)));
-            limits.push(MechanicalLimit { axis: a.letter.clone(), joint: joint.name.clone(), kind: a.kind, lower, upper, part });
+            limits.push(MechanicalLimit { axis: a.letter.trim().to_owned(), joint: joint.name.clone(), kind: a.kind, lower, upper, part });
         }
     }
     Ok((drives, limits))

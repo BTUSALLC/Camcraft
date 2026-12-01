@@ -41,6 +41,7 @@
 //! [`BodyKind::Link`]: super::BodyKind::Link
 
 mod body;
+mod check;
 mod doc;
 mod load;
 mod map;

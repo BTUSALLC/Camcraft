@@ -12,8 +12,9 @@ use std::path::Path;
 
 use super::doc::{read_urdf, UrdfDoc, UrdfJointType};
 use super::tree::Node;
-use super::{body, map, tree, UrdfLoadSpec, UrdfSource, MAX_URDF_BYTES, MM_PER_M};
-use crate::machine_model::{check, JointKind, MachineModel, MachineSpec, PartSpec};
+use super::{body, check, map, tree, UrdfLoadSpec, UrdfSource, MAX_URDF_BYTES, MM_PER_M};
+use crate::machine_model::check::links as checked_links;
+use crate::machine_model::{JointKind, MachineModel, MachineSpec, PartSpec};
 
 fn err(why: String) -> String {
     format!("machine model: URDF {why}")
@@ -76,9 +77,13 @@ fn role(key: &str, name: Option<&str>, doc: &UrdfDoc, nodes: &[Node]) -> Result<
 pub fn load(spec: &UrdfLoadSpec) -> Result<MachineModel, String> {
     let doc = read_urdf(&text(spec)?)?;
     let nodes = tree::order(&doc)?;
+    doc.joints.iter().try_for_each(check::joint)?;
+    if let Some(f) = &spec.root_frame {
+        check::root_frame(f)?;
+    }
     let joints = map::joints(spec, &doc)?;
     let parts = nodes.iter().map(|n| part(spec, &doc, n)).collect::<Result<Vec<_>, _>>()?;
-    let links = check::links(&MachineSpec { parts })?;
+    let links = checked_links(&MachineSpec { parts })?;
     let mut notes = Vec::new();
     let mut bodies = Vec::new();
     let base: &Path = &spec.base_dir;

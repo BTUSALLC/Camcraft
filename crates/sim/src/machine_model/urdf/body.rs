@@ -18,31 +18,78 @@ use crate::fixture_mesh::{FixtureMesh, MAX_MESH_TRIS};
 use crate::geometry::{Point3, Triangle};
 use crate::machine_model::pose::Frame;
 use crate::machine_model::shape;
-use crate::machine_model::{Body, BodyKind, BodySource};
+use crate::machine_model::{Body, BodyKind, BodySource, MAX_DIM};
 
 fn err(link: &str, why: String) -> String {
     format!("machine model: URDF link {link}: {why}")
 }
 
-/// The triangles of a mesh file, vertices scaled by `scale` and by
-/// [`MM_PER_M`]. A mesh that cannot be read or that is not one closed
-/// 2-manifold surface refuses by the link and the file name.
-fn mesh(link: &str, filename: &str, scale: [f64; 3], base_dir: &Path) -> Result<Vec<Triangle>, String> {
-    let ext = Path::new(filename).extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
-    let path = base_dir.join(filename);
-    let read = match ext.as_deref() {
-        Some("stl") => stl::parse_file(&path),
-        Some("obj") => std::fs::read(&path).map_err(Into::into).and_then(|bytes| obj::parse(&bytes)),
-        _ => {
-            return Err(err(
-                link,
-                format!("mesh {filename}: the format is not supported (supported: .stl, .obj, or an inline <box>, <cylinder> or <sphere>)"),
-            ))
-        }
+/// A mesh `filename` that is not a plain relative file path refuses: a
+/// URI (`package://`, `https://`, `file://`, any `scheme:`) or an
+/// absolute path on any system (`/`, `\`, a drive letter).
+fn relative(link: &str, filename: &str) -> Result<(), String> {
+    let scheme = filename.split_once(':').map(|(s, _)| s);
+    let is_scheme = |s: &str| {
+        s.len() > 1 && s.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+            && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
     };
-    let mesh = read.map_err(|e| err(link, format!("mesh {filename} cannot be read ({e})")))?;
+    if filename.contains("://") || scheme.is_some_and(is_scheme) {
+        return Err(err(link, format!("mesh {filename}: a remote or package URI is refused; state a file path relative to the URDF base directory")));
+    }
+    let drive = scheme.is_some_and(|s| s.len() == 1 && s.chars().all(|c| c.is_ascii_alphabetic()));
+    if filename.starts_with('/') || filename.starts_with('\\') || drive || Path::new(filename).is_absolute() {
+        return Err(err(link, format!("mesh {filename}: an absolute path is refused; state a file path relative to the URDF base directory")));
+    }
+    Ok(())
+}
+
+/// The facet count that a binary STL states in its header, when the file
+/// is binary (it does not start with `solid`, or its size is the binary
+/// size of the count). `None` for an ASCII STL or a short file.
+fn binary_stl_count(path: &Path) -> Option<u64> {
+    use std::io::Read;
+    let mut head = [0u8; 84];
+    let mut file = std::fs::File::open(path).ok()?;
+    file.read_exact(&mut head).ok()?;
+    let count = u64::from(u32::from_le_bytes([head[80], head[81], head[82], head[83]]));
+    let size = file.metadata().ok()?.len();
+    let ascii = head.get(..5).is_some_and(|h| h.eq_ignore_ascii_case(b"solid"));
+    (!ascii || size == 84 + 50 * count).then_some(count)
+}
+
+/// The triangles of a mesh file, vertices scaled by `scale` and by
+/// [`MM_PER_M`]. A path that is not relative, a missing file, an
+/// unsupported format, a corrupt file, a mesh over [`MAX_MESH_TRIS`] and
+/// a mesh that is not one closed 2-manifold surface refuse by the link
+/// and the file name.
+fn mesh(link: &str, filename: &str, scale: [f64; 3], base_dir: &Path) -> Result<Vec<Triangle>, String> {
+    relative(link, filename)?;
+    if scale.iter().any(|v| *v <= 0.0) {
+        return Err(err(link, format!("mesh {filename}: <mesh scale> must be three numbers more than zero (got {scale:?})")));
+    }
+    let ext = Path::new(filename).extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
+    if !matches!(ext.as_deref(), Some("stl" | "obj")) {
+        return Err(err(
+            link,
+            format!("mesh {filename}: the format is not supported (supported: .stl, .obj, or an inline <box>, <cylinder> or <sphere>)"),
+        ));
+    }
+    let path = base_dir.join(filename);
+    if !path.is_file() {
+        return Err(err(link, format!("mesh {filename}: the file is missing (looked for {})", path.display())));
+    }
+    let too_many = |n: u64| err(link, format!("mesh {filename} has {n} facets, over {MAX_MESH_TRIS}"));
+    let read = if ext.as_deref() == Some("stl") {
+        if let Some(n) = binary_stl_count(&path).filter(|&n| n > MAX_MESH_TRIS as u64) {
+            return Err(too_many(n));
+        }
+        stl::parse_file(&path)
+    } else {
+        std::fs::read(&path).map_err(Into::into).and_then(|bytes| obj::parse(&bytes))
+    };
+    let mesh = read.map_err(|e| err(link, format!("mesh {filename} is corrupt or cannot be read ({e})")))?;
     if mesh.facets.len() > MAX_MESH_TRIS {
-        return Err(err(link, format!("mesh {filename} has {} facets, over {MAX_MESH_TRIS}", mesh.facets.len())));
+        return Err(too_many(mesh.facets.len() as u64));
     }
     FixtureMesh::build(&mesh.facets).map_err(|e| err(link, format!("mesh {filename} is refused: {e}")))?;
     let at = |p: Point3| {
@@ -51,18 +98,33 @@ fn mesh(link: &str, filename: &str, scale: [f64; 3], base_dir: &Path) -> Result<
     Ok(mesh.facets.iter().map(|t| Triangle::new(at(t.a), at(t.b), at(t.c))).collect())
 }
 
+/// A primitive size in metres, as mm: more than zero and at most [`MAX_DIM`].
+fn size(link: &str, key: &str, metres: f64) -> Result<f64, String> {
+    let mm = metres * MM_PER_M;
+    if mm <= 0.0 {
+        return Err(err(link, format!("{key} must be more than zero (got {metres} m)")));
+    }
+    if mm > MAX_DIM {
+        return Err(err(link, format!("{key} {metres} m is over {MAX_DIM} mm")));
+    }
+    Ok(mm)
+}
+
 /// The triangles of one shape, in the frame of its `<origin>` (mm).
 fn shape_triangles(link: &str, s: &UrdfShape, base_dir: &Path) -> Result<Vec<Triangle>, String> {
-    let half = 0.5 * MM_PER_M;
     Ok(match s {
-        UrdfShape::Box { size } => {
+        UrdfShape::Box { size: [x, y, z] } => {
             let dirs = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
-            shape::block([0.0; 3], dirs, size.map(|v| v * half))
+            let k = "<box size>";
+            let half = [0.5 * size(link, k, *x)?, 0.5 * size(link, k, *y)?, 0.5 * size(link, k, *z)?];
+            shape::block([0.0; 3], dirs, half)
         }
         UrdfShape::Cylinder { radius, length } => {
-            shape::cylinder(radius * MM_PER_M, -length * half, length * half)
+            let r = size(link, "<cylinder radius>", *radius)?;
+            let half = 0.5 * size(link, "<cylinder length>", *length)?;
+            shape::cylinder(r, -half, half)
         }
-        UrdfShape::Sphere { radius } => shape::sphere(radius * MM_PER_M),
+        UrdfShape::Sphere { radius } => shape::sphere(size(link, "<sphere radius>", *radius)?),
         UrdfShape::Mesh { filename, scale } => mesh(link, filename, *scale, base_dir)?,
     })
 }
