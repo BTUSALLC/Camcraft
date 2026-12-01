@@ -100,9 +100,29 @@ one test.
   zero, as on the generated model (this slice is 3-axis).
 - A URDF finding reads "the body of link <a> meets link <b>", and each
   finding and pass says "judged on a URDF machine model".
-- The URDF stops are a check of their own, "mechanical limits". Each move
-  is posed at its machine position, about every 2 mm. A move past a stop
-  fails once, with its NC line and the sample farthest past the stop. A
+- The collision is judged on each move as a sweep, not at samples (on
+  the generated model too: one loop poses both). The joints that a move
+  drives are linear, so along a straight piece each body translates on
+  a straight line. Each spindle-side body is swept along that line, as
+  seen from the work-side body, and the swept body is tested with the
+  same separating axes and touch tolerance (0.01 mm). An arc is followed
+  by chords of sagitta 0.001 mm, and the tolerance of each chord is
+  narrowed by four times its sagitta (a chord stands off the arc by at
+  most twice its sagitta, and the joint map stretches that by at most
+  the square root of 3). A finding names the first contact point on its
+  chord. A body that also turns along a move makes the model not judged
+  for that move.
+- A body that is not convex (a URDF mesh need not be) is tested on its
+  convex hull. A hull that clears the other body proves the contact
+  clear. A hull that meets it proves nothing, so that move is "not
+  judged" with both link names (exit 3), never a failure. The first 10
+  such moves are named, and the rest are counted.
+- The URDF stops are a check of their own, "mechanical limits". A joint
+  value is the joint zero plus the sign times one program axis, so along
+  a move it is extreme at an end or at a quarter point that an arc
+  passes. Those points are judged, exactly (`move_extremes`, as "machine
+  limits" reads them). A move past a stop fails once, with its NC line
+  and the point farthest past the stop. A
   section with no `--wcs` origin is "not judged", because a stop is in
   joint values, not in program coordinates. A machine with no URDF model
   has no mechanical limits, and the check prints nothing.
@@ -134,8 +154,16 @@ giving a pass on the wrong steel.
   in its carriage) are not a collision.
 - Mesh paths from the `.mch` folder. A URDF file and its meshes move
   together.
+- A smaller fixed sample step. No step covers every mesh size that the
+  loader accepts.
+- A test of concave meshes face by face, or a split into convex parts.
+  Each is a larger change. The touch tolerance of a face test also needs
+  its own rule. The hull test is safe, and a concave body that stays
+  clear of the work side is still judged.
 
 **Cost to change later**
 
 Small. The URDF part of the check is `crates/simview/src/check/urdf.rs`
 and `mechanical.rs`, with pins in `crates/simview/tests/check/urdf.rs`.
+The sweep is in `model.rs` (`judge_move`) and `sat.rs` (`Hull::swept`,
+`is_convex`).

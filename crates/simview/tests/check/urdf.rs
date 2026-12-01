@@ -155,3 +155,59 @@ fn check_fails_an_arc_whose_bulge_passes_a_urdf_joint_limit() {
     );
     assert!(!out.contains("mechanical limits: line 13"), "the arc's start is inside the stop:\n{out}");
 }
+
+/// The fixture URDF with the bed's collision box `size` (m) at `xyz` (m).
+fn small_bed(size: &str, xyz: &str) -> String {
+    URDF.replace(
+        r#"<origin xyz="0 0 -0.03"/><geometry><box size="0.8 0.5 0.05"/></geometry>"#,
+        &format!(r#"<origin xyz="{xyz}"/><geometry><box size="{size}"/></geometry>"#),
+    )
+}
+
+#[test]
+fn check_fails_a_urdf_collision_between_two_poses_of_a_move() {
+    // Review of #5123, request 2. A 0.1 mm bed cube at machine X0 Y0
+    // Z60 and a 0.1 mm spindle cube about the spindle origin. Line 16
+    // feeds from work X-1 to X1 at Z10 (machine Z60): both ends are
+    // clear, and the spindle crosses the bed cube at X0.
+    let m = Mill::with("between", &mch(URDF_BLOCK), &small_bed("0.0001 0.0001 0.0001", "0 0 0.06"));
+    m.write("models/spindle.stl", &binary_stl(&box_tris([-0.00005; 3], [0.00005; 3])));
+    let extra = "G0 Z10.\nG0 Y5.\nG0 X-1.\nG0 Y0.\nG1 X1. F300.\n";
+    let (code, out) = run(&m, "urdf-between.nc", extra, STOCK, &["--start", "-30,0,100"]);
+    assert_eq!(code, Some(2), "{out}");
+    assert!(out.contains("FAIL        machine model: line 16: the body of link spindle meets link bed at machine X-0.0"), "{out}");
+    assert_eq!(out.lines().filter(|l| l.starts_with("FAIL ")).count(), 1, "only line 16 crosses the bed cube:\n{out}");
+}
+
+/// A closed U of three boxes (m): the arms at X -0.05..-0.03 and
+/// 0.03..0.05 for Y -0.03..0.05, joined by a base at Y -0.05..-0.03;
+/// Z 0..0.05. The notch between the arms is open toward +Y.
+fn u_tris() -> Vec<super::urdf_mill::Tri> {
+    let mut t = box_tris([-0.05, -0.03, 0.0], [-0.03, 0.05, 0.05]);
+    t.extend(box_tris([0.03, -0.03, 0.0], [0.05, 0.05, 0.05]));
+    t.extend(box_tris([-0.05, -0.05, 0.0], [0.05, -0.03, 0.05]));
+    t
+}
+
+#[test]
+fn check_does_not_fail_a_body_inside_the_clear_notch_of_a_concave_mesh() {
+    // Review of #5123, request 3. A U-shaped spindle at machine Z60
+    // holds a 10 mm bed cube at machine X0 Y0 Z85 in its notch, 25 mm
+    // clear of each wall, while it feeds X0 to X0.1. Its convex hull
+    // meets the cube; the mesh does not. The check must not fail it.
+    let m = Mill::with("notch", &mch(URDF_BLOCK), &small_bed("0.01 0.01 0.01", "0 0 0.085"));
+    m.write("models/spindle.stl", &binary_stl(&u_tris()));
+    let nc = tmp(
+        "urdf-notch.nc",
+        "%\nO0100 (TEST)\nG21\nG90 G17 G94 G54 G40 G49 G80\nT1 M6\nG43 H1\nS8000 M3\nG0 X0. Y0. Z10.\nG1 X0.1 F300.\nM5\nM30\n%\n",
+    );
+    let (post, mch) = (at("assets/posts/fanuc.cps"), m.path("mill.mch"));
+    let o = check(&[&nc, "--post", &post, "--machine", &mch, "--stock", STOCK, "--tools", TOOLS, "--wcs", "G54=0,0,50", "--start", "0,0,10"]);
+    let out = text(&o);
+    assert!(!out.lines().any(|l| l.starts_with("FAIL ") && l.contains("machine model")), "no material contact:\n{out}");
+    assert!(
+        out.contains("NOT JUDGED  machine model: line 9: link spindle is not convex and its convex hull meets link bed: the contact is not judged"),
+        "{out}"
+    );
+    assert_eq!(o.status.code(), Some(3), "{out}");
+}
