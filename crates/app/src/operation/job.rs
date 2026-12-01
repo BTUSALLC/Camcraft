@@ -290,7 +290,8 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
             return Err(GenError::Invalid("area boundaries cannot clip sketch mark strokes - pick the chains or layers to mark".into()));
         }
     }
-    let picked_region = if sketch_mark.is_some() || super::contour_sketch::is_sketch_contour(world, &op.src, &op.params) {
+    let sketch_chamfer = super::chamfer_sketch::is_sketch_chamfer(world, &op.src, &op.params);
+    let picked_region = if sketch_mark.is_some() || sketch_chamfer || super::contour_sketch::is_sketch_contour(world, &op.src, &op.params) {
         None
     } else if super::area_sketch::is_sketch_area(world, &op.src, &op.params) {
         Some(super::area_sketch::resolve_region(world, &op.src, &op.params))
@@ -331,8 +332,12 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
         .then(|| super::wire_sketch::resolve(world, op, op_name, &hs))
         .transpose().map_err(GenError::Invalid)?;
     let wire_ruled = super::wire_ruled::picks_of(world, op);
-    let sketch_contour = super::contour_sketch::is_sketch_contour(world, &op.src, &op.params)
-        .then(|| super::contour_sketch::resolve_plan(world, &op.src, &op.params));
+    let sketch_contour = if sketch_chamfer {
+        Some(super::chamfer_sketch::resolve_plan(world, &op.src, &op.params))
+    } else {
+        super::contour_sketch::is_sketch_contour(world, &op.src, &op.params)
+            .then(|| super::contour_sketch::resolve_plan(world, &op.src, &op.params))
+    };
     let contour_sel = match (&op.params, &op.src) {
         // The plasma cut and 2D Chamfer read their picks the contour's
         // way (#670, #2988): closed rings AND open runs, each cut as
