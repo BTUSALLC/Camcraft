@@ -1,11 +1,27 @@
 //! #3358: Trochoidal Slot refuses a pass order because its loops advance
-//! from the entry bore through stock cleared by earlier cuts.
+//! from the entry bore through stock cleared by earlier cuts. #3325 sets
+//! the bore and cap ends through the shared picks instead.
 //! Provenance: our own operation and its MCP patch contract.
 //!
 //! Gate map: covers app::mcp (add_operation, edit_operation).
 
 use super::Client;
 use serde_json::{Value, json};
+
+#[test]
+fn mcp_edit_operation_sets_and_clears_trochoidal_slot_picks() {
+    let mut c = Client::new();
+    c.ok("set_stock", json!({ "box": { "dx": 60.0, "dy": 50.0, "dz": 10.0 } }));
+    c.ok("add_tool", json!({ "catalog": "EM-0600-4FL" }));
+    c.ok("add_operation", json!({ "kind": "Trochoidal Slot", "tool": "EM-0600-4FL", "name": "T1" }));
+    let picks = json!({ "start": [[20.0, 0.0]], "exit": [[-20.0, 0.0]] });
+    c.ok("edit_operation", json!({ "name": "T1", "params": { "picks": picks } }));
+    let job = c.ok("get_job", json!({}));
+    assert_eq!(job["operations"][0]["params"]["trochoidal_slot"]["picks"], picks);
+    c.ok("edit_operation", json!({ "name": "T1", "params": { "picks": { "start": [], "exit": [] } } }));
+    let job = c.ok("get_job", json!({}));
+    assert!(job["operations"][0]["params"]["trochoidal_slot"].get("picks").is_none());
+}
 
 #[test]
 fn trochoidal_slot_refuses_pass_start_on_add_and_edit_without_mutation() {
