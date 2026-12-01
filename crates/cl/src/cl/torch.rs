@@ -82,7 +82,10 @@ pub struct TorchSpan {
 /// the lit moves), whether the cut direction was reversed from the
 /// outer-CW / inner-CCW default, the lit spans in cut order, and the
 /// signal spans (#4583: THC locks and named signals) inside them, in
-/// canonical order (`torch_signal::canonical`).
+/// canonical order (`torch_signal::canonical`). `edge_start` says that
+/// each cut starts off the plate edge (#4586): the pierce point stands
+/// where there is no plate, so a post that probes the plate there must
+/// refuse the path.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlasmaCut {
     pub kerf: f64,
@@ -92,6 +95,7 @@ pub struct PlasmaCut {
     pub pierce_delay: Option<f64>,
     pub auto_feed: bool,
     pub reversed: bool,
+    pub edge_start: bool,
     pub torches: Vec<TorchSpan>,
     /// The marks of a centre-punch path (#4587, [`MarkSet`]): `None`
     /// for every cutting path.
@@ -140,7 +144,7 @@ impl PlasmaCut {
 
     /// The `; PLASMA` header line of the dump (no newline): kerf in
     /// µm, then the stated words - `CONTROL`, `PIERCE<µm>`,
-    /// `CUTH<µm>`, `DELAY<ms>`, `AUTOFEED`, `REVERSED`.
+    /// `CUTH<µm>`, `DELAY<ms>`, `AUTOFEED`, `REVERSED`, `EDGESTART`.
     #[must_use]
     pub fn header_line(&self) -> String {
         let q = |mm: f64| (mm * 1000.0).round() as i64;
@@ -162,6 +166,9 @@ impl PlasmaCut {
         }
         if self.reversed {
             s.push_str(" REVERSED");
+        }
+        if self.edge_start {
+            s.push_str(" EDGESTART");
         }
         // #4587: a marking path's `MARK<ms>` and `HEAD`.
         if let Some(m) = &self.marks {
@@ -204,6 +211,7 @@ pub fn parse_header(words: &str) -> Result<PlasmaCut, String> {
             "CONTROL" => p.control_comp = true,
             "AUTOFEED" => p.auto_feed = true,
             "REVERSED" => p.reversed = true,
+            "EDGESTART" => p.edge_start = true,
             "HEAD" => head = true,
             _ => {
                 let (k, v) = split_word(w);

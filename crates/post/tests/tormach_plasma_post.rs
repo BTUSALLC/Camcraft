@@ -40,6 +40,7 @@ fn plasma_stream() -> String {
         pierce_delay: None,
         auto_feed: true,
         reversed: false,
+        edge_start: false,
         mark: None,
     });
     cnc::serialize(&[

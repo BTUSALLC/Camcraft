@@ -30,6 +30,8 @@ pub struct PlasmaRec {
     pub pierce_delay: Option<f64>,
     pub auto_feed: bool,
     pub reversed: bool,
+    /// #4586: each cut starts off the plate edge.
+    pub edge_start: bool,
     /// #4587: a marking section's dwell (seconds) and whether the
     /// machine's marking head makes the marks. `None` on a cut.
     pub mark: Option<(f64, bool)>,
@@ -55,6 +57,7 @@ impl PlasmaRec {
             pierce_delay: p.pierce_delay,
             auto_feed: p.auto_feed,
             reversed: p.reversed,
+            edge_start: p.edge_start,
             mark: p.marks.as_ref().map(|m| (m.dwell, m.head)),
         }
     }
@@ -68,6 +71,7 @@ impl PlasmaRec {
             pierce_delay: self.pierce_delay,
             auto_feed: self.auto_feed,
             reversed: self.reversed,
+            edge_start: self.edge_start,
             torches: Vec::new(),
             marks: self.mark.map(|(dwell, head)| crate::cl::MarkSet { dwell, head, at: Vec::new() }),
             signals: Vec::new(),
@@ -100,6 +104,9 @@ impl PlasmaRec {
         }
         m.insert("PlasmaFeed".into(), json!(if self.auto_feed { "auto" } else { "stated" }));
         m.insert("PlasmaReversed".into(), json!(self.reversed));
+        if self.edge_start {
+            m.insert("PlasmaEdgeStart".into(), json!(true));
+        }
         // #4587: a marking section says how long a mark lasts and who makes it.
         if let Some((dwell, head)) = self.mark {
             m.insert("MarkDwell".into(), json!(dwell));
@@ -118,9 +125,17 @@ impl PlasmaRec {
 }
 
 /// The keys [`PlasmaRec::props`] may set - cleared at the section end.
-pub const KEYS: [&str; 9] = [
-    "PlasmaKerf", "PlasmaCompensation", "PierceHeight", "CutHeight", "PierceDelay", "PlasmaFeed", "PlasmaReversed",
-    "MarkDwell", "MarkHead",
+pub const KEYS: [&str; 10] = [
+    "PlasmaKerf",
+    "PlasmaCompensation",
+    "PierceHeight",
+    "CutHeight",
+    "PierceDelay",
+    "PlasmaFeed",
+    "PlasmaReversed",
+    "PlasmaEdgeStart",
+    "MarkDwell",
+    "MarkHead",
 ];
 
 impl TorchRec {

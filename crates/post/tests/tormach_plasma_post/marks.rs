@@ -44,6 +44,7 @@ fn stream(mark: Option<(f64, bool)>) -> String {
         pierce_delay: None,
         auto_feed: true,
         reversed: false,
+        edge_start: false,
         mark,
     });
     cnc::serialize(&[

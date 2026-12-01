@@ -89,8 +89,8 @@ impl OpParams {
         if let Some(why) = self.pick_refusal() {
             return Some(why);
         }
-        // #3745: the approach distance outside the stock, by name.
-        if let Some(why) = self.links().and_then(|l| l.approach.approach_distance_refusal()) {
+        // #3745 / #4720: the approach distance and the plunge's feed-start height, by name.
+        if let Some(why) = self.links().and_then(|l| l.approach.approach_distance_refusal().or_else(|| l.approach.feed_start.validate().err())) {
             return Some(why.into());
         }
         match self {
@@ -102,7 +102,7 @@ impl OpParams {
             OpParams::SlotUndercut(p) => p.refusal(),
             // #3334: an exit pick beside control compensation.
             // #4583: the path rules' numbers, in the generator's words.
-            OpParams::PlasmaProfile(p) => p.pick_refusal().or_else(|| p.rules_refusal()),
+            OpParams::PlasmaProfile(p) => p.pick_refusal().or_else(|| p.rules_refusal()).or_else(|| p.leads_refusal()),
             // #4587: a band or a dwell the mark cannot mean.
             OpParams::CenterPunch(p) => p.refusal(),
             OpParams::Pocket { corner_relief, .. }
