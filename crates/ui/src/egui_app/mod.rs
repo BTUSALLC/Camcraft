@@ -193,6 +193,7 @@ mod locate_form;
 mod setup_align_pick;
 pub(crate) use setup_align_pick::align_text;
 // #330: the Setups page's lay-on-a-plane row.
+mod model_align_row;
 mod setup_plane_pick;
 mod setup_axis_pick;
 mod setup_orient_pick;
@@ -317,6 +318,8 @@ mod world_verts;
 mod tests;
 #[cfg(test)]
 mod heights_tests;
+#[cfg(test)]
+mod radial_rows_tests;
 #[cfg(test)]
 mod fixture_tests;
 #[cfg(test)]
