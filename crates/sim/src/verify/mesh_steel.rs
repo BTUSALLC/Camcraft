@@ -194,7 +194,12 @@ pub fn mesh_refined(
             else {
                 continue;
             };
+            // #1973: fixed steel under stacked rotaries is read in the
+            // track's machine frame, which this mesh reading does not
+            // walk - its box verdict stands.
+            let chained = *fixed && wh.chain.is_some_and(|c| c.stacked());
             let read = match (&mesh, poses.get(at)) {
+                _ if chained => Read::Unjudged,
                 (Ok(mesh), Some(pose)) => judge(mesh, m, pose, steel, rapids, *fixed, wh.rotary().as_ref()),
                 _ => Read::Unjudged,
             };

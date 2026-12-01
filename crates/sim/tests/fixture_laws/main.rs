@@ -14,6 +14,7 @@ mod lathe_chuck_jaws;
 mod machine_model;
 mod machine_model_refusals;
 mod posed_band_cylinder;
+mod ac_trunnion_chain;
 mod posed_fixture;
 mod posed_fixture_midpose;
 mod turning_chain;
