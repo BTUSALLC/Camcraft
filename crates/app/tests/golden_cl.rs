@@ -1061,6 +1061,7 @@ fn plasma_plate_with_holes_matches_golden() {
         model_excess: 0.0,
         file_tolerance: false,
         rules: Default::default(),
+        leads: Default::default(),
     };
     let path = plasma_profile(&loops, &[], &part, &p).unwrap();
     let text = gen_to_cltext(&path);

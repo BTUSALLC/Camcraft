@@ -16,6 +16,8 @@
 mod common;
 #[path = "operations/rotary_contact.rs"]
 mod rotary_contact;
+#[path = "operations/rotary_flow_spiral.rs"]
+mod rotary_flow_spiral;
 // #4303: the 2D Contour finish sequence.
 #[path = "operations/contour_finish.rs"]
 mod contour_finish;
@@ -7559,6 +7561,7 @@ fn rotary_flow_params(clearance: f64) -> OpParams {
         feed: 500.0,
         plunge_feed: 100.0,
         climb: true,
+        link_style: camcraft_app::multiaxis::RotaryLinkStyle::Lift,
         lead_deg: 0.0,
         lag_deg: 0.0,
         max_tilt_deg: 60.0,

@@ -6,6 +6,7 @@ use crate::geo2d::Point2;
 use crate::links::Links;
 use crate::machining2d::{BoreStrategy, FaceHoles, Lead, PocketStrategy, RestParams, Side};
 use crate::machining3d::Entry3D;
+use crate::multiaxis::RotaryLinkStyle;
 
 use super::height::{Height, RadialHeight};
 use super::sel::{GeoSel, OpType};
@@ -411,6 +412,10 @@ pub enum OpParams {
         feed: f64,
         plunge_feed: f64,
         climb: bool,
+        /// #5084: how pass k reaches pass k + 1 inside a band - the
+        /// retract hop (`Lift`, the default) or the surface-riding
+        /// spiral ramp (`Spiral`).
+        link_style: RotaryLinkStyle,
         lead_deg: f64,
         lag_deg: f64,
         max_tilt_deg: f64,
