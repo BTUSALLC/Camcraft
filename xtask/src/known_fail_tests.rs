@@ -83,11 +83,13 @@ fn each_known_fail_is_skipped_in_its_lane_and_checked_alone() {
         assert!(check[0].args.ends_with(&["--".into(), plan::T.into(), "--exact".into(), k.test.clone(), "--ignored".into()]));
         assert!(!check[0].args.iter().any(|a| a == "--skip"));
     }
-    // Only the known-fail checks expect a failure, and only the lanes that hold one skip anything.
+    // Only known-fail checks expect a failure. The manual cache helpers have a separate exclusion.
     assert_eq!(steps.iter().filter(|s| s.expect_fail.is_some()).count(), entries().len());
-    let skipping = steps.iter().filter(|s| s.args.iter().any(|a| a == "--skip")).count();
-    let lanes: std::collections::BTreeSet<_> = entries().into_iter().map(|k| (k.dir.clone(), k.target.clone())).collect();
-    assert_eq!(skipping, lanes.len());
+    let skipping: std::collections::BTreeSet<_> =
+        steps.iter().filter(|s| s.args.iter().any(|a| a == "--skip")).map(|s| s.name.clone()).collect();
+    let mut lanes: std::collections::BTreeSet<_> = entries().into_iter().map(|k| format!("{} heavy: {}", k.dir, k.target)).collect();
+    lanes.insert("app heavy: contour_dxf_sketch".into());
+    assert_eq!(skipping, lanes);
 }
 
 #[test]
