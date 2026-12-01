@@ -23,13 +23,15 @@ impl TextInks {
         missing: Color32::from_rgb(0xB8, 0xB8, 0xC8),
     };
 
-    /// The house inks on a light panel (#655, sn3ro's pre-check, finding
-    /// 4): the warning takes the light theme's warning ink
-    /// (`camcraft_ui_kit::theme::LIGHT_WARN`, 5.4:1 on the light panel);
-    /// egui's orange read 2.2:1 there. Error and missing stay.
+    /// The house inks on a light panel (#655, sn3ro's pre-check and its
+    /// follow-up): SolidCraft's light warning, refusal and grey inks
+    /// (`camcraft_ui_kit::theme::LIGHT_*`). Each is body text and reads
+    /// 4.5:1 or more on the light grounds; the house literals read 1.9 to
+    /// 3.0:1 there.
     pub const HOUSE_LIGHT: TextInks = TextInks {
         warn: camcraft_ui_kit::theme::LIGHT_WARN,
-        ..TextInks::HOUSE
+        error: camcraft_ui_kit::theme::LIGHT_ERROR,
+        missing: camcraft_ui_kit::theme::LIGHT_MISSING,
     };
 }
 

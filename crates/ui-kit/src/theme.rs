@@ -28,7 +28,7 @@ mod dropdown;
 mod legal;
 mod skin;
 mod tables;
-pub use skin::{AppBar, LIGHT_WARN, app_bar, from_solidcraft, on_accent, publish};
+pub use skin::{AppBar, LIGHT_ERROR, LIGHT_MISSING, LIGHT_WARN, app_bar, from_solidcraft, on_accent, publish};
 pub use dropdown::DropGeom;
 
 /// One theme's whole truth: colours, then geometry.
@@ -288,8 +288,8 @@ impl Tokens {
         v.code_bg_color = well;
         v.override_text_color = Some(text);
         v.weak_text_color = Some(text_dim);
-        // #655: warnings are body text (4.5:1); a light ground takes `LIGHT_WARN`.
-        v.warn_fg_color = if contrast::light_ground(ink) { LIGHT_WARN } else { v.warn_fg_color };
+        // #655: warnings and refusals are body text (4.5:1) on a light ground too.
+        skin::light_text_inks(&mut v, ink);
         v.hyperlink_color = accent_hover;
         v.window_corner_radius = CornerRadius::same(radius_window);
         v.menu_corner_radius = CornerRadius::same(radius_menu);
