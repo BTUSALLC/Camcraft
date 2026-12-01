@@ -9,11 +9,13 @@ mod fixtures;
 pub mod frames;
 pub mod inputs;
 mod limits;
+mod mechanical;
 mod model;
 pub mod program;
 pub mod report;
 mod sat;
 mod stock;
+pub mod urdf;
 
 use crate::{die, EXIT_OK};
 use args::{Args, Parsed};
@@ -90,6 +92,7 @@ fn judge(a: &Args) -> Result<Report, String> {
     stock::check(&program, a.stock, &a.tools, a.cell, &mut r);
     fixtures::check(&program, &a.fixtures, &a.tools, &mut r);
     limits::check(&program, machine.as_ref(), &mut r);
+    mechanical::check(&program, machine.as_ref(), &mut r);
     model::check(&program, machine.as_ref(), &mut r);
     Ok(r)
 }
@@ -104,6 +107,14 @@ fn header(r: &mut Report, post: Option<&PostManifest>, machine: Option<&MachineF
     }
     if let Some(m) = machine {
         r.note(&format!("machine: {} ({:?})", m.name, m.kind));
+        // A URDF model's notes include each <limit> that disagrees with
+        // the .mch travel (#3641): the travel stays the program limit.
+        if let Some(u) = &m.urdf {
+            r.note(&format!("machine model: URDF file {} ({} links)", u.file, u.model.part_ids().count()));
+            for n in &u.model.notes {
+                r.note(n);
+            }
+        }
     }
 }
 
