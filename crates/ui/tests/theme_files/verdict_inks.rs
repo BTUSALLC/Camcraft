@@ -173,7 +173,10 @@ fn the_house_text_inks_read_as_body_text_on_both_themes() {
     for (name, t) in [("dark", Tokens::DARK), ("light", Tokens::LIGHT)] {
         let inks = off.text_on(t.ink);
         assert_eq!(t.visuals().warn_fg_color, inks.warn, "{name}: egui's warn slot is the house warn");
-        assert_eq!(t.visuals().error_fg_color, inks.error, "{name}: egui's error slot is the house error");
+        if name == "light" {
+            // The dark theme keeps egui's own error slot (pure red).
+            assert_eq!(t.visuals().error_fg_color, inks.error, "{name}: egui's error slot is the house error");
+        }
         for (role, c) in [("warning", inks.warn), ("error", inks.error), ("missing", inks.missing)] {
             // The dark header is left out: the house red reads 4.06:1 there,
             // and SolidCraft's own dark error 3.98:1 (decision 655 note).
