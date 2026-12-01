@@ -157,6 +157,14 @@ impl Answer {
             };
             return Self { notes, refusal, inside };
         }
+        // #1867: only picked chains are judged here. Generate refuses a whole profile.
+        if matches!(src, SrcRef::Selection(_)) && super::area_sketch::is_sketch_area(world, src, params) {
+            if let Some(why) = crate::sketch_model::source_problem(world, setup, src, params) {
+                return Self { notes: Vec::new(), refusal: Some(why), inside: None };
+            }
+            let (notes, refusal, inside) = super::area_sketch::account(world, src, params);
+            return Self { notes, refusal, inside };
+        }
         let items = match src {
             SrcRef::Stock | SrcRef::Entity(_) => {
                 return Self { notes: Vec::new(), refusal: None, inside: Some(false) };

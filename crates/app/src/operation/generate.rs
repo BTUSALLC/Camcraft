@@ -1349,7 +1349,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             let region = super::open_side::open_footprint(region, source_built, frame.is_some(), &src, &neighbour_parts, stock_region.as_ref(), d * 0.5, air)?;
             let air_stock = if air && source_built && matches!(src, SrcRef::Entity(_)) { stock_region.as_ref() } else { None };
             // #4739: each level's fit is judged by the tip the verify trusts.
-            let tip = crate::links::Approach { tool_corner: verify::Cutter::judged(&geom, Some(cutter)).corner_r, ..lk.approach };
+            // #4976: and by its flute length, where the tip's arc ends.
+            let judged = verify::Cutter::judged(&geom, Some(cutter));
+            let tip = crate::links::Approach { tool_corner: judged.corner_r, tool_flute: judged.flute_len, ..lk.approach };
             let pp = Pocket3DParams {
                 links: crate::links::Links { approach: tip, ..lk },
                 tool_diameter: d,
@@ -2209,7 +2211,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 m_gen,
                 frame.as_ref(),
             )?;
-            let pp = Pocket3DParams {
+            let mut pp = Pocket3DParams {
                 links: lk,
                 tool_diameter: d,
                 stepover: *stepover,
@@ -2258,6 +2260,10 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 Some(ls) => crate::multiaxis::axis_stated::judged_any(&material.facets, ls)?,
                 None => crate::multiaxis::axis::fit(&material.facets)?,
             };
+            // #4687: on a laid bar only a Fixed height names a station.
+            if let OpParams::RotaryOffset { top_z, bottom_z, .. } = &params {
+                (pp.top_z, pp.bottom_z) = super::rotary_window::laid_stations(ax.dir.z, (top_z, pp.top_z), (bottom_z, pp.bottom_z));
+            }
             // M13.5 B: the machine's letter for the line the ladder
             // wraps about, or the refusal by name.
             let spindle_c = super::rotary_gate::letter_gate(machine_rotaries.as_ref(), lines.as_ref().map(|_| &ax), &material.facets, "Rotary Offset")?;
@@ -2708,7 +2714,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             )?;
             (region, path)
         }
-        OpParams::TrochoidalSlot { a, b, width, .. } => {
+        OpParams::TrochoidalSlot { a, b, width, picks, .. } => {
             let tp = super::trochoid_op::trochoid_params(
                 &params,
                 d,
@@ -2735,7 +2741,21 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             } else if matches!(src, SrcRef::Selection(_)) {
                 super::slot_fit::refuse_unfit_slot(params.kind().info().label, *a, *b, *width, &region)?;
             }
-            let path = machining2d::trochoidal_slot(&[*a, *b], &tp)?;
+            // Judge reach and report pick coordinates in the authored frame.
+            // The resulting direction then orders the generation-frame ends.
+            let (pick_a, pick_b, picks) = match yaw_ctx.as_ref().map(|(_, saved)| &saved.params) {
+                Some(OpParams::TrochoidalSlot { a, b, picks, .. }) => (*a, *b, picks),
+                _ => (*a, *b, picks),
+            };
+            let starts_at_a = machining2d::trochoidal_slot_starts_at_a(pick_a, pick_b, &tp, picks)?;
+            if !picks.is_empty() && !tool.center_cutting {
+                return Err(GenError::Invalid(format!(
+                    "{} - the Trochoidal Slot's picked entry needs a centre-cutting tool for its bore",
+                    camcraft_motion::approach::CENTER_CUT_REFUSAL
+                )));
+            }
+            let chain = if starts_at_a { [*a, *b] } else { [*b, *a] };
+            let path = machining2d::trochoidal_slot(&chain, &tp)?;
             (region, path)
         }
         // The engrave twin (M2.4 B) shares the trace's machinery: the
@@ -2902,7 +2922,10 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                             Err(e) => Err(e),
                         };
                         let section_at = |z: f64| cut(&m_gen.facets, &m_gen.bodies, z);
-                        let mut next = machining2d::chamfer_open_runs(&runs, &cp, &section_at)
+                        // #4735: the tool's body above the top plane must
+                        // clear the model - a run into a wall is refused.
+                        let body = machining2d::ChamferBody::over(&m_gen.facets, cp.top_z, tool.diameter * 0.5);
+                        let mut next = machining2d::chamfer_open_runs_with_body(&runs, &cp, &section_at, &body)
                             .map_err(|e| e.after_moves(&path.moves))?;
                         let notes = std::mem::take(&mut next.notes);
                         let breaks = std::mem::take(&mut next.breaks);
@@ -3093,6 +3116,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     stock_z_max: None,
                     tool: &tool,
                     holes: cross,
+                    // #4757: the operation's break-through, as the mill kernel reads it.
+                    through_clear: break_through.unwrap_or(drilling::THROUGH_CLEAR),
+                    break_through_from: *break_through_from,
                 };
                 {
                     // #1635: off the stock, the chain is the one a part

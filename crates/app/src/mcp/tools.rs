@@ -88,6 +88,7 @@ pub(super) fn all() -> impl Iterator<Item = &'static Tool> {
         .chain(super::thread_infeed_tools::TOOLS)
         .chain(super::workholding_tools::TOOLS)
         .chain(super::sheet_job_tools::TOOLS)
+        .chain(super::setup_guide_tools::TOOLS)
         .chain(super::part_in_spindle_tools::TOOLS)
         .chain(super::face_to_size_tools::TOOLS)
         .chain(super::order_tools::TOOLS)
@@ -109,11 +110,9 @@ pub(super) fn all() -> impl Iterator<Item = &'static Tool> {
         .chain(super::component_tools::all())
 }
 
-/// The `tools/list` rows.
+/// The `tools/list` rows (#4445: with the `outputSchema` of a fixed answer).
 pub(super) fn list() -> Vec<Value> {
-    all()
-        .map(|t| json!({ "name": t.name, "description": t.description, "inputSchema": (t.schema)() }))
-        .collect()
+    all().map(super::output_schemas::row).collect()
 }
 
 /// Run one tool by name. An unknown name is a refusal like any other.
@@ -373,6 +372,9 @@ fn s_edit_op() -> Value {
     // #3329: the region kinds, whose start is the descent place of each level.
     let region: Vec<&str> = crate::operation::KindInfo::ALL.iter().filter(|k| k.pick() == crate::operation::PickCapability::Region).map(|k| k.label).collect();
     let params = format!("{params} Region picks, taken by {}: each level's first pass starts at its point nearest the start pick (a ring is re-seated there, a zigzag row chain starts at its nearer end) and the descent rides the entry rule; the last pass ends at its point nearest the exit pick; the X and Y are read; refused under Adaptive and with Rest roughing.", region.join(", "));
+    let params = format!(
+        "{params} Trochoidal Slot picks select the nearest authored end in model X and Y. The start chooses the bore and the exit chooses the opposite cap. An exit pick alone puts the bore at the other end."
+    );
     obj(
         json!({
             "name": { "type": "string", "description": "Operation name (key or label)." },

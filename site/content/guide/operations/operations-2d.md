@@ -55,11 +55,14 @@ A DXF profile belongs to a setup's stock; it is not a solid model. See
 2D Contour, 2D Chamfer, Trace and Engrave generate from a whole profile or
 selected chains or layers. Chamfer requires closed chains; Contour,
 Trace and Engrave also support open chains with their own restrictions.
+2D Pocket, 2D Adaptive and 2D Offset generate from picked closed chains
+or layers; they refuse a whole profile as their source. Pick the intended
+closed chains or a layer instead.
 Slot and Trochoidal slot require one picked slot outline or centerline,
 not the whole profile. Wire Contour, outside the milling group, supports
 one picked closed chain subject to its wire and stock checks. Other
-kinds refuse generation from profile chains by name, including Face and
-Pocket. A profile has no model top or bottom: use stock or fixed height
+kinds refuse generation from profile chains by name, including Face.
+A profile has no model top or bottom: use stock or fixed height
 references. Tilted 3+2 operations on profiles are refused.
 
 For [2D Chamfer](#2d-chamfer), a drawn chain gives no permission to bevel
@@ -233,6 +236,15 @@ and creates one per row.
 **Picks:** a floor face or a closed edge chain; an open chain is refused
 for an include or exclude boundary.
 
+On a DXF profile, pick closed chains or a layer of the profile. A chain
+inside another picked chain of the same profile is an island. Chains of
+different profiles never make islands in each other. A picked loop of one
+profile that lies around an island of another profile clears that island
+too. Open chains and partly overlapping chains are refused by name when
+you pick them. A pocket on DXF chains takes no tilt. Clear the tilt. Set
+the heights from the stock, because a DXF profile has no model heights.
+2D Adaptive and 2D Offset take the same picks.
+
 | Tab | Setting | Default |
 |---|---|---|
 | Passes | Strategy | Auto (Zigzag, Waterline, Adaptive, Offset rings); Auto takes Waterline for a round outline, Zigzag otherwise |
@@ -354,7 +366,8 @@ run deeper and faster than a fixed stepover allows. Choose it over Pocket
 for hard materials or deep roughing; it is Pocket's machinery with the
 spacing set by the load.
 
-**Picks:** as Pocket.
+**Picks:** as Pocket. On a DXF profile, the picks and refusals of 2D
+Pocket apply.
 
 | Tab | Setting | Default |
 |---|---|---|
@@ -429,6 +442,8 @@ wanted rather than a constant load.
 
 **Picks:** as Pocket. **Settings:** Stepover 3, Stepdown 5, Stock to leave
 0, Entry Helix radius 1.
+
+On a DXF profile, 2D Offset takes the same picks as 2D Pocket.
 
 **Known issue in 0.26.0:** **Inside** and **Outside** on 2D Offset can
 produce ramped linear cuts and lifts instead of the intended level rings.

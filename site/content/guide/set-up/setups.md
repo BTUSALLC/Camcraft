@@ -70,7 +70,9 @@ without geometry is refused, not read without that record.
 
 **Supported operations:** 2D Contour, 2D Chamfer, Trace and Engrave can
 generate from a whole profile or selected chains or layers. Chamfer requires closed
-chains. Slot and Trochoidal slot require one picked chain; Wire Contour
+chains. 2D Pocket, 2D Adaptive and 2D Offset require picked closed chains
+or layers and refuse a whole profile as their source.
+Slot and Trochoidal slot require one picked chain; Wire Contour
 requires one picked closed chain. Each kind keeps its own tool, stock and
 geometry checks. Other kinds refuse profile generation by name. See
 [DXF profiles](@/guide/operations/operations-2d.md#dxf-profiles) for the
@@ -125,7 +127,9 @@ operations and their limits above also apply to outline text, including
 the sampled-region overlap rule for 2D Chamfer. For
 example, 2D Contour can follow a letter outline, or 2D Chamfer can break
 its closed rim; neither operation treats the outline as a solid part or
-grants permission to cut a kept part.
+grants permission to cut a kept part. A 2D Pocket, Adaptive or Offset
+clears the picked closed chains of the letters. A letter's inner loop
+(for example in "O") is an island only when it is picked too.
 
 ## Linked models
 
