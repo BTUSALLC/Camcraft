@@ -150,6 +150,7 @@ pub fn run_program_with(
     // #374: an inverted machine axis - the one place the stream is
     // mirrored into the controller's frame, or refused by name.
     let records = super::invert::apply(records, mch, &s)?;
+    let (records, trunnion) = super::trunnion_ik::apply(records, mch, &mut s)?; // #3590 non-RTCP AC
     // #3477: a section that opens upright after a tilted section, on a
     // script that does not declare the return - refused by name below.
     let upright = super::upright_after_tilt::refusal(&mut s, &records)?;
@@ -397,17 +398,14 @@ pub fn run_program_with(
                     torch.rapid(&base, &mut warnings);
                     jet.rapid(&base, &mut warnings);
                 }
-                // #1882: under `linearizeArcs` an arc posts as its chords.
-                let pieces = match (chord_tol, m.center) {
-                    (Some(t), Some(_)) => super::program_bounds::arc_pieces(pos, m, t)?,
-                    _ => vec![m.clone()],
-                };
+                let pieces = super::program_bounds::pieces(pos, m, chord_tol)?; // #1882
                 let mut at = pos;
                 for (k, piece) in pieces.iter().enumerate() {
                     let mut p = piece.props();
                     // A chord must retain the complete move's Z change for
                     // posts that refuse a non-planar cut before writing XY.
                     p.insert("OriginalZChange".into(), json!(m.z - pos.2));
+                    super::trunnion_ik::extend(&mut p, &trunnion, i);
                     s.set_properties(&merged(&base, &p, at))?;
                     s.set_current(at.0, at.1, at.2)?;
                     let cmd = p.get("command").cloned().unwrap_or(Value::Null);
