@@ -168,6 +168,8 @@ mod bore_core_tests;
 mod thread_tests;
 #[cfg(test)]
 mod thread_pass_tests;
+#[cfg(test)]
+mod thread_starts_tests;
 
 pub use arcs::{fit_arcs, fit_arcs_sided, Seg, ARC_FIT_TOL};
 pub use blend::MIN_BLEND_RADIUS;
@@ -259,7 +261,7 @@ pub use trochoid_slot::{
     plan_trochoidal_slot, trochoidal_slot, TrochoidParams, TrochoidPlan, TrochoidReturn, DEFAULT_MAX_ENGAGEMENT,
     DEFAULT_MICROLIFT,
 };
-pub use thread_mill::{thread_mill, PassSchedule, ThreadHole, ThreadParams, ThreadPasses, MAX_SPRING_PASSES, EXTERNAL_THREAD_DEPTH_PER_PITCH, THREAD_DEPTH_PER_PITCH};
+pub use thread_mill::{thread_mill, PassSchedule, ThreadHole, ThreadParams, ThreadPasses, MAX_SPRING_PASSES, MAX_THREAD_STARTS, EXTERNAL_THREAD_DEPTH_PER_PITCH, THREAD_DEPTH_PER_PITCH};
 pub(crate) use pocket::plan_passes;
 pub(crate) use pocket_zigzag::{SeamWrap, ringed_passes as zigzag_ringed_passes};
 pub use pocket_zigzag::boundary_rings_probe;
