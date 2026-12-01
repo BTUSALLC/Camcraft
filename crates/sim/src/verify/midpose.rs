@@ -28,7 +28,7 @@
 //! swept pose is textbook (Ericson, "Real-Time Collision Detection",
 //! public material). Our own design; no vendor source consulted.
 
-use crate::cl::{angles_to_axis, axis_to_angles, nearest_letters, normalize_axis, Move, Toolpath};
+use crate::cl::{angles_to_axis, Move, Toolpath};
 use crate::geometry::Point3;
 
 /// Interval travel cap at the stack's far end, mm (posed_steel's).
@@ -73,41 +73,29 @@ pub(super) fn poses(path: &Toolpath) -> Vec<(Pose, Pose)> {
 }
 
 /// The (from, to) LETTERS of every move, the modal rule of [`poses`]
-/// read in letters with branch continuity (#5013): each stated axis
-/// reads canonical letters and takes the equivalent branch nearest the
-/// letters the path is holding - the ONE branch choice,
-/// `cl::pose::nearest_letters`, the same call `sim::script` and the
-/// post record make. The first stated pose keeps its canonical pair
-/// (no branch is in play before it - the same guard the replay keeps),
-/// a move that states nothing holds the held letters, and the first
-/// move starts on its own pose, as `poses` always read it. A stated
-/// axis that is no finite direction reads NaN letters and fails closed
-/// downstream, as the axis always did.
-pub(super) fn letter_poses(path: &Toolpath) -> Vec<([f64; 3], [f64; 3])> {
-    let mut held = path.moves.first().and_then(|m| m.axis).map_or([0.0f64; 3], axis_to_angles);
-    let mut has_posed = path.moves.first().is_some_and(|m| m.axis.is_some());
+/// read in letters with branch continuity (#5013): THE one walk,
+/// `cl::pose::letters`, under the caller's stated strokes - the same
+/// walk `sim::script`, the post record, the stock chords and the
+/// machine travel check read, so the letters the laws lerp are the
+/// letters the NC commands. The first stated pose keeps its canonical
+/// pair (no branch is in play before it - the same guard the replay
+/// keeps), a move that states nothing holds the held letters, and the
+/// first move starts on its own pose, as `poses` always read it (its
+/// own resolved letters, no approach turn invented for it). A stated
+/// axis that is no direction holds - the travel check's to refuse by
+/// name, never a NaN letter to guess downstream from.
+pub(super) fn letter_poses(path: &Toolpath, travel: &crate::cl::RotaryTravel) -> Vec<([f64; 3], [f64; 3])> {
+    let steps = crate::cl::letters(&path.moves, travel);
+    let mut prev: Option<[f64; 3]> = None;
     path.moves
         .iter()
-        .map(|m| {
-            let from = held;
-            let to = match m.axis {
-                Some(axis) => match normalize_axis(axis) {
-                    Some(unit) => {
-                        let next = nearest_letters(axis_to_angles(unit), has_posed.then_some(held));
-                        has_posed = true;
-                        next
-                    }
-                    // Stated but no direction: no letters this move
-                    // turns to - its own reading fails closed, and the
-                    // hold carries (a corrupt address turns nothing).
-                    None => [f64::NAN; 3],
-                },
-                None => held,
-            };
-            if to.iter().all(|x| x.is_finite()) {
-                held = to;
-            }
-            (from, to)
+        .zip(&steps)
+        .map(|(_, step)| {
+            // The first move starts on its own pose; the rest start on
+            // the letters the previous move left the machine holding.
+            let from = prev.unwrap_or(step.to);
+            prev = Some(step.to);
+            (from, step.to)
         })
         .collect()
 }
@@ -214,7 +202,7 @@ fn dist(a: Point3, b: Point3) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cl::MoveKind;
+    use crate::cl::{axis_to_angles, MoveKind};
     use crate::geometry::Point3;
 
     /// The letters' lerp between the two poses, at `s` of the move.
@@ -243,7 +231,7 @@ mod tests {
                 .with_axis(axis2),
         );
         let sc = crate::sim::script([("P", &t)], &crate::sim::Traverse::default());
-        let letters = letter_poses(&t);
+        let letters = letter_poses(&t, &crate::cl::RotaryTravel::unstated());
         for (i, seg) in sc.segs.iter().enumerate() {
             let (la, lb) = letters[i];
             assert!(
@@ -335,3 +323,4 @@ mod tests {
         assert!(intervals(&m, [0.0; 3], [0.0; 3], 10.0, 0.01).is_empty());
     }
 }
+

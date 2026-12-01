@@ -66,6 +66,7 @@ pub fn posed_contact(
     r: f64,
     tol: f64,
     leave: f64,
+    travel: &crate::cl::RotaryTravel,
 ) -> Option<Warning> {
     if facets.is_empty() || !(r.is_finite() && r > 0.0) {
         return None;
@@ -77,7 +78,7 @@ pub fn posed_contact(
     let reach = atoms.iter().map(|a| a.z1).fold(0.0, f64::max);
     // The letters each move lerps between, branch-continuous as the
     // replay holds them (#5013); a pose reads upright off its letters.
-    let letters = midpose::letter_poses(path);
+    let letters = midpose::letter_poses(path, travel);
     let mut index: Option<Option<SolidIndex>> = None;
     let mut worst: Option<(usize, f64)> = None;
     // The gap a leaning ball at `tip` under unit pose `a` stands off

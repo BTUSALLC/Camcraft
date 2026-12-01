@@ -66,7 +66,7 @@ use super::backend::{named_op, spanning_flank, Stock};
 use super::cut::{check_ops, SimOp};
 use super::kernel::StockError;
 
-use crate::cl::{angles_to_axis, axis_to_angles, nearest_letters, Move, MoveKind};
+use crate::cl::{angles_to_axis, axis_to_angles, Move, MoveKind};
 use crate::geometry::{Aabb, Point3};
 use crate::verify::RotaryAxis;
 
@@ -110,6 +110,11 @@ pub struct ChordLaw {
     pub ball: bool,
     pub flute_tol: Option<f64>,
     pub reach: Option<Aabb>,
+    /// The mounted machine's stated rotary strokes (#5013), in the
+    /// program letters' own sense: the letter walk behind the chords
+    /// prefers an in-stroke branch exactly as the post's record does.
+    /// Unstated: letter travel alone.
+    pub travel: crate::cl::RotaryTravel,
 }
 
 const UP: [f64; 3] = [0.0, 0.0, 1.0];
@@ -118,14 +123,17 @@ impl Stock {
     /// Run a rotary program: every op's moves chorded by the turn law
     /// above, then cut by [`Stock::simulate`]'s posed sweeps. `ax` is
     /// the part's fitted rotary axis in the moves' own frame,
-    /// `pose_tol` the chord sag allowed at the tool's farthest point.
+    /// `pose_tol` the chord sag allowed at the tool's farthest point,
+    /// `travel` the machine's stated rotary strokes the chord walk
+    /// prefers branches under (#5013; unstated: letter travel alone).
     pub fn simulate_rotary(
         &mut self,
         ops: &[SimOp],
         ax: &RotaryAxis,
         pose_tol: f64,
+        travel: crate::cl::RotaryTravel,
     ) -> Result<RotaryChordStats, StockError> {
-        self.simulate_rotary_bounded(ops, ax, pose_tol, None)
+        self.simulate_rotary_bounded(ops, ax, pose_tol, None, travel)
     }
 
     /// [`Stock::simulate_rotary`] with the flute-rotation bound
@@ -138,6 +146,7 @@ impl Stock {
         ax: &RotaryAxis,
         pose_tol: f64,
         flute_tol: Option<f64>,
+        travel: crate::cl::RotaryTravel,
     ) -> Result<RotaryChordStats, StockError> {
         let Some(f) = self.field() else {
             return Err(StockError::Invalid(ROTARY_COLUMN_REFUSAL.into()));
@@ -148,7 +157,7 @@ impl Stock {
         let mut stats = RotaryChordStats::default();
         let mut chorded: Vec<Vec<Move>> = Vec::with_capacity(ops.len());
         for (i, op) in ops.iter().enumerate() {
-            let law = ChordLaw { r: op.radius, shank, pose_tol, ball: op.ball, flute_tol, reach };
+            let law = ChordLaw { r: op.radius, shank, pose_tol, ball: op.ball, flute_tol, reach, travel };
             let (moves, s) = rotary_chords_law(op.moves, ax, &law).map_err(|e| named_op(i, e))?;
             stats.sub_chords += s.sub_chords;
             stats.turning_moves += s.turning_moves;
@@ -175,13 +184,13 @@ pub fn rotary_chords(
     pose_tol: f64,
     ball: bool,
 ) -> Result<(Vec<Move>, RotaryChordStats), StockError> {
-    rotary_chords_law(moves, ax, &ChordLaw { r, shank, pose_tol, ball, flute_tol: None, reach: None })
+    rotary_chords_law(moves, ax, &ChordLaw { r, shank, pose_tol, ball, flute_tol: None, reach: None, travel: crate::cl::RotaryTravel::unstated() })
 }
 
 /// [`rotary_chords`] under the full [`ChordLaw`]: the flute-rotation
 /// bound stated, and enforced when `law.flute_tol` is given.
 pub fn rotary_chords_law(moves: &[Move], ax: &RotaryAxis, law: &ChordLaw) -> Result<(Vec<Move>, RotaryChordStats), StockError> {
-    let ChordLaw { r, shank, pose_tol, ball, flute_tol, reach } = *law;
+    let ChordLaw { r, shank, pose_tol, ball, flute_tol, reach, travel } = *law;
     if let Some(t) = flute_tol.filter(|t| !(t.is_finite() && *t > 0.0)) {
         return Err(StockError::Invalid(format!("rotary chords: flute tolerance {t} must be finite and positive")));
     }
@@ -197,13 +206,13 @@ pub fn rotary_chords_law(moves: &[Move], ax: &RotaryAxis, law: &ChordLaw) -> Res
     let mut out: Vec<Move> = Vec::with_capacity(moves.len());
     let mut stats = RotaryChordStats::default();
     let mut held: Option<[f64; 3]> = moves.first().and_then(|m| m.axis);
-    // The letters the chords lerp, branch-continuous as the replay
-    // holds them (#5013): a turn starts from the letters the previous
-    // move resolved to - a branch of the same axis the modal rule
-    // holds - and each stated pose takes the equivalent branch nearest
-    // them, the ONE branch choice `cl::pose::nearest_letters`, the
-    // first stated pose keeping its canonical pair.
-    let mut held_letters: Option<[f64; 3]> = moves.first().and_then(|m| m.axis).and_then(unit).map(axis_to_angles);
+    // The letters the chords lerp, branch-continuous as every consumer
+    // holds them (#5013): THE one walk, `cl::pose::letters`, under the
+    // law's stated strokes - the same walk the replay, the post
+    // record, the laws and the travel check read. A turn starts from
+    // the letters the previous move resolved to; the first stated
+    // pose keeps its canonical pair.
+    let steps = crate::cl::letters(moves, &travel);
     for (k, m) in moves.iter().enumerate() {
         if !m.is_finite() {
             return Err(StockError::Invalid(format!("rotary chords: move {k} has a non-finite endpoint")));
@@ -216,13 +225,8 @@ pub fn rotary_chords_law(moves: &[Move], ax: &RotaryAxis, law: &ChordLaw) -> Res
             unit(to_pose.unwrap_or(UP)).ok_or_else(|| bad_axis(k))?,
         );
         if m.kind == MoveKind::Rapid || fp == tp {
-            // The chords copy the move; a stated pose still sets the
-            // letters the next turn starts from, resolved like every
-            // turn (#5013) - the modal hold when none is stated.
-            if let Some(axis) = m.axis {
-                let canonical = axis_to_angles(unit(axis).unwrap_or(UP));
-                held_letters = Some(nearest_letters(canonical, held_letters));
-            }
+            // The chords copy the move; the walk already resolved the
+            // letters a stated pose commands (#5013).
             out.push(Move { axis: to_pose, ..*m });
             continue;
         }
@@ -231,14 +235,13 @@ pub fn rotary_chords_law(moves: &[Move], ax: &RotaryAxis, law: &ChordLaw) -> Res
                 "rotary chords: move {k} turns the part along an arc - the chord law reads a straight tip; segment it"
             )));
         }
-        let (la, lb) = match held_letters {
+        let (la, lb) = match k.checked_sub(1).and_then(|j| steps.get(j)).map(|s| s.to) {
             // In play: the turn runs from the held letters to the
-            // stated pose's nearest branch.
-            Some(hl) => (hl, nearest_letters(axis_to_angles(tp), Some(hl))),
+            // stated pose's resolved branch.
+            Some(hl) => (hl, steps[k].to),
             // Nothing stated yet: the canonical pair of the axes, as ever.
             None => (axis_to_angles(fp), axis_to_angles(tp)),
         };
-        held_letters = Some(lb);
         let dth = ((la[0] - lb[0]).abs() + (la[1] - lb[1]).abs()).to_radians();
         let r_far = off_axis(ax, dir, m.from).max(off_axis(ax, dir, m.to)) + r + shank;
         let alpha = (1.0 - pose_tol / r_far).clamp(-1.0, 1.0).acos();

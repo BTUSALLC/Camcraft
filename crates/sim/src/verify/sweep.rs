@@ -21,7 +21,7 @@
 //! through a Z window that is the union (a superset) of the two
 //! endpoints' windows. This law names what meets steel in between.
 
-use crate::cl::{Move, MoveKind, Toolpath, axis_to_angles, nearest_letters, normalize_axis};
+use crate::cl::{Move, MoveKind, Toolpath};
 use crate::geo2d::Point2;
 
 use super::rest::Steps;
@@ -69,6 +69,7 @@ pub(super) type Hidden<'a> =
 #[allow(clippy::too_many_arguments)]
 pub(super) fn mid_turn_sweeps(
     path: &Toolpath,
+    travel: &crate::cl::RotaryTravel,
     bands: &[(f64, f64, f64)],
     r: f64,
     (gouge_tol, grow): (f64, f64),
@@ -87,7 +88,7 @@ pub(super) fn mid_turn_sweeps(
     // sweep; the three laws are pure, so asking early asks the same
     // answer the old lazy ask would have got.
     let mut reach: std::collections::HashMap<(u64, u64), (bool, Steps, bool)> = std::collections::HashMap::new();
-    for (i, (m, (held, next))) in path.moves.iter().zip(held_letters(path)).enumerate() {
+    for (i, (m, (held, next))) in path.moves.iter().zip(held_letters(path, travel)).enumerate() {
         if m.kind != MoveKind::Rapid
             && held != next
             && !shanked.contains(&i)
@@ -102,44 +103,25 @@ pub(super) fn mid_turn_sweeps(
 }
 
 /// The (from, to) letters of every move, threaded EXACTLY as
-/// `sim::script` threads them (the same modal law, the same branch
-/// choice, `cl::pose::nearest_letters`): a path's first move turns FROM
-/// home - the cross-operation swing belongs to the document's replay
-/// timeline, not to one path's verdict - the connector rapids between
-/// operations command no angle anyway, and each stated axis takes the
-/// equivalent branch nearest the letters the path is holding, the
-/// first stated pose keeping its canonical pair (#5013). Home is
-/// where the replay's own first seg starts, so for a single path these
-/// are the replay timeline's own seg letters.
-pub(super) fn held_letters(path: &Toolpath) -> Vec<([f64; 3], [f64; 3])> {
-    let mut held = [0.0f64; 3];
-    let mut has_posed = false;
+/// `sim::script` threads them: THE one walk, `cl::pose::letters`
+/// (#5013), read into pairs. A path's first move turns FROM home - the
+/// cross-operation swing belongs to the document's replay timeline,
+/// not to one path's verdict - the stated axes (rapids included, as
+/// the NC commands their letters) take the walk's resolved branch, and
+/// a move stating nothing holds, so no swing is judged that the NC
+/// does not command. Home is where the replay's own first seg starts,
+/// so for a single path these are the replay timeline's own seg
+/// letters.
+pub(super) fn held_letters(path: &Toolpath, travel: &crate::cl::RotaryTravel) -> Vec<([f64; 3], [f64; 3])> {
+    let steps = crate::cl::letters(&path.moves, travel);
     path.moves
         .iter()
-        .map(|m| {
-            let from = held;
-            let to = if !(m.from.is_finite() && m.to.is_finite()) {
-                held
-            } else if m.kind == MoveKind::Rapid {
-                // The same arm the replay's rapids give (#5013): a
-                // rapid that states an axis commands letters in the NC
-                // - a lean, or the opening zeros of a stream that leans
-                // (#3300) - so it arms the branch state; the hold
-                // itself stays, as the replay's own seg letters read.
-                if m.axis.is_some() {
-                    has_posed = true;
-                }
-                held
-            } else {
-                let next = nearest_letters(
-                    m.axis.and_then(normalize_axis).map_or([0.0; 3], axis_to_angles),
-                    has_posed.then_some(held),
-                );
-                has_posed = true;
-                next
-            };
-            held = to;
-            (from, to)
+        .zip(&steps)
+        .scan([0.0f64; 3], |held, (m, step)| {
+            let from = *held;
+            let to = if m.is_finite() { step.to } else { *held };
+            *held = to;
+            Some((from, to))
         })
         .collect()
 }

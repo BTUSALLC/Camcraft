@@ -52,6 +52,11 @@ pub struct SolidLaw {
     /// hole's axis, is the rim, not a gouge ([`super::hole_wall`],
     /// #1205). With no holes named nothing is excused.
     pub hole_walls: bool,
+    /// The mounted machine's stated rotary strokes (#5013), in the
+    /// program letters' own sense: the letter walk behind the stack
+    /// intervals prefers an in-stroke branch exactly as the post's
+    /// record does. Unstated: letter travel alone.
+    pub travel: crate::cl::RotaryTravel,
 }
 
 /// Sagitta of the chords an XY arc is swept along, mm; every atom is
@@ -231,7 +236,7 @@ fn judged(path: &Toolpath, facets: &[Triangle], cutter: &Cutter, law: &SolidLaw,
     // its ends, interval by interval; every other move pays nothing.
     // The letters lerp branch-continuous as the replay holds them
     // (#5013).
-    let letters = midpose::letter_poses(path);
+    let letters = midpose::letter_poses(path, &law.travel);
     let reach = atoms.iter().map(|a| a.z1).fold(0.0, f64::max);
     let stopped = super::fine_bore::stopped_rapids(path, cutter.radius, cutter.shank_radius);
     let mut out = Vec::new();

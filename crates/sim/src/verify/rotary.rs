@@ -44,7 +44,7 @@
 //! literature; the ray geometry is [`super::rotary_geom`]'s (sources
 //! cited there). Our own design; no vendor source consulted.
 
-use crate::cl::{angles_to_axis, axis_to_angles, nearest_letters, MoveKind, Toolpath};
+use crate::cl::{angles_to_axis, MoveKind, Toolpath};
 use crate::geometry::{Point3, Triangle};
 
 use super::probe::{Atom, Cutter};
@@ -69,6 +69,11 @@ pub struct RotaryLaw {
     pub allow: f64,
     /// Penetration excused for a rapid's flute, mm (the finish budget).
     pub rapid_allow: f64,
+    /// The mounted machine's stated rotary strokes (#5013), in the
+    /// program letters' own sense: the letter walk behind the field's
+    /// pose lerps prefers an in-stroke branch exactly as the post's
+    /// record does. Unstated: letter travel alone.
+    pub travel: crate::cl::RotaryTravel,
 }
 
 /// Turn fractions sampled on a move that changes pose (endpoints
@@ -105,33 +110,22 @@ pub fn rotary_hits(
     let fl = cutter.flute_len;
     let mut out = Vec::new();
     let mut at = path.moves.first().map_or(Point3::ZERO, |m| m.from);
-    // Letters; the first move starts on its own pose - the path holds
-    // no record of the approach that brought the head there (the
-    // post's own positioning before the first block), so no turn is
-    // invented for it. Each stated axis takes the equivalent branch
-    // nearest the letters the path is holding - the ONE branch choice,
-    // `cl::pose::nearest_letters` (#5013) - the first stated pose
-    // keeping its canonical pair, as the replay keeps it.
-    let mut held = path.moves.first().and_then(|m| m.axis).map_or([0.0, 0.0, 0.0f64], axis_to_angles);
-    let mut has_posed = path.moves.first().is_some_and(|m| m.axis.is_some());
+    // Letters: THE one walk (`cl::pose::letters`, #5013) under the
+    // law's stated strokes - the same walk the replay, the post
+    // record, the other laws and the travel check read. The first
+    // move starts on its own pose - the path holds no record of the
+    // approach that brought the head there (the post's own
+    // positioning before the first block), so no turn is invented
+    // for it.
+    let steps = crate::cl::letters(&path.moves, &law.travel);
+    let mut prev: Option<[f64; 3]> = None;
     for (i, m) in path.moves.iter().enumerate() {
         if !(m.from.is_finite() && m.to.is_finite()) {
             continue; // the NonFinite law owns it
         }
-        let from_pose = held;
-        let to_pose = match m.axis {
-            Some(axis) => {
-                let canonical = axis_to_angles(axis);
-                let next = if canonical.iter().all(|x| x.is_finite()) {
-                    nearest_letters(canonical, has_posed.then_some(held))
-                } else {
-                    canonical
-                };
-                has_posed = true;
-                next
-            }
-            None => held,
-        };
+        let to_pose = steps[i].to;
+        let from_pose = prev.unwrap_or(to_pose);
+        prev = Some(to_pose);
         let from = if i == 0 { m.from } else { at };
         let turns = from_pose != to_pose;
         let len = dist(from, m.to);
@@ -169,7 +163,6 @@ pub fn rotary_hits(
             _ => {}
         }
         at = m.to;
-        held = to_pose;
     }
     out
 }
@@ -413,4 +406,5 @@ impl Field {
         hit
     }
 }
+
 

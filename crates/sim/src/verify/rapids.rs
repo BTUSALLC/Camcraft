@@ -100,7 +100,7 @@ pub(super) fn rapids_in_stock(
     if !matches!(cx.mode, Mode::Revolve | Mode::Rotary) {
         // The letters each rapid lerps between, branch-continuous as
         // the replay holds them (#5013).
-        let letters = midpose::letter_poses(path);
+        let letters = midpose::letter_poses(path, &cx.rotary_travel);
         let mut part = PartIndex::new();
         for (i, m) in path.moves.iter().enumerate() {
             if m.kind != MoveKind::Rapid {

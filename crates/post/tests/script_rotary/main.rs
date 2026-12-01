@@ -10,6 +10,7 @@ mod ac_trunnion_path_safety;
 mod doosan_lone_x_sign;
 mod g93_feed;
 mod mach4_trunnion;
+mod one_walk_letters;
 mod opening_rotary_pose;
 mod rotary_sign;
 mod tormach_no_a_word;

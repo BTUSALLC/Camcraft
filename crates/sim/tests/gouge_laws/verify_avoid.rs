@@ -40,7 +40,7 @@ fn detects_axial_holder_and_edge_clearance_violations() {
         ],
         edges: vec![([-20.0, -15.0, 10.0], [-10.0, -15.0, 10.0])],
     };
-    let spec = AvoidSpec { items: vec![item], cutter, clearance: 1.5 };
+    let spec = AvoidSpec { items: vec![item], cutter, clearance: 1.5, rotary_travel: Default::default() };
 
     // Move at z = 5, x = -15: flute r=3 is 12 mm from wall (ok), shank r=6 is 9 mm (ok),
     // HOLDER (z = 27..47, r = 15) hits wall z = 30 within 1.5 mm clearance (short = 1.5)!
@@ -73,7 +73,7 @@ fn detects_zero_clearance_graze_and_link_obstruction() {
         ],
         edges: vec![([0.0, 25.0, 25.0], [4.0, 25.0, 25.0])],
     };
-    let spec = AvoidSpec { items: vec![item], cutter, clearance: 0.0 };
+    let spec = AvoidSpec { items: vec![item], cutter, clearance: 0.0, rotary_travel: Default::default() };
 
     // Flute r = 3 touching edge/face boundary at x = -3.0 (distance = 0.0):
     let touch = avoid_hits(&seg_path([-3.0, 1.0, 0.0], [-3.0, 3.0, 0.0]), &spec, AVOID_VERIFY_TOL)
@@ -124,6 +124,7 @@ fn detects_protected_edge_contact_between_vertical_arc_samples() {
         }],
         cutter,
         clearance: 0.0,
+        rotary_travel: Default::default(),
     };
     let path = Toolpath {
         moves: vec![xz_arc],
@@ -160,6 +161,7 @@ fn detects_protected_edge_contact_between_vertical_arc_samples() {
         }],
         cutter,
         clearance: 0.0,
+        rotary_travel: Default::default(),
     };
     let yz_hits = avoid_hits(&Toolpath { moves: vec![yz_arc], ..path.clone() }, &yz_spec, AVOID_VERIFY_TOL)
         .expect("verify runs");
@@ -177,6 +179,7 @@ fn detects_protected_edge_contact_between_vertical_arc_samples() {
         }],
         cutter,
         clearance: 0.0,
+        rotary_travel: Default::default(),
     };
     let clear = avoid_hits(&path, &clear_spec, AVOID_VERIFY_TOL).expect("verify runs");
     assert!(clear.is_empty(), "vertical arc clear of protected edge must pass: {clear:?}");
@@ -199,6 +202,7 @@ fn edge_spec(a: [f64; 3], b: [f64; 3]) -> AvoidSpec {
         items: vec![AvoidItem { label: "protected edge".into(), tris: vec![], edges: vec![(a, b)] }],
         cutter: slim_cutter(),
         clearance: 0.0,
+        rotary_travel: Default::default(),
     }
 }
 
@@ -248,3 +252,8 @@ fn detects_protected_edge_contact_between_rotating_poses() {
     let clear = edge_spec([20.33586674390217, 2.0, 20.674925000450518], [20.33586674390217, 2.001, 20.674925000450518]);
     assert!(avoid_hits(&rotating, &clear, 0.0001).expect("clear rotation verifies").is_empty());
 }
+
+
+
+
+

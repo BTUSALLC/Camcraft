@@ -24,7 +24,8 @@
 //! machine physically makes, so one document is one continuous
 //! timeline.
 
-use crate::cl::{nearest_letters, ArcMove, Move, MoveKind, Toolpath};use crate::geometry::Point3;
+use crate::cl::{ArcMove, Move, MoveKind, Toolpath};
+use crate::geometry::Point3;
 use serde_json::Value;
 use std::f64::consts::PI;
 /// Operation steps (#2608), so `camcraft_app::sim` re-exports them.
@@ -44,6 +45,12 @@ pub struct Traverse {
     pub xy: f64,
     pub z: f64,
     pub rot: [RotRate; 3],
+    /// The machine's stated rotary strokes (#5013), in the program
+    /// letters' own sense: the replay's letter walk prefers an
+    /// in-stroke branch exactly as the post's does, so the timeline
+    /// turns the branch the NC can command. Unstated (no machine, or
+    /// a file that states no stroke): letter travel alone.
+    pub rotary_travel: crate::cl::RotaryTravel,
 }
 
 /// One rotary's stated rates, degrees per minute.
@@ -61,6 +68,7 @@ impl Default for Traverse {
             xy: 6000.0,
             z: 4000.0,
             rot: [RotRate::default(); 3],
+            rotary_travel: crate::cl::RotaryTravel::unstated(),
         }
     }
 }
@@ -95,6 +103,17 @@ impl Traverse {
     #[must_use]
     pub fn from_machine(m: &Value) -> Self {
         let mut t = Self::default();
+        // #5013: the stated rotary strokes, read from the same entries
+        // the rates ride in, turned into the program letters' own
+        // bands. A machine whose convention reads its words
+        // sign-flipped (`post::machine`'s TableRh law, mirrored at the
+        // machine level) has its band flip with the words, so the
+        // replay's walk prefers the branch the NC can command.
+        let flip = m
+            .pointer("/kinematics/default/sign_convention")
+            .or_else(|| m.pointer("/controller/sign_convention"))
+            .and_then(Value::as_str)
+            .is_some_and(|w| w.eq_ignore_ascii_case("TableRh"));
         for r in m
             .get("kinematics")
             .and_then(|k| k.get("static"))
@@ -115,6 +134,18 @@ impl Traverse {
                 normal: sp.and_then(|s| rate(s.get("normal"))),
                 rapid: sp.and_then(|s| rate(s.get("rapid"))),
             };
+            let band = || -> Option<(f64, f64)> {
+                let tr = r.get("travel")?;
+                let lo = tr.get("min")?.as_f64()?;
+                let hi = tr.get("max")?.as_f64()?;
+                Some(if flip { (-hi, -lo) } else { (lo, hi) })
+            };
+            let band = band();
+            match i {
+                0 => t.rotary_travel.a = band,
+                1 => t.rotary_travel.b = band,
+                _ => {}
+            }
         }
         let Some(axes) = m
             .get("kinematics")
@@ -554,15 +585,17 @@ pub fn script<'a>(
     let mut sc = Script::default();
     let mut cum: f64 = 0.0;
     let mut last: Option<Point3> = None;
-    // The letters the controller is holding when this move's block is
-    // read (M5.1 stage G): canonical form, home vertical, stated by
-    // each cut move's axis and unchanged through rapids and op
-    // connectors - the same modal law the post writes A/B/C words by
-    // and `verify` reads an unposed move as vertical with.
+    // The letters the machine holds as the stream runs. Each
+    // operation's commanded letters are THE one walk (`cl::pose::letters`,
+    // #5013); between operations the state is the NC's own truth - the
+    // section's upright return hands the machine home (the modal
+    // contract the post's upright_after_tilt law stands on), so the
+    // connector between two programs draws that return turn and every
+    // operation's walk starts fresh, the same fresh walk the post's
+    // per-section dump and the per-path laws read. A stream that never
+    // leaned holds home through every connector and every block, as it
+    // always did.
     let mut held = [0.0f64; 3];
-    // No branch is held until a move states a pose; the first reading
-    // stays canonical, so the home-at-the-start goldens do not move.
-    let mut has_posed = false;
     for (name, t) in ops {
         let Some(path_start) = t.start() else {
             continue; // an empty path contributes no time and no name
@@ -585,8 +618,12 @@ pub fn script<'a>(
         if let Some(prev) = last
             && prev != path_start
         {
-            // The connector commands no angle: the head holds its
-            // pose through the air (the modal law, once more).
+            // The connector the machine makes between programs: a rapid
+            // from where the last one ended, attributed to the operation
+            // it arrives for (its tool is in the spindle). The section's
+            // upright return turns the rotaries home inside it (the
+            // modal contract, #5013) - drawn here, so the timeline ends
+            // the operation the way the NC ends it.
             let secs = tr.rapid_secs(delta(prev, path_start));
             sc.segs.push(Seg {
                 from: prev,
@@ -596,7 +633,7 @@ pub fn script<'a>(
                 dwell: 0.0,
                 feed: None,
                 op: oi,
-                abc: (held, held),
+                abc: (held, [0.0; 3]),
                 pl: secs,
                 rl: 0.0,
                 work: None,
@@ -604,11 +641,18 @@ pub fn script<'a>(
             cum += secs;
             sc.cum.push(cum);
         }
+        // The upright return handed the machine home: this operation's
+        // walk starts where the post's and the laws' walks start (#5013).
+        held = [0.0; 3];
+        // The commanded letters of every move, THE one walk (#5013):
+        // the same `cl::pose::letters` the post record, the verdict
+        // laws, the stock chords and the machine travel check read.
+        let steps = crate::cl::letters(&t.moves, &tr.rotary_travel);
         // One seg per move, index-aligned with the move list: the
         // dwell pass below addresses segments by move index.
         let seg0 = sc.segs.len();
         let mut here = path_start;
-        for m in &t.moves {
+        for (m, step) in t.moves.iter().zip(&steps) {
             if sc.segs.len() >= MAX_SIM_SEGS {
                 sc.truncated = true;
                 break;
@@ -623,46 +667,12 @@ pub fn script<'a>(
                 (here, here)
             };
             here = to;
-            // The letters this move ends holding (the modal law with
-            // verify's reading: a rapid commands no angle and keeps
-            // the held pose; a cut that states one turns to it; a cut
-            // that states none is vertical, which is what law (c)
-            // already cuts it as). A corrupt move's axis is a non-
-            // direction - vertical is the honest read of that too.
-            let next = if m.is_finite() {
-                match m.kind {
-                    MoveKind::Rapid => {
-                        // #5013: a rapid that states an axis commands
-                        // letters in the NC just as a stated cut does -
-                        // a lean, or the opening zeros of a stream that
-                        // leans (#3300) - so it arms the branch state
-                        // here too: the next stated lean resolves
-                        // against the branch the machine holds, the
-                        // same arm the post's walk gives that rapid.
-                        // The seg letters stay the hold (a rapid
-                        // commands no angle the head turns through), so
-                        // the home-at-the-start goldens and the
-                        // ordinary replays keep every letter.
-                        if m.axis.is_some() {
-                            has_posed = true;
-                        }
-                        held
-                    }
-                    MoveKind::Feed | MoveKind::Plunge => {
-                        // A cut that states no axis returns home; the
-                        // nearest branch of home is home itself.
-                        let canonical = m
-                            .axis
-                            .and_then(crate::cl::normalize_axis)
-                            .map_or([0.0; 3], crate::cl::axis_to_angles);
-                        let next = nearest_letters(canonical, has_posed.then_some(held));
-                        has_posed = true;
-                        next
-                    }
-                }
-            } else {
-                held
-            };
+            // The letters this move ends holding: the walk's step
+            // (#5013) - a stated axis, rapid or feed alike, commands
+            // its resolved branch and the seg turns to it; a move
+            // stating nothing commands nothing and holds, as the NC's
+            // modal words read.
+            let next = step.to;
             let dabc = [next[0] - held[0], next[1] - held[1], next[2] - held[2]];
             let (pl, rl) = if m.is_finite() {
                 move_legs(m, tr, dabc)
@@ -999,6 +1009,7 @@ mod tests {
                 xy: 6000.0,
                 z: 4000.0,
                 rot: [RotRate::default(); 3],
+                ..Default::default()
             }
         );
         assert_eq!(Traverse::from_machine(&Value::Null), Traverse::default());
@@ -1028,12 +1039,13 @@ mod tests {
     }
 
     #[test]
-    fn a_rapid_never_turns_the_head() {
-        // The modal law the post writes by and stamp.rs keeps: an A/B/C
-        // word rides the CUT block that changes the pose, never a G0 -
-        // even a rapid whose cache entry carries an axis (which the
-        // generators never write, but the timeline must not invent a
-        // turn from) turns nothing and takes only its linear time.
+    fn a_stated_rapid_turns_the_letters_it_commands() {
+        // #5013, the unified law: a stated-axis rapid commands letters
+        // in the NC exactly as a stated cut does (the post's #3300
+        // opening zeros, a stated lean's words), so the replay turns
+        // to them, paced by its rapid rotary leg. A rapid stating NO
+        // axis commands nothing and holds (`a_no_axis_rapid_holds`,
+        // below).
         let tr = Traverse {
             rot: [
                 RotRate::default(),
@@ -1051,10 +1063,39 @@ mod tests {
                 .with_axis(crate::cl::angles_to_axis([0.0, 90.0, 0.0]).unwrap()),
         );
         let sc = script([("A", &t)], &tr);
-        assert!((sc.segs[0].secs - 0.3).abs() < 1e-9, "a rapid turns nothing");
-        assert_eq!(sc.segs[0].abc, ([0.0; 3], [0.0; 3]));
-        assert!(sc.segs[0].rl == 0.0);
-        assert_eq!(sc.at(0.15).axis, [0.0, 0.0, 1.0], "the pose never left home");
+        assert_eq!(sc.segs[0].abc.0, [0.0; 3], "home at the start");
+        assert_eq!(sc.segs[0].abc.1, [0.0, 90.0, 0.0], "the block commands B90, as the record writes it");
+        // 90 deg at the rapid rate 5000 deg/min is 1.08 s, past the
+        // 0.3 s of the linear leg - the turn paces the block.
+        assert!((sc.segs[0].secs - 1.08).abs() < 1e-9, "the rapid paced its turn");
+        assert!(sc.segs[0].rl > 0.0);
+        let q = sc.at(0.15);
+        assert!(q.axis[0] > 0.0, "the head is mid-turn during the rapid");
+    }
+
+    #[test]
+    fn a_no_axis_rapid_holds() {
+        // The modal law: a rapid that states no axis writes no words,
+        // so the head holds its letters through the air and the seg
+        // takes only its linear time.
+        let tr = Traverse {
+            rot: [
+                RotRate::default(),
+                RotRate {
+                    normal: Some(2000.0),
+                    rapid: Some(5000.0),
+                },
+                RotRate::default(),
+            ],
+            ..Default::default()
+        };
+        let mut t = Toolpath::default();
+        t.moves.push(Move::new(MoveKind::Feed, p(0.0, 0.0, 0.0), p(1.0, 0.0, 0.0), Some(600.0)).with_axis(crate::cl::angles_to_axis([0.0, 90.0, 0.0]).unwrap()));
+        t.moves.push(Move::new(MoveKind::Rapid, p(1.0, 0.0, 0.0), p(30.0, 0.0, 0.0), None));
+        let sc = script([("A", &t)], &tr);
+        assert_eq!(sc.segs[1].abc.0, sc.segs[1].abc.1, "the hold");
+        assert_eq!(sc.segs[1].abc.1, sc.segs[0].abc.1, "the rapid carried the tilt");
+        assert!(sc.segs[1].rl == 0.0, "no rotary leg");
     }
 
     #[test]
@@ -1155,12 +1196,11 @@ mod tests {
     }
 
     #[test]
-    fn an_unposed_cut_sends_the_letters_home() {
-        // The modal law the post writes and verify reads: a cut that
-        // states no axis IS vertical to the machine model - so the
-        // move after a tilted row turns back through the head's leg,
-        // and the turn is paced (and a pose change between the two
-        // is what the sweep law of stage G's verify half exists for).
+    fn an_unposed_cut_holds_the_letters() {
+        // The modal law, unified (#5013): a cut that states no axis
+        // writes no words, so the machine KEEPS the held letters and
+        // cuts at the pose it stands at - the same hold the post
+        // record and the laws read; no turn is invented for it.
         let tr = Traverse {
             rot: [
                 RotRate::default(),
@@ -1205,11 +1245,11 @@ mod tests {
         assert!(close(sc.segs[0].abc.1, [0.0, 60.0, 0.0]));
         // The rapid carries the tilt (post modal: no new word).
         assert!(close(sc.segs[1].abc.0, [0.0, 60.0, 0.0]) && sc.segs[1].abc.0 == sc.segs[1].abc.1);
-        // The unposed cut returns home: 60 deg back at 3000 is 1.2 s,
-        // inside the 0.6 s of 10 mm at 1000 - the turn paces it.
+        // The unposed cut HOLDS: the letters stay the tilt, and the
+        // block takes only its linear time (10 mm at 1000 = 0.6 s).
         assert!(close(sc.segs[2].abc.0, [0.0, 60.0, 0.0]));
-        assert_eq!(sc.segs[2].abc.1, [0.0; 3], "home is home, exactly");
-        assert!((sc.segs[2].secs - 1.2).abs() < 1e-9, "the way home was the slow leg");
+        assert!(close(sc.segs[2].abc.1, [0.0, 60.0, 0.0]), "the hold");
+        assert!((sc.segs[2].secs - 0.6).abs() < 1e-9, "no turn leg was invented");
     }
 
     #[test]
@@ -1346,17 +1386,15 @@ mod tests {
     }
 
     #[test]
-    fn a_stated_rapid_arms_the_branch_state_for_the_next_lean() {
-        // #5013 rework: the post's record and the replay must resolve
-        // the SAME branch for the same pose stream. The reviewer's
-        // path: an upright rapid that states the Z column (the opening
-        // zeros #3300 commands there), a zero-travel rapid that states
-        // a lean whose other branch is the nearer turn from home, then
-        // a feed with the same axis. The rapids arm the branch state
-        // (the NC commands letters for them), so the feed resolves
-        // against the held home - the same letters the record commands
-        // - instead of the canonical pair a rapid that armed nothing
-        // would leave.
+    fn a_stated_rapid_resolves_the_branch_the_record_commands() {
+        // #5013 rework, the reviewer's path, ONE walk: an upright
+        // rapid that states the Z column (the opening zeros #3300
+        // commands there), a zero-travel rapid that states a lean
+        // whose other branch is the nearer turn from home, then a
+        // feed with the same axis. The replay's letters are the
+        // record's letters, move for move: the opening zeros command
+        // home, the stated rapid commands the branch nearest the
+        // letters the machine holds, and the feed holds them.
         let tr = Traverse::default();
         let lean = crate::cl::angles_to_axis([80.0, 170.0, 0.0]).expect("the letters state a direction");
         let canonical = crate::cl::axis_to_angles(lean);
@@ -1382,17 +1420,24 @@ mod tests {
                 .with_axis(lean),
         );
         let sc = script([("R", &t)], &tr);
-        // The rapids keep the hold the modal law reads, byte for byte.
-        assert_eq!(sc.segs[0].abc, ([0.0; 3], [0.0; 3]), "the upright rapid holds home: {:?}", sc.segs[0].abc);
-        assert_eq!(sc.segs[1].abc, ([0.0; 3], [0.0; 3]), "the stated rapid keeps the hold: {:?}", sc.segs[1].abc);
-        // The feed takes the branch nearest the letters the machine
-        // holds - the record commands the same branch for this stream.
+        // The opening zeros: home commanded, no turn yet.
+        assert_eq!(sc.segs[0].abc, ([0.0; 3], [0.0; 3]), "the upright rapid commands home: {:?}", sc.segs[0].abc);
+        // The stated lean rapid commands the branch nearest the held
+        // letters - the record writes the same branch on that block.
+        for (k, (read, want)) in sc.segs[1].abc.1.iter().zip(near).enumerate() {
+            assert!(
+                (read - want).abs() < 1e-9,
+                "the stated rapid's turn ended at letter {k}: {read} != {want}"
+            );
+        }
+        // The feed holds them: the record and the replay agree.
         for (k, (read, want)) in sc.segs[2].abc.1.iter().zip(near).enumerate() {
             assert!(
                 (read - want).abs() < 1e-9,
-                "the feed left the armed branch at letter {k}: {read} != {want}"
+                "the feed left the commanded branch at letter {k}: {read} != {want}"
             );
         }
+        assert_eq!(sc.segs[2].abc.0, sc.segs[2].abc.1, "the feed turned nothing");
     }
 
     #[test]

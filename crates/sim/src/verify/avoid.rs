@@ -41,6 +41,11 @@ pub struct AvoidSpec {
     pub cutter: Cutter,
     /// Required 3D Euclidean standoff (clearance + max(stock_to_leave, 0)), mm.
     pub clearance: f64,
+    /// The mounted machine's stated rotary strokes (#5013), in the
+    /// program letters' own sense: the letter walk behind the swing
+    /// intervals prefers an in-stroke branch exactly as the post's
+    /// record does. Unstated: letter travel alone.
+    pub rotary_travel: crate::cl::RotaryTravel,
 }
 
 impl AvoidSpec {
@@ -142,8 +147,7 @@ impl AvoidSpec {
         let poses = midpose::poses(path);
         // The letters the mid-move swings lerp, branch-continuous as
         // the replay holds them (#5013).
-        let letters = midpose::letter_poses(path);
-        // Every assembly point lies within this radius of the tip. Rotating it
+        let letters = midpose::letter_poses(path, &self.rotary_travel);        // Every assembly point lies within this radius of the tip. Rotating it
         // through at most `swing` radians moves it by at most `swing * reach`.
         let reach = atoms.iter().map(|a| a.z0.abs().max(a.z1.abs()).hypot(a.rho_max())).fold(0.0, f64::max);
         if !atoms.iter().all(|a| a.z0.is_finite() && a.z1.is_finite() && a.rho_max().is_finite()) || !reach.is_finite()

@@ -98,7 +98,7 @@ pub(super) fn radial_rapids(path: &Toolpath, cx: &VerifyContext, rest: &Rest, wa
     let poses = midpose::poses(path);
     // The letters each rapid lerps between, branch-continuous as the
     // replay holds them (#5013).
-    let letters = midpose::letter_poses(path);
+    let letters = midpose::letter_poses(path, &cx.rotary_travel);
     let kerfs = kerfs(path, &poses, body, r + tol, cx.gouge_tol.max(1e-3));
     let solid = cx.stock.unwrap_or(cx.region).bounds();
     let ring = rings(disc);
@@ -106,6 +106,10 @@ pub(super) fn radial_rapids(path: &Toolpath, cx: &VerifyContext, rest: &Rest, wa
     for (i, m) in rapids {
         if !(m.from.is_finite() && m.to.is_finite()) {
             continue; // non-finite moves are NonFinite's word
+        }
+        if m.axis.is_some_and(|a| crate::cl::normalize_axis(a).is_none()) {
+            warns.push(Warning::RapidInStock { at: i }); // no direction: no body to clear
+            continue;
         }
         let Some(&(la, lb)) = letters.get(i) else {
             warns.push(Warning::RapidInStock { at: i }); // no direction: no body to clear

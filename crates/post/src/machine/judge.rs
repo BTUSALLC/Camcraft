@@ -73,21 +73,24 @@ pub fn say(out: &mut MachineCheck, s: String) {
     }
 }
 
-/// The tool-pose gate (M5.1 stage A; #797): what a move leaning its tool
-/// to the unit `axis` asks of the machine's rotaries, one sentence per
+/// The tool-pose gate (M5.1 stage A; #797): what the move whose walk
+/// resolved to the letter angles `letters` (degrees, #5013 - the
+/// letters the record commands, the RESOLVED branch, never a canonical
+/// re-derivation) asks of the machine's rotaries, one sentence per
 /// thing it cannot give. Empty when the machine holds the pose.
 ///
 /// A machine whose ONLY rotary is about X (a 4th-axis table) is judged
 /// through the tool axis: [`x_rotary_problem`]. Every other machine is
-/// judged on the canonical letters, each by its own name - a machine
-/// whose tilt lives under another letter (an A trunnion asked for a B
-/// turn) is refused by name too; that gate never does IK.
-pub(super) fn pose_problems(machine: &Machine, i: usize, axis: [f64; 3]) -> Vec<String> {
+/// judged on those letters, each by its own name - a machine whose
+/// tilt lives under another letter (an A trunnion asked for a B turn)
+/// is refused by name too; that gate never does IK.
+pub(super) fn pose_problems(machine: &Machine, i: usize, letters: [f64; 3]) -> Vec<String> {
     let mut out = Vec::new();
-    if !super::can_tilt(machine) {
+    let stands_off_home = letters.iter().any(|v| v.abs() > 1e-9);
+    if stands_off_home && !super::can_tilt(machine) {
         out.push(format!("move {i} tilts the tool; {} states no tilting rotary", machine.model));
     }
-    let [da, db, dc] = crate::cl::axis_to_angles(axis);
+    let [da, db, dc] = letters;
     if let Some(ax) = only_x_rotary(machine) {
         out.extend(x_rotary_problem(machine, ax, i, [da, db, dc]));
         return out;

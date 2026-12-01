@@ -228,6 +228,7 @@ fn engrave_do_not_touch_keeps_full_tool_clear_elevates_links_and_supports_tilted
         ],
         cutter: Cutter::of(&tool),
         clearance: 2.0,
+        rotary_travel: Default::default(),
     };
     let hits = spec.hits_named(&cached.path, AVOID_VERIFY_TOL).expect("hits_named");
     assert!(hits.is_empty(), "every cut/plunge/link must clear tower and ledge: {hits:?}");
@@ -350,3 +351,4 @@ fn engrave_do_not_touch_refuses_impossible_cut_and_blocks_post() {
 
     let _ = std::fs::remove_dir_all(&dir2);
 }
+

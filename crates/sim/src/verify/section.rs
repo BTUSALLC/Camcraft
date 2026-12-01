@@ -312,7 +312,8 @@ pub(super) fn solid(
             // #864: tightened by a coarse model's excess, as (b) is.
             allow: cx.tightened(cx.gouge_tol) + (-cx.stock_to_leave).max(0.0),
             hole_walls: false,
-        };
+            travel: Default::default(),
+    };
         let zones: Vec<_> = super::corner_relief::valid_zones(
             cx.corner_reliefs,
             cx.tool.radius,
@@ -400,3 +401,5 @@ mod tests {
         ]), vec![Warning::Gouge { at: 0 }, Warning::Gouge { at: 1 }]);
     }
 }
+
+

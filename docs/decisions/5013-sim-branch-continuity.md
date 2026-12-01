@@ -44,56 +44,109 @@ the NC commands are now one choice, made in one place.
 as the second branch. Under `cl::pose`'s composition that pair mirrors the
 tool through the XZ plane (it flips the Y component); it does not rebuild the
 same axis. The equivalent pair is `(180 - A, B + 180)`, confirmed against
-`cl::angles_to_axis`. Dropping the "first posed move keeps canonical" guard
-(resolving the first stated pose against home) was considered and kept out:
-it would move first-lean posted letters in programs whose first pose sits
-far from home, against the byte-identical regression bar. The cross-
-operation carry of held letters into a path's first turn stays as it was
-(per-path verdicts and per-section posts start fresh; the replay timeline
-alone spans operations) - that is pre-existing and belongs to #4500's
-scope. Rebuilding the axis from stream letters instead of from
-the saved pose would change the replay law and the timing conventions; that
-belongs to #4500, not to this fix.
+`cl::angles_to_axis`.
 
-**Cost to change later.** Small and local: `nearest_letters` in
-`cl::pose` and its calls are the whole change. A future replay that reads
-the controller's own joint words can replace this reconstruction without
-touching the rest of the timeline.
+**Cost to change later.** Small and local: the walk in `cl::pose` and its
+calls are the whole change. A future replay that reads the controller's
+own joint words can replace this reconstruction without touching the rest
+of the timeline.
 
-## The rapid arm (rework round 3, 2026-11-30)
+## The one walk (rework round 4, 2026-12-01)
 
-**What was decided.** The branch-STATE rule is one rule too: a rapid
-that states an axis arms `has_posed` in the replay's walk
-(`sim::script`), exactly as the post's walk (`post::dump`) arms it for
-that rapid - the NC commands letters for a stated-axis rapid, a stated
-lean or the opening zeros of a stream that leans (#3300). The rapid's
-own seg letters stay the hold (the modal law: a rapid commands no angle
-the head turns through), so the home-at-the-start goldens and the
-ordinary replays keep every letter; only the next stated lean changes
-where it resolves. `verify::sweep::held_letters` threads the same arm,
-so the sweep law keeps walking the replay's own seg letters.
+**What was decided.** The walk is ONE stateful walker, `cl::pose::letters`
+(the per-move `Step { to, commanded }`), and the branch choice inside it is
+`cl::pose::nearest_letters_in_travel`. Every consumer reads that one
+result - the post record (`post::dump`), the replay (`sim::script`), each
+verdict law (`sweep::held_letters`, `midpose::letter_poses` and its
+readers, `rotary::rotary_hits`), the stock chords
+(`rotary_chords_law`) and the machine travel check (`check_path` ->
+`pose_problems`). No consumer keeps a private walk. The walker's law per
+move, the same in every consumer:
 
-Pinned both sides of the one rule: `a_stated_rapid_arms_the_next_lean_against_the_held_branch`
-(post record) and `a_stated_rapid_arms_the_branch_state_for_the_next_lean`
-(replay) walk the reviewer's exact path - upright rapid stating the Z
-column, zero-travel rapid stating the lean, feed with the same axis -
-and both end on A100 B-10, the branch nearest the letters the machine
-holds.
+- a C live-tool command commands `A0 B0 Cc` (the record's own arm) and
+  hands the walk home;
+- a stated axis - RAPID OR FEED ALIKE - commands the axis's resolved
+  branch: the first stated pose keeps canonical, a later one takes the
+  branch nearest the held letters;
+- a stated Z column commands the return-to-upright zeros when the machine
+  stands tilted, or at the open of a stream that leans (#3300);
+  otherwise it states nothing and holds;
+- a move stating no axis commands nothing - the modal hold. The replay's
+  old "an unposed cut sends the letters home" read is gone: the NC writes
+  no words, so the machine keeps the held letters;
+- a move that is nowhere, or whose stated axis is no direction, holds;
+  the machine check refuses the corrupt pose by name.
 
-**Why.** Before the arm, the post and the replay chose different
-branches for the same pose stream: the record wrote A100 B-10 (the
-rapid had armed the state) while the replay drew A80 B170 (its rapids
-armed nothing), so a verify could judge a branch the NC does not
-command.
+The walker prefers an in-stroke branch: under `RotaryTravel` (the
+machine's stated strokes, in the program letters' own sense) a branch
+outside every stated stroke is never chosen while a branch inside exists;
+when no branch fits, the nearest stands and the travel check refuses it
+by name. The travel check judges the RESOLVED letters - the ones the
+record commands - never a canonical re-derivation the record does not
+carry (the round-2/3 finding: the record wrote A100 on a machine whose A
+stroke is -90..90 and the gate read A80). A commanded home (`A0 B0` on
+the return) is not judged against the stroke: it is the machine's own
+rest state, the reading the `doosan_lone_x_sign` fixture's stroke
+centering stands on.
 
-**What was considered and dropped.** Threading the post's full modal
-state (`tilted`/`commanded`/`leans` guards) into the replay's rapid arm:
-the two rules differ only where the difference is unobservable - a
-stream that never leans (no stated lean follows, so the arm reads
-nothing) or a rotary-commanded stream (where the replay's rotary feeds
-already arm the state, a pre-existing read that belongs to #4500's
-scope). Making the stated-axis rapid TURN in the replay (the post's
-letters for that rapid) would move the ordinary swarf-link replays,
-against the byte-identical bar. The arm-only rule gives the same next
-lean as the post's walk for every stated-axis shape, and moves no seg
-letters.
+The per-operation boundary is the NC's own truth: the section's upright
+return hands the machine home (the modal contract `upright_after_tilt`
+stands on), so the post's per-section dump, the per-path laws and each
+operation's replay walk all start fresh, and the replay's connector
+between two programs draws that return turn. A stated-axis rapid TURNS
+in the replay: the record commands its letters, so the timeline paces
+and draws the turn (the seg takes the rapid rotary leg).
+
+The strokes reach every consumer that has the machine: the post's
+`Dump::rotary_travel` and the check's `Machine::rotary_travel()` (the
+full read, sign convention included), the replay's
+`Traverse::rotary_travel` (the `.mch` rotary entries plus the
+machine-level sign convention), the laws' `VerifyContext::rotary_travel`
+(and the avoid spec's, and `RotaryLaw::travel`), and the chords'
+`ChordLaw::travel`. A consumer without the machine passes unstated and
+resolves on letter travel alone - the walk's LAW is still the one law.
+
+**Why.** Rounds 1-3 closed one path each and the next path stayed open,
+because the post, the replay, the laws, the chords and the machine gate
+each walked the branch on their own. One walker closes the class: the
+letters the NC commands, the letters the timeline turns, the letters the
+laws judge, the letters the chords subdivide and the letters the gate
+judges are one result.
+
+**What was considered and dropped.** The arm-only rule of rework round 3
+(a stated rapid arms `has_posed` but its seg keeps the hold) is dropped:
+it left the record and the replay resolving the next lean from different
+start letters (round-3 finding F2). Making a stated-axis rapid NOT turn
+was considered and dropped for good: the record commands letters for a
+stated-axis rapid (the #3300 opening zeros, a stated lean's own words) -
+the post could not stop commanding them without moving the byte-identical
+goldens, so the replay turns instead. Threading the strokes into
+`SolidLaw` and the field view's callers by re-deriving them from raw
+machine JSON was dropped: the strokes ride the structs that already carry
+machine reads (`Dump`, `Traverse`, `VerifyContext`, `RotaryLaw`,
+`ChordLaw`, `AvoidSpec`). Reading the posted letters back in the replay
+stays #4500's scope.
+
+**Cost to change later.** Local: the walker's law is one function; the
+consumers' plumbing is a field each. #4500 can replace the
+reconstruction with the controller's own words.
+
+## Pins
+
+- `cl::pose_tests` - the walker's law itself: the in-stroke preference
+  (the return to upright takes home over the [180, 180] swing under an
+  A -120..120 stroke), the refusal case, the rapid/hold/no-axis/C rules,
+  the #3300 fires.
+- `sim::tests::the_one_walk_feeds_every_consumer` - the reviewer's
+  multi-operation program (a stated rapid between two leans, a return to
+  upright, a tilted op end, a second op): the same letters in the
+  replay, the sweep law, the midpose letters and the stock chords; the
+  fresh per-op start pinned against the threaded branch.
+- `script_rotary::one_walk_letters` - the record twin: the same program's
+  commanded A/B letters move for move, the check clean; the round-2
+  probe on a -90..90 A machine commands the canonical pair (never the
+  unchecked A100); a lean no branch fits is refused by name.
+- `a_stated_rapid_resolves_the_branch_the_record_commands` (replay) and
+  the post's record pins - the reviewer's F2 path, both sides identical.
+- `script_goldens` unchanged (493 tests): same-branch programs keep
+  byte-identical output.

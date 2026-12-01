@@ -109,6 +109,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         is_mill,
         machine_kind,
         machine_rotaries,
+        rotary_travel,
         spindle,
         fixtures,
         fixture_names,
@@ -170,7 +171,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
     // with a body, the same bands above the shank, never the cylinder
     // enclosing them (#842: drill reach and the cross drill too).
     let cutter = verify::Cutter::of(&tool).with_body(&geom, &holder);
-    let mut avoid_spec = avoid_ok.map(|(items, cl)| super::avoid::spec_of(items, cl, &params, cutter));
+    let mut avoid_spec = avoid_ok.map(|(items, cl)| super::avoid::spec_of(items, cl, &params, cutter, rotary_travel));
     // The probe (#108) cuts nothing: its own protected-move law judges
     // the stylus against the model, and no cutting law or region applies.
     if matches!(params, OpParams::Probe { .. }) {
@@ -4144,6 +4145,10 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 // stepdown; None keeps the kinds that cut no levels
                 // silent.
                 plunge_stepdown: crate::cutting_rows::plunge_stepdown(&params),
+                // #5013: the mounted machine's strokes - the letter
+                // walk behind every law prefers the branch the NC
+                // commands.
+                rotary_travel,
             };
             // The picks' touching bodies, read as their union
             // (M13.11); empty for one body.
@@ -4443,6 +4448,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     &cutter,
                     (tol, material.excess),
                     rotary_axis.as_ref(),
+                    rotary_travel,
                 );
             }
             // The all-air verdict (M13.8): a finish that provably cuts
@@ -4568,6 +4574,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     // law, not to the column - so the law stays silent
                     // here.
                     plunge_stepdown: None,
+                    rotary_travel,
                 },
                 &m_gen.bodies,
             );
@@ -4815,6 +4822,7 @@ pub(super) fn contain_into(
         // #864: less a coarse model's excess, while that is honest.
         allow: verify::excess_floor_for(GOUGE_TOL, excess, file_tolerance).unwrap_or(GOUGE_TOL) + (-stl).max(0.0),
         hole_walls: law == DepthLaw::Contain,
+        travel: Default::default(),
     };
     let holes = match params {
         OpParams::Drill { holes, .. } | OpParams::Bore { holes, .. } | OpParams::Thread { holes, .. } => holes.as_slice(),
@@ -4959,3 +4967,5 @@ fn shank_of(tool: &crate::tools::Tool) -> crate::multiaxis::Shank {
         holder_len: tool.holder_len,
     }
 }
+
+

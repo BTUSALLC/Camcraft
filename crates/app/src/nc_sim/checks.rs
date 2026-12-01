@@ -79,7 +79,9 @@ pub(super) fn verify_sections(
         let mut warns = Vec::new();
         if !target.is_empty() {
             let cutter = Cutter::judged(&geom, Some(Cutter::of(&s.tool.tool)));
-            let law = SolidLaw { step: SOLID_STEP, allow: tol, hole_walls: false };
+            let law = SolidLaw { step: SOLID_STEP, allow: tol, hole_walls: false, travel: Default::default(),
+        
+    };
             warns.extend(verify::solid_hits(&s.path, target, &cutter, &law));
         }
         if !fixtures.is_empty() {
@@ -131,3 +133,6 @@ pub(super) fn machine_findings(machine: &Machine, sections: &[Resolved<'_>]) -> 
 fn push(out: &mut Vec<NcFinding>, section: usize, line: usize, c: MachineCheck) {
     out.extend(c.problems.into_iter().map(|message| NcFinding { line, section, kind: NcFindingKind::Machine, message }));
 }
+
+
+

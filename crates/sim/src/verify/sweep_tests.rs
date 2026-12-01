@@ -188,7 +188,7 @@ fn a_swing_through_vertical_reads_no_floor_from_its_horizontal_ends() {
                 .with_axis(axis2),
         );
         let sc = crate::sim::script([("P", &t)], &crate::sim::Traverse::default());
-        let letters = held_letters(&t);
+        let letters = held_letters(&t, &Default::default());
         assert_eq!(letters.len(), 3, "one pair per move");
         for (i, (seg, (from, to))) in sc.segs.iter().zip(&letters).enumerate() {
             assert!(

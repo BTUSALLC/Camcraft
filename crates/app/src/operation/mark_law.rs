@@ -240,6 +240,7 @@ pub(super) fn mark_surface_into(
         // #864: less a coarse model's excess, while that is honest.
         allow: verify::excess_floor_for(GOUGE_TOL, excess, file_tolerance).unwrap_or(GOUGE_TOL),
         hole_walls: false,
+        travel: Default::default(),
     };
     let budget = if budget.is_finite() { budget.max(0.0) } else { 0.0 };
     let is_gouge = |w: &Warning| matches!(w, Warning::Gouge { .. });
@@ -325,3 +326,5 @@ pub fn through_note(kind: &str, unit: Unit) -> String {
 #[cfg(test)]
 #[path = "mark_law_tests.rs"]
 mod tests;
+
+

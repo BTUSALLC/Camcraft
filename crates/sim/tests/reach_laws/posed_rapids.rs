@@ -177,7 +177,9 @@ mod part_message {
     }
 
     fn law() -> SolidLaw {
-        SolidLaw { step: 0.25, allow: 0.01, hole_walls: false }
+        SolidLaw { step: 0.25, allow: 0.01, hole_walls: false, travel: Default::default(),
+        
+    }
     }
 
     fn assert_part_message(warnings: &[Warning], at: usize) {
@@ -254,3 +256,6 @@ mod part_message {
         assert_eq!(serde_json::to_value(warnings[0]).unwrap(), serde_json::json!({"rapid_in_stock": {"at": 0}}));
     }
 }
+
+
+
