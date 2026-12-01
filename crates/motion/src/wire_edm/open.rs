@@ -311,7 +311,8 @@ fn run_out(stock: &Region, from: Point2, dir: Point2, target: f64, k: f64, z: f6
         }
     }
     // #4848: exact - split at every stock edge crossing, each piece judged
-    // at its own points; the 256 samples stay as a second witness.
+    // at its own points; the 256 samples stay as a second witness. #4974:
+    // the kerf band beside the line is judged too.
     let samples = 256u32;
     let sampled = (0..=samples).map(|j| along(hi * f64::from(j) / f64::from(samples))).find(|&q| depth(stock, q) > k + EDGE_TOL);
     match (run_out_cut(stock, from, along(hi), k, |q| depth(stock, q)), sampled) {
@@ -321,6 +322,22 @@ fn run_out(stock: &Region, from: Point2, dir: Point2, target: f64, k: f64, z: f6
                 q.x, q.y
             ),
             q,
+            z,
+        )),
+        (Some(RunOutCut::Beside(q, d)), _) => Err(at(
+            format!(
+                "the wire's kerf beside the run-out near X{:.3} Y{:.3} cuts the stock ({d:.3} mm inside) - that stock stands closer to the run-out line than the kerf offset ({k:.3} mm), so the kerf would cut stock the run does not cut; move the run, or clear the stock beside the run-out line",
+                q.x, q.y
+            ),
+            q,
+            z,
+        )),
+        (Some(RunOutCut::TooFine(n)), _) => Err(at(
+            format!(
+                "the wire's run-out near X{:.3} Y{:.3} has {n} stock outline points inside its kerf band - too many to judge the kerf against; simplify the stock outline beside the run-out line",
+                from.x, from.y
+            ),
+            from,
             z,
         )),
         (Some(RunOutCut::PastEnd(q)), _) | (None, Some(q)) => Err(at(

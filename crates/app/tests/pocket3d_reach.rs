@@ -1,5 +1,6 @@
 //! #1844: a closed cavity must refuse a tool whose shank or holder cannot reach.
 //! #4739: a ball reaches the round floor of a slot a little wider than itself.
+//! #4976: the same ball with a flute under its radius stops where its body meets the floor.
 //! Gate map: covers app::operation::generate.
 //! Provenance: hand-built 40 mm block with a 20 mm square cavity, 30 mm deep; made-up block
 //! 40 x 30 x 20 with a 6.2 mm through slot, round floor R3.1, lowest at Z14 (closed form by hand).
@@ -161,17 +162,17 @@ fn slot_block() -> Mesh {
     Mesh::from_facets(t)
 }
 
-#[test]
-fn a_ball_reaches_the_round_floor_of_a_slot_a_little_wider_than_itself() {
-    // By hand: a ball R3 with its tip at z has its centre at z + 3. It stays clear of the walls
-    // while |x| <= 3.1 - 3 = 0.1, and clear of the floor R3.1 while its centre is within 0.1 of
-    // the axis. So the tip reaches Z14.1 with the centre on the axis. A flat 6 mm end stops at
-    // Z17: the section at Z15.5 is only 2 x sqrt(3.1^2 - 1.6^2) = 5.31 mm wide.
+/// The catalog's 6 mm ball.
+fn ball() -> Tool {
+    catalog().into_iter().find(|(n, _)| *n == "BN-0600").map(|(_, t)| t).expect("catalog ball")
+}
+
+/// A 3D Pocket of the slot block with `ball`, from Z20 down to Z14.1 in steps of 1.5.
+fn slot_pocket(ball: Tool) -> (Toolpath, Vec<camcraft_app::verify::Warning>) {
     let world = new_world();
     let mut history = History::default();
     history.execute(&world, ImportModel::from_mesh("slot", slot_block()));
     history.execute(&world, SetStock::new(&world, StockShape::Box { dx: 40.0, dy: 30.0, dz: 20.0 }, Location::default()).expect("stock"));
-    let ball = catalog().into_iter().find(|(n, _)| *n == "BN-0600").map(|(_, t)| t).expect("catalog ball");
     history.execute(&world, AddTool::new(&world, "ball-6", ball).expect("tool"));
     let params = OpParams::Pocket3D {
         pass_start: Default::default(),
@@ -198,12 +199,42 @@ fn a_ball_reaches_the_round_floor_of_a_slot_a_little_wider_than_itself() {
     };
     let mut operation = op(SrcRef::Entity("slot".into()), params, AreaControls::default());
     operation.tool = "ball-6".into();
-    let (path, warnings) = operation::generate(&world, &operation, "R1").expect("the ball fits the slot");
+    operation::generate(&world, &operation, "R1").expect("the ball fits the slot")
+}
+
+/// The moves in the slot under the block top.
+fn in_slot(m: &&camcraft_app::cl::Move) -> bool {
+    m.kind != MoveKind::Rapid && m.to.z < 20.0 - 1e-6 && m.to.x.abs() < 10.0
+}
+
+#[test]
+fn a_ball_reaches_the_round_floor_of_a_slot_a_little_wider_than_itself() {
+    // By hand: a ball R3 with its tip at z has its centre at z + 3. It stays clear of the walls
+    // while |x| <= 3.1 - 3 = 0.1, and clear of the floor R3.1 while its centre is within 0.1 of
+    // the axis. So the tip reaches Z14.1 with the centre on the axis. A flat 6 mm end stops at
+    // Z17: the section at Z15.5 is only 2 x sqrt(3.1^2 - 1.6^2) = 5.31 mm wide.
+    let (path, warnings) = slot_pocket(ball());
     assert!(!warnings.iter().any(|w| w.blocks_post()), "the ball path verifies clean: {warnings:?}");
-    let in_slot = |m: &&camcraft_app::cl::Move| m.kind != MoveKind::Rapid && m.to.z < 20.0 - 1e-6 && m.to.x.abs() < 10.0;
     for m in path.moves.iter().filter(in_slot) {
         assert!(m.to.x.abs() <= 0.1 + 1e-6, "centre {:?} is within 0.1 of the slot axis", m.to);
     }
     let floor = path.moves.iter().filter(in_slot).any(|m| m.kind == MoveKind::Feed && (m.to.z - 14.1).abs() < 1e-6);
     assert!(floor, "the ball cuts the slot at Z14.1: {:?}", path.notes);
+}
+
+#[test]
+fn a_ball_with_a_flute_under_its_radius_stops_where_its_body_meets_the_round_floor() {
+    // By hand: with a flute of 1 mm the arc ends 1 mm over the tip, and the body of radius 3
+    // stands from there up. The slot holds the body at the height h only while its section is
+    // 6 mm wide: sqrt(3.1^2 - (17.1 - h)^2) >= 3, so h >= 16.32, and the tip z = h - 1 >= 15.32.
+    // The levels are Z18.5, Z17, Z15.5 and Z14.1: Z15.5 cuts, Z14.1 does not and is named.
+    // The shank is as wide as the ball: a wider one is refused by the #1844 reach check.
+    let (path, _) = slot_pocket(Tool { flute_len: 1.0, shank_d: 6.0, ..ball() });
+    let cut = |z: f64| path.moves.iter().filter(in_slot).any(|m| m.kind == MoveKind::Feed && (m.to.z - z).abs() < 1e-6);
+    assert!(cut(15.5), "the short ball cuts the slot at Z15.5: {:?}", path.notes);
+    for m in path.moves.iter().filter(in_slot) {
+        assert!(m.to.z >= 15.5 - 1e-6, "no move under Z15.5: {:?}", m.to);
+    }
+    let named = path.notes.iter().any(|n| n.starts_with(camcraft_app::machining3d::SKIPPED_LEVELS) && n.ends_with(": Z14.1"));
+    assert!(named, "the note names the skipped level Z14.1: {:?}", path.notes);
 }
