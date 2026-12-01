@@ -17,8 +17,8 @@ use camcraft_motion::feed_start::{FeedStart, FEED_START_REFUSAL, FEED_START_VALU
 use camcraft_motion::geo2d::{Loop, Point2, Region};
 use camcraft_motion::links::{Link, Links};
 use camcraft_motion::machining2d::{
-    ContourParams, Lead, PocketParams, PocketStrategy, Side, contour, contour_along_chain,
-    contour_along_chain_avoid, pocket,
+    ContourParams, Lead, PocketParams, PocketStrategy, Side, SlotParams, contour, contour_along_chain,
+    contour_along_chain_avoid, pocket, slot,
 };
 use camcraft_motion::path_picks::PathPicks;
 use camcraft_motion::tools::ToolGeom;
@@ -313,5 +313,66 @@ fn feed_start_accepts_the_limit_and_refuses_values_beyond_it() {
     ] {
         let a = Approach { feed_start, ..Approach::DEFAULT };
         assert_eq!(a.validate(), Err(FEED_START_VALUE_REFUSAL), "{feed_start:?}");
+    }
+}
+
+#[test]
+fn feed_start_governs_tab_window_dives_and_repeat_pecks() {
+    for (tab_height, depths) in [(1.0, vec![-2.0, -3.0, -4.0, -2.0, -4.0]), (3.0, vec![-1.0, -2.0, -2.0, -4.0, -4.0])] {
+        let mut p = ContourParams {
+            lead: Lead::Perpendicular { length: 4.0 },
+            tab_count: 2,
+            tab_width: 4.0,
+            tab_height,
+            ..contour_params(FeedStart::AbsoluteZ(8.0))
+        };
+        let path = contour(&rect(), &p).expect("tabbed contour");
+        let starts = plunges(&path);
+        assert_eq!(starts.iter().map(|&(_, depth)| depth).collect::<Vec<_>>(), depths, "tabs at {tab_height}");
+        assert!(starts.iter().all(|&(from, _)| from == 8.0), "tabs at {tab_height}: {starts:?}");
+        assert!(path.moves.iter().all(|m| m.kind != MoveKind::Rapid || m.to.z >= m.from.z || m.to.z >= 8.0));
+
+        p.links.approach.feed_start = FeedStart::AbsoluteZ(CLEAR + 10.0);
+        let path = contour(&rect(), &p).expect("tabbed contour with high feed start");
+        assert!(path.moves.iter().all(|m| m.kind != MoveKind::Rapid || m.to.z >= m.from.z));
+        assert_eq!(plunges(&path).last().copied(), Some((HOP, -4.0)), "tabs at {tab_height}");
+
+        p.links.approach.feed_start = FeedStart::AbsoluteZ(-1.0);
+        let err = contour(&rect(), &p).expect_err("feed start below the material");
+        assert!(err.to_string().contains(FEED_START_REFUSAL));
+    }
+}
+
+#[test]
+fn feed_start_leaves_slot_plunges_at_the_automatic_heights() {
+    let path = |fs| {
+        let p = SlotParams {
+            links: links(fs),
+            tool_diameter: 6.0,
+            width: 6.0,
+            stock_to_leave: 0.0,
+            clearance_z: CLEAR,
+            retract_z: Some(HOP),
+            top_z: 0.0,
+            bottom_z: -4.0,
+            stepdown: 2.0,
+            stepover: 2.0,
+            feed: 500.0,
+            plunge_feed: 100.0,
+            climb: true,
+            entry: Entry3D::Plunge,
+            helix_radius: 1.0,
+            blend_turns: false,
+            blend_radius: None,
+        };
+        slot(Point2::new(0.0, 0.0), Point2::new(30.0, 0.0), &p)
+            .unwrap_or_else(|e| panic!("slot with {fs:?}: {e}"))
+    };
+    let auto = path(FeedStart::Auto);
+    assert_eq!(plunges(&auto), [(2.0, -2.0), (0.0, -4.0)]);
+    for fs in [FeedStart::AboveMaterial(0.0), FeedStart::AbsoluteZ(-1.0)] {
+        let stated = path(fs);
+        assert_eq!(plunges(&stated), plunges(&auto), "slot with {fs:?}");
+        assert_eq!(stated.moves, auto.moves, "slot with {fs:?}");
     }
 }

@@ -10,9 +10,9 @@
   is the floor of the level above.
 - `AbsoluteZ(z)`: the rapid stops at `z`.
 
-A stated height is used only by the vertical plunges of the planar ladder
-(`descent_dive::feed_down`: pocket and closed-contour entries, second dives,
-substituted dives, between-pass plunges) and by the open contour chain.
+A stated height applies only to 2D Contour and Pocket. Both use a shared
+rapid-stop rule for their planar plunges. Contour also uses it for open
+runs, tab-window dives, repeat pecks and stay-down seam plunges.
 Helix, ramp and arc entries keep their own start heights. A stated height
 under the material top adds a note with the new `FEED_START_REFUSAL`
 prefix. `approach::refusal` turns that note into the generator's error.
@@ -26,6 +26,10 @@ a stated height too. With the pass link `Clearance`, the dive starts from
 the clearance plane: the rapid stops at the stated height, or the whole
 descent feeds when that height is above the clearance plane. Auto keeps
 the earlier rapid to the retract plane, so Auto paths do not change.
+With a stated height, each repeat peck retracts to the contour's hop
+plane. It uses that plane to reach a stated height above the Auto peck
+retract. A stay-down seam plunge already on the last cut plane feeds
+from there.
 
 The file holds `"feed_start": {"mode": "above_material" | "absolute_z",
 "value": <mm>}`. It is written only when a height is stated. The MCP
@@ -52,10 +56,7 @@ rapid into material. One new enum keeps `plunge_height` and its meaning
   issue names the 2D Contour and Pocket. The field is shared by all kinds
   (`Links`), so MCP can store a stated height on a kind that does not read
   it. It is then saved but has no effect. The UI does not offer it there.
-- Apply it to the closed contour's keep-down seam plunge
-  (`contour_link::Stay::Plunge`) and its stay-down dives: these start at
-  the plane of the last cut, not from a traverse plane.
 
-**Cost to change later.** Another kind can honour the field by a call to
-`FeedStart::rapid_stop` at its plunge. A refusal for kinds that do not
+**Cost to change later.** Another planar ladder can opt in by using
+`Motion::with_links_and_feed_start`. A refusal for kinds that do not
 read it would go in `sane.rs`.

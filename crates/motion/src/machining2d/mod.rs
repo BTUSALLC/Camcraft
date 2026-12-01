@@ -27,6 +27,7 @@ mod arc_side;
 mod arc_touch;
 mod arc_leads;
 mod arcs;
+mod axial_entry;
 mod blend;
 mod blend_cross;
 mod bore;

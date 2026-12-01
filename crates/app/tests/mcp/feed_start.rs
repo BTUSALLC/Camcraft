@@ -65,3 +65,21 @@ fn feed_start_round_trips_through_save_and_reopen() {
     assert_eq!(feed_start(&mut d), json!({ "mode": "absolute_z", "value": 0.5 }), "the value loads back");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn feed_start_does_not_change_adaptive_or_offset_generation() {
+    for kind in ["2D Adaptive", "2D Offset"] {
+        let mut c = Client::new();
+        c.ok("set_stock", json!({ "box": { "dx": 60.0, "dy": 50.0, "dz": 10.0 } }));
+        c.ok("add_tool", json!({ "catalog": "EM-0600-4FL" }));
+        c.ok("add_operation", json!({
+            "kind": kind, "tool": "EM-0600-4FL", "name": "P1",
+            "params": { "entry": "plunge", "top_z": 10.0, "bottom_z": 6.0 }
+        }));
+        let auto = c.ok("generate", json!({ "name": "P1" }));
+        assert_eq!(auto["generated"][0]["status"], json!("ok"), "{kind}: {auto}");
+        c.ok("edit_operation", set(json!({ "mode": "absolute_z", "value": -100.0 })));
+        let stated = c.ok("generate", json!({ "name": "P1" }));
+        assert_eq!(stated["generated"][0]["status"], json!("ok"), "{kind}: {stated}");
+    }
+}

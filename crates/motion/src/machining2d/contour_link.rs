@@ -17,6 +17,7 @@ use crate::geo2d::Point2;
 use crate::geometry::Point3;
 use crate::links::{Link, Links};
 
+use super::axial_entry::plunge_contour;
 use super::arcs::Seg;
 use super::contour::ContourParams;
 use super::contour_depth::Ladder;
@@ -119,7 +120,7 @@ pub(super) fn push_stay(
         Stay::Laps(laps) => push_ramp(b, poly, laps, zp, z, p.feed),
         Stay::Plunge => {
             guard(b, p, seam, z, zp, "the stay-down plunge at the seam");
-            b.push(MoveKind::Plunge, Point3::new(seam.x, seam.y, z), Some(p.plunge_feed));
+            plunge_contour(b, p, seam, z, p.plunge_feed);
         }
         Stay::Arc => {
             let tol = slack(p);
@@ -160,7 +161,7 @@ pub(super) fn push_stay(
                             seam.x, seam.y
                         ),
                     );
-                    b.push(MoveKind::Plunge, Point3::new(seam.x, seam.y, z), Some(p.plunge_feed));
+                    plunge_contour(b, p, seam, z, p.plunge_feed);
                 }
             }
         }
@@ -281,7 +282,7 @@ pub(super) fn tab_window_dive(b: &mut PathBuilder, p: &ContourParams, e2: Point2
     b.push(MoveKind::Rapid, Point3::new(e2.x, e2.y, hop_z), None);
     guard(b, p, e2, lead_top, p.entry_top(), "the dive past a tab");
     let pf = p.plunge_feed;
-    super::contour_peck::dive(b, p, e2, lead_top, uncut, hop_z, pf, |b, d| b.push(MoveKind::Plunge, Point3::new(e2.x, e2.y, d), Some(pf)));
+    super::contour_peck::dive(b, p, e2, lead_top, uncut, hop_z, pf, |b, d| plunge_contour(b, p, e2, d, pf));
 }
 
 /// A bore-side ring that follows another one at its level, entered by the
@@ -357,8 +358,7 @@ pub(super) fn ring_link(
         b.push(MoveKind::Rapid, Point3::new(e2.x, e2.y, hop_z), None);
     }
     guard(b, p, e2, z, p.entry_top(), "the ring-to-ring dive at the lead-in");
-    super::contour_chain::rapid_to_feed_start(b, p, e2, z);
-    b.push(MoveKind::Plunge, Point3::new(e2.x, e2.y, z), Some(p.plunge_feed));
+    plunge_contour(b, p, e2, z, p.plunge_feed);
     true
 }
 
