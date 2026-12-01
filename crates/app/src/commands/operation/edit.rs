@@ -152,7 +152,7 @@ impl EditOperationParams {
         {
             slot_gate(world, prev.setup.as_deref(), &prev.src, &params, &prev.tool)?;
         }
-        if let Some(msg) = crate::operation::side_sane(world, &params, &prev.src) {
+        if let Some(msg) = crate::operation::side_edit_sane(world, &params, &prev.params, &prev.src) {
             return Err(CommandError::Invalid(msg));
         }
         // #532 / #2011: an edited wire cut still agrees with its wire tool
@@ -351,6 +351,7 @@ impl EditOperationLinks {
         }
         if let Some(src) = src {
             valid_src(world, prev.setup.as_deref(), &src, &next.params)?;
+            crate::operation::reconcile_chain_rows(world, &src, &mut next.params);
             // Retargeting onto a whole-model source under Inside would
             // arm the mirror law; refused here, and backstopped at
             // generate for commands that arrive via file load.

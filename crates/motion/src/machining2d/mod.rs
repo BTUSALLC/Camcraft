@@ -60,6 +60,7 @@ mod contour_region;
 mod contour_auto;
 mod contour_bore;
 mod contour_chain;
+mod contour_chain_room;
 mod contour_comp;
 mod contour_comp_pick;
 mod contour_comp_room;
@@ -192,6 +193,9 @@ pub use contour_avoid_whole::contour_whole_bodies_with_avoid;
 pub use contour_whole::{contour_whole_bodies, contour_whole_bodies_with};
 pub use contour_auto::{auto_side, AutoSide, AUTO_BAND, AUTO_PROBE_DZ};
 pub use contour_chain::contour_along_chain;
+pub use contour_chain_room::{
+    SidedWall, sided_chain_path_clear, sided_chain_ride_clear, sided_chain_simple, sided_wall_resolves,
+};
 pub use contour_run_side::{contour_open_run, offset_run_side, SectionAt};
 pub use contour_run_stock::contour_open_run_sided;
 pub use contour_link::DEFAULT_LEVEL_RAMP_ANGLE;
