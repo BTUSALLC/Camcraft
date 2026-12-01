@@ -246,6 +246,7 @@ pub use slots::{chord_clears, slot, trace, SlotParams, TraceParams};
 pub use trace_avoid::trace_avoid;
 pub use slot_ends::extended_ends as slot_extended_ends;
 pub use slot_picks::picked_ends as slot_picked_ends;
+pub use slot_picks::trochoidal_slot_starts_at_a;
 pub use slot_room::{SlotBound, SlotFit, FIT_TOL as SLOT_FIT_TOL};
 pub use undercut::{undercut, undercut_band, undercut_station, undercut_with_entry_neck, UndercutParams, MAX_BULGE as UNDERCUT_MAX_BULGE};
 pub use vcarve::{v_carve, VCarveParams};

@@ -292,6 +292,8 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
     }
     let picked_region = if sketch_mark.is_some() || super::contour_sketch::is_sketch_contour(world, &op.src, &op.params) {
         None
+    } else if super::area_sketch::is_sketch_area(world, &op.src, &op.params) {
+        Some(super::area_sketch::resolve_region(world, &op.src, &op.params))
     } else if sketch_slot {
         // #1868: sketch picks bound the slot (`slot_bound`); the region
         // is the authored stadium, as for a typed slot on the stock.

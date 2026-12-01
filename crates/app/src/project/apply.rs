@@ -669,23 +669,29 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
     };
     // Whole-file validation BEFORE any world write: a corrupt entity deeper
     // in the list must not leave a half-loaded document behind.
+    let mut held_tools = std::collections::HashSet::new();
     for dto in &file.entities {
-        validate_kind(dto, dto.kind.unwrap_or(EntityKind::Model))?;
+        if let Some(why) = validate_kind(dto, dto.kind.unwrap_or(EntityKind::Model))? {
+            held_tools.insert(dto.name.clone());
+            notes.push(format!("Tool '{}' is held because {why}. Correct it before generating or posting.", dto.name));
+        }
     }
     super::pattern_dto::validate_members(&file.entities)?; // #3012
     // #3645: the component table and every tool's stack, read whole.
     let (components, mut assemblies) = super::assembly_wire::read_all(&file).map_err(corrupt)?;
     freeze_legacy_tool_numbers(&mut file.entities);
     for dto in &mut file.entities {
-        if let Some(op) = &mut dto.operation
-            && op.tool.is_empty()
-            && matches!(op.params.to_params(), OpParams::WireContour(_))
-        {
-            // Never trust a pre-tool generation stamp or cached path. Keep the
-            // machine's condition (including its wire diameter) unchanged.
-            op.stamp = None;
-            op.cache = None;
-            notes.push(format!("operation '{}': legacy Wire Contour has no wire tool; assign a wire tool before generating or posting", dto.name));
+        if let Some(op) = &mut dto.operation {
+            let legacy_wire = op.tool.is_empty() && matches!(op.params.to_params(), OpParams::WireContour(_));
+            // Neither a held dovetail's cached cut nor a pre-tool wire
+            // path can stand for material removed by a usable tool.
+            if held_tools.contains(&op.tool) || legacy_wire {
+                op.stamp = None;
+                op.cache = None;
+            }
+            if legacy_wire {
+                notes.push(format!("operation '{}': legacy Wire Contour has no wire tool; assign a wire tool before generating or posting", dto.name));
+            }
         }
     }
     super::setup_links::check(&file)?;
@@ -891,7 +897,7 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
                 None => return Err(corrupt(format!("'{}' is a DXF profile without its drawing", dto.name))),
             },
             EntityKind::Tool => {
-                // validate_kind already refused a missing or insane one.
+                // The definition and any legacy hold were checked before world writes.
                 let tdto = dto
                     .tool
                     .ok_or_else(|| corrupt("tool entity without a definition"))?;

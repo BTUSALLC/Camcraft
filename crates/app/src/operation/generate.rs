@@ -1862,11 +1862,13 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             }
             super::multiaxis_deburr_op::audit_stock(stock_facets.as_deref(), m_gen, frame.as_ref())?;
             let cone_d = super::multiaxis_deburr_op::cone_diameter(&tool, &tool_name)?;
+            // #3568: Axis4 turns about the mounted machine's own tilting rotary.
+            let rotary = super::multiaxis_deburr_op::axis4_rotary(&params, machine_rotaries.as_ref())?;
             let region = region_for_job(&mut picked_region, &mut section_z, &src, &params, m_gen, frame.as_ref())?;
             let chains = drive_chains.take().ok_or_else(|| unreached("deburr chains"))??;
             let (include, exclude) = chains.split_at(super::deburr_picks::picked(&src).min(chains.len()));
             let window = (hl.clearance, req_z(hl.top, "Window Top Z")?, req_z(hl.bottom, "Window Bottom Z")?);
-            let kp = super::multiaxis_deburr_op::kernel_params(&params, window, tool.tip_angle, cone_d, shank_of(&tool))
+            let kp = super::multiaxis_deburr_op::kernel_params(&params, window, tool.tip_angle, cone_d, shank_of(&tool), rotary)
                 .ok_or_else(|| unreached("multi-axis deburr params"))?;
             let path = crate::multiaxis::multiaxis_deburr(&material.facets, &kp, &finishing3d::DeburrEdges { include, exclude })?;
             super::plunge_solid::audit_posed(
@@ -2749,7 +2751,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             )?;
             (region, path)
         }
-        OpParams::TrochoidalSlot { a, b, width, .. } => {
+        OpParams::TrochoidalSlot { a, b, width, picks, .. } => {
             let tp = super::trochoid_op::trochoid_params(
                 &params,
                 d,
@@ -2776,7 +2778,21 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             } else if matches!(src, SrcRef::Selection(_)) {
                 super::slot_fit::refuse_unfit_slot(params.kind().info().label, *a, *b, *width, &region)?;
             }
-            let path = machining2d::trochoidal_slot(&[*a, *b], &tp)?;
+            // Judge reach and report pick coordinates in the authored frame.
+            // The resulting direction then orders the generation-frame ends.
+            let (pick_a, pick_b, picks) = match yaw_ctx.as_ref().map(|(_, saved)| &saved.params) {
+                Some(OpParams::TrochoidalSlot { a, b, picks, .. }) => (*a, *b, picks),
+                _ => (*a, *b, picks),
+            };
+            let starts_at_a = machining2d::trochoidal_slot_starts_at_a(pick_a, pick_b, &tp, picks)?;
+            if !picks.is_empty() && !tool.center_cutting {
+                return Err(GenError::Invalid(format!(
+                    "{} - the Trochoidal Slot's picked entry needs a centre-cutting tool for its bore",
+                    camcraft_motion::approach::CENTER_CUT_REFUSAL
+                )));
+            }
+            let chain = if starts_at_a { [*a, *b] } else { [*b, *a] };
+            let path = machining2d::trochoidal_slot(&chain, &tp)?;
             (region, path)
         }
         // The engrave twin (M2.4 B) shares the trace's machinery: the
@@ -3132,6 +3148,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     stock_z_max: None,
                     tool: &tool,
                     holes: cross,
+                    // #4757: the operation's break-through, as the mill kernel reads it.
+                    through_clear: break_through.unwrap_or(drilling::THROUGH_CLEAR),
+                    break_through_from: *break_through_from,
                 };
                 {
                     // #1635: off the stock, the chain is the one a part
