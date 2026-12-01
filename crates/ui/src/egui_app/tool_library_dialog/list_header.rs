@@ -22,9 +22,8 @@ pub(crate) const NEW: &str = "New tool…";
 pub(crate) const GUIDED: &str = "Guided setup…";
 pub(crate) const IMPORT: &str = "Import…";
 pub(crate) const EXPORT: &str = "Export…";
-/// The file button and the holders choice in the Import… menu.
+/// The file button of the Import… menu.
 pub(crate) const CHOOSE_FILE: &str = "Choose a library file…";
-pub(crate) const HOLDERS: &str = "Import tool holders";
 /// The source tabs, in the order the row shows them.
 pub(crate) const DOCUMENT: &str = "Document";
 pub(crate) const CATALOG: &str = "Catalog";
@@ -136,13 +135,10 @@ fn import_menu(ui: &mut Ui, state: &mut State) -> bool {
         ui.selectable_value(mode, ImportMode::Replace, "Replace library")
             .on_hover_text("update, and tools the file lacks are removed - refused if an operation uses one");
         ui.separator();
-        let mut holders = state.import_tool_holders;
-        if ui
-            .checkbox(&mut holders, HOLDERS)
-            .on_hover_text("take each tool's holder body from the library file; unticked, tools arrive with their holder cylinder only")
-            .changed()
-        {
-            state.set_import_tool_holders(holders);
+        // #4494: the holders choice (#889) is a per-user setting now, in the
+        // Settings window; the menu links to it.
+        if crate::egui_app::settings_moved::link(ui, state, crate::egui_app::settings_moved::LINK_HOLDERS, crate::egui_app::settings_window::Section::Tools) {
+            ui.close();
         }
         ui.separator();
         if browser_files::button(
