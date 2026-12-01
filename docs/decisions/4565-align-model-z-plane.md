@@ -58,6 +58,11 @@
     `tests/mcp/model_align.rs`. No new test binary was added (AGENTS.md, "New
     tests join a directory suite").
 
+14. **One collector owns viewport clicks.** `pick_collectors::activate` stops
+    every incompatible collector when a pick action starts. It keeps the
+    current action's resumable draft. The ten arm paths use this rule,
+    including fixture locating and model alignment.
+
 **Why**
 
 The issue forbids `AlignPartToSetup`, because it stores one transform for all
@@ -66,6 +71,9 @@ gives one undo step and no second copy of those laws.
 
 **Considered and dropped**
 
+- Two local clears between fixture locating and model alignment: they leave
+  the other collectors inconsistent. The shared rule closes the review
+  finding for all pick actions.
 - A `BatchCommand` of one `MoveModel`: it adds nothing for one model, and the
   command could not report its setup and target normal.
 - A new turn solver: `plane::shortest_arc` already has the antiparallel case
