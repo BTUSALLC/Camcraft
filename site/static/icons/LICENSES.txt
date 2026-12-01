@@ -57,7 +57,7 @@ Rotary Flow glyph (`op-rotary-flow`, #2827) joins the same set: drawn
 original for #2826's flow band, on the same 24-unit grid, no vendor
 material.
 
-## Tabler Icons (file-plus, folder-open, file-import, device-floppy, arrow-back-up, arrow-forward-up, trash, tools, heart, home PNGs and assets/ui/svg/heart.svg, assets/ui/svg/home.svg, act-report PNG and assets/ui/svg/act-report.svg - loaded by crates/ui/src/egui_app/icons.rs)
+## Tabler Icons (file-plus, folder-open, file-import, device-floppy, arrow-back-up, arrow-forward-up, trash, tools, heart, home PNGs and assets/ui/svg/heart.svg, assets/ui/svg/home.svg, act-report PNG and assets/ui/svg/act-report.svg - loaded by crates/ui/src/egui_app/icons.rs; the chevron-down and chevron-right geometry, as SVG source in crates/ui/src/egui_app/layout/kit_icons.rs)
 
 Outline glyphs from Tabler Icons (https://tabler-icons.io), version 3.49.0,
 MIT (below): recolored to white at load; shapes otherwise unmodified.
@@ -477,6 +477,40 @@ LICENSE (verbatim):
        WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
        See the License for the specific language governing permissions and
        limitations under the License.
+
+## SolidCraft UI kit (crates/ui - #655)
+
+`solidcraft-ui-kit` and `solidcraft-theme` come from SolidCraft
+(https://github.com/tangency-labs/solidcraft), rev
+93b055fe32389f43c3dcffe5593ed1097a174eed, unchanged, as a git dependency
+(the same rev as the egui family above, #658). No source is copied into this
+repository. Decision: `docs/decisions/655-solidcraft-ui-kit.md`.
+
+The kit and the theme are under the SolidCraft Brand and Interface Licence
+(`LICENSE-BRAND` in that repository), copyright (c) 2026 the SolidCraft
+maintainers. Section 3a of that licence requires written permission to link
+them from another program. The SolidCraft maintainers gave CamCraft that
+permission (request: tangency-labs/solidcraft#15340; grant reported by the
+NeoTech/Camcraft maintainer on 2026-11-29). The licence's no-warranty clause
+(section 6) applies: the Brand Material is provided "as is", without warranty
+of any kind. CamCraft does not use the SolidCraft name, logo or app icon.
+
+The kit's other workspace crates at the same rev (`solidcraft-ui-registry`,
+`solidcraft-ui-text`, `solidcraft-color`, `solidcraft-viewport-egui`,
+`solidcraft-viewport-gpu`) are MIT OR Apache-2.0, copyright (c) 2026 the
+SolidCraft maintainers; the MIT text is the one of the egui stack section
+above, with that copyright line.
+
+The same rev supplies the patched egui 0.37.0 family, `egui_kittest` and
+winit 0.30.13 that the kit builds on: see "Patched egui 0.37 family and
+winit (#658)" above.
+
+The kit's viewport crates also link SolidCraft's vendored copy of solidcore
+at the same rev (`solidcore`, `solidcore-convert`, `solidcore-record`,
+`solidcore-tess`, and `solidcraft-viewport`, MIT OR Apache-2.0). solidcore is
+Apache-2.0 and carries the same NOTICE as the solidcore section above (a Rust
+port of NVIDIA's USD BRep SMLib and SM_API, copyright (c) 2020-2026 NVIDIA
+CORPORATION & AFFILIATES); that notice applies to this copy too.
 
 ## CamCraft logotype (assets/logo/)
 
