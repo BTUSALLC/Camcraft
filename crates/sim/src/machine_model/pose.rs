@@ -14,7 +14,7 @@ use super::vec::{add, dot, scale, sub, V3};
 use super::MAX_DIM;
 
 /// The largest angle a pose may state (degrees).
-const MAX_ANGLE: f64 = 1.0e6;
+pub(super) const MAX_ANGLE: f64 = 1.0e6;
 
 /// A rigid transform: `p -> r * p + t`.
 #[derive(Clone, Copy, Debug)]
@@ -67,9 +67,24 @@ impl Frame {
     }
 }
 
-/// The value of each joint, by part index. Each linear and rotary part
-/// must be stated one time; a fixed part takes no value.
-fn joint_values(links: &[Link], values: &[(&str, f64)]) -> Result<Vec<Option<f64>>, String> {
+/// One driven axis of a URDF model (#3640): its letter, the part that
+/// its joint moves, and the map of an axis value `v` to the joint value
+/// `zero + sign * v` (mm or degrees).
+#[derive(Clone, Debug)]
+pub(super) struct Drive {
+    pub letter: String,
+    pub part: usize,
+    pub sign: f64,
+    pub zero: f64,
+}
+
+/// The value of each joint, by part index. With no `drives` (a generated
+/// model) `values` name part ids; with `drives` (a URDF model) they name
+/// axis letters. Each driven joint must be stated one time.
+pub(super) fn joint_values(links: &[Link], drives: &[Drive], values: &[(&str, f64)]) -> Result<Vec<Option<f64>>, String> {
+    if !drives.is_empty() {
+        return axis_values(links, drives, values);
+    }
     let mut out = vec![None; links.len()];
     for &(id, value) in values {
         let Some(i) = links.iter().position(|l| l.id == id) else {
@@ -95,11 +110,43 @@ fn joint_values(links: &[Link], values: &[(&str, f64)]) -> Result<Vec<Option<f64
     Ok(out)
 }
 
-/// The frame of each part in the machine frame. A part frame is its
-/// parent's frame, then the part's origin (`offset` and `rpy`), then its
-/// own joint.
-pub(super) fn frames(links: &[Link], values: &[(&str, f64)]) -> Result<Vec<Frame>, String> {
-    let stated = joint_values(links, values)?;
+/// [`joint_values`] by axis letter (any case): each axis one time, with
+/// a finite value of a real size; the joint value is `zero + sign * v`.
+fn axis_values(links: &[Link], drives: &[Drive], values: &[(&str, f64)]) -> Result<Vec<Option<f64>>, String> {
+    let mut out = vec![None; links.len()];
+    let mut seen = vec![false; drives.len()];
+    for &(letter, value) in values {
+        let Some(d) = drives.iter().position(|d| d.letter.eq_ignore_ascii_case(letter)) else {
+            return Err(format!("machine model: pose: no axis {letter} is in the model"));
+        };
+        let drive = &drives[d];
+        let limit = match links.get(drive.part).map(|l| l.joint) {
+            Some(Joint::Rotary { .. }) => MAX_ANGLE,
+            _ => MAX_DIM,
+        };
+        if !value.is_finite() {
+            return Err(format!("machine model: pose: axis {letter}: the axis value must be finite (got {value})"));
+        }
+        if value.abs() > limit {
+            return Err(format!("machine model: pose: axis {letter}: the axis value {value} is over {limit}"));
+        }
+        if std::mem::replace(&mut seen[d], true) {
+            return Err(format!("machine model: pose: axis {letter} has two values"));
+        }
+        if let Some(slot) = out.get_mut(drive.part) {
+            *slot = Some(drive.zero + drive.sign * value);
+        }
+    }
+    if let Some(d) = drives.iter().zip(&seen).find(|(_, s)| !**s) {
+        return Err(format!("machine model: pose: axis {}: no axis value is stated", d.0.letter));
+    }
+    Ok(out)
+}
+
+/// The frame of each part in the machine frame for the joint values
+/// `stated` (from [`joint_values`]). A part frame is its parent's frame,
+/// then the part's origin (`offset` and `rpy`), then its own joint.
+pub(super) fn frames(links: &[Link], stated: Vec<Option<f64>>) -> Result<Vec<Frame>, String> {
     let mut out: Vec<Frame> = Vec::with_capacity(links.len());
     for (link, value) in links.iter().zip(stated) {
         let missing = || format!("machine model: pose: part {}: no axis value is stated", link.id);

@@ -18,4 +18,7 @@ mod posed_band_cylinder;
 mod posed_fixture;
 mod posed_fixture_midpose;
 mod undercut_fixture_envelope;
+mod urdf_fixture;
+mod urdf_load;
 mod urdf_read;
+mod urdf_units;
