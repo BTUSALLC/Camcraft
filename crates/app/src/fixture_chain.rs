@@ -175,6 +175,8 @@ pub fn chain_of(m: &Machine) -> ChainRead {
         travel: a.travel,
         zero_offset_deg: a.zero_offset.unwrap_or(0.0),
         rollover: a.rollover.unwrap_or(false),
+        // The machine-level `sign` below: the two links state the same one.
+        sign: None,
     };
     let cfg = AcTrunnionConfig {
         a: rotary(root, root_dir),
