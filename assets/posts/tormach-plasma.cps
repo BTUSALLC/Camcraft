@@ -320,6 +320,12 @@ function onTorchOff() {
 function onMark() {
   startPreamble();
   if (!plasmaOk()) return;
+  // #4589: a cut can already have removed the material under a mark.
+  if (resume.from > 1 || resume.ranges.length > 0) {
+    refuse("markpartial" + opName, who() + "Center Punch marks are refused in a partial program. Suppress Center Punch or post the full program.");
+    pending = null;
+    return;
+  }
   var p = properties;
   if (lit) { refuse("marklit" + opName, who() + "a mark while the torch is lit - refused"); return; }
   var x = pending ? pending[0] : p.X, y = pending ? pending[1] : p.Y;

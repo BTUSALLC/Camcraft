@@ -161,6 +161,48 @@ fn the_marking_head_marks_at_its_offset_and_never_strikes_the_torch() {
     }
 }
 
+fn assert_partial_program_refuses_marks(options: Value) {
+    // The first cut removes material at the first mark. Leave a second cut
+    // so the recovery options can produce a valid partial program.
+    let cuts = "\
+PARAM OperationName Profile
+PLASMA KERF1500
+SECTION
+Rapid X 45000 Y 20000 Z 0
+TORCH ON C0 INNER
+Feed X 55000 Y 20000 Z 0 F 2000000
+TORCH OFF C0
+Rapid X 130000 Y 20000 Z 0
+TORCH ON C1 OPEN
+Feed X 140000 Y 20000 Z 0 F 2000000
+TORCH OFF C1
+ENDSECTION
+";
+    for head in [false, true] {
+        let text = stream(Some((0.25, head))) + cuts;
+        let out = engine::run_with(CPS, &machine(head), &text, &options).expect("runs");
+        assert_eq!(
+            out.warnings.as_slice(),
+            ["operation Punch1: Center Punch marks are refused in a partial program. Suppress Center Punch or post the full program."],
+            "marking head {head}, options {options}"
+        );
+        let got = blocks(&out.program);
+        assert!(got.iter().any(|line| line == "(CUT 1 - C0 INNER - SKIPPED AS ALREADY CUT)"));
+        assert!(got.iter().any(|line| line == "(CUT 2 - C1 OPEN)"));
+        assert!(!got.iter().any(|line| line.starts_with("(MARK -") || matches!(line.as_str(), "M209 P0.25" | "M110" | "G4 P0.25" | "M111")));
+    }
+}
+
+#[test]
+fn resume_from_refuses_center_punch_marks_in_a_partial_program() {
+    assert_partial_program_refuses_marks(json!({ "resumeFrom": 2 }));
+}
+
+#[test]
+fn skip_cuts_refuses_center_punch_marks_in_a_partial_program() {
+    assert_partial_program_refuses_marks(json!({ "skipCuts": "1", "confirmSkips": true }));
+}
+
 #[test]
 fn a_marking_head_the_machine_does_not_state_is_refused_by_name() {
     let out = engine::run(CPS, &machine(false), &stream(Some((0.4, true)))).expect("runs");

@@ -67,6 +67,13 @@ circle fit is I. Kasa, IEEE Trans. Instrum. Meas. 25 (1976) 8-14.
   differ from the order that the user sees. Dropped: `plan_sheet` as the
   scheduler (it has no production caller and plans contours of one nest,
   not operations).
+- **Chosen: the Tormach plasma post refuses Center Punch marks in a
+  partial program.** The rule applies to the torch and the marking head
+  when `resumeFrom` is greater than 1 or `skipCuts` names a cut. The post
+  cannot tell if material remains under the mark. Suppress the Center
+  Punch operation or post the full program. Dropped: skip marks that lie
+  inside completed cuts. This would require a link from each mark to
+  its cut.
 - **Chosen: a circle is a closed contour whose least-squares circle
   passes each vertex (0.01 mm or 0.2 % of the radius) and each edge
   midpoint (0.05 mm or 3 % of the radius).** A circle sampled with 13
