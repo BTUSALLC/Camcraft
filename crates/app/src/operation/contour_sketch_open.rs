@@ -5,7 +5,7 @@ use flecs_ecs::prelude::World;
 
 use crate::cl::Toolpath;
 use crate::geo2d::Point2;
-use crate::machining2d::{self, ContourParams, GenError, Side};
+use crate::machining2d::{self, ContourParams, GenError, Side, SidedWall};
 use crate::model;
 use crate::schema::Operation;
 
@@ -25,6 +25,10 @@ pub(super) fn notes(items: &[ResolvedSketchChain], outside: usize, inside: usize
 
 pub(super) fn side_refusal(world: &World, src: &SrcRef, params: &OpParams) -> Option<String> {
     if let Some(why) = override_refusal(world, src, params) { return Some(why) }
+    whole_source_refusal(world, src, params)
+}
+
+pub(super) fn whole_source_refusal(world: &World, src: &SrcRef, params: &OpParams) -> Option<String> {
     let OpParams::Contour { side, .. } = params else { return None };
     if *side != Side::Inside || matches!(src, SrcRef::Selection(_))
         || !crate::sketch_model::source_profiles(world, src).is_empty()
@@ -33,41 +37,83 @@ pub(super) fn side_refusal(world: &World, src: &SrcRef, params: &OpParams) -> Op
          hole walls are already cut from inside - switch Side to Auto, or pick the wall's edges".into())
 }
 
-/// Resolve override identity and kind at command doors as well as generation.
+/// Loaded sided rows must resolve even when the source is an ordinary solid.
 pub(super) fn override_refusal(world: &World, src: &SrcRef, params: &OpParams) -> Option<String> {
-    let OpParams::Contour { chain_overrides, .. } = params else { return None };
-    if chain_overrides.is_empty() { return None }
-    for row in chain_overrides {
-        let pick = super::GeoSel { entity: row.entity.clone(), feature: super::FeatureSel::SketchChain(row.chain) };
-        let label = crate::pick::geo_label(world, &pick);
-        let Some((_, sketch)) = crate::sketch::find(world, &row.entity) else {
-            return Some(format!("{label}: the per-chain override needs a DXF profile"));
-        };
-        let Some(chain) = sketch.data.chains().find(row.chain) else {
-            return Some(format!("{label}: the per-chain override no longer names a chain; re-pick it"));
-        };
-        if let Some(side) = row.side {
-            let valid = match side {
-                ChainSide::Inside | ChainSide::Outside => chain.is_closed(),
-                ChainSide::Left | ChainSide::Right => !chain.is_closed(),
-            };
-            if !valid {
-                return Some(format!("{label} is {} sketch chain - {} side needs {} sketch chain",
-                    if chain.is_closed() { "a closed" } else { "an open" }, side.word(),
-                    if side.is_material_side() { "a closed" } else { "an open" }));
-            }
-        }
-    }
-    let mut selected = Vec::new();
-    if let Err(error) = super::contour_sketch_pick::visit_src_chains(world, src, |entity, _, chain, _| {
-        selected.push((entity.to_owned(), chain.id()));
-        Ok(())
-    }) { return Some(error.to_string()) }
-    chain_overrides.iter().find(|row| !selected.contains(&(row.entity.clone(), row.chain)))
-        .map(|row| format!("{}: per-chain override is not in this operation's selected chains", row.chain))
+    super::contour_chain_rows::generation_refusal(world, src, params)
 }
 
-fn ride(item: &ResolvedSketchChain, distance: f64) -> Result<Vec<Point2>, GenError> {
+/// The walls of one operation. Both lists are empty when no open chain has
+/// a side, so an operation without one does no wall work at all.
+pub(super) struct SidedWalls {
+    /// Sided open chains and closed chains: what a sided path must clear.
+    all: Vec<SidedWall>,
+    /// Sided open chains alone: what closed and unset paths must clear.
+    open: Vec<SidedWall>,
+}
+
+// The sampler drops a point within 1e-9 mm of the one before it, and a closed
+// chain's last point within 1e-7 mm of its first.
+const DROPPED_POINT: f64 = 1e-7;
+
+fn wall_of(item: &ResolvedSketchChain) -> SidedWall {
+    let mut pts = item.pts.clone();
+    if item.closed && let Some(first) = pts.first().copied() { pts.push(first); }
+    SidedWall { label: item.label.clone(), pts, error: item.sample_error + DROPPED_POINT }
+}
+
+pub(super) fn sided_walls(items: &[ResolvedSketchChain], distance: f64) -> Result<SidedWalls, GenError> {
+    let open: Vec<_> = items.iter().filter(|item| !item.closed && item.open_side.is_some()).map(wall_of).collect();
+    if open.is_empty() { return Ok(SidedWalls { all: Vec::new(), open }) }
+    let all: Vec<_> = items.iter().filter(|item| item.closed || item.open_side.is_some()).map(wall_of).collect();
+    // Only a sided chain's own ride must be provable at `distance`. A closed
+    // wall keeps its full error, so only a cut that comes near it refuses.
+    // `ride` names a distance that is too small for any wall itself.
+    if distance.is_finite() && distance > 0.001
+        && let Some(wall) = open.iter().find(|wall| !machining2d::sided_wall_resolves(wall, distance))
+    {
+        return Err(GenError::Invalid(format!(
+            "{}: the drawn curve is too large for the wall check - its sampled chords can be {:.4} mm off, too much for cutter radius plus wall stock of {distance:.3} mm; split the curve into shorter arcs in the drawing",
+            wall.label, wall.error
+        )));
+    }
+    Ok(SidedWalls { all, open })
+}
+
+/// Only sided open chains impose the added wall constraint on other passes.
+pub(super) fn check_closed_path(
+    walls: &SidedWalls, closed: Option<&ResolvedSketchChain>,
+    path: &Toolpath, params: &ContourParams,
+) -> Result<(), GenError> {
+    if walls.open.is_empty() { return Ok(()) }
+    machining2d::sided_chain_path_clear(path, &walls.open,
+        params.tool_diameter * 0.5 + params.stock_to_leave,
+        params.links.approach.entry_top(params.top_z))
+        .map_err(|error| error.map_msg(|message| match closed {
+            Some(chain) => format!("{}: {message}", chain.label),
+            None => format!("closed sketch loops cut as one group: {message}"),
+        }))
+}
+
+/// Preserve a centerline's moves, but do not let a mixed operation cut a
+/// selected sided wall. A separate centerline operation retains the old path.
+pub(super) fn check_unset_path(
+    walls: &SidedWalls, item: &ResolvedSketchChain,
+    path: &Toolpath, params: &ContourParams,
+) -> Result<(), GenError> {
+    if item.open_side.is_none() {
+        check_closed_path(walls, Some(item), path, params).map_err(|error| error.map_msg(|message|
+            format!("{message}; cut the unset chain in its own operation")))?;
+    }
+    Ok(())
+}
+
+pub(super) fn label_sided(item: &ResolvedSketchChain, error: GenError) -> GenError {
+    if item.open_side.is_some() {
+        error.map_msg(|message| format!("{}: {message}", item.label))
+    } else { error }
+}
+
+fn ride(item: &ResolvedSketchChain, walls: &[SidedWall], distance: f64, check_nominal: bool) -> Result<Vec<Point2>, GenError> {
     let Some(side) = item.open_side else { return Ok(item.pts.clone()) };
     let left = match side {
         ChainSide::Left => true,
@@ -79,8 +125,9 @@ fn ride(item: &ResolvedSketchChain, distance: f64) -> Result<Vec<Point2>, GenErr
     if !distance.is_finite() || distance <= 0.001 {
         return Err(GenError::Invalid(format!("{}: cutter radius plus wall stock must exceed 0.001 mm", item.label)));
     }
-    let mut source = item.pts.clone();
-    if item.reverse { source.reverse(); }
+    let mut source = machining2d::sided_chain_simple(&item.pts)
+        .map_err(|error| error.map_msg(|message| format!("{}: {message}", item.label)))?;
+    if item.authored_reversed ^ item.reverse { source.reverse(); }
     let mut run = machining2d::offset_run_side(&source, distance, left)
         .map_err(|error| GenError::Invalid(format!("{}: {error}", item.label)))?
         .ok_or_else(|| GenError::Invalid(format!(
@@ -90,12 +137,16 @@ fn ride(item: &ResolvedSketchChain, distance: f64) -> Result<Vec<Point2>, GenErr
     // The existing offset law leaves source material on the left. The
     // existing contour planner expects climb order, with material right.
     run.reverse();
+    if check_nominal {
+        machining2d::sided_chain_ride_clear(&run, walls, distance)
+            .map_err(|error| error.map_msg(|message| format!("{}: {message}", item.label)))?;
+    }
     Ok(run)
 }
 
 pub(super) fn generate(
     item: &ResolvedSketchChain, params: &ContourParams, climb: bool,
-    avoid: Option<&crate::verify::AvoidSpec>,
+    avoid: Option<&crate::verify::AvoidSpec>, walls: &SidedWalls,
 ) -> Result<Toolpath, GenError> {
     let mut cp = params.clone();
     cp.side = Side::Auto;
@@ -111,17 +162,23 @@ pub(super) fn generate(
             return Err(GenError::Invalid(format!("{}: a sided open sketch chain leaves at its endpoint; clear the picked exit point", item.label)));
         }
     }
-    let run = ride(item, cp.tool_diameter * 0.5 + cp.stock_to_leave)?;
+    let distance = cp.tool_diameter * 0.5 + cp.stock_to_leave;
+    let check_nominal = avoid.is_none_or(|spec| spec.is_empty());
+    let run = ride(item, &walls.all, distance, check_nominal)?;
     let path = match avoid {
         Some(spec) => machining2d::contour_along_chain_avoid(&run, &cp, spec),
         None => machining2d::contour_along_chain(&run, &cp),
     };
     let mut path = path.map_err(|error| {
-        if item.open_side.is_some() {
+        // Keep the existing empty-room reason recognizable until the caller
+        // decides whether this chain is skipped or the whole job is refused.
+        if item.open_side.is_some() && !super::contour_sketch::is_avoid_empty_room(&error, avoid) {
             error.map_msg(|message| format!("{}: {message}", item.label))
         } else { error }
     })?;
     if let Some(side) = item.open_side {
+        machining2d::sided_chain_path_clear(&path, &walls.all, distance, cp.links.approach.entry_top(cp.top_z))
+            .map_err(|error| error.map_msg(|message| format!("{}: {message}", item.label)))?;
         path.notes.push(format!("{}: {} of the authored chain after reversal, offset {:.3} mm (cutter radius plus wall stock)",
             item.label, side.word(), cp.tool_diameter * 0.5 + cp.stock_to_leave));
     }
@@ -130,14 +187,23 @@ pub(super) fn generate(
 
 pub(super) fn preview(world: &World, op: &Operation) -> Result<Vec<Vec<Point2>>, GenError> {
     let plan = resolve_plan(world, &op.src, &op.params)?;
+    // Legacy centerline previews remain visible even when generation refuses
+    // compensation or another operation setting on this already selected run.
+    if !plan.items.iter().any(|item| item.open_side.is_some()) { return Ok(plan.open_chains()) }
     let comp = op.params.links().is_some_and(|links| links.approach.compensation.in_control());
     validate_plan(&plan, comp, "Control/Wear")?;
     let OpParams::Contour { stock_to_leave, .. } = &op.params else {
         return Err(GenError::Invalid("not a 2D Contour operation".into()));
     };
-    if !plan.items.iter().any(|item| item.open_side.is_some()) { return Ok(plan.open_chains()) }
     let tool = model::find_by_name(world, &op.tool).and_then(|entity| model::tool_of(world, &entity))
         .ok_or_else(|| GenError::Invalid(format!("no tool named '{}'", op.tool)))?;
+    let distance = tool.diameter * 0.5 + stock_to_leave;
+    let walls = sided_walls(&plan.items, distance)?;
+    // Preview is the nominal ride, not the clipped cut. Resolve the same
+    // protected items as generation; surviving cutting moves are checked there.
+    let check_nominal = if op.area.do_not_touch.is_default() { true } else {
+        super::avoid::collect_items(world, op.setup.as_deref(), &op.area.do_not_touch, None)?.is_empty()
+    };
     plan.items.iter().filter(|item| !item.closed)
-        .map(|item| ride(item, tool.diameter * 0.5 + stock_to_leave)).collect()
+        .map(|item| ride(item, &walls.all, distance, check_nominal)).collect()
 }

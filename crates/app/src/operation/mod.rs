@@ -215,6 +215,8 @@ pub use sketch_memo::{
 };
 mod contour_sketch;
 mod contour_sketch_open;
+mod contour_chain_rows;
+pub(crate) use contour_chain_rows::{reconcile_chain_rows, side_edit_sane, side_pick_sane};
 mod chamfer_sketch;
 mod finish_clip;
 mod finish_picks;

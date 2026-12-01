@@ -25,6 +25,21 @@ mod persistence;
 #[path = "open_chain_side_safety.rs"]
 mod safety;
 
+#[path = "open_chain_review_direction.rs"]
+mod review_direction;
+
+#[path = "open_chain_review_safety.rs"]
+mod review_safety;
+
+#[path = "open_chain_review_rows.rs"]
+mod review_rows;
+
+#[path = "open_chain_review_avoid.rs"]
+mod review_avoid;
+
+#[path = "open_chain_review_compat.rs"]
+mod review_compat;
+
 fn mcp_call(server: &mut Server, name: &str, args: Value) -> (bool, Value) {
     let reply = server
         .handle(&json!({ "jsonrpc": "2.0", "id": 1,
@@ -149,6 +164,13 @@ fn mcp_left_and_right_offset_open_chain_after_reverse() {
                     "{side}, reverse={reverse}: expected y{expected_y}, {feeds:?}"
                 );
                 assert!(feeds.iter().all(|motion| (motion.to.z - 8.0).abs() < 1e-6));
+                let forward = (side == "left") ^ reverse ^ !climb;
+                let (from_x, to_x) = if forward { (20.0, 100.0) } else { (100.0, 20.0) };
+                for feed in &feeds {
+                    assert!((feed.from.x - from_x).abs() < 1e-6
+                        && (feed.to.x - to_x).abs() < 1e-6,
+                        "directed main pass: {side}, reverse={reverse}, climb={climb}: {feed:?}");
+                }
                 std::fs::remove_dir_all(dir).expect("remove fixture");
             }
         }

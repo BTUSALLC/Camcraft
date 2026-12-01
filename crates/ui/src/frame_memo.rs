@@ -45,6 +45,8 @@ thread_local! {
     /// Real `region_of` calls made through [`region_of`] (#2235 pins).
     static CALLS: Cell<u64> = const { Cell::new(0) };
     static CHAIN_CALLS: Cell<u64> = const { Cell::new(0) };
+    #[cfg(test)]
+    static STAMP_CALLS: Cell<u64> = const { Cell::new(0) };
     /// Fresh fill ids, one per keep.
     static IDS: Cell<u64> = const { Cell::new(0) };
 }
@@ -92,6 +94,8 @@ pub fn region_with_id(world: &World, name: &str, op: &Operation) -> (Option<Regi
     if let Some(hit) = hit {
         return hit;
     }
+    #[cfg(test)]
+    STAMP_CALLS.with(|calls| calls.set(calls.get().saturating_add(1)));
     let stamp = operation::op_stamp(world, op, name);
     let kept = stamp.and_then(|stamp| {
         KEPT.with(|k| {
@@ -128,19 +132,18 @@ pub fn region_with_id(world: &World, name: &str, op: &Operation) -> (Option<Regi
 /// A sided sketch ride depends on tool radius; never rebuild its offset on a still frame.
 #[must_use]
 pub fn chains_of(world: &World, name: &str, op: &Operation) -> Vec<Vec<Point2>> {
-    let _ = region_with_id(world, name, op);
-    let stamp = operation::op_stamp(world, op, name);
-    let hit = KEPT.with(|kept| {
+    let (_, fill_id) = region_with_id(world, name, op);
+    let hit = fill_id.and_then(|fill_id| KEPT.with(|kept| {
         let mut kept = kept.borrow_mut();
         let entry = kept.iter_mut().find(|entry| {
-            entry.name == name && Some(entry.stamp) == stamp && entry.op == *op
+            entry.fill_id == Some(fill_id) && entry.name == name && entry.op == *op
         })?;
         let chains = entry.chains.get_or_insert_with(|| {
             CHAIN_CALLS.with(|calls| calls.set(calls.get().saturating_add(1)));
             operation::chains_of(world, op)
         });
         Some(chains.clone())
-    });
+    }));
     hit.unwrap_or_else(|| {
         CHAIN_CALLS.with(|calls| calls.set(calls.get().saturating_add(1)));
         operation::chains_of(world, op)
@@ -169,3 +172,7 @@ fn keep(entry: Kept) {
 pub fn region_builds() -> u64 {
     CALLS.with(Cell::get)
 }
+
+/// Full generation-stamp requests made by this memo on the current test thread.
+#[cfg(test)]
+pub(crate) fn stamp_reads() -> u64 { STAMP_CALLS.with(Cell::get) }
