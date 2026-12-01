@@ -88,6 +88,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         mut material,
         frame,
         hs,
+        radial,
         mut stock_facets,
         mut stock_aabb,
         analytic_stock,
@@ -1352,7 +1353,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             // #4976: and by its flute length, where the tip's arc ends.
             let judged = verify::Cutter::judged(&geom, Some(cutter));
             let tip = crate::links::Approach { tool_corner: judged.corner_r, tool_flute: judged.flute_len, ..lk.approach };
-            let pp = Pocket3DParams {
+            let mut pp = Pocket3DParams {
                 links: crate::links::Links { approach: tip, ..lk },
                 tool_diameter: d,
                 stepover: *stepover,
@@ -1398,25 +1399,25 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             // #3329: the start / exit picks seat each level's passes; no
             // pick is the match below, move for move.
             let seam = machining3d::LevelSeam::of(&params.path_picks());
-            let generated = match &avoid_spec {
+            let ladder = |pp: &Pocket3DParams| match &avoid_spec {
                 spec if !seam.is_empty() => {
-                    machining3d::pocket3d_picked(&material.facets, &region, air_stock, &pp, *shell, mask, spec.as_ref(), &seam)
+                    machining3d::pocket3d_picked(&material.facets, &region, air_stock, pp, *shell, mask, spec.as_ref(), &seam)
                 }
                 spec if troch => {
-                    machining3d::pocket3d_trochoidal(&material.facets, &region, &pp, *rest_rough, mask, spec.as_ref())
+                    machining3d::pocket3d_trochoidal(&material.facets, &region, pp, *rest_rough, mask, spec.as_ref())
                 }
                 Some(spec) if air_stock.is_some() => machining3d::pocket3d_open_avoid(
                     &material.facets,
                     &region,
                     air_stock,
-                    &pp,
+                    pp,
                     mask,
                     spec,
                 ),
                 Some(spec) => machining3d::pocket3d_avoid(
                     &material.facets,
                     &region,
-                    &pp,
+                    pp,
                     *rest_rough,
                     *shell,
                     mask,
@@ -1426,10 +1427,10 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     // The level ladder, and its rest-closing sibling:
                     // planes all the way down (M2.1b).
                     (false, false) => {
-                        machining3d::pocket3d_open_prev(&material.facets, &region, air_stock, &pp, mask)
+                        machining3d::pocket3d_open_prev(&material.facets, &region, air_stock, pp, mask)
                     }
                     (false, true) => {
-                        machining3d::pocket3d_with_rest_prev(&material.facets, &region, &pp, mask)
+                        machining3d::pocket3d_with_rest_prev(&material.facets, &region, pp, mask)
                             .map(|(p, _)| p)
                     }
                     // The offset shells (M2.5 F): the same XY plan, the
@@ -1438,19 +1439,33 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     // answering at the waterline, exactly where the plain
                     // ladder's rings already stood.
                     (true, false) => {
-                        machining3d::pocket3d_offset_prev(&material.facets, &region, &pp, mask)
+                        machining3d::pocket3d_offset_prev(&material.facets, &region, pp, mask)
                     }
                     (true, true) => {
                         machining3d::pocket3d_offset_with_rest_prev(
                             &material.facets,
                             &region,
-                            &pp,
+                            pp,
                             mask,
                         )
                         .map(|(p, _)| p)
                     }
                 },
             };
+            let mut generated = ladder(&pp);
+            // #4749: the stock a Top below the raw or faced top leaves
+            // standing over the region (#1559, as the 2D ladders read it):
+            // where the plain entry rapids down into it, the ladder runs
+            // again with the carried top, so each descent starts over it
+            // and feeds down. A path whose entries stay in air keeps its
+            // moves byte for byte.
+            if let Ok(path) = &generated
+                && let Some(m) = carry_need!(&region, path)
+            {
+                pp.links.approach.material_top = Some(m);
+                lk.approach.material_top = Some(m);
+                generated = ladder(&pp);
+            }
             let path = match generated {
                 Ok(path) => path,
                 // The ladder's words are "the model fills the pocket"
@@ -1827,11 +1842,13 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             }
             super::multiaxis_deburr_op::audit_stock(stock_facets.as_deref(), m_gen, frame.as_ref())?;
             let cone_d = super::multiaxis_deburr_op::cone_diameter(&tool, &tool_name)?;
+            // #3568: Axis4 turns about the mounted machine's own tilting rotary.
+            let rotary = super::multiaxis_deburr_op::axis4_rotary(&params, machine_rotaries.as_ref())?;
             let region = region_for_job(&mut picked_region, &mut section_z, &src, &params, m_gen, frame.as_ref())?;
             let chains = drive_chains.take().ok_or_else(|| unreached("deburr chains"))??;
             let (include, exclude) = chains.split_at(super::deburr_picks::picked(&src).min(chains.len()));
             let window = (hl.clearance, req_z(hl.top, "Window Top Z")?, req_z(hl.bottom, "Window Bottom Z")?);
-            let kp = super::multiaxis_deburr_op::kernel_params(&params, window, tool.tip_angle, cone_d, shank_of(&tool))
+            let kp = super::multiaxis_deburr_op::kernel_params(&params, window, tool.tip_angle, cone_d, shank_of(&tool), rotary)
                 .ok_or_else(|| unreached("multi-axis deburr params"))?;
             let path = crate::multiaxis::multiaxis_deburr(&material.facets, &kp, &finishing3d::DeburrEdges { include, exclude })?;
             super::plunge_solid::audit_posed(
@@ -2142,9 +2159,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             };
             let picked = super::rotary_picks::usable(rotary_picks.take(), &material.facets, &ax)?;
             let run = |q: &Finish3DParams| if is_contour {
-                crate::multiaxis::rotary_contour_stated(&material.facets, ax, q, &axis)
+                crate::multiaxis::rotary_contour_stated(&material.facets, ax, q, &axis, radial.into())
             } else {
-                crate::multiaxis::rotary_parallel_over_stated(&material.facets, stock_facets.as_deref(), picked.as_deref(), ax, q, &axis)
+                crate::multiaxis::rotary_parallel_over_stated(&material.facets, stock_facets.as_deref(), picked.as_deref(), ax, q, &axis, radial.into())
             };
             // M13.5 B: the letter is the machine's. The line the
             // kernel will turn about - stated (#2772) or fitted - must
@@ -2276,6 +2293,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 ax,
                 &pp,
                 &axis,
+                radial.into(),
             )?;
             // Issue #33: on the spindle's C the path states its angle,
             // split to the verify budget so the machine's C-linear
@@ -2884,6 +2902,11 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 inside: *side == Side::Inside,
             };
             match &src {
+                _ if sketch_contour.is_some() => {
+                    let plan = sketch_contour.take()
+                        .ok_or_else(|| unreached("chamfer sketch geometry"))??;
+                    super::chamfer_sketch::generate_plan(plan, &cp, *tolerance, area.take())?
+                }
                 SrcRef::Selection(_) => {
                     let (loops, runs, _) = contour_sel
                         .take()
