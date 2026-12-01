@@ -118,6 +118,17 @@ mod tests {
     }
 
     #[test]
+    fn a_head_with_an_offset_that_overflows_millimetres_is_refused_by_name() {
+        for head in [
+            r#"{ "dx": 1e308, "dy": 1, "on_code": 110, "off_code": 111 }"#,
+            r#"{ "dx": 1, "dy": -1e308, "on_code": 110, "off_code": 111 }"#,
+        ] {
+            let why = parse_mch(&file("plasma", head)).unwrap_err();
+            assert!(why.contains(KEY) && why.contains("dx and dy must be numbers"), "{why}");
+        }
+    }
+
+    #[test]
     fn a_head_that_cannot_be_meant_is_refused_by_name() {
         for (kind, head, want) in [
             ("plasma", r#"{ "dx": 0, "dy": 0, "on_code": 110, "off_code": 111 }"#, "an offset of zero"),

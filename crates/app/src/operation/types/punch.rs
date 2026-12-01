@@ -71,3 +71,25 @@ impl CenterPunchOp {
         None
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::operation::types::OpParams;
+
+    #[test]
+    fn center_punch_params_check_stored_height_sanity() {
+        let punch = CenterPunchOp {
+            clearance_z: Height::fixed(5.0),
+            top_z: Height::fixed(0.0),
+            min_diameter: 3.0,
+            max_diameter: 12.0,
+            dwell: 0.25,
+            head: MarkHead::Torch,
+        };
+        assert!(OpParams::CenterPunch(punch.clone()).is_sane());
+        let bad = CenterPunchOp { top_z: Height::fixed(f64::NAN), ..punch };
+        assert!(bad.refusal().is_none());
+        assert!(!OpParams::CenterPunch(bad).is_sane());
+    }
+}

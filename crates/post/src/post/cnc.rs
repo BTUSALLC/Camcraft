@@ -735,8 +735,10 @@ pub fn parse(text: &str) -> Result<Vec<Record>, CncError> {
                 out.push(Record::Torch(super::cnc_torch::parse_torch(w).map_err(fail)?));
                 continue;
             }
-            // #4587: the mark of the move just read.
-            if t.trim_end() == "MARK" {
+            if t.split_whitespace().next() == Some("MARK") {
+                if t != "MARK" {
+                    return Err(fail("MARK takes no words".into()));
+                }
                 out.push(Record::Mark);
                 continue;
             }

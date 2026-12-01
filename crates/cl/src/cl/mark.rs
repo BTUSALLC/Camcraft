@@ -95,6 +95,41 @@ mod tests {
     }
 
     #[test]
+    fn a_mark_comment_with_words_is_refused_at_its_line() {
+        let path = "; PLASMA KERF1500 MARK250\nSTART 0 0 5\nRapid 1 0 5\n; MARK\nRapid 2 0 5\n; MARK";
+        let with_comment = path.replace("; MARK\n", "; MARKER note\n; MARK\n");
+        let read = super::super::text::from_text(&with_comment).expect("a path with two marks");
+        assert_eq!(read.plasma.expect("plasma header").marks.expect("marks").at, [0, 1]);
+
+        for words in ["3", "extra"] {
+            let bad = path.replacen("; MARK", &format!("; MARK {words}"), 1);
+            let err = super::super::text::from_text(&bad).unwrap_err();
+            assert_eq!(err.line, 4);
+            assert_eq!(err.why, "MARK takes no words");
+        }
+    }
+
+    #[test]
+    fn a_cached_mark_with_an_invalid_dwell_is_unsane() {
+        let moves = [rapid(1.0)];
+        let set = MarkSet { dwell: 0.25, head: false, at: vec![0] };
+        assert!(set.is_sane(&moves));
+        for dwell in [0.0, f64::NAN, MAX_MARK_DWELL + 0.001] {
+            assert!(!MarkSet { dwell, ..set.clone() }.is_sane(&moves), "dwell {dwell}");
+        }
+    }
+
+    #[test]
+    fn a_head_in_the_plasma_header_needs_a_mark_dwell() {
+        let read = super::super::torch::parse_header("KERF1500 HEAD MARK250").expect("header with mark dwell");
+        assert_eq!(read.marks, Some(MarkSet { dwell: 0.25, head: true, at: vec![] }));
+        assert_eq!(
+            super::super::torch::parse_header("KERF1500 HEAD").unwrap_err(),
+            "PLASMA HEAD needs MARK<ms>"
+        );
+    }
+
+    #[test]
     fn a_dwell_that_is_not_a_short_fire_is_refused() {
         for bad in [0.0, -1.0, 0.0004, f64::NAN, f64::INFINITY, MAX_MARK_DWELL + 0.001] {
             assert!(!dwell_ok(bad), "{bad}");

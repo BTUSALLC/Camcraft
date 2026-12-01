@@ -95,6 +95,31 @@ fn the_mark_record_reads_back_from_the_stream_text() {
 }
 
 #[test]
+fn a_mark_comment_with_words_is_refused_at_its_line() {
+    let text = stream(Some((0.25, false)));
+    let commented = text.replace("\nMARK\n", "\n; MARKER note\n; MARK\n");
+    let records = cnc::parse(&commented).expect("commented records parse");
+    assert_eq!(cnc::serialize(&records), text);
+
+    for words in ["3", "extra"] {
+        let bad = text.replacen("\nMARK\n", &format!("\n; MARK {words}\n"), 1);
+        let line = bad.lines().position(|line| line.starts_with("; MARK ")).expect("malformed mark") + 1;
+        assert!(matches!(
+            cnc::parse(&bad),
+            Err(cnc::CncError::Syntax { line: actual, why }) if actual == line && why == "MARK takes no words"
+        ));
+    }
+}
+
+#[test]
+fn a_mark_while_the_torch_is_lit_is_refused_by_name() {
+    let text = stream(Some((0.25, false))).replacen("\nMARK\n", "\nTORCH ON C7 OUTER\nMARK\nTORCH OFF C7\n", 1);
+    let out = engine::run(CPS, &machine(false), &text).expect("runs");
+    assert!(out.warnings.iter().any(|w| w.contains("MARK while C7 is lit - refused")), "{:?}", out.warnings);
+    assert_eq!(blocks(&out.program).iter().filter(|line| *line == "(MARK - TORCH)").count(), 1);
+}
+
+#[test]
 fn the_torch_marks_with_a_timed_fire_and_no_lit_move() {
     let out = engine::run(CPS, &machine(false), &stream(Some((0.25, false)))).expect("runs");
     assert!(out.warnings.is_empty(), "{:?}", out.warnings);

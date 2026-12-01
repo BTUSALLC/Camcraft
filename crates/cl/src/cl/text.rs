@@ -257,7 +257,10 @@ pub fn from_text(text: &str) -> Result<Toolpath, TextError> {
                 }
                 span.off = moves.len() - 1;
                 p.torches.push(span);
-            } else if rest.trim_end() == "MARK" {
+            } else if rest.split_whitespace().next() == Some("MARK") {
+                if rest != "MARK" {
+                    return Err(fail("MARK takes no words".into()));
+                }
                 // #4587: the mark of the rapid just read.
                 let (Some(set), None) = (plasma.as_mut().and_then(|p| p.marks.as_mut()), lit.as_ref()) else {
                     return Err(fail("MARK needs a PLASMA header that states MARK<ms>, and no lit torch".into()));
