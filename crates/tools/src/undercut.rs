@@ -64,6 +64,17 @@ impl DoveGeom {
             self.r - self.c + self.c * (self.h + self.cot) - s * self.cot
         }
     }
+
+    fn oversized_corner_rho(&self, s: f64) -> f64 {
+        let offset = s - self.c;
+        let tangent = self.c * (self.cot / self.h);
+        let arc_offset = offset.min(tangent);
+        let u = arc_offset / self.c;
+        // Rationalize c - sqrt(c² - arc_offset²) to avoid overflow and cancellation.
+        let drop = arc_offset * u / (1.0 + (1.0 - u * u).max(0.0).sqrt());
+        let top = self.r - drop;
+        if offset < tangent { top.max(0.0) } else { top - (offset - tangent) * self.cot }
+    }
 }
 
 /// An undercut cutter as the laws read it, in mm above the tip.
@@ -157,6 +168,10 @@ const NECK_MEETS: f64 = 1e-9;
 /// `None` for a sound cutter and for every other kind.
 #[must_use]
 pub fn refusal(tool: &Tool) -> Option<String> {
+    refusal_with_corner_hold(tool, false)
+}
+
+pub(crate) fn refusal_with_corner_hold(tool: &Tool, allow_held_corner: bool) -> Option<String> {
     if !is_kind(tool.kind) {
         return None;
     }
@@ -184,17 +199,23 @@ pub fn refusal(tool: &Tool) -> Option<String> {
             if c < 0.0 {
                 return Some(format!("a dovetail cutter's corner radius {c} mm must not be negative"));
             }
-            if c > r {
+            if !allow_held_corner && c > r {
                 return Some(format!("a dovetail cutter's corner radius {c} mm cannot exceed half its {d} mm head diameter"));
             }
             let g = DoveGeom::new(r, 1.0 / a.to_radians().tan(), c);
-            if c > 0.0 && g.s_tan > fl + NECK_MEETS {
+            if !allow_held_corner && c > 0.0 && g.s_tan > fl + NECK_MEETS {
                 return Some(format!(
                     "a dovetail cutter's {c} mm corner radius reaches {:.3} mm up its {a} degree flank, over its {fl} mm head height",
                     g.s_tan
                 ));
             }
-            let top = if fl >= g.s_tan { g.flank_rho(fl) } else { g.rho(fl) };
+            let top = if allow_held_corner && c > r {
+                g.oversized_corner_rho(fl)
+            } else if fl >= g.s_tan {
+                g.flank_rho(fl)
+            } else {
+                g.rho(fl)
+            };
             if !g.s_tan.is_finite() || !top.is_finite() {
                 return Some(format!(
                     "a dovetail cutter's {a} degree flank and {c} mm corner radius give a non-finite head profile"
