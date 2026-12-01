@@ -178,15 +178,17 @@ fn a_sided_curve_too_large_for_the_wall_check_refuses_by_name_and_a_normal_arc_c
 }
 #[test]
 fn closed_inside_and_outside_paths_must_clear_sided_walls_with_nonempty_controls() {
-    // Inside, Y0 is clear of the R6 ring but lies on its entry/link and refuses.
-    // Y3.2 clears both the ring and entry/link on the opposite side.
-    for (inside, cases) in [(false, vec![(-15.0, false), (-11.0, true)]),
-        (true, vec![(3.2, false), (-5.0, true), (0.0, true)])] {
-        for (y, blocked) in cases {
-            let (dir, world, mut history, _) = placed_world(&format!("review-reciprocal-{inside}-{y}"),
-                &[(18.0, y), (22.0, y)]);
+    // Inside, the tool plunges near (20.24, 1.99), then feeds to the R6 ring near (19.95, -6).
+    // No line across X18..22 clears the plunge, feed and ring by 2 mm. X22.8 clears each by 2.5 mm.
+    let across = |y: f64| [(18.0, y), (22.0, y)];
+    for (inside, cases) in [(false, vec![(across(-15.0), false), (across(-11.0), true)]),
+        (true, vec![([(22.8, -2.0), (22.8, 2.0)], false), (across(3.2), true), (across(-5.0), true),
+            (across(0.0), true)])] {
+        for (case, (wall, blocked)) in cases.into_iter().enumerate() {
+            let (dir, world, mut history, _) =
+                placed_world(&format!("review-reciprocal-{inside}-{case}"), &wall);
             four_mm_tool(&world, &mut history);
-            let lines = entity_lines(&[((18.0, y), (22.0, y))]);
+            let lines = entity_lines(&[(wall[0], wall[1])]);
             let head = lines.strip_suffix("0\nENDSEC\n0\nEOF\n").expect("DXF tail");
             replace_drawing(&world, &format!("{head}0\nCIRCLE\n8\nring\n10\n20\n20\n0\n40\n8\n0\nENDSEC\n0\nEOF\n"));
             let (_, profile) = sketch::find(&world, "edge").expect("profile");
@@ -210,9 +212,13 @@ fn closed_inside_and_outside_paths_must_clear_sided_walls_with_nonempty_controls
                 let feeds: Vec<_> = path.moves.iter().filter(|m| m.kind == MoveKind::Feed).collect();
                 assert!(!feeds.is_empty());
                 assert!(feeds.iter().any(|m| m.arc.is_some()), "closed circle must actually cut");
-                assert!(feeds.iter().any(|m| m.arc.is_none() && (m.to.x - m.from.x).abs() > 3.9),
-                    "open main pass must actually cut");
-                let gap = super::review_safety::cut_gap(&path.moves, &[(18.0, y), (22.0, y)]);
+                // The ride stands at X20.8 inside and Y-17 outside. The feed to the ring is on neither.
+                assert!(feeds.iter().any(|m| m.arc.is_none() && if inside {
+                    (m.from.x - 20.8).abs().max((m.to.x - 20.8).abs()) < 1e-6 && (m.to.y - m.from.y).abs() > 3.9
+                } else {
+                    (m.from.y + 17.0).abs().max((m.to.y + 17.0).abs()) < 1e-6 && (m.to.x - m.from.x).abs() > 3.9
+                }), "open main pass must actually cut");
+                let gap = super::review_safety::cut_gap(&path.moves, &wall);
                 assert!(gap >= 1.99, "inside={inside}: an entry, link or pass comes {gap} mm from the sided wall");
             }
             std::fs::remove_dir_all(dir).expect("remove fixture");
