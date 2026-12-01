@@ -20,6 +20,8 @@ pub mod provider;
 pub mod catalog;
 mod provider_calls;
 mod fallback;
+// #3425: the system prompt of a Native chat turn.
+mod native_system;
 mod nested_keys;
 mod schema_validation;
 
