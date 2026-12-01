@@ -12,12 +12,14 @@ This avoids the import defect tracked in [#3298](https://github.com/NeoTech/Camc
 All three operations cut the tilted facets between Z = 11 mm and Z = 5 mm.
 They use the built-in **Tilt-head 5-axis** machine and a 15-degree lead angle.
 The clearance plane is Z = 25 mm.
+Each operation starts and ends at that plane.
+Between Swarf passes, some linking rapids stay lower (down to about Z = 17 mm) and turn `A` and `B` there, clear of the stock box.
 The paths show three strategies over the same model.
 They do not describe a production machining sequence.
 
 | Operation | What to inspect |
 | --- | --- |
-| Swarf wall | The passes run along the cylinder's straight rulings (parallel to X). The tool lies along the ruling, so its flank touches the wall along a line. Look for `B90.` / `B-90.` on these passes, with `A0.` or the 15-degree lead (`A15.` / `A-15.`). |
+| Swarf wall | The passes run along the cylinder's straight rulings (parallel to X). The tool lies along the ruling, so its flank touches the wall along a line. Look for `B90.` / `B-90.` on these passes. On this machine the A rotary carries the B rotary, so at `B90.` / `B-90.` the tool axis is parallel to the A axis. The `A` word then does not tilt the tool, and its value (mostly `A0.`) only keeps the rotary moves short. |
 | Contour surface | The waterline passes go around the part at constant Z. The tool axis leans from the contact normal by the lead angle, so `A` and `B` change around each ring. |
 | Flow surface | The passes follow the surface direction across the facets. The `A` and `B` words change smoothly along each pass. |
 
