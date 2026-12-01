@@ -17,6 +17,11 @@ use solidcraft_theme::Tokens as Sc;
 
 use super::Tokens;
 
+/// The warning ink on a light ground (#655, sn3ro's pre-check on #4245):
+/// SolidCraft's light `surface_ink`, the orange family of egui's warning,
+/// 5.4:1 on the light panel (egui's orange read 2.2:1 there).
+pub const LIGHT_WARN: Color32 = Color32::from_rgb(164, 80, 0);
+
 /// `a` moved toward `b` by `num`/256 per channel, at compile time.
 const fn mix(a: Color32, b: Color32, num: u16) -> Color32 {
     const fn ch(x: u8, y: u8, n: u16) -> u8 {
