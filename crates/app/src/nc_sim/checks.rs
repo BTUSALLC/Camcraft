@@ -132,6 +132,3 @@ pub(super) fn machine_findings(machine: &Machine, sections: &[Resolved<'_>]) -> 
 fn push(out: &mut Vec<NcFinding>, section: usize, line: usize, c: MachineCheck) {
     out.extend(c.problems.into_iter().map(|message| NcFinding { line, section, kind: NcFindingKind::Machine, message }));
 }
-
-
-

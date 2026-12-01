@@ -39,8 +39,11 @@ const STEP: f64 = 0.25;
 const ROUNDS: usize = 24;
 
 fn law(excess: f64) -> verify::SolidLaw {
-    verify::SolidLaw { step: STEP, allow: super::fidelity_law::tightened(GOUGE_TOL, excess), hole_walls: true, travel: Default::default(),
-        
+    verify::SolidLaw {
+        step: STEP,
+        allow: super::fidelity_law::tightened(GOUGE_TOL, excess),
+        hole_walls: true,
+        travel: Default::default(),
     }
 }
 
@@ -211,6 +214,3 @@ fn met_at(m: &Move, facets: &[Triangle], cutter: &verify::Cutter, h: &CrossHole,
 #[cfg(test)]
 #[path = "cross_part_tests.rs"]
 mod tests;
-
-
-

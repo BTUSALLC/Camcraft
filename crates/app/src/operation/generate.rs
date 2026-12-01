@@ -5012,5 +5012,3 @@ fn shank_of(tool: &crate::tools::Tool) -> crate::multiaxis::Shank {
         holder_len: tool.holder_len,
     }
 }
-
-

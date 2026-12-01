@@ -1,4 +1,4 @@
-﻿    use super::*;
+    use super::*;
     use crate::cl::{Cycle, CycleKind};
     use crate::geo2d::Point2;
 
@@ -61,7 +61,7 @@
         assert_eq!(sc.at(0.0).op, Some(0));
         assert!(!sc.at(0.0).done);
         // Mid-plunge is halfway down, and says its feed.
-        let plunge = sc.segs[1].secs; // 60 sÂ·mm/100 mm = 6.0
+        let plunge = sc.segs[1].secs; // 60 s·mm/100 mm = 6.0
         assert!((plunge - 6.0).abs() < 1e-9);
         let f = sc.at(sc.cum[0] + plunge / 2.0);
         assert!((f.pos.z - 5.0).abs() < 1e-9);
@@ -168,7 +168,7 @@
             MoveKind::Feed,
             p(10.0, 0.0, 0.0),
             p(0.0, 10.0, 0.0),
-            Some(100.0 * 10.0 * PI / 2.0), // arc length Ã— 100: secs = 0.6
+            Some(100.0 * 10.0 * PI / 2.0), // arc length × 100: secs = 0.6
         )
         .with_arc(Point2::new(0.0, 0.0), true);
         let (pl, rl) = move_legs(&m, &tr, [0.0; 3]);

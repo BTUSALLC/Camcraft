@@ -198,3 +198,18 @@ Dropped: making the stated-axis rapid TURN in the replay's tool pose
 (the pose walk keeps the rapid's hold; the record's own arm owns the
 NC words), and carrying the C word in the pose consumers (it convicted
 legal live-tool programs).
+
+## Round 5 (format pass, 2026-12-01)
+
+Chosen: the format debris (BOM, mojibake, trailing blank lines, the split
+SolidLaw literal) tidied in place, and the `replay_strokes` reason moved
+into the PR body instead of a move into an existing directory suite.
+
+Why: no directory suite covers the replay's stroke domain (the pin reads
+only app re-exports; `posting.rs`'s world fixtures carry nothing it needs),
+so a move would misfile the pin or stretch a suite; the body reason is the
+rule's own second home for a top-level file. The round-4 note that the BOM
+was fixed was wrong until now: this pass actually removes it.
+
+Dropped: folding the pin into `posted_gates` or `machine` (domain stretch),
+and fixing the file-length follow-ups (the reviewer left them unblocking).

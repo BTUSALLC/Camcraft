@@ -199,4 +199,3 @@ fn bounds(f: &[Triangle]) -> Option<(Point3, Point3)> {
     }
     (lo.is_finite() && hi.is_finite()).then_some((lo, hi))
 }
-

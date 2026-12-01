@@ -1,7 +1,7 @@
-﻿//! Move simulation: the timeline law that turns generated toolpaths
+//! Move simulation: the timeline law that turns generated toolpaths
 //! into time.
 //!
-//! Provenance: our own design; time = distance Ã· rate is general
+//! Provenance: our own design; time = distance ÷ rate is general
 //! machining arithmetic (machine-tool handbooks), and the traverse
 //! numbers ride the `.mch` kinematics specced in
 //! `docs/CNC-INTERMEDIATE.md` - the same machine file the post reads,

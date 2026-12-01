@@ -326,5 +326,3 @@ pub fn through_note(kind: &str, unit: Unit) -> String {
 #[cfg(test)]
 #[path = "mark_law_tests.rs"]
 mod tests;
-
-

@@ -255,8 +255,11 @@ pub fn stylus_reach_hits_excess(
     ball: &[Warning],
     excess: f64,
 ) -> Vec<Warning> {
-    let law = SolidLaw { step: 0.5, allow: stylus_slack(excess), hole_walls: false, travel: Default::default(),
-        
+    let law = SolidLaw {
+        step: 0.5,
+        allow: stylus_slack(excess),
+        hole_walls: false,
+        travel: Default::default(),
     };
     let convicted = |at: usize| ball.iter().any(|w| matches!(*w, Warning::Gouge { at: b } if b == at));
     solid_hits(path, facets, &stylus_cutter(tool, stack), &law)
@@ -267,6 +270,3 @@ pub fn stylus_reach_hits_excess(
         })
         .collect()
 }
-
-
-
