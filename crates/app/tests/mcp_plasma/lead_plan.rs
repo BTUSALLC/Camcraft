@@ -1,0 +1,123 @@
+//! #4586: the plasma lead plan over MCP - the params patch sets the lead
+//! styles, the corner start, the lead overrides and the cut sequence
+//! through the undoable edit; a bad number is refused by name and
+//! changes nothing; the generator takes a safe sequence and refuses an
+//! unsafe one by name; the project file keeps the plan; an edge start
+//! reads the stock outline as the plate.
+
+use super::*;
+
+fn plan() -> Value {
+    json!({
+        "lead_in_style": "tangent",
+        "lead_out_style": { "angled": 30.0 },
+        "corner_start": true,
+        "contour_leads": [{ "contour": 1, "lead_in": 2.0, "lead_in_style": "perpendicular" }]
+    })
+}
+
+fn generate(c: &mut Client) -> Value {
+    c.ok("generate", json!({ "name": "Plasma1" }))["generated"][0].clone()
+}
+
+#[test]
+fn plasma_mcp_sets_the_lead_plan_undoably_and_refuses_bad_numbers_by_name() {
+    let dir = tmp_dir("leads-edit");
+    let mut c = plasma_job(&dir);
+    let kinds = c.ok("list_operation_types", json!({})).to_string();
+    for field in ["lead_in_style", "lead_out_style", "corner_start", "edge_start", "contour_leads", "cut_sequence"] {
+        assert!(kinds.contains(field), "list_operation_types names {field}");
+    }
+    let before = c.params();
+    c.ok("edit_operation", json!({ "name": "Plasma1", "params": plan() }));
+    let p = c.params();
+    assert_eq!(p["lead_in_style"], json!("tangent"));
+    assert_eq!(p["lead_out_style"], json!({ "angled": 30.0 }));
+    assert_eq!(p["corner_start"], json!(true));
+    assert_eq!(p["contour_leads"][0]["lead_in_style"], json!("perpendicular"));
+    c.ok("undo", json!({}));
+    assert_eq!(c.params(), before, "one undo step clears the plan");
+    c.ok("redo", json!({}));
+    assert_eq!(c.params(), p, "redo restores it");
+    let job = c.ok("get_job", json!({}));
+    for (bad, word) in [
+        (json!({ "lead_in_style": { "angled": 0.0 } }), "the angle of an angled lead-in"),
+        (json!({ "cut_sequence": [1, 1] }), "names contour 1 two times"),
+        (json!({ "contour_leads": [{ "contour": 1 }, { "contour": 1 }] }), "contour 1 has two lead overrides"),
+        (json!({ "contour_leads": [{ "contour": 2, "lead_out": -1.0 }] }), "the lead-out must be zero or more"),
+    ] {
+        let why = c.refused("edit_operation", json!({ "name": "Plasma1", "params": bad }));
+        assert!(why.contains(word), "{why}");
+    }
+    assert_eq!(c.ok("get_job", json!({})), job, "a refused edit changes nothing");
+    std::fs::remove_dir_all(dir).expect("clean temporary files");
+}
+
+#[test]
+fn plasma_mcp_lead_plan_generates_orders_saves_and_reopens() {
+    let dir = tmp_dir("leads-generate");
+    let mut c = plasma_job(&dir);
+    c.ok("edit_operation", json!({ "name": "Plasma1", "params": plan() }));
+    let made = generate(&mut c);
+    assert_eq!(made["status"], json!("ok"), "{made}");
+    assert!(made.to_string().contains("starts at its outside corner"), "{made}");
+    // The plate's outline is contour 1 and its hole contour 2: the hole
+    // first is the safe sequence, the outline first is refused by name.
+    c.ok("edit_operation", json!({ "name": "Plasma1", "params": { "cut_sequence": [1, 2] } }));
+    let why = c.refused("generate", json!({ "name": "Plasma1" }));
+    assert!(why.contains("the cut sequence cuts contour 1 (picked contour 1) before contour 2"), "{why}");
+    c.ok("edit_operation", json!({ "name": "Plasma1", "params": { "cut_sequence": [2, 1] } }));
+    let made = generate(&mut c);
+    assert_eq!(made["status"], json!("ok"), "{made}");
+    assert!(made.to_string().contains("cut in the operation's own sequence"), "{made}");
+    let file = dir.join("leads.camproj");
+    c.ok("save_project", json!({ "path": file }));
+    let saved = std::fs::read_to_string(&file).expect("saved");
+    for key in ["\"lead_in_style\"", "\"corner_start\"", "\"contour_leads\"", "\"cut_sequence\""] {
+        assert!(saved.contains(key), "the file keeps {key}");
+    }
+    let mut d = Client::new();
+    d.ok("open_project", json!({ "path": file }));
+    assert_eq!(d.params(), c.params(), "the plan round-trips the project file");
+    // A hole cannot be started from the plate edge: refused by name.
+    c.ok("edit_operation", json!({ "name": "Plasma1", "params": { "edge_start": true } }));
+    let why = c.refused("generate", json!({ "name": "Plasma1" }));
+    assert!(why.contains("is a hole - an edge start cannot reach it"), "{why}");
+    std::fs::remove_dir_all(dir).expect("clean temporary files");
+}
+
+/// A solid 40 x 40 x 5 mm plate.
+fn solid_plate() -> Mesh {
+    let ring = |z: f64| [Point3::new(-20.0, -20.0, z), Point3::new(20.0, -20.0, z), Point3::new(20.0, 20.0, z), Point3::new(-20.0, 20.0, z)];
+    let quad = |a, b, c, d| [Triangle::new(a, b, c), Triangle::new(a, c, d)];
+    let (lo, hi) = (ring(0.0), ring(5.0));
+    let mut facets = Vec::new();
+    facets.extend(quad(hi[0], hi[1], hi[2], hi[3]));
+    facets.extend(quad(lo[0], lo[3], lo[2], lo[1]));
+    for i in 0..4 {
+        let j = (i + 1) % 4;
+        facets.extend(quad(lo[i], lo[j], hi[j], hi[i]));
+    }
+    Mesh::from_facets(facets)
+}
+
+#[test]
+fn plasma_mcp_edge_start_reads_the_stock_outline_as_the_plate() {
+    let dir = tmp_dir("leads-edge");
+    let stl = dir.join("solid.stl");
+    pocket_support::write_stl(&solid_plate(), &stl);
+    let mut c = Client::new();
+    c.ok("load_machine", json!({ "builtin": "Tormach 1300PL" }));
+    c.ok("add_tool", json!({ "catalog": TORCH }));
+    c.ok("import_model", json!({ "path": stl }));
+    c.ok("add_operation", json!({
+        "kind": "Plasma Profile", "name": "Plasma1", "tool": TORCH, "source": "solid",
+        "params": { "clearance_z": 25.0, "top_z": 5.0, "bottom_z": 0.0, "lead_in": 4.0, "lead_out": 3.0, "edge_start": true }
+    }));
+    c.ok("set_stock", json!({ "box": { "dx": 60.0, "dy": 60.0, "dz": 5.0 } }));
+    let made = generate(&mut c);
+    assert_eq!(made["status"], json!("ok"), "{made}");
+    assert!(made.to_string().contains("starts off the plate edge"), "{made}");
+    assert!(made.to_string().contains("a straight lead-in of"), "the lead crosses the stock margin: {made}");
+    std::fs::remove_dir_all(dir).expect("clean temporary files");
+}

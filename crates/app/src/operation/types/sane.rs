@@ -102,7 +102,7 @@ impl OpParams {
             OpParams::SlotUndercut(p) => p.refusal(),
             // #3334: an exit pick beside control compensation.
             // #4583: the path rules' numbers, in the generator's words.
-            OpParams::PlasmaProfile(p) => p.pick_refusal().or_else(|| p.rules_refusal()),
+            OpParams::PlasmaProfile(p) => p.pick_refusal().or_else(|| p.rules_refusal()).or_else(|| p.leads_refusal()),
             OpParams::Pocket { corner_relief, .. }
             | OpParams::Offset2D { corner_relief, .. } => corner_relief.validate().err().map(|e| e.to_string()),
             OpParams::Adaptive2D { method, troch, corner_relief, pass_start, .. } => troch.refusal().or_else(|| {
