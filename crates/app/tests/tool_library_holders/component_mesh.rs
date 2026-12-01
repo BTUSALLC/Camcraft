@@ -10,12 +10,9 @@
 //! name and changes nothing. Provenance: our own tests over our own
 //! commands and format.
 
-use camcraft_app::commands::{
-    ComponentMeshFile, EditDocumentComponent, History, MeshJudge, SetComponentMesh,
-};
+use camcraft_app::commands::{ComponentMeshFile, EditDocumentComponent, MeshJudge, SetComponentMesh};
 use camcraft_app::component_library::LibraryComponent;
 use camcraft_app::model;
-use camcraft_app::schema::ComponentMesh;
 use camcraft_app::tool_assembly::{component, components};
 use camcraft_app::tool_body::{BodyFrame, body_of, judged};
 use camcraft_tools::frame::Frame;
