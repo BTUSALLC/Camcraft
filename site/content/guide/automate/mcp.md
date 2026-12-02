@@ -432,21 +432,21 @@ undoable command with the same checks.
 
 What the pane offers:
 
-- **Provider** and **Model**. The presets are Anthropic (Cloud), OpenAI
-  Responses (Cloud), OpenAI Chat (Cloud), Gemini (Cloud), Offline local
-  (Ollama), Local Prompt-JSON and Local Q&A (Read-Only). A line under the
-  boxes shows the mode and whether the endpoint is Cloud or Local.
+- **Provider** and **Model**. The providers are Anthropic (Cloud), OpenAI
+  (ChatGPT models), Gemini (Cloud), Offline local (Ollama), Local Prompt-JSON
+  and Local Q&A (Read-Only). **Choose model** lists the provider's models. The
+  lines under it say where the provider runs and what the model can do.
 - **Offline only** refuses any cloud preset before anything is sent.
 - **Attach selection** sends your current selection with the prompt. It is
   off until you tick it. **Attach screenshot** is disabled: the pane says
   viewport screenshot capture is unavailable.
 - A **Prompt** box with **Send** and **Cancel**. Each tool the model calls
   shows as a card with its status.
-- **Native tools** mode runs tools directly, but asks first for **post**,
+- A model with tools runs them directly, but asks first for **post**,
   **open_project**, **save_project**, **import_model**,
-  **import_tool_library** and **export_tool_library**. **Prompt JSON
-  (confirm every edit)** mode asks before every tool that changes the
-  document. **Read-only Q&A** mode runs no tools and shows a banner. A
+  **import_tool_library** and **export_tool_library**. A local model without
+  tools, and **Local Prompt-JSON**, ask before every tool that changes the
+  document. **Local Q&A (Read-Only)** runs no tools and shows a banner. A
   prompt shows **Confirmation required**, the tool and its arguments, with
   **Allow** and **Deny**. Deny tells the model the user refused.
 - **Undo Turn** reverts all the changes of one chat turn in one click. It
