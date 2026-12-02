@@ -17,18 +17,15 @@ Tormach dialect.
   and the Tormach `G84` page (https://tormach.com/tapping-cycle-g84): `P`
   on `G84` is an optional dwell in seconds. Without `P`, PathPilot uses its
   own dwell (about 0.5 s for each 1000 rpm).
-- The decision of #4518 (`docs/decisions/4518-tormach-tap-dwell.md`)
-  used the same sources for the post.
+- The decision of #4518 (`RECOMMENDED.md`, entry "#4518") used the same sources for the post.
 
 The post and the control agree. Only the reader was wrong. A refusal in the
 post would remove a word that the control accepts.
 
-**The flag is the one of PR #5088.** PR #5088 (#5072) adds
-`Dialect::tap_dwell` for the FANUC dialect. It was open (`merge-ready`) and
-not on `main` when this work started. This change adds the same field and
-the same `cycle.rs` lines, byte for byte, so that the two PRs merge with no
-conflict in either order. This PR does not set the flag for FANUC: that is
-the work of #5088. All dialects except Tormach keep `tap_dwell: false` here.
+**The flag came with PR #5088.** PR #5088 (#5072) is merged
+(612f4d823). The field `Dialect::tap_dwell` and the rule in `cycle.rs` came
+with it. The FANUC dialect has `tap_dwell: true` from #5088. This change
+only sets the flag for Tormach. All other dialects keep `tap_dwell: false`.
 
 **What the reader does not model.** A `G84` with no `P` reads as dwell 0.
 PathPilot then uses its own dwell (0.5 s for each 1000 rpm). The reader
