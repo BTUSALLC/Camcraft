@@ -119,6 +119,18 @@ impl Dialect {
         }
     }
 
+    /// LinuxCNC 3-axis profile (`G91.1`, `P` in seconds). `G84` takes an optional
+    /// bottom dwell `P` in seconds (LinuxCNC G-code reference, `G84`), as
+    /// `linuxcnc.cps` writes it (#5195). `rs274` stays the strict RS-274/NGC reader.
+    #[must_use]
+    pub fn linuxcnc() -> Self {
+        Self {
+            name: "linuxcnc".to_string(),
+            tap_dwell: true,
+            ..Self::rs274()
+        }
+    }
+
     /// grblHAL 3-axis profile (`G91.1`, `P` in seconds).
     #[must_use]
     pub fn grblhal() -> Self {
