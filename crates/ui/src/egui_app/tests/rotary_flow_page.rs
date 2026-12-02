@@ -133,7 +133,13 @@ fn the_flow_axis_readback_fits_the_model_behind_the_draft_chains() {
 /// #5270: the Align WCS (3-2-1) button is a datum affordance. The flow
 /// band's picks are guide chains - no flat face, no straight edge - so
 /// a Selection source renders no button at all on the Geometry tab,
-/// instead of one that can never leave the dark.
+/// instead of one that can never leave the dark. The chips stay: the
+/// pick list, the × remove button and the hover light are for every
+/// Selection source (review of PR #5274). The picks here are closed
+/// chains, whose chip labels hold no `→` glyph (the stitched-ring note
+/// marks only chains a stitch walk closed); the default egui faces have
+/// no U+2192, so an open-chain chip would stop the harness with a
+/// missing-glyph panic before the assertions.
 #[test]
 fn the_flow_geometry_tab_shows_no_align_wcs_button_for_its_chain_picks() {
     use camcraft_app::geometry::{cylinder, feature};
@@ -146,11 +152,21 @@ fn the_flow_geometry_tab_shows_no_align_wcs_button_for_its_chain_picks() {
     state.op_ui.src_kind = 2;
     state.op_ui.geo = feature::chains(&features)
         .into_iter()
+        .filter(|chain| chain.closed)
         .map(|chain| GeoSel { entity: "bar".into(), feature: FeatureSel::Chain(chain.id) })
         .collect();
+    assert!(
+        !state.op_ui.geo.is_empty(),
+        "the cylinder's rims give closed chains to pick"
+    );
+    let picks = state.op_ui.geo.len();
     state.op_tab = super::super::op_tabs::SEC_GEO;
     let mut h = page(state);
     h.run();
+    // The chips are drawn: one × remove button per pick.
+    let x_buttons =
+        h.query_all_by(|n| n.role() == Role::Button && n.label().as_deref() == Some("×")).count();
+    assert_eq!(x_buttons, picks, "one × remove button per pick chip");
     assert!(
         h.query_by_label("Align WCS (3-2-1)").is_none(),
         "a Rotary Flow's chain picks are no 3-2-1 datums - the button must not render"
