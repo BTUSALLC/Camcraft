@@ -92,6 +92,11 @@ fn judge(a: &Args) -> Result<Report, String> {
             ),
         );
     }
+    // #5091 (review of #5094): the part turns about X while the tool stands
+    // still; no check here reads that motion, so each turn is named by line.
+    for (line, from, to) in &program.turns {
+        r.not_judged("indexed A", &format!("line {line}: A{from} to A{to} (an indexed A turn): the turn of the part is not judged"));
+    }
     for (first, last, index) in program.indexed() {
         r.not_judged(
             "indexed A",

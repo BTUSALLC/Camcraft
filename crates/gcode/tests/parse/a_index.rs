@@ -134,3 +134,44 @@ fn an_incremental_a_adds_to_the_index() {
     let p = ok(nc, &with_a(false));
     assert_eq!(moves_of(&p, 4)[0].1, Some(90.0));
 }
+
+/// The review of #5094: an A word is read in one place, before any
+/// handler. A block that carries an A word and anything but G0 or G1,
+/// G90 or G91, F, S, M and N is refused by line, so no handler can drop
+/// the A word and leave the index where it was.
+#[test]
+fn an_a_word_beside_any_other_code_is_refused_by_line_before_its_handler() {
+    let fanuc = ParseOptions { dialect: camcraft_gcode::Dialect::fanuc(), ..with_a(false) };
+    for block in [
+        "G4 P1. A90.",
+        "G4 X1. A90.",
+        "G80 A90.",
+        "G17 A90.",
+        "G40 A90.",
+        "G43 H1 A90.",
+        "G49 A90.",
+        "G54 A90.",
+        "G98 A90.",
+        "G61 A90.",
+        "G20 A90.",
+        "G28 A90.",
+        "G53 A90.",
+        "M6 T1 A90.",
+        "T1 A90.",
+    ] {
+        for o in [&with_a(false), &fanuc] {
+            let nc = format!("G21 G90 G0 X0 Y0 Z50.\n{block}\nG0 X10. Y5. Z2.\n");
+            let e = parse_in_time(&nc, o);
+            assert!(
+                matches!(&e, Err(GcodeError::UnsupportedCode { line: 2, reason, .. }) if reason.contains("A word")),
+                "{block} ({:?}): {e:?}",
+                o.dialect
+            );
+        }
+    }
+    // The words the index reads beside an A stay allowed.
+    for block in ["G0 A90.", "G1 A90. F100.", "G91 G0 A90.", "A90.", "N20 G0 A90. M8", "S2000 M3 G0 A90."] {
+        let p = ok(&format!("G21 G90 G0 X0 Y0 Z50.\n{block}\nG90 G0 X10. Y5. Z2.\n"), &with_a(false));
+        assert_eq!(moves_of(&p, 3).first().map(|m| m.1), Some(Some(90.0)), "{block}");
+    }
+}
