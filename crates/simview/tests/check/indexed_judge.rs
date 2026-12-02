@@ -93,3 +93,28 @@ fn check_refuses_a_travel_past_the_stroke_inside_an_indexed_section_by_line() {
     assert!(!out.contains(" in Y,"), "the part-frame Y is not a machine position:\n{out}");
     assert_eq!(code, Some(2), "{out}");
 }
+
+/// The review of #5128, blocker 1: an A word on a G4 block is refused by line (the reader's
+/// allow-list from #5094), so the next moves are never judged at the old index.
+#[test]
+fn check_refuses_an_a_word_on_a_dwell_by_line() {
+    let nc = program("G0 Z50.\nG4 P1 A90.\nG0 X-30. Y-5. Z30.\nG0 Z5.\nG0 Z50.\nG0 A0.\n");
+    let (code, out) = run("judge-dwell-a.nc", &nc, &[]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("line 13") && out.contains("A word beside"), "{out}");
+    assert!(!out.contains("PASS        stock"), "{out}");
+}
+
+/// The review of #5128, blocker 2: the tip parks over the stock at work Y-5 Z15, then the part
+/// turns to A180 and back. At A90 the tip is inside the stock box in the part frame, while
+/// both ends of the turn are clear. The turn is named by its line as not judged, and the run
+/// never passes.
+#[test]
+fn check_names_a_turn_that_sweeps_the_stock_past_the_parked_tool() {
+    let nc = program("G0 Z15.\nG0 X0. Y-5.\nG0 A180.\nG0 Z50.\nG0 A0.\n");
+    let (code, out) = run("judge-turn-sweep.nc", &nc, &[]);
+    assert!(out.contains("NOT JUDGED  indexed A: line 14: A0 to A180"), "{out}");
+    assert!(out.contains("the turn of the part is not judged"), "{out}");
+    assert_ne!(code, Some(0), "{out}");
+    assert!(!out.contains("result: ok"), "{out}");
+}
