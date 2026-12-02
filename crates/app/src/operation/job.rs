@@ -171,6 +171,9 @@ pub struct GenJob {
     /// #541: a sinker burn's spark gap, read from its setup's machine
     /// condition (`sinker_op::condition_gap`); `None` for every other kind.
     pub(super) sinker_gap: Option<Result<f64, String>>,
+    /// #4587: does the setup's machine state a marking head? `None`
+    /// when no machine is mounted.
+    pub(super) has_marking_head: Option<bool>,
     /// #543: a rough or finish burn's condition undersize (and the rough
     /// a finish follows), `sinker_pass::read_pass`; `None` otherwise.
     pub(super) sinker_pass: Option<Result<super::sinker_pass::PassRead, String>>,
@@ -321,6 +324,7 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
                         OpParams::Contour { .. }
                             | OpParams::PlasmaProfile(_)
                             | OpParams::WaterjetProfile(_) | OpParams::LaserProfile(_)
+                            | OpParams::CenterPunch(_)
                             | OpParams::WireContour(_)
                             | OpParams::Chamfer2D { .. }
                     ) =>
@@ -355,6 +359,7 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
             OpParams::Contour { .. }
                 | OpParams::PlasmaProfile(_)
                 | OpParams::WaterjetProfile(_) | OpParams::LaserProfile(_)
+                | OpParams::CenterPunch(_)
                 | OpParams::WireContour(_)
                 | OpParams::Chamfer2D { .. },
             SrcRef::Selection(items),
@@ -585,6 +590,7 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
         wire_ruled,
         wire_sketch,
         sinker_gap,
+        has_marking_head: crate::machine::of_setup(world, setup).1.map(|m| m.marking_head.is_some()),
         sinker_pass,
         sinker_wear,
         unit: crate::units::of(world),

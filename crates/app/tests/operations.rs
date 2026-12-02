@@ -23,6 +23,8 @@ mod rotary_flow_spiral;
 // #4303: the 2D Contour finish sequence.
 #[path = "operations/contour_finish.rs"]
 mod contour_finish;
+#[path = "operations/slot_round_floor.rs"]
+mod slot_round_floor;
 
 use flecs_ecs::prelude::World;
 
@@ -124,6 +126,7 @@ fn slot_params() -> OpParams {
         tilt: None,
         extend_start: 0.0,
         extend_end: 0.0,
+        floor_radius: 0.0,
         picks: Default::default(),
     }
 }
