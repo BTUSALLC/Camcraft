@@ -180,6 +180,8 @@ pub const MACHINES: &[(&str, AssetFile)] = &[
     ("Haas Mini Mill", AssetFile("haas-mini-mill.mch")),
     ("Haas DT-1", AssetFile("haas-dt1.mch")),
     ("Haas DM-1", AssetFile("haas-dm1.mch")),
+    // #5083: a VF-7 with the classic (pre-NGC) control; typical values, sources in docs/decisions/5083-haas-classic-control.md.
+    ("Haas VF-7 Classic", AssetFile("haas-vf7-classic.mch")),
     // #2888: EMCO VMC-200 3-axis VMC (Siemens Sinumerik 810M).
     ("EMCO VMC-200", AssetFile("emco-vmc-200.mch")),
     // #1135: the empty sinker template (no `edm.codes`); pairs with the
@@ -460,6 +462,7 @@ fn embedded(kind: &str, file: &str) -> Option<&'static str> {
         ("machines", "haas-mini-mill.mch") => Some(include_str!("../../../assets/machines/haas-mini-mill.mch")),
         ("machines", "haas-dt1.mch") => Some(include_str!("../../../assets/machines/haas-dt1.mch")),
         ("machines", "haas-dm1.mch") => Some(include_str!("../../../assets/machines/haas-dm1.mch")),
+        ("machines", "haas-vf7-classic.mch") => Some(include_str!("../../../assets/machines/haas-vf7-classic.mch")),
         ("machines", "emco-vmc-200.mch") => Some(include_str!("../../../assets/machines/emco-vmc-200.mch")),
         ("machines", "sinker-edm.mch") => Some(include_str!("../../../assets/machines/sinker-edm.mch")),
         ("machines", "sodick-alc400g.mch") => Some(include_str!("../../../assets/machines/sodick-alc400g.mch")),

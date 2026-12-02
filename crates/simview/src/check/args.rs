@@ -31,8 +31,10 @@ USAGE:
                reads (M0 to M9, M30, M88, M89) or M98/M99 is refused
     --indexed-a  the machine has an indexed A axis about X, through the work offset's
                Y0 Z0: +X (or X) for the ISO 841 sense, -X for the reversed one. An A word
-               alone on a block turns the part; the moves cut at an A index other than 0
-               are named as not judged
+               alone on a block turns the part. The moves cut at an A index other than 0
+               are judged on the stock in the part frame (--stock states the part at A0)
+               and against the X, Y and Z travel at their program words; the fixtures and
+               the machine model are not judged on them
 
 EXIT:
     0  each check ran and passed (this needs --start)

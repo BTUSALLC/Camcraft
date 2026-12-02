@@ -10,6 +10,7 @@ pub mod frames;
 pub mod inputs;
 mod limits;
 mod model;
+mod posed;
 pub mod program;
 pub mod report;
 mod sat;
@@ -99,7 +100,7 @@ fn judge(a: &Args) -> Result<Report, String> {
     for (first, last, index) in program.indexed() {
         r.not_judged(
             "indexed A",
-            &format!("lines {first}-{last}: cut at A{index} (indexed A axis); these moves are in the part frame and no check here judges a tilted tool"),
+            &format!("lines {first}-{last}: cut at A{index} (indexed A axis); the fixtures and the machine model are not judged on these moves (which fixtures turn with the A axis is not known)"),
         );
     }
     stock::check(&program, a.stock, &a.tools, a.cell, &mut r);
