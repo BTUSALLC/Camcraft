@@ -222,24 +222,7 @@ fn unset_retract_feed_preserves_exact_path_and_keep_down_links_stay_unchanged() 
 fn pocket_avoid_and_validation_honour_retract_feed() {
     let reg = pocket_with_island();
     let p = base_params(Some(RF));
-    let avoid = AvoidSpec {
-        items: vec![AvoidItem {
-            label: "outer edge".into(),
-            tris: Vec::new(),
-            edges: vec![([60.0, 0.0, -5.0], [60.0, 30.0, -5.0])],
-        }],
-        cutter: Cutter::flat(&ToolGeom {
-            radius: 3.0,
-            nose_radius: 0.0,
-            flute_len: 12.0,
-            shank_radius: 3.0,
-            shank_len: 10.0,
-            holder_radius: 3.0,
-            holder_len: 20.0,
-        }),
-        clearance: 1.0,
-        rotary_travel: Default::default(),
-    };
+    let avoid = outer_edge_avoid();
     let path = pocket_avoid(&reg, &p, &avoid).expect("pocket_avoid with retract_feed");
     let n = path.moves.len();
     assert_eq!(path.moves[n - 2].kind, MoveKind::Feed);
@@ -333,4 +316,26 @@ fn keep_down_level_link_with_ramp_to_depth_and_helix_feeds_to_departed_switch_he
     assert!((helix_path.moves[n - 2].to.z - (-1.5)).abs() < 1e-6);
     assert_eq!(helix_path.moves[n - 1].kind, MoveKind::Rapid);
     assert!((helix_path.moves[n - 1].to.z - 10.0).abs() < 1e-6);
+}
+
+/// The one place this suite builds an `AvoidSpec`, so a field added to or removed
+/// from the struct on main is followed here once.
+fn outer_edge_avoid() -> AvoidSpec {
+    AvoidSpec {
+        items: vec![AvoidItem {
+            label: "outer edge".into(),
+            tris: Vec::new(),
+            edges: vec![([60.0, 0.0, -5.0], [60.0, 30.0, -5.0])],
+        }],
+        cutter: Cutter::flat(&ToolGeom {
+            radius: 3.0,
+            nose_radius: 0.0,
+            flute_len: 12.0,
+            shank_radius: 3.0,
+            shank_len: 10.0,
+            holder_radius: 3.0,
+            holder_len: 20.0,
+        }),
+        clearance: 1.0,
+    }
 }
