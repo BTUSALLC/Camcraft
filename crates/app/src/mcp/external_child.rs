@@ -20,9 +20,17 @@ const QUEUE: usize = 4;
 /// Messages that wait for the writer thread: CamCraft's own, which are
 /// small. A server that never reads fills it, and the session ends.
 const SEND_QUEUE: usize = 256;
-/// A variable whose name has one of these words does not reach the child:
-/// CamCraft's own provider keys can be in the environment (`ai::secret`).
-const SECRET_NAMES: &[&str] = &["KEY", "TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL"];
+/// The only variables of CamCraft's environment that each child gets, with
+/// those that its entry names. The environment can hold CamCraft's own
+/// provider keys (`ai::secret`), an SSH agent socket or a session cookie,
+/// and no list of secret names is complete: so the list names what passes.
+/// The program, its home, its user, its language, its temporary folder and
+/// the display; on Windows also the system folder and the Windows names of
+/// the same things.
+const PASSED_NAMES: &[&str] = &[
+    "PATH", "HOME", "USER", "LANG", "TMPDIR", "DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR",
+    "SystemRoot", "PATHEXT", "USERPROFILE", "USERNAME", "TEMP", "TMP",
+];
 
 /// A running server. Dropping it stops the child.
 pub(super) struct ServerProcess {
@@ -33,14 +41,23 @@ pub(super) struct ServerProcess {
 }
 
 impl ServerProcess {
-    /// Start `command` with `args` as they are: no shell reads them.
-    pub(super) fn spawn(command: &str, args: &[String], max_line: usize, grace: Duration) -> Result<Self, String> {
+    /// Start `command` with `args` as they are: no shell reads them. The
+    /// child gets only the variables of `PASSED_NAMES` and `pass_env`.
+    pub(super) fn spawn(
+        command: &str,
+        args: &[String],
+        pass_env: &[String],
+        max_line: usize,
+        grace: Duration,
+    ) -> Result<Self, String> {
         let mut builder = Command::new(command);
         builder.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
-        for (name, _) in std::env::vars_os() {
-            let upper = name.to_string_lossy().to_ascii_uppercase();
-            if SECRET_NAMES.iter().any(|word| upper.contains(word)) {
-                builder.env_remove(&name);
+        builder.env_clear();
+        for (name, value) in std::env::vars_os() {
+            let text = name.to_string_lossy();
+            let same = |passed: &str| if cfg!(windows) { passed.eq_ignore_ascii_case(&text) } else { passed == text };
+            if PASSED_NAMES.iter().copied().chain(pass_env.iter().map(String::as_str)).any(same) {
+                builder.env(&name, value);
             }
         }
         let mut child = builder.spawn().map_err(|e| format!("not started: {e}"))?;

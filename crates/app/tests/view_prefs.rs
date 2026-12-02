@@ -250,6 +250,14 @@ fn rewrite(servers: &str) -> (Vec<serde_json::Value>, String, Vec<String>) {
     (v["externalMcpServers"].as_array().cloned().unwrap_or_default(), written, notes)
 }
 
+/// Read prefs text with this `externalMcpServers` list: the ids that the
+/// app uses and the load notes.
+fn read(servers: &str) -> (Vec<String>, Vec<String>) {
+    let text = format!("{{\"format\":\"{FORMAT}\",\"externalMcpServers\":{servers}}}");
+    let (read, notes) = ViewPrefs::from_json(&text).expect("the rest of the file reads");
+    (read.external_mcp_servers.into_iter().map(|s| s.id).collect(), notes)
+}
+
 /// #3812: an external MCP server survives a load and a save whole.
 #[test]
 fn external_servers_round_trip_in_prefs_json() {
@@ -274,11 +282,11 @@ fn external_server_defaults_are_off() {
     assert!(kept[0].get("trustedHash").is_none(), "nothing is trusted yet");
 }
 
-/// #3812: no secret text of a bad entry reaches the file or a note, and
-/// the good entries stay.
+/// #3812: no secret text of a bad entry reaches a note or the list that the
+/// app uses, and the good entries stay.
 #[test]
 fn external_server_secrets_never_reach_the_file() {
-    let (kept, written, notes) = rewrite(
+    let (ids, notes) = read(
         r#"[{"id":"clean","command":"solidcraft-cli","args":["mcp"],"env":{"API":"HUSH0"},"apiKey":"HUSH1"},
             {"id":"flag","command":"x","args":["--token","HUSH2"]},
             {"id":"pair","command":"x","args":["MY_API_KEY=HUSH3"]},
@@ -292,9 +300,7 @@ fn external_server_secrets_never_reach_the_file() {
             {"id":"args","command":"x","args":"HUSH11"},
             {"id":"last","command":"y"}]"#,
     );
-    let ids: Vec<_> = kept.iter().map(|s| s["id"].as_str().unwrap_or_default()).collect();
     assert_eq!(ids, ["clean", "last"]);
-    assert!(!written.contains("HUSH"), "{written}");
     assert_eq!(notes.len(), 10, "each refused entry has a note: {notes:?}");
     assert!(!notes.join(" ").contains("HUSH"), "{notes:?}");
     assert!(notes.iter().any(|n| n.contains("'flag'") && n.contains("secret")), "{notes:?}");
@@ -304,11 +310,38 @@ fn external_server_secrets_never_reach_the_file() {
 /// that is not a list is noted.
 #[test]
 fn external_server_ids_are_unique() {
-    let (kept, _, notes) =
-        rewrite(r#"[{"id":"one","command":"first"},{"id":"one","command":"second"},{"id":"two","command":"third"}]"#);
-    let commands: Vec<_> = kept.iter().map(|s| s["command"].as_str().unwrap_or_default()).collect();
+    let text = format!(
+        r#"{{"format":"{FORMAT}","externalMcpServers":[{{"id":"one","command":"first"}},{{"id":"one","command":"second"}},{{"id":"two","command":"third"}}]}}"#
+    );
+    let (p, notes) = ViewPrefs::from_json(&text).expect("the file reads");
+    let commands: Vec<_> = p.external_mcp_servers.iter().map(|s| s.command.as_str()).collect();
     assert_eq!(commands, ["first", "third"]);
     assert!(notes.len() == 1 && notes[0].contains("'one'"), "{notes:?}");
-    let (kept, _, notes) = rewrite(r#"{"id":"one"}"#);
-    assert!(kept.is_empty() && notes.len() == 1, "{notes:?}");
+    let (ids, notes) = read(r#"{"id":"one"}"#);
+    assert!(ids.is_empty() && notes.len() == 1, "{notes:?}");
+}
+
+/// #3812: a save never removes text of `externalMcpServers` that the app
+/// did not change. A refused entry (a value of a wrong type, a false
+/// positive of the secret guard, an upper-case hash) stays in the file,
+/// unused. A list that the app sets is still checked before it is written.
+#[test]
+fn a_save_keeps_the_refused_external_servers() {
+    let stated = r#"[{"id":"good","command":"x"},{"id":"typo","command":"x","enabled":"yes"},
+        {"id":"guard","command":"x","args":["--tokenizer=bpe"]},{"id":"hash","command":"x","trustedHash":"ABC"}]"#;
+    let (written, _, notes) = rewrite(stated);
+    assert_eq!(notes.len(), 3, "each refused entry has a note: {notes:?}");
+    assert_eq!(read(stated).0, ["good"], "a refused entry is not used");
+    let stated: Vec<serde_json::Value> = serde_json::from_str(stated).expect("json");
+    assert_eq!(written, stated, "the stated list is written back whole");
+    let set = ViewPrefs {
+        external_mcp_servers: vec![prefs::ExternalMcpServer {
+            id: "flag".into(),
+            command: "x".into(),
+            args: vec!["--token=HUSH".into()],
+            ..prefs::ExternalMcpServer::default()
+        }],
+        ..ViewPrefs::default()
+    };
+    assert!(!set.to_json().contains("HUSH"), "a list that the app sets is checked");
 }

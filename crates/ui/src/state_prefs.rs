@@ -64,7 +64,8 @@ impl State {
     pub(crate) fn persist_prefs(&self) {
         let Some(path) = &self.prefs_store else { return };
         // #1873, #3812: no control sets the cadmpeg path (#1876) or the external
-        // MCP servers yet, so a save keeps what the file states.
+        // MCP servers yet, so a save keeps what the file states: the
+        // external MCP servers as its text, refused entries included.
         let stated = prefs::load(path).0;
         let now = ViewPrefs {
             theme: theme_of(&self.world),
@@ -75,6 +76,7 @@ impl State {
             check_for_updates: self.check_for_updates,
             last_update_check_utc: self.last_update_check_utc,
             external_mcp_servers: stated.external_mcp_servers,
+            external_mcp_servers_stated: stated.external_mcp_servers_stated,
         };
         // The refusal is logged where it happens (app::prefs::save); the
         // choice in force stays right for this session either way.

@@ -96,23 +96,28 @@ fn a_pick_keeps_the_stated_cadmpeg_path() {
 }
 
 /// #3812: no control sets the external MCP servers yet, so a pick keeps
-/// those of the file. A refused entry goes, and takes no other with it.
+/// those of the file. A refused entry stays too, byte for byte: a save
+/// never removes text that the app did not change.
 #[test]
 fn a_pick_keeps_the_external_mcp_servers() {
     let store = temp_dir("mcp-servers").join(FILE_NAME);
-    let text = format!(
-        r#"{{"format":"{}","externalMcpServers":[{{"id":"solidcraft","command":"solidcraft-cli","args":["mcp"]}},
-            {{"id":"bad","command":"x","args":["--token","HUSH"]}},{{"id":"other","command":"y"}}]}}"#,
-        prefs::FORMAT
-    );
-    std::fs::write(&store, text).expect("a file with servers");
+    let rows = serde_json::json!([
+        {"args": ["mcp"], "command": "solidcraft-cli", "id": "solidcraft"},
+        {"args": ["--tokenizer=bpe"], "command": "x", "id": "refused"},
+        {"command": "y", "id": "other"},
+    ]);
+    // The list as the writer prints it: two-space indent, one level deep.
+    let pretty = serde_json::to_string_pretty(&rows).expect("json").replace('\n', "\n  ");
+    let block = format!("\"externalMcpServers\": {pretty}");
+    let text = format!("{{\n  \"format\": \"{}\",\n  {block}\n}}", prefs::FORMAT);
+    std::fs::write(&store, &text).expect("a file with servers");
     let mut state = State::new();
     state.load_prefs_from(store.clone());
     run(&mut state, CommandKind::SelectTheme(light()));
-    assert_eq!(prefs::load(&store).0.theme, light(), "the pick is written");
-    let saved = std::fs::read_to_string(&store).expect("read back");
-    let v: serde_json::Value = serde_json::from_str(&saved).expect("json");
-    let ids: Vec<_> = v["externalMcpServers"].as_array().into_iter().flatten().map(|s| &s["id"]).collect();
-    assert_eq!(ids, ["solidcraft", "other"]);
-    assert!(!saved.contains("HUSH"), "{saved}");
+    let (saved, _) = prefs::load(&store);
+    assert_eq!(saved.theme, light(), "the pick is written");
+    let ids: Vec<_> = saved.external_mcp_servers.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["solidcraft", "other"], "the refused entry is not used");
+    let written = std::fs::read_to_string(&store).expect("read back");
+    assert!(written.contains(&block), "the stated list is kept byte for byte:\n{written}");
 }

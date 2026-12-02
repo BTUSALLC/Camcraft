@@ -240,8 +240,10 @@ mod stub {
         assert!(bench.gone(), "it was killed and collected");
     }
 
-    /// The test runs itself again with provider keys in the environment:
-    /// setting a variable of a threaded process is not safe.
+    /// The test runs itself again with provider keys and other secrets in
+    /// the environment: setting a variable of a threaded process is not
+    /// safe. Only the few passed names and those that the entry names
+    /// (`passEnv`) reach the child; no list of secret names is complete.
     #[test]
     fn secrets_of_the_environment_do_not_reach_the_child() {
         const NAME: &str = "external_client::stub::secrets_of_the_environment_do_not_reach_the_child";
@@ -249,7 +251,21 @@ mod stub {
         if std::env::var_os(MARK).is_none() {
             let mut again = Command::new(std::env::current_exe().expect("this test"));
             again.args([NAME, "--exact"]).env(MARK, "kept");
-            for name in ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "gh_token", "DB_PASSWORD"] {
+            let secrets = [
+                "ANTHROPIC_API_KEY",
+                "OPENAI_API_KEY",
+                "GEMINI_API_KEY",
+                "gh_token",
+                "DB_PASSWORD",
+                "SSH_AUTH_SOCK",
+                "NPM_CONFIG__AUTH",
+                "REGISTRY_AUTH",
+                "SITE_COOKIE",
+                "GITHUB_PAT",
+                "APP_SESSION",
+                "CAMCRAFT_TEST_MCP_UNNAMED",
+            ];
+            for name in secrets {
                 again.env(name, "HUSH");
             }
             let out = again.output().expect("run again");
@@ -258,9 +274,16 @@ mod stub {
             return;
         }
         let bench = Bench::new("env");
-        drop(bench.listed("ok", patient()));
+        // Through the file's form: the entry names MARK in `passEnv`.
+        let mut entry = serde_json::to_value(bench.server("ok")).expect("entry");
+        entry["passEnv"] = json!([MARK]);
+        let named: ExternalMcpServer = serde_json::from_value(entry).expect("entry");
+        let mut client = ExternalClient::connect(&named, patient(), &GO).expect("handshake");
+        client.list_tools(&GO).expect("tools/list");
+        drop(client);
         let env = bench.read("env");
-        assert!(env.contains(&format!("{MARK}=kept")), "an ordinary variable is passed on");
+        assert!(env.contains(&format!("{MARK}=kept")), "a variable that the entry names is passed on");
+        assert!(env.lines().any(|l| l.starts_with("PATH=")), "PATH is passed on: {env}");
         assert!(!env.contains("HUSH"), "{env}");
     }
 }

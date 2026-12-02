@@ -4,7 +4,9 @@
 //!
 //! An entry has no field for a secret, and one whose command line carries
 //! an obvious credential is refused: on load and on save, by name and
-//! never with its text. The guard knows the usual shapes only.
+//! never with its text. The guard knows the usual shapes only. A refused
+//! entry that the file states stays in the file, unused: a save writes the
+//! stated list back while no control of the app changes it.
 //!
 //! Provenance: our own design, specced from issue #3812.
 
@@ -37,6 +39,11 @@ pub struct ExternalMcpServer {
     /// Its read-only tools may run without a question. Stored only.
     #[serde(default)]
     pub allow_read_only_auto: bool,
+    /// The names of the variables of CamCraft's environment that the child
+    /// gets in addition to the few that each child gets. Names only: the
+    /// file never holds a value.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pass_env: Vec<String>,
 }
 
 impl ExternalMcpServer {
@@ -49,6 +56,13 @@ impl ExternalMcpServer {
         }
         if std::iter::once(&self.command).chain(&self.args).any(|text| carries_secret(text)) {
             return Err("the command line seems to carry a secret, which prefs.json never holds".into());
+        }
+        let is_name = |n: &String| {
+            n.bytes().next().is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
+                && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        };
+        if !self.pass_env.iter().all(is_name) {
+            return Err("a passEnv entry is not a variable name".into());
         }
         let is_hash = |h: &String| h.len() == 64 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
         if !self.trusted_hash.as_ref().is_none_or(is_hash) {
@@ -134,9 +148,16 @@ pub(crate) fn from_value(value: Option<Value>, notes: &mut Vec<String>) -> Vec<E
     kept
 }
 
-/// The list as the file gets it: `None` when it has no entry. A refused
-/// entry is left out and logged; the rest is written.
-pub(crate) fn to_value(servers: &[ExternalMcpServer]) -> Option<Value> {
+/// The list as the file gets it: `None` when it has no entry. While
+/// `servers` is what `stated` (the value of the file) reads as, `stated`
+/// is written back as it is, refused entries included. Else a refused entry
+/// is left out and logged, and the rest is written.
+pub(crate) fn to_value(servers: &[ExternalMcpServer], stated: Option<&Value>) -> Option<Value> {
+    if let Some(stated) = stated
+        && from_value(Some(stated.clone()), &mut Vec::new()) == servers
+    {
+        return Some(stated.clone());
+    }
     let (kept, notes) = accept(servers);
     for note in notes {
         tracing::warn!("preferences: {note}");

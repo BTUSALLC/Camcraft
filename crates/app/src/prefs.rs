@@ -61,6 +61,11 @@ pub struct ViewPrefs {
     pub last_update_check_utc: Option<u64>,
     /// #3812: external MCP servers; each is off until the person enables it.
     pub external_mcp_servers: Vec<ExternalMcpServer>,
+    /// #3812: `externalMcpServers` as the file states it, refused entries
+    /// included. While `external_mcp_servers` is what this value reads as,
+    /// a save writes this value back: a save never removes text of the key
+    /// that the app did not change. `None`: the file has no such key.
+    pub external_mcp_servers_stated: Option<serde_json::Value>,
 }
 
 impl Default for ViewPrefs {
@@ -74,6 +79,7 @@ impl Default for ViewPrefs {
             check_for_updates: true,
             last_update_check_utc: None,
             external_mcp_servers: Vec::new(),
+            external_mcp_servers_stated: None,
         }
     }
 }
@@ -152,7 +158,10 @@ impl ViewPrefs {
             cadmpeg_path,
             check_for_updates,
             last_update_check_utc,
-            external_mcp_servers: crate::prefs_mcp::to_value(&self.external_mcp_servers),
+            external_mcp_servers: crate::prefs_mcp::to_value(
+                &self.external_mcp_servers,
+                self.external_mcp_servers_stated.as_ref(),
+            ),
         };
         serde_json::to_string_pretty(&disk).unwrap_or_else(|e| {
             tracing::warn!("preferences not serialised: {e}");
@@ -206,7 +215,8 @@ impl ViewPrefs {
                 }
             },
         };
-        let external_mcp_servers = crate::prefs_mcp::from_value(disk.external_mcp_servers, &mut notes);
+        let external_mcp_servers_stated = disk.external_mcp_servers.filter(|v| !v.is_null());
+        let external_mcp_servers = crate::prefs_mcp::from_value(external_mcp_servers_stated.clone(), &mut notes);
         Ok((
             Self {
                 theme,
@@ -217,6 +227,7 @@ impl ViewPrefs {
                 check_for_updates,
                 last_update_check_utc,
                 external_mcp_servers,
+                external_mcp_servers_stated,
             },
             notes,
         ))

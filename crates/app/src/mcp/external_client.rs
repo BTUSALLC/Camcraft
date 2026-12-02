@@ -93,7 +93,7 @@ impl ExternalClient {
         if !server.enabled {
             return Err(ClientError::Disabled(server.id.clone()));
         }
-        let process = ServerProcess::spawn(&server.command, &server.args, limits.max_line, limits.shutdown)
+        let process = ServerProcess::spawn(&server.command, &server.args, &server.pass_env, limits.max_line, limits.shutdown)
             .map_err(ClientError::Closed)?;
         let mut client = Self {
             server_id: server.id.clone(),
