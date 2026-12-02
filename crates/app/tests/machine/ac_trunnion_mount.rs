@@ -28,7 +28,7 @@ const FILE_PIVOT: [f64; 3] = [0.0, 0.0, -200.0];
 
 /// State the mount on the document's setup (made from the document on
 /// the first call: a document with no setup becomes its first one).
-fn mount(world: &World, pivot: Option<[f64; 3]>, datum: Option<WorkDatum>) {
+pub(crate) fn mount(world: &World, pivot: Option<[f64; 3]>, datum: Option<WorkDatum>) {
     let mut h = History::default();
     if camcraft_app::setup::effective(world, None).is_none() {
         h.execute(world, CreateSetup::new(world, None, None).expect("the first setup"));
@@ -39,7 +39,7 @@ fn mount(world: &World, pivot: Option<[f64; 3]>, datum: Option<WorkDatum>) {
 }
 
 /// The test trunnion with no `A.pivot` in its file.
-fn unpivoted() -> Machine {
+pub(crate) fn unpivoted() -> Machine {
     let mut m = machine(300.0, OFFSET);
     for a in m.axes.iter_mut().filter(|a| a.name == "A") {
         a.pivot = None;

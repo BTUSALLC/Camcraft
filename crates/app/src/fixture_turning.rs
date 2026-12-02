@@ -73,7 +73,7 @@ pub fn turning_chain_at(
 /// the track and the lines stay as they are. A mount that does not
 /// resolve is not judged, by name; so is a part offset from the C centre,
 /// which the lines do not read (the app states it zero until #1970).
-fn mount_refusal(world: &World, declared: Option<&str>) -> Option<String> {
+pub(crate) fn mount_refusal(world: &World, declared: Option<&str>) -> Option<String> {
     match crate::setup_trunnion::effective(world, declared) {
         Err(why) => Some(format!("the trunnion track is not judged: {why}")),
         Ok(Some(m)) if m.wcs_offset != [0.0; 3] => Some(

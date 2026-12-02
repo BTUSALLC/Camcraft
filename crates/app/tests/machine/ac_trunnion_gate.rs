@@ -18,6 +18,7 @@ use camcraft_app::geometry::Point3;
 use camcraft_app::machine::{check_document, Machine};
 use camcraft_app::operation::{Height, OpParams, SrcRef};
 use camcraft_app::schema::{Location, PostRef};
+use camcraft_app::setup_trunnion::WorkDatum;
 use camcraft_app::stock::StockShape;
 use flecs_ecs::prelude::*;
 
@@ -50,10 +51,16 @@ fn doc(m: Machine, path: Toolpath, tag: &str) -> World {
 /// [`doc`] with the work offset (and the block and stock with it) at
 /// `wcs`; `path` is in world coordinates.
 fn doc_at(m: Machine, path: Toolpath, tag: &str, wcs: [f64; 3]) -> World {
+    doc_posted(m, path, tag, wcs, true)
+}
+
+/// [`doc_at`] posted by a script that runs the pass (`declares`) or by
+/// the same script without the declaration.
+fn doc_posted(m: Machine, path: Toolpath, tag: &str, wcs: [f64; 3], declares: bool) -> World {
     let world = camcraft_app::world::new_world();
     let mut h = History::default();
     h.execute(&world, LoadMachine::new(&world, "test".into(), Some(m)).expect("machine"));
-    h.execute(&world, SelectPost::new(&world, PostRef::File(pass_script(tag))).expect("post"));
+    h.execute(&world, SelectPost::new(&world, PostRef::File(script(tag, declares))).expect("post"));
     let o = Point3::new(wcs[0], wcs[1], wcs[2]);
     if wcs != [0.0; 3] {
         h.execute(&world, SetWcsOrigin::new(&world, Location { pos: o, ..Location::default() }).expect("G54"));
@@ -88,19 +95,22 @@ fn doc_at(m: Machine, path: Toolpath, tag: &str, wcs: [f64; 3]) -> World {
     world
 }
 
-/// A user's post that opts into the non-RTCP AC trunnion pass (no
-/// shipped post does yet) and writes what each motion hook reads.
-fn pass_script(tag: &str) -> String {
-    let path = std::env::temp_dir().join(format!("camcraft_ac1969_pass_{tag}_{}.cps", std::process::id()));
-    let text = r#"description = "trunnion pass test";
-var trunnionInverseKinematics = true;
-function w(t) {
+/// A user's post that writes what each motion hook reads, and opts into
+/// the non-RTCP AC trunnion pass when `declares` (no shipped post does
+/// yet). One file per test tag and declaration.
+fn script(tag: &str, declares: bool) -> String {
+    let path = std::env::temp_dir().join(format!("camcraft_ac1969_pass_{tag}_{declares}_{}.cps", std::process::id()));
+    let flag = if declares { "var trunnionInverseKinematics = true;\n" } else { "" };
+    let text = format!(
+        r#"description = "trunnion pass test";
+{flag}function w(t) {{
   var p = properties;
-  writeln(t + " X" + p.X + " Y" + p.Y + " Z" + p.Z + " A" + p.A + " C" + p.C + " FI" + p.InverseTimeFeed);
-}
-function onRapid() { w("R"); }
-function onLinear() { w("L"); }
-"#;
+  writeln(t + " X" + p.X + " Y" + p.Y + " Z" + p.Z + " A" + p.A + " B" + p.B + " C" + p.C + " FI" + p.InverseTimeFeed);
+}}
+function onRapid() {{ w("R"); }}
+function onLinear() {{ w("L"); }}
+"#
+    );
     std::fs::write(&path, text).expect("write the pass script");
     path.to_string_lossy().into_owned()
 }
@@ -195,20 +205,70 @@ fn a_pivot_swing_past_a_linear_stroke_is_refused_where_the_tip_alone_fits() {
 }
 
 #[test]
-fn an_indexed_section_is_judged_on_the_solved_a_and_c_too() {
-    // A 3+2 slot tilted 30 degrees toward +X (the canonical B 30): the
-    // trunnion stands it with C a quarter turn and A 30. Inside A's
-    // travel the gate passes it; on a cradle that tilts only ±10 it
-    // names A and its travel, never a B the machine lacks.
+fn an_indexed_section_keeps_the_canonical_judgment() {
+    // A 3+2 slot tilted 30 degrees toward +X (the canonical B 30). Its
+    // letters are the script's: one script solves A and C itself, another
+    // writes the canonical B 30, and no manifest says which (review of
+    // #5219). So the gate judges the canonical letters, as before: the
+    // machine has no B, and the section is named.
     let m = trunnion_machine((-120.0, 120.0), [None; 3]);
     let world = crate::ac_trunnion_ops::doc(m.clone(), Some((0.0, 30.0)));
     let c = check_document(&world, &m).expect("checks");
-    assert!(c.problems.is_empty(), "{:?}", c.problems);
-    let m = trunnion_machine((-10.0, 10.0), [None; 3]);
-    let world = crate::ac_trunnion_ops::doc(m.clone(), Some((0.0, 30.0)));
+    assert!(c.problems.iter().any(|p| p.contains("B axis")), "{:?}", c.problems);
+}
+
+#[test]
+fn a_lean_whose_post_does_not_run_the_pass_is_refused_and_blocks_the_post() {
+    // The review's probe: the lean that passes with a post that runs the
+    // pass, posted by the same script without the declaration. That
+    // script gets the stream untouched and would write B 20 on a machine
+    // with no B; the gate names the section, and the post is blocked.
+    let m = trunnion_machine((-120.0, 120.0), [None; 3]);
+    let world = doc_posted(m.clone(), leaning_path(lean(20.0, [1.0, 0.0])), "no_pass", [0.0; 3], false);
     let c = check_document(&world, &m).expect("checks");
-    assert!(c.problems.iter().any(|p| p.contains("axis A travel limit [-10, 10]")), "{:?}", c.problems);
-    assert!(!c.problems.iter().any(|p| p.contains("B axis")), "{:?}", c.problems);
+    assert!(
+        c.problems.iter().any(|p| p.starts_with("FIVE:") && p.contains("does not declare trunnionInverseKinematics = true")),
+        "{:?}",
+        c.problems
+    );
+    let err = post(&world, "no_pass").expect_err("never silently posted");
+    assert!(err.contains("trunnionInverseKinematics"), "{err}");
+}
+
+#[test]
+fn the_slides_are_judged_on_the_setups_work_datum() {
+    // The lean that passes on X travel ±200. The setup sets G54 250 mm
+    // toward -X of the platter centre (machine (-250, 0, -240); the file
+    // puts the pivot at (0, 0, -200) and the platter 40 mm under it), so
+    // every posted X is 250 mm larger: past +200, refused by name.
+    let m = trunnion_machine((-120.0, 120.0), [Some((-200.0, 200.0)), None, None]);
+    let world = doc(m.clone(), leaning_path(lean(20.0, [1.0, 0.0])), "datum");
+    let c = check_document(&world, &m).expect("checks");
+    assert!(c.problems.is_empty(), "{:?}", c.problems);
+    crate::ac_trunnion_mount::mount(&world, None, Some(WorkDatum::CPlatter));
+    let c = check_document(&world, &m).expect("checks");
+    assert!(c.problems.is_empty(), "the platter datum is the file's: {:?}", c.problems);
+    crate::ac_trunnion_mount::mount(&world, None, Some(WorkDatum::Machine([-250.0, 0.0, -240.0])));
+    let c = check_document(&world, &m).expect("checks");
+    assert!(c.problems.iter().any(|p| p.starts_with("FIVE:") && p.contains("puts X at") && p.contains("travel")), "{:?}", c.problems);
+}
+
+#[test]
+fn a_mount_that_does_not_resolve_is_refused_by_name() {
+    // No pivot in the file or the setup: the datum cannot be placed, and
+    // the slides cannot be read.
+    let mut m = crate::ac_trunnion_mount::unpivoted();
+    for ax in m.axes.iter_mut().filter(|a| a.name == "A") {
+        ax.travel = Some((-120.0, 120.0));
+    }
+    let world = doc(m.clone(), leaning_path(lean(20.0, [1.0, 0.0])), "unresolved");
+    crate::ac_trunnion_mount::mount(&world, None, Some(WorkDatum::PartWcs));
+    let c = check_document(&world, &m).expect("checks");
+    assert!(
+        c.problems.iter().any(|p| p.starts_with("FIVE:") && p.contains("not judged") && p.contains("A pivot")),
+        "{:?}",
+        c.problems
+    );
 }
 
 #[test]
@@ -225,7 +285,7 @@ fn a_simultaneous_section_off_the_world_origin_is_refused_by_name() {
         base.moves
             .iter()
             .map(|mv| {
-                let mut mv = mv.clone();
+                let mut mv = *mv;
                 mv.from = shifted(mv.from);
                 mv.to = shifted(mv.to);
                 mv
