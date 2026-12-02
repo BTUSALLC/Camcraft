@@ -14,7 +14,7 @@
 //! Lane shape: all tests here run in milliseconds.
 
 use camcraft_post::cl::MoveKind;
-use camcraft_post::machine::{parse_mch, Machine, TransferCodes, WorkSpindle, ZSense};
+use camcraft_post::machine::{parse_mch, Machine, SpindleCodes, TransferCodes, WorkSpindle, ZSense};
 use camcraft_post::post::cnc::{self, Record};
 use camcraft_post::post::cnc_transfer::{HandOff, ReleaseRec};
 use camcraft_post::post::{engine, PostError};
@@ -48,7 +48,20 @@ pub(super) fn sub_lathe(sub: WorkSpindle) -> Value {
 }
 
 pub(super) fn sub(z_sense: ZSense, transfer: Option<TransferCodes>) -> WorkSpindle {
-    WorkSpindle { id: "sub".into(), z_axis: Some("B".into()), z_sense: Some(z_sense), transfer, ..WorkSpindle::default() }
+    WorkSpindle {
+        id: "sub".into(),
+        z_axis: Some("B".into()),
+        z_sense: Some(z_sense),
+        transfer,
+        spindle_words: Some(sub_words()),
+        ..WorkSpindle::default()
+    }
+}
+
+/// The sub-spindle's own start and stop words (second review of #4600). Made-up words: no
+/// machine builder's real codes.
+pub(super) fn sub_words() -> SpindleCodes {
+    SpindleCodes { forward: Some("M203".into()), reverse: Some("M204".into()), stop: Some("M205".into()) }
 }
 
 pub(super) fn mv(kind: MoveKind, x: f64, z: f64, feed: Option<f64>) -> Record {

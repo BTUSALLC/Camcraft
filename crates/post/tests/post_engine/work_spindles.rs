@@ -125,3 +125,27 @@ fn the_script_sees_the_work_spindles() {
     let mill = parse_mch(include_str!("../../../../assets/machines/tilthead.mch")).expect("mill");
     assert_eq!(machine::script_props(&machine::mirror(&mill))["workSpindles"], json!([]));
 }
+
+#[test]
+fn a_sub_spindle_states_its_own_start_and_stop_words() {
+    // Second review of #4600: the words that start and stop a work spindle that is not the first
+    // are machine data, read by name and refused when they are not one control word.
+    let sub = |words: Value| json!({ "id": "sub", "z_axis": "Z2", "z_sense": "post", "spindle_words": words });
+    let m = parse_mch(&sub_spindle_lathe(json!({ "id": "main" }), sub(json!({ "forward": "M203", "reverse": "M204", "stop": "M205" }))))
+        .expect("valid file");
+    let w = m.work_spindles[1].spindle_words.as_ref().expect("stated");
+    assert_eq!((w.forward.as_deref(), w.reverse.as_deref(), w.stop.as_deref()), (Some("M203"), Some("M204"), Some("M205")));
+    assert!(m.work_spindles[0].spindle_words.is_none(), "main states none");
+    let props = machine::script_props(&machine::mirror(&m));
+    assert_eq!(props["workSpindles"][1]["spindleWords"], json!({ "forward": "M203", "reverse": "M204", "stop": "M205" }));
+    assert_eq!(props["workSpindles"][0]["spindleWords"], json!(null));
+    for (bad, word) in [
+        (json!({ "start": "M203" }), "start"),
+        (json!({ "forward": "M 203" }), "forward"),
+        (json!({ "forward": 203 }), "forward"),
+        (json!("M203"), "spindle_words"),
+    ] {
+        let err = parse_mch(&sub_spindle_lathe(json!({ "id": "main" }), sub(bad.clone()))).expect_err("refused");
+        assert!(err.contains("'sub'") && err.contains("spindle_words") && err.contains(word), "{bad}: {err}");
+    }
+}

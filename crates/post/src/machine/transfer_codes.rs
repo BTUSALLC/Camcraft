@@ -97,7 +97,7 @@ impl TransferCodes {
 }
 
 /// One control word: letters and digits, with an optional point (`M123`, `M19.1`, `R`).
-fn is_word(w: &str) -> bool {
+pub(super) fn is_word(w: &str) -> bool {
     !w.is_empty()
         && w.len() <= 16
         && w.starts_with(|c: char| c.is_ascii_alphabetic())

@@ -399,8 +399,52 @@ through `rest::carry_refusal`, and the stock source command refused "previous" t
   own refusals).
 - Other lathe posts (`tormach-lathe.cps`) state no real `onPartTransfer`: a hand-off through them is refused by name.
 - The pick-off outside the sub-spindle travel is the b2 door (the operation is refused when made or edited).
-- The work offset of the stage-2 setup (G55) is the setup's own `work_offset`; the end-to-end test keeps the
-  fixture's offset.
+- The work offset of the stage-2 setup (G55) is the setup's own `work_offset`. Section 11: a transfer to a setup on
+  the same work offset is refused; the test documents give stage 2 offset 2.
 - The stage-2 stock in the stock view and the program sim verdict (part c "Not in c") stay open, so #4599's "Done
   means" (generates, simulates and posts) is not complete: d is `Refs #4599`.
 - Channels, barriers and the multi-stream post (stage 3).
+
+## 11. Second review of #4600: the posted hand-off, made safe
+
+The review printed the posted two-stage program and found four outputs that crash a machine and
+that the post did not refuse. Each is closed by one rule for its class.
+
+- **The blade leaves the cut in X only while the receiving spindle grips.** The part-transfer
+  record stands after the blade's approach, before the cut's first feed move, and the release
+  (sever check, withdraw) right after the cut's last feed move, so the Part law's retract runs once
+  the part has left (`posting_transfer.rs`). Between the two, a move past the cut's own Z extent
+  toward the receiving spindle (+Z of stage 1), where its chuck stands, is refused by name. Before,
+  the release stood after the retract: the blade rapided from Z-13 to Z18.5 through the jaws.
+  The stage-1 collision check still does not see the receiving chuck; the rule keeps the blade out
+  of its side instead.
+- **A work spindle that is not the first turns in its own words.** `work_spindle.spindle_words`
+  (`forward`, `reverse`, `stop`; `crates/post/src/machine/spindle_codes.rs`) is machine data, as
+  the hand-off words are. `fanuc-lathe.cps` writes them for a section on any work spindle after the
+  machine's first, under either `z_sense`, and refuses by name a word it needs that the file does
+  not state. Before, the sub-spindle section posted the plain `M04`, which on a twin-spindle control
+  turns the selected spindle, normally the main one with the bar remnant, while the part stood
+  still. The mirror's direction turn (4.5) is kept, read in the stated words' senses: `forward` is
+  M03's sense and `reverse` M04's, each seen from the spindle's own headstock. A control that
+  selects a spindle with its own word (a select code before plain M03) is not covered: its file
+  cannot state that yet, and such a section is refused for want of its words.
+- **Stage 2 has its own part zero.** A transfer whose `to_setup` posts at the work offset of the
+  setup it hands from is refused at the door and in the program gate (`operation/transfer.rs`).
+  Before, both setups posted G54, and the mirrored stage-2 moves ran from the main spindle's part
+  zero toward the main chuck.
+- **The hand-off order.** A transfer with no part-off cut of its own after a Part operation of the
+  same setup is refused at the door and in the gate: the Part frees the piece before the grip, so
+  the receiving spindle would close on nothing. The carry no longer reads a Part ahead as the
+  transfer's cut. A transfer with no cut hands over a part the giving chuck still holds: its release
+  carries `OPEN 1` (`ReleaseRec::open_from`, property `OpenFrom`), and the post writes the giving
+  spindle's own `transfer.unclamp` after the clamp and before the withdraw, or refuses by name when
+  the file states none.
+
+The tests that pinned the old order, the review's example programs or the plain spindle words were
+changed by design, and each says so; every other expected value is unchanged.
+
+**Known limit (from the review's notes).** The carry places the gripped end at `stock.max.z`, the
+stock box. When stage 1 faces the far end, the real piece is shorter than the box, and the grip in
+the model is deeper than the grip on the machine. `pickoff_z` does not place the piece, so nothing
+ties the model to the machine yet.
+

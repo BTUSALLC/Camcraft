@@ -27,6 +27,7 @@ fn props_of(m: &Machine) -> Value {
                     "cAxis": w.c_axis,
                     "zSense": w.z_sense.map(|z| z.word()),
                     "transfer": w.transfer.as_ref().map_or(Value::Null, crate::machine::TransferCodes::props),
+                    "spindleWords": w.spindle_words.as_ref().map_or(Value::Null, crate::machine::SpindleCodes::props),
                 })
             })
             .collect(),

@@ -9,7 +9,9 @@
 //! runs from z -1 to z 1 about z 0 and turns the other way (G03 X24. Z1. I1. K1.). Orientation 2
 //! (tip offset X -1, Z -1) mirrored in Z is (X -1, Z +1): orientation 1. A right-hand thread
 //! half-turn, clockwise seen from +Z toward the chuck under M03, posts in the machine frame as
-//! G32 toward +Z under M04 (the same hand: a half turn about X keeps it).
+//! G32 toward +Z under M04 (the same hand: a half turn about X keeps it). On the sub-spindle the
+//! start and stop are its own stated words (`sub_words`: M203 forward, M204 reverse, M205 stop),
+//! never the plain M03/M04/M05 of the first spindle (second review of #4600).
 //!
 //! Gate map (#4599): covers camcraft_post::post (sub_spindle_z, invert), assets/posts/fanuc-lathe.cps.
 //! Lane shape: all tests here run in milliseconds.
@@ -73,12 +75,13 @@ fn the_tip_orientation_mirrors_in_z() {
 
 #[test]
 fn a_control_mirrored_sub_spindle_and_the_main_spindle_post_as_they_are() {
-    for (z_sense, spindle) in [(ZSense::Control, "sub"), (ZSense::Post, "main")] {
+    for (z_sense, spindle, start, stop) in [(ZSense::Control, "sub", "M203", "M205"), (ZSense::Post, "main", "M03", "M05")] {
         let out = post(z_sense, spindle, arc_body());
         let p = &out.program;
         assert!(out.warnings.is_empty(), "{:?}\n{p}", out.warnings);
         assert!(p.contains("G00 X20. Z5.") && p.contains("G02 X24. Z-1. I1. K-1."), "{spindle}: {p}");
-        assert!(p.contains("G97 S1000 M03") && !p.contains("Z MIRRORED"), "{spindle}: {p}");
+        assert!(p.contains(&format!("G97 S1000 {start}")) && !p.contains("Z MIRRORED"), "{spindle}: {p}");
+        assert!(p.lines().any(|l| l == stop), "{spindle} stops with {stop}: {p}");
     }
 }
 
@@ -92,11 +95,11 @@ fn the_thread_hand_is_kept_by_the_spindle_direction() {
     let body = || vec![mv(MoveKind::Rapid, 5.0, 2.0, None), half_turn.clone()];
     let as_is = post(ZSense::Control, "sub", body());
     assert!(as_is.warnings.is_empty(), "{:?}\n{}", as_is.warnings, as_is.program);
-    assert!(as_is.program.contains("G97 S1000 M03") && as_is.program.contains("G32 Z1. F2."), "{}", as_is.program);
+    assert!(as_is.program.contains("G97 S1000 M203") && as_is.program.contains("G32 Z1. F2."), "{}", as_is.program);
     let flipped = post(ZSense::Post, "sub", body());
     let p = &flipped.program;
     assert!(flipped.warnings.is_empty(), "{:?}\n{p}", flipped.warnings);
-    assert!(p.contains("G97 S1000 M04") && p.contains("G00 X10. Z-2.") && p.contains("G32 Z-1. F2."), "{p}");
+    assert!(p.contains("G97 S1000 M204") && p.contains("G00 X10. Z-2.") && p.contains("G32 Z-1. F2."), "{p}");
     assert!(!p.contains("THREAD HAND NEEDS"), "a right-hand thread needs no reverse insert: {p}");
 }
 
@@ -110,5 +113,22 @@ fn a_mirror_through_a_script_that_does_not_declare_it_is_refused_by_name() {
     match engine::run(LATHE_CPS, &sub_lathe(sub(ZSense::Post, None)), &section("nope", arc_body())) {
         Err(PostError::Refused(why)) => assert!(why.contains("'nope'"), "{why}"),
         other => panic!("refused, not {:?}", other.map(|o| o.program)),
+    }
+}
+
+#[test]
+fn a_sub_spindle_section_without_its_own_spindle_words_is_refused_by_name() {
+    // Second review of #4600: the plain M03/M04/M05 would drive the first spindle (which holds
+    // the bar remnant) while the part on the sub-spindle stands still. Both senses of z_sense.
+    for z_sense in [ZSense::Post, ZSense::Control] {
+        let mut ws = sub(z_sense, None);
+        ws.spindle_words = None;
+        let out = engine::run(LATHE_CPS, &sub_lathe(ws), &section("sub", arc_body())).expect("the script runs");
+        assert!(
+            out.warnings.iter().any(|w| w.contains("'sub'") && w.contains("spindle word") && w.contains("spindle_words")),
+            "{z_sense:?}: {:?}",
+            out.warnings
+        );
+        assert!(!out.program.contains("G97 S1000 M0"), "{z_sense:?}: never the plain start: {}", out.program);
     }
 }

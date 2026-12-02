@@ -3,10 +3,10 @@
 
 //! Work spindles: the heads that turn the part (#4599).
 //!
-//! A `head` part may state `"work_spindle": { "id", "z_axis"?, "c_axis"?, "z_sense"? }`. Its
-//! limits are the head's own `spindle` numbers. A second work spindle (a sub-spindle) must state
-//! the linear axis it stands on (`z_axis`) and who mirrors its Z (`z_sense`): the control, or
-//! the post. A file that states no work spindle reads, on a lathe or a mill-turn, with its first
+//! A `head` part may state `"work_spindle": { "id", "z_axis"?, "c_axis"?, "z_sense"?, "transfer"?,
+//! "spindle_words"? }`. Its limits are the head's own `spindle` numbers. A second work spindle (a
+//! sub-spindle) must state the linear axis it stands on (`z_axis`) and who mirrors its Z
+//! (`z_sense`): the control, or the post. A file that states no work spindle reads, on a lathe or a mill-turn, with its first
 //! spindle head as the work spindle `main`; a mill has none. `Machine.spindles` keeps its own
 //! meaning (every head that states a spindle), so old documents get the same gate result.
 
@@ -73,6 +73,10 @@ pub struct WorkSpindle {
     /// The hand-off words (#4599 part d), when the file states them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transfer: Option<super::transfer_codes::TransferCodes>,
+    /// The words that start and stop this spindle (second review of #4600), when the file states
+    /// them: a work spindle that is not the first is never driven by the plain M03/M04/M05.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spindle_words: Option<super::spindle_codes::SpindleCodes>,
 }
 
 fn num(v: Option<&Value>) -> Option<f64> {
@@ -129,6 +133,7 @@ fn parse_one(head: &Value) -> Result<WorkSpindle, String> {
     out.c_axis = opt_word(ws, "c_axis", name)?;
     out.z_sense = z_sense;
     out.transfer = super::transfer_codes::parse(ws.get("transfer"), id)?;
+    out.spindle_words = super::spindle_codes::parse(ws.get("spindle_words"), id)?;
     Ok(out)
 }
 

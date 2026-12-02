@@ -16,7 +16,7 @@ use camcraft_app::machine::{AxisLimits, Machine};
 use camcraft_app::operation::{OpParams, PartOffCut, TransferOp};
 use camcraft_app::post::cnc::Record;
 use camcraft_app::post::cnc_transfer::{HandOff, ReleaseRec};
-use camcraft_post::machine::{TransferCodes, WorkSpindle, ZSense};
+use camcraft_post::machine::{SpindleCodes, TransferCodes, WorkSpindle, ZSense};
 use serde_json::json;
 
 use super::turning_transfer::{create, part_params, sub_lathe, transfer, two_stage_world};
@@ -44,15 +44,20 @@ fn worded_lathe() -> Machine {
 fn worded_lathe_with(z_sense: ZSense) -> Machine {
     let mut m = sub_lathe();
     m.axes = vec![AxisLimits { name: "B".to_owned(), travel: Some((0.0, 600.0)), ..AxisLimits::default() }];
+    let words = |f: &str, r: &str, s: &str| SpindleCodes { forward: Some(f.into()), reverse: Some(r.into()), stop: Some(s.into()) };
     // The main chuck's own open word: a transfer with no part-off cut opens it before the withdraw.
+    // This machine lists `aux` first, so `main` states its start and stop words too (M03, M04,
+    // M05 here); the sub-spindle's are its own (second review of #4600).
     if let Some(main) = m.work_spindles.iter_mut().find(|w| w.id == "main") {
         main.transfer = Some(TransferCodes { unclamp: Some("M612".to_owned()), ..TransferCodes::default() });
+        main.spindle_words = Some(words("M03", "M04", "M05"));
     }
     if let Some(sub) = m.work_spindles.iter_mut().find(|w| w.id == "sub") {
         *sub = WorkSpindle {
             z_axis: Some("B".to_owned()),
             z_sense: Some(z_sense),
             transfer: Some(codes()),
+            spindle_words: Some(words("M203", "M204", "M205")),
             ..sub.clone()
         };
     }
@@ -154,7 +159,8 @@ fn a_transfer_without_a_cut_is_refused_when_the_giving_chuck_states_no_open_word
 /// End to end (issue #4599, "Done means"): the part-c document - the transfer with its cut, then a
 /// face in the Sub setup against the carried piece - posts through the Fanuc lathe post. The
 /// hand-off is in the machine words, and the Sub section is in the machine's frame (its Z the
-/// post mirrors): the section says so and its spindle turns M04 (M03 seen from the sub-spindle).
+/// post mirrors): the section says so and its spindle turns in its own reverse word M204 (M03 seen
+/// from the sub-spindle).
 #[test]
 fn a_two_stage_program_posts_with_the_hand_off_and_the_mirrored_stage_2() {
     use super::turning_transfer_carry::{carry_world, face_in_sub, hand_over, transfer as carry_transfer};
@@ -169,9 +175,12 @@ fn a_two_stage_program_posts_with_the_hand_off_and_the_mirrored_stage_2() {
     posted.expect("the program posts");
     let hand = at(&text, "M701");
     let release = at(&text, "M702");
-    let stage_2 = at(&text, "(SUB-SPINDLE SUB - Z MIRRORED BY THE POST - M04 IN MACHINE FRAME)");
+    // Second review of #4600 (by design): stage 2 turns the sub-spindle in its own stated word
+    // (M204, its M04 sense), never the plain M04 that drives the main spindle.
+    let stage_2 = at(&text, "(SUB-SPINDLE SUB - Z MIRRORED BY THE POST - M204 IN MACHINE FRAME)");
     assert!(hand < release && release < stage_2, "hand-off, release, then stage 2:\n{text}");
-    assert!(text[stage_2..].contains("M04"), "{text}");
+    assert!(text[stage_2..].contains("G97 S3000 M204") && text[stage_2..].contains("M205"), "{text}");
+    assert!(!text[stage_2..].contains(" M04") && !text[stage_2..].lines().any(|l| l == "M05"), "{text}");
     // Second review of #4600: from the clamp to the withdraw the blade leaves the cut in X only;
     // no Z word goes past the cut's own Z toward the receiving spindle's chuck.
     let (clamp, withdraw) = (at(&text, "M711"), at(&text, "G53 B450."));
