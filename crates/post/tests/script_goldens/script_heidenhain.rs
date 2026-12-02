@@ -128,7 +128,13 @@ mod picomax {
         let other = installation(Some(flags), "Knee Mill (iTNC 530)");
         let out = engine::run(&script("heidenhain"), &other, &two_tools()).expect("a verified machine posts");
         assert!(out.warnings.is_empty(), "{:?}", out.warnings);
-        assert_eq!(out.program, picomax_out.program.replace("Fehlmann Picomax 55 (iTNC 530)", "Knee Mill (iTNC 530)"));
+        // The program name is the machine model in file-name characters.
+        let expected = picomax_out
+            .program
+            .replace("Fehlmann Picomax 55 (iTNC 530)", "Knee Mill (iTNC 530)")
+            .replace("Fehlmann_Picomax_55__iTNC_530_", "Knee_Mill__iTNC_530_");
+        assert_ne!(expected, picomax_out.program, "the model must appear in the program");
+        assert_eq!(out.program, expected);
     }
 
     #[test]
