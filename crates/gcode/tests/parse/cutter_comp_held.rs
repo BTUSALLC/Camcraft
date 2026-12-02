@@ -1,7 +1,8 @@
 //! Cutter radius compensation (#2223, review of #4733): while compensation holds moves (the moves after the engage are
 //! laid down only when the next one is known), anything the parser records against the current section or the
 //! current move count would be recorded too early. A frame change inside a held span - a `G10 L2` of the active
-//! work offset - and a passive M code inside a held span are refused by line, as a dwell and a stop already are.
+//! work offset - is refused by line. A dwell, a stop and a passive M code are refused where they are recorded while
+//! the span is held: on the engage block, inside the span and on a G40 block with no XY motion.
 //! Provenance: G10 L2 and G40/G41/G42 from RS-274/NGC (NISTIR 6556 §3.5.5, §3.5.16) and the public FANUC milling
 //! operator manual. The contours are invented round numbers.
 
@@ -61,4 +62,43 @@ fn a_passive_m_code_outside_the_held_span_keeps_its_move() {
     let p = parse_in_time(nc, &passive(170)).unwrap_or_else(|e| panic!("{e}"));
     let lines: Vec<usize> = p.passive_m.iter().map(|e| e.line).collect();
     assert_eq!(lines, vec![2, 6], "both M170 events are kept: {:?}", p.passive_m);
+}
+
+// Third review of #4733: one rule for every event recorded against the move count (a dwell, a stop, a passive
+// M code). It is tested where the event is recorded, after the block's motion, so the engage block and a G40 block
+// with no XY motion are held blocks too, and the block whose XY move lays the span down is not.
+
+#[test]
+fn a_passive_m_code_on_the_engage_block_is_refused() {
+    let nc = "G21 G90 G17\nG0 X0. Y-5. Z0.\nG1 G41 X0. Y0. D1 F300 M170\nG1 X10.\nG1 Y10.\nG40 G1 X-5.\nM30";
+    refused_on(nc, &passive(170), 3, &["M170", "compensation", "G40"]);
+}
+
+#[test]
+fn a_passive_m_code_on_the_engage_block_after_a_g41_line_is_refused() {
+    let nc = "G21 G90 G17\nG0 X0. Y-5. Z0.\nG41 D1\nG1 X0. Y0. F300 M170\nG1 X10.\nG1 Y10.\nG40 G1 X-5.\nM30";
+    refused_on(nc, &passive(170), 4, &["M170", "compensation", "G40"]);
+}
+
+#[test]
+fn a_passive_m_code_on_a_g40_block_with_no_xy_motion_is_refused() {
+    // The moves stay held until the first XY line after the G40 (line 7).
+    let nc = "G21 G90 G17\nG0 X0. Y-5. Z0.\nG1 G41 X0. Y0. D1 F300\nG1 X10.\nG1 Y10.\nG40 M170\nG1 X-5.\nM30";
+    refused_on(nc, &passive(170), 6, &["M170", "compensation", "G40"]);
+}
+
+#[test]
+fn a_program_stop_on_the_engage_block_is_refused() {
+    let nc = "G21 G90 G17\nG0 X0. Y-5. Z0.\nG1 G41 X0. Y0. D1 F300 M0\nG1 X10.\nG1 Y10.\nG40 G1 X-5.\nM30";
+    refused_on(nc, &with_d(&[(1, 1.0)]), 3, &["M0", "compensation", "G40"]);
+}
+
+#[test]
+fn a_stop_on_the_block_that_lays_the_span_down_follows_the_last_move() {
+    let nc = "G21 G90 G17\nG0 X0. Y-5. Z0.\nG1 G41 X0. Y0. D1 F300\nG1 X10.\nG1 Y10.\nG40 G1 X-5. M0\nM30";
+    let p = parse_in_time(nc, &with_d(&[(1, 1.0)])).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(p.stops.len(), 1, "{:?}", p.stops);
+    let s = &p.stops[0];
+    let moves = p.sections[s.section].toolpath.moves.len();
+    assert_eq!(s.after_move, moves.checked_sub(1), "the stop follows the cancel move, the last of the section");
 }
