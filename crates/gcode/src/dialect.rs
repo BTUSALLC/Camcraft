@@ -88,6 +88,7 @@ impl Dialect {
         Self {
             name: "fanuc".to_string(),
             cycle_dwell_unit: DwellUnit::Milliseconds,
+            tap_dwell: true,
             g4_dwell_unit: DwellUnit::Milliseconds,
             g80_in_cycle_group: true,
             ..Self::rs274()
