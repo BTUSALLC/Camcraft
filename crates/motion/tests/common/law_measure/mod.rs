@@ -19,6 +19,7 @@ mod stock;
 use camcraft_motion::cl::Toolpath;
 use camcraft_motion::geo2d::{Point2, Region};
 
+pub use engage::{LIMIT_TOL_DEG, angle, is_over};
 pub use entries::{Entry, EntryKind, EntryStart};
 pub use notes::is_fallback;
 

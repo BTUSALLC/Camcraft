@@ -2,7 +2,7 @@
 //! The stock is a box 40 x 20 from Z -5 to Z 0, the tool radius is 2, and
 //! the cut level is Z -1. Each case reads one law and nothing else.
 
-use super::common::law_measure::{EntryKind, EntryStart, Spec, is_fallback, measure};
+use super::common::law_measure::{EntryKind, EntryStart, LIMIT_TOL_DEG, Spec, angle, is_fallback, is_over, measure};
 use camcraft_motion::cl::{ArcMove, ArcPlane, Move, MoveKind, Toolpath};
 use camcraft_motion::geo2d::{Loop, Point2, Region};
 use camcraft_motion::geometry::Point3;
@@ -231,4 +231,51 @@ fn a_substituted_entry_with_no_note_breaks_law_4() {
         .path;
     let r = measure(&noted, &s).expect("measure");
     assert_eq!((r.fallbacks.len(), r.breaks(false).as_str()), (1, "L5"));
+}
+
+/// `x` moved by `k` ulps (up or down), for a finite `x >= 0`.
+fn ulps(x: f64, k: i64) -> f64 {
+    let bits = i64::try_from(x.to_bits()).unwrap_or(0).saturating_add(k).max(0);
+    f64::from_bits(u64::try_from(bits).unwrap_or(0))
+}
+
+#[test]
+fn the_over_count_is_the_same_when_the_load_moves_by_a_few_ulps() {
+    // #4606: the rim meter gives ae = r (1 - cos theta) with theta a whole
+    // number of 2.5-degree steps. A different libm or an FMA moves ae and
+    // the acos of the measure by a few ulps. The angle and the over
+    // decision must not move: they snap to the step and use a stated
+    // tolerance at the limit.
+    let r = 2.0;
+    let mut raw_flips = 0;
+    for n in 0..=72_u32 {
+        let exact = f64::from(n) * 2.5;
+        let theta = f64::from(n) * std::f64::consts::PI / 72.0;
+        // Three ways to the same ae: plain, fused (FMA-sized error) and a
+        // relative error of a few parts in 1e16.
+        let plain = r * (1.0 - theta.cos());
+        let fused = (-theta.cos()).mul_add(r, r);
+        let mut aes = vec![plain, fused, plain * (1.0 + 4e-16), plain * (1.0 - 4e-16)];
+        aes.extend((-8..=8).map(|k| ulps(plain, k)));
+        for ae in aes {
+            let deg = angle(ae, r);
+            assert_eq!(deg, exact, "n {n}: ae {ae:e} reads {deg}, not {exact}");
+            for limit in [0.0, 30.0, 45.0, 60.0, 90.0, 120.0] {
+                assert_eq!(is_over(deg, limit), exact > limit + 2.5 + LIMIT_TOL_DEG, "n {n} limit {limit}");
+                // The old compare on the raw angle: it flips at the cap.
+                let raw = (1.0 - ae / r).clamp(-1.0, 1.0).acos().to_degrees();
+                if (raw > limit + 2.5) != (exact > limit + 2.5) {
+                    raw_flips += 1;
+                }
+            }
+        }
+        // An angle moved by a nano-degree at the cap is at the cap.
+        for limit in [45.0, 90.0] {
+            let cap = limit + 2.5;
+            assert!(!is_over(cap + 1e-9, limit) && !is_over(cap - 1e-9, limit), "limit {limit}");
+            assert!(is_over(cap + 2.5, limit), "limit {limit}");
+        }
+    }
+    // The perturbations reach the cap: without the snap the count moves.
+    assert!(raw_flips > 0, "the perturbations do not reach the cap");
 }
