@@ -39,7 +39,7 @@ fn ok<T, E: std::fmt::Debug>(r: Result<T, E>, what: &str) -> T {
 
 /// The 40 x 40 x 20 block on the platter, one slot over it tilted to
 /// `tilt` (A, B degrees; None upright).
-fn doc(m: Machine, tilt: Option<(f64, f64)>) -> World {
+pub(crate) fn doc(m: Machine, tilt: Option<(f64, f64)>) -> World {
     let world = camcraft_app::world::new_world();
     let mut h = History::default();
     h.execute(&world, ok(LoadMachine::new(&world, "test".into(), Some(m)), "machine"));

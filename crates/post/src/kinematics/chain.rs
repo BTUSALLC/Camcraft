@@ -50,7 +50,9 @@ use camcraft_geometry::geometry::Point3;
 use super::math::forward_part;
 use super::path::{solve_path, solve_path_from};
 use super::solve::AcSolver;
-use super::types::{AcTrunnionConfig, MachinePose, PartPose, PathMove, PathOptions, RotaryAxisConfig, RotarySignConvention};
+use super::types::{
+    AcTrunnionConfig, KinematicsError, MachinePose, PartPose, PathMove, PathOptions, RotaryAxisConfig, RotarySignConvention, SolvedMove,
+};
 use crate::machine::{AxisLimits, Machine, RotarySignConvention as MchSign};
 use crate::post::trunnion_ik::{pass_options, same_pose};
 
@@ -117,6 +119,17 @@ pub struct TrackStretch {
 pub struct Track {
     pub stretches: Vec<TrackStretch>,
     pub end: Option<MachinePose>,
+}
+
+/// Why the solver cannot run a path on the chain.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Refusal {
+    /// The path move it stops at, when the solver names one.
+    pub at: Option<usize>,
+    /// The reason, without the solver's own move number.
+    pub why: String,
+    /// The solver's whole message.
+    pub message: String,
 }
 
 /// How the post runs a section on the chain.
@@ -317,9 +330,34 @@ impl ChainMachine {
     /// along, posted as `posting` says ([`Posting`]). Err names the
     /// solver's refusal.
     pub fn track(&self, path: &Toolpath, wcs: [f64; 3], posting: Posting) -> Result<Track, String> {
+        let solved = self.solve(path, wcs, posting).map_err(|r| r.message)?;
+        let indexed = posting == Posting::Indexed;
+        let tip = |t: [f64; 3]| Point3::new(t[0] + wcs[0], t[1] + wcs[1], t[2] + wcs[2]);
+        let joints = |p: &MachinePose, axis: [f64; 3]| {
+            let c = if indexed && self.at_pole(axis) { 0.0 } else { self.physical(1, p.c_deg) };
+            [self.physical(0, p.a_deg), c]
+        };
+        let mut out = Track { stretches: Vec::with_capacity(solved.len()), end: solved.last().map(|(_, s)| s.to) };
+        for (at, s) in solved {
+            let j = [joints(&s.from, s.axis_from), joints(&s.to, s.axis_to)];
+            if j.iter().flatten().all(|t| home(*t)) {
+                continue;
+            }
+            out.stretches.push(TrackStretch { at, tip: [tip(s.tip_from), tip(s.tip_to)], axis: [s.axis_from, s.axis_to], joints: j });
+        }
+        Ok(out)
+    }
+
+    /// The post's own solution of `path` (world frame, WCS origin `wcs`)
+    /// posted as `posting`: each solved move with the path move it
+    /// belongs to. The track reads its joints; the machine gate (#1969)
+    /// reads its poses against the travels.
+    pub fn solve(&self, path: &Toolpath, wcs: [f64; 3], posting: Posting) -> Result<Vec<(usize, SolvedMove)>, Refusal> {
         let (moves, owner) = match posting {
             Posting::Indexed => self.path_moves(path, wcs),
-            Posting::Simultaneous { entry } => self.pass_moves(path, wcs, entry)?,
+            Posting::Simultaneous { entry } => self
+                .pass_moves(path, wcs, entry)
+                .map_err(|e| Refusal { at: None, why: e.clone(), message: e })?,
         };
         let solved = match posting {
             Posting::Indexed => solve_path(&self.cfg, &moves, &PathOptions::default()),
@@ -331,23 +369,13 @@ impl ChainMachine {
                 solve_path_from(&self.cfg, seed, &moves, &pass_options())
             }
         }
-        .map_err(|e| e.to_string())?;
-        let indexed = posting == Posting::Indexed;
-        let tip = |t: [f64; 3]| Point3::new(t[0] + wcs[0], t[1] + wcs[1], t[2] + wcs[2]);
-        let joints = |p: &MachinePose, axis: [f64; 3]| {
-            let c = if indexed && self.at_pole(axis) { 0.0 } else { self.physical(1, p.c_deg) };
-            [self.physical(0, p.a_deg), c]
-        };
-        let mut out = Track { stretches: Vec::with_capacity(solved.len()), end: solved.last().map(|s| s.to) };
-        for s in solved {
-            let Some(&at) = owner.get(s.source_index) else { continue };
-            let j = [joints(&s.from, s.axis_from), joints(&s.to, s.axis_to)];
-            if j.iter().flatten().all(|t| home(*t)) {
-                continue;
+        .map_err(|e| match &e {
+            KinematicsError::PathTravelLimitExceeded { source_index, source } => {
+                Refusal { at: owner.get(*source_index).copied(), why: source.to_string(), message: e.to_string() }
             }
-            out.stretches.push(TrackStretch { at, tip: [tip(s.tip_from), tip(s.tip_to)], axis: [s.axis_from, s.axis_to], joints: j });
-        }
-        Ok(out)
+            _ => Refusal { at: None, why: e.to_string(), message: e.to_string() },
+        })?;
+        Ok(solved.into_iter().filter_map(|s| owner.get(s.source_index).map(|&at| (at, s))).collect())
     }
 
     /// The path as the solver's straight moves (arcs as their chords),

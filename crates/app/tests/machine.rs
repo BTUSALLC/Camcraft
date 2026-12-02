@@ -64,6 +64,8 @@ mod ac_trunnion_swing;
 mod ac_trunnion_ops;
 #[path = "machine/ac_trunnion_track.rs"]
 mod ac_trunnion_track;
+#[path = "machine/ac_trunnion_gate.rs"]
+mod ac_trunnion_gate;
 
 fn catalog_tool(name: &str) -> camcraft_app::tools::Tool {
     catalog()

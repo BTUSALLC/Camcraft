@@ -37,7 +37,7 @@ fn tool() -> ToolGeom {
 }
 
 /// The test trunnion (A line 40 mm over the platter) with A's travel `lo..hi`.
-fn trunnion(lo: f64, hi: f64) -> Box<ChainMachine> {
+pub(crate) fn trunnion(lo: f64, hi: f64) -> Box<ChainMachine> {
     let mut m: Machine = machine(300.0, Some([0.0, 0.0, -40.0]));
     for a in m.axes.iter_mut().filter(|a| a.name == "A") {
         a.travel = Some((lo, hi));
@@ -49,7 +49,7 @@ fn trunnion(lo: f64, hi: f64) -> Box<ChainMachine> {
 /// The post's own solution of `path` (WCS origin at the world origin):
 /// the moves as the non-RTCP AC trunnion pass builds them, solved with
 /// its options from `seed` (None: the program's first section).
-fn posted(cm: &ChainMachine, path: &Toolpath, seed: Option<MachinePose>) -> Vec<SolvedMove> {
+pub(crate) fn posted(cm: &ChainMachine, path: &Toolpath, seed: Option<MachinePose>) -> Vec<SolvedMove> {
     let mut moves = Vec::new();
     let mut prev: Option<([f64; 3], [f64; 3])> = seed.map(|m| {
         let p = forward_part(&cm.cfg, m).expect("the seed's part pose");

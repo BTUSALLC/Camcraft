@@ -344,7 +344,7 @@ fn simultaneous(m: &crate::machine::Machine, op: &crate::schema::Operation, path
 /// alone with the tool upright. After a section that ends tilted the
 /// pass refuses the next one by name, and the program's start has no
 /// entry: none.
-fn chain_posting(
+pub(crate) fn chain_posting(
     world: &World,
     op: &crate::schema::Operation,
     path: &crate::cl::Toolpath,
