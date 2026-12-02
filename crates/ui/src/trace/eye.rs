@@ -45,6 +45,8 @@ use super::composite::{Composite, FrameGeom};
 use super::cpu_eye::{CpuEye, CpuJob};
 use super::eye_geom::{cam_bits, ortho_word, TAN_HALF_FOV};
 pub use super::eye_geom::{encode, fit, preview_camera};
+pub use super::turn::Turn;
+use super::turn::lattice_camera;
 use super::TracePass;
 use crate::viewport::Camera;
 
@@ -83,6 +85,9 @@ struct Frame {
     /// The eye and projection it was marched for: what it blits with.
     pcam: PreviewCamera,
     mvp: [[f32; 4]; 4],
+    /// The turn the march saw the lattice through (`None`: no work
+    /// turn, the picture and its depth are as marched). #5221.
+    turn: Option<Turn>,
 }
 
 /// The trace + composite pair and whatever they hold resident.
@@ -170,9 +175,13 @@ impl StockEye {
     }
 
     /// Ready a traced frame of `fv` for this camera and extent,
-    /// recording any GPU march into `encoder`. `Ok(true)`: `draw` will
-    /// paint it this frame. `Ok(false)`: keep the sheet (no field, or a
-    /// refusal already said). `Err`: a NEW refusal, said once.
+    /// recording any GPU march into `encoder`. `turn` is the playhead's
+    /// work turn (#5221): the march sees the lattice through its
+    /// inverse and the composite maps the hit back, so the traced stock
+    /// turns with the work exactly as the scene's part and the posed
+    /// tool do. `Ok(true)`: `draw` will paint it this frame. `Ok(false)`:
+    /// keep the sheet (no field, or a refusal already said). `Err`: a
+    /// NEW refusal, said once.
     #[allow(clippy::too_many_arguments)] // device, queue, encoder + the frame's own four
     pub fn prepare(
         &mut self,
@@ -183,6 +192,7 @@ impl StockEye {
         cam: &Camera,
         mvp: &[[f32; 4]; 4],
         view: (u32, u32),
+        turn: Option<Turn>,
     ) -> Result<bool, String> {
         let Some(fv) = fv else {
             if self.source.is_some() {
@@ -208,6 +218,13 @@ impl StockEye {
             }
         }
         let pcam = preview_camera(cam).ok_or("the camera basis is degenerate")?;
+        // #5221: the work turn rides the key through the carried
+        // camera's own bits - a turned playhead is a new frame, a still
+        // one re-marches nothing.
+        let (pcam, turn) = match turn {
+            Some(t) => (lattice_camera(pcam, t), Some(t)),
+            None => (pcam, None),
+        };
         let key = Key { cam: cam_bits(&pcam), view };
         if self.refused == Some(key) {
             return Ok(false);
@@ -216,7 +233,7 @@ impl StockEye {
             if self.gpu_scene {
                 self.frame = None;
             }
-            match self.march(device, queue, encoder, fv, &pcam, key, mvp) {
+            match self.march(device, queue, encoder, fv, &pcam, key, mvp, turn) {
                 Ok(Some(f)) => self.frame = Some(f),
                 Ok(None) => {} // a CPU picture is pending: what stands, stands
                 Err(e) => {
@@ -239,6 +256,7 @@ impl StockEye {
             k: f.k,
             trace: f.trace,
             verdict: self.verdict,
+            turn: f.turn.map(Turn::geom),
         };
         self.composite.write(queue, &f.mvp, &geom);
         Ok(true)
@@ -305,7 +323,9 @@ impl StockEye {
     }
 
     /// March `fv` for `key`: `Ok(None)` when the CPU worker has the
-    /// frame in hand and nothing is finished yet.
+    /// frame in hand and nothing is finished yet. `turn` is the work
+    /// turn the frame is shown under (#5221), stored with the frame
+    /// for the composite's hit mapping.
     #[allow(clippy::too_many_arguments)] // device, queue, encoder + the frame's own four
     fn march(
         &mut self,
@@ -316,6 +336,7 @@ impl StockEye {
         pcam: &PreviewCamera,
         key: Key,
         mvp: &[[f32; 4]; 4],
+        turn: Option<Turn>,
     ) -> Result<Option<Frame>, String> {
         let gpu = self.trace.as_ref().filter(|_| self.gpu_scene);
         let budget = if gpu.is_some() { GPU_PIXELS } else { CPU_PIXELS };
@@ -333,7 +354,17 @@ impl StockEye {
             }
         };
         let bind = self.composite.bind(device, &buf);
-        Ok(Some(Frame { key, source, bind, _buf: buf, k, trace: (tw, th), pcam: *pcam, mvp: *mvp }))
+        Ok(Some(Frame {
+            key,
+            source,
+            bind,
+            _buf: buf,
+            k,
+            trace: (tw, th),
+            pcam: *pcam,
+            mvp: *mvp,
+            turn,
+        }))
     }
 
     /// The worker's picture for `key`, with the view it marched: `fv`
