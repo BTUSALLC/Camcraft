@@ -85,22 +85,9 @@ fn heavy_steps_skip_only_binaries_without_ignored_tests() {
             let tail = s.args.iter().position(|a| a == "--").map(|i| &s.args[i + 1..]).unwrap_or_default();
             assert!(tail.first().map(String::as_str) == Some(plan::T) && tail.last().map(String::as_str) == Some("--ignored"), "{}: {:?}", s.name, s.args);
             if s.expect_fail.is_none() {
-                // Known failures and the two manual old-reader helpers are skipped by name.
-                let label = s
-                    .name
-                    .split_once("heavy: ")
-                    .map(|x| x.1)
-                    .unwrap_or_default();
-                let mut skip =
-                    crate::known_fail::skip_args(&crate::known_fail::entries(&root()), d, label);
-                if d == &"app" && label == "contour_dxf_sketch" {
-                    skip.extend([
-                        "--skip".into(),
-                        "closed_chamfer::cases::cache::record_the_c274_sketch_chamfer_caches".into(),
-                        "--skip".into(),
-                        "closed_chamfer::cases::cache::published_sketch_caches_are_current_and_post_on_c274".into(),
-                    ]);
-                }
+                // Only a lane with a known-fail entry carries its `--exact --skip` args; every other lane has none.
+                let label = s.name.split_once("heavy: ").map(|x| x.1).unwrap_or_default();
+                let skip = crate::known_fail::skip_args(&crate::known_fail::entries(&root()), d, label);
                 assert_eq!(&tail[1..tail.len() - 1], skip.as_slice(), "{}: {:?}", s.name, s.args);
             }
             assert!(s.args.contains(&"--release".to_string()) && s.args.contains(&"--no-fail-fast".to_string()));
@@ -201,47 +188,4 @@ fn a_directory_suite_gets_a_heavy_step_only_when_a_module_holds_an_ignore() {
     let ignored = sources.iter().any(|s| scan::read(&s.path).contains("ignore"));
     let planned = heavy().iter().any(|s| s.name == "motion heavy: rest_adaptive");
     assert_eq!(planned, ignored, "rest_adaptive heavy step follows its ignored tests");
-}
-
-#[test]
-fn heavy_cache_lane_excludes_only_the_two_manual_old_reader_helpers() {
-    let root = root();
-    let steps = plan::heavy_steps_where(&root, &|dir, target| {
-        dir == "app" && target == "contour_dxf_sketch"
-    });
-    let lane = steps
-        .iter()
-        .find(|step| step.name == "app heavy: contour_dxf_sketch")
-        .expect("cache heavy lane");
-    let skipped: Vec<&str> = lane
-        .args
-        .windows(2)
-        .filter(|pair| pair[0] == "--skip")
-        .map(|pair| pair[1].as_str())
-        .collect();
-    assert_eq!(
-        skipped,
-        [
-            "closed_chamfer::cases::cache::record_the_c274_sketch_chamfer_caches",
-            "closed_chamfer::cases::cache::published_sketch_caches_are_current_and_post_on_c274",
-        ]
-    );
-    assert!(
-        !lane.args.iter().any(|arg| arg == "--exact"),
-        "manual exclusions must not restrict other ignored tests"
-    );
-    let source =
-        scan::read(&root.join("crates/app/tests/contour_dxf_sketch/closed_chamfer_cache.rs"));
-    for name in &skipped {
-        let name = name.rsplit("::").next().expect("helper function name");
-        let before = source
-            .split_once(&format!("fn {name}()"))
-            .expect("manual helper source")
-            .0;
-        let attributes = before.rsplit("#[test]").next().expect("helper attributes");
-        assert!(
-            attributes.contains("#[ignore ="),
-            "manual helper must remain ignored in the normal suite"
-        );
-    }
 }

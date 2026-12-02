@@ -96,12 +96,3 @@ the form of the FluidNC 3040 template: the owner confirms each value.
 Low. The option, the three guards and the golden are in `haas.cps` and
 one test module. A confirmed classic fact (for example "this software
 version reads G187 P") changes one guard and the golden.
-
-
-**Review integration gate**
-
-The integration with current main introduces two ignored cache helpers.
-One writes fixtures with the old production build. The other needs that
-old reader. The automated heavy lane now skips these two full test names.
-The ordinary current-head cache tests remain in the quick suite. We did
-not enable either manual opt-in or change their fixtures.
