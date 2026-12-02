@@ -217,6 +217,43 @@ fn the_traced_stock_paints_the_same_with_msaa() {
     assert!(close(one, four), "the traced stock paints the same at 4x: {one:?} vs {four:?}");
 }
 
+/// #5221 review: the CPU fallback never draws the stock at a PREVIOUS
+/// rotary angle during playback. The playhead advances mid-march: the
+/// march for the new angle is pending, the last picture was marched at
+/// the old angle, and the eye stands down (`Ok(false)`) so the scene
+/// draws its own turned stock mesh at the CURRENT angle - the old
+/// picture must not blit over the current part and tool.
+#[test]
+fn the_cpu_fallback_draws_the_current_angle_while_a_march_is_pending() {
+    let Some(gpu) = device_and_queue() else {
+        eprintln!("trace_composite: no adapter - skipped");
+        return;
+    };
+    let (dev, q) = (gpu.device.clone(), gpu.queue.clone());
+    use camcraft_ui::trace::eye::Turn;
+    let a = Turn { origin: [0.0; 3], dir: [1.0, 0.0, 0.0], angle: std::f64::consts::FRAC_PI_2 };
+    let b = Turn { angle: std::f64::consts::PI, ..a };
+    let cam = Camera { target: [5.0, -2.5, 5.0], yaw: 0.9, pitch: 0.9, dist: 30.0, ..Camera::default() };
+    let mvp = cam.mvp(f64::from(W) / f64::from(H));
+    let mut eye = StockEye::new(&dev, FORMAT).unwrap().cpu_only();
+    let mut enc = dev.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+    let fv = field_view();
+    // The first march, for angle A, is asked for and lands.
+    assert!(
+        !eye.prepare(&dev, &q, &mut enc, Some(&fv), &cam, &mvp, (W, H), Some(a)).unwrap(),
+        "the first CPU frame is pending"
+    );
+    assert!(eye.wait_cpu_picture(std::time::Duration::from_secs(30)), "the worker finishes angle A");
+    assert!(eye.prepare(&dev, &q, &mut enc, Some(&fv), &cam, &mvp, (W, H), Some(a)).unwrap(), "angle A binds");
+    // The playhead advances to angle B while the next march runs: the
+    // eye must stand down, never blit the old-angle picture.
+    let mid = eye.prepare(&dev, &q, &mut enc, Some(&fv), &cam, &mvp, (W, H), Some(b)).unwrap();
+    assert!(!mid, "the old-angle picture must not draw while angle B is pending");
+    assert!(eye.cpu_pending(), "a march for angle B is in flight");
+    assert!(eye.wait_cpu_picture(std::time::Duration::from_secs(30)), "the worker finishes angle B");
+    assert!(eye.prepare(&dev, &q, &mut enc, Some(&fv), &cam, &mvp, (W, H), Some(b)).unwrap(), "the current-angle picture lands");
+}
+
 /// #5221: the traced stock rides the playhead's work turn. The march
 /// sees the lattice through the turn's inverse, and the composite maps
 /// the hit back through the turn, so the picture lands where the scene

@@ -28,7 +28,10 @@
 //!   or the machined mesh); after that the last finished picture is
 //!   blitted exactly as it was marched (its own camera and `mvp`) until
 //!   the next one lands - a playback frame of the same session keeps
-//!   the picture, never a sheet flicker between two marches.
+//!   the picture, never a sheet flicker between two marches. A turn
+//!   change is the exception (#5221): the last picture was marched at
+//!   the old angle, so it stands down and the scene's own turned stock
+//!   mesh draws until the march for the new angle lands.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -235,7 +238,18 @@ impl StockEye {
             }
             match self.march(device, queue, encoder, fv, &pcam, key, mvp, turn) {
                 Ok(Some(f)) => self.frame = Some(f),
-                Ok(None) => {} // a CPU picture is pending: what stands, stands
+                Ok(None) => {
+                    // A CPU picture is pending. A moved camera keeps the
+                    // last picture up (M13.1); a TURNED playhead must
+                    // not (#5221 review): the old picture shows the
+                    // stock at the old angle over the current part and
+                    // tool, so `Ok(false)` - the scene draws its own
+                    // turned stock mesh at the playhead's current angle
+                    // until the march for this angle lands.
+                    if self.frame.as_ref().is_some_and(|f| f.turn != turn) {
+                        return Ok(false);
+                    }
+                }
                 Err(e) => {
                     self.refused = Some(key);
                     diag_warn!("stock eye: {e}");

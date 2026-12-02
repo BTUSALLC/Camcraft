@@ -40,21 +40,85 @@ impl Turn {
             angle: self.angle as f32,
         }
     }
+
+    /// The turn's rotation part only: `v` turned about the axis
+    /// direction through the world origin. A direction is not a point -
+    /// the axis line's offset must not reach it (the review's fix 1:
+    /// through `origin + s*dir` the inverse turns `fwd` `[0, 0, -1]`
+    /// into `[0, 9, 10]`; a basis vector is `[0, -1, 0]`).
+    pub(super) fn rotate_only(&self, v: [f64; 3]) -> [f64; 3] {
+        turn_point([0.0; 3], self.dir, v, -self.angle)
+    }
 }
 
 /// The preview camera carried into the lattice's own frame: the eye
-/// point and each basis vector under the turn's inverse, so the march
-/// of the unturned lattice answers the turned picture. The orthonormal
-/// basis stays orthonormal (a Rodrigues turn is rigid); `tan_half_fov`
-/// and the ortho half height are turn-invariant scalars.
+/// point under the turn's full inverse, each basis vector under its
+/// rotation only - directions ride the axis direction, never the axis
+/// line's offset - so the march of the unturned lattice answers the
+/// turned picture. The orthonormal basis stays orthonormal (a
+/// Rodrigues turn is rigid); `tan_half_fov` and the ortho half height
+/// are turn-invariant scalars.
 pub(super) fn lattice_camera(pcam: PreviewCamera, turn: Turn) -> PreviewCamera {
     let v = |p: Point3| [p.x, p.y, p.z];
     let p3 = |a: [f64; 3]| Point3::new(a[0], a[1], a[2]);
     PreviewCamera {
         eye: p3(turn.carry_into_lattice(v(pcam.eye))),
-        fwd: p3(turn.carry_into_lattice(v(pcam.fwd))),
-        right: p3(turn.carry_into_lattice(v(pcam.right))),
-        up: p3(turn.carry_into_lattice(v(pcam.up))),
+        fwd: p3(turn.rotate_only(v(pcam.fwd))),
+        right: p3(turn.rotate_only(v(pcam.right))),
+        up: p3(turn.rotate_only(v(pcam.up))),
         ..pcam
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn look_down_z(eye: [f64; 3]) -> PreviewCamera {
+        let (e, t, u) = (Point3::new(eye[0], eye[1], eye[2]), Point3::new(eye[0], eye[1], 0.0), Point3::new(0.0, 1.0, 0.0));
+        PreviewCamera::look_at(e, t, u, 0.5).unwrap()
+    }
+
+    fn near(a: [f64; 3], b: [f64; 3]) -> bool {
+        a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-9)
+    }
+
+    /// #5221 review: an OFFSET rotary axis (the line not through the
+    /// origin) must turn the eye with the full inverse and the basis
+    /// vectors with the rotation only - on an offset axis the two
+    /// differ. Axis +X through `[0, 10, 0]`, a 90 deg turn: the eye
+    /// `[0, 0, 10]` rides the offset to `[0, 20, 10]`, while the wrong
+    /// full transform would bend `fwd` `[0, 0, -1]` to `[0, 9, 10]` and
+    /// stretch it; the rotation keeps it a unit `[0, -1, 0]`.
+    #[test]
+    fn an_offset_axis_turns_the_eye_as_a_point_and_the_basis_as_directions() {
+        let turn = Turn { origin: [0.0, 10.0, 0.0], dir: [1.0, 0.0, 0.0], angle: std::f64::consts::FRAC_PI_2 };
+        let cam = look_down_z([0.0, 0.0, 10.0]);
+        let carried = lattice_camera(cam, turn);
+        assert!(near([carried.eye.x, carried.eye.y, carried.eye.z], [0.0, 20.0, 10.0]), "the eye rides the axis line's offset: {:?}", carried.eye);
+        assert!(near([carried.fwd.x, carried.fwd.y, carried.fwd.z], [0.0, -1.0, 0.0]), "fwd is a direction, never offset: {:?}", carried.fwd);
+        assert!(near([carried.right.x, carried.right.y, carried.right.z], [1.0, 0.0, 0.0]), "right keeps the rotation alone: {:?}", carried.right);
+        assert!(near([carried.up.x, carried.up.y, carried.up.z], [0.0, 0.0, -1.0]), "up keeps the rotation alone: {:?}", carried.up);
+        for v in [carried.fwd, carried.right, carried.up] {
+            let n = (v.x * v.x + v.y * v.y + v.z * v.z).sqrt();
+            assert!((n - 1.0).abs() < 1e-9, "the basis stays unit: {n}");
+        }
+        assert!(
+            (carried.fwd.x - 0.0).abs() < 1e-9 && (carried.fwd.y - 9.0).abs() > 1.0,
+            "the wrong full transform would carry the offset into fwd: {:?}",
+            carried.fwd
+        );
+    }
+
+    /// Through the origin the full inverse and the rotation alone are
+    /// the same map: the carry of an origin-axis turn is unchanged.
+    #[test]
+    fn an_origin_axis_turns_eye_and_basis_alike() {
+        let turn = Turn { origin: [0.0; 3], dir: [1.0, 0.0, 0.0], angle: std::f64::consts::FRAC_PI_2 };
+        let cam = look_down_z([0.0, 0.0, 10.0]);
+        let carried = lattice_camera(cam, turn);
+        assert!(near([carried.eye.x, carried.eye.y, carried.eye.z], [0.0, 10.0, 0.0]), "the eye turns about the line through the origin: {:?}", carried.eye);
+        assert!(near([carried.fwd.x, carried.fwd.y, carried.fwd.z], [0.0, -1.0, 0.0]), "fwd turns the same way: {:?}", carried.fwd);
+        assert!(near([carried.up.x, carried.up.y, carried.up.z], [0.0, 0.0, -1.0]), "up turns the same way: {:?}", carried.up);
     }
 }
