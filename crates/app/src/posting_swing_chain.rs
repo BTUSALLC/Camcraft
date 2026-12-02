@@ -172,12 +172,34 @@ pub(super) fn swept_chain(world: &World, declared: Option<&str>, wcs: [f64; 3], 
 }
 
 /// The root rotary's `nose_to_axis` (#804), as the one-line clause reads it.
-pub(super) fn nose_of(a: &AxisLimits) -> Result<f64, Nose> {
+fn nose_of(a: &AxisLimits) -> Result<f64, Nose> {
     match a.nose_to_axis {
         Some(d) if d.is_finite() => Ok(d),
         Some(_) => Err(Nose::NotFinite(a.name.clone())),
         None => Err(Nose::Unstated(a.name.clone())),
     }
+}
+
+/// The root's `nose_to_axis` where the setup's trunnion mount (#5007)
+/// stands the A line. The file's figure is read with the line at the
+/// file's own `pivot`; a setup pivot higher by `dz` (machine Z, toward
+/// the spindle nose) brings the line `dz` closer to the nose. A lower one
+/// never loosens the machine's own figure (#821's rule for a stated
+/// figure). Err (why): the mount does not resolve, or the setup states a
+/// pivot where the file states none, so the line the figure is read from
+/// is unknown.
+pub(super) fn mounted_nose(world: &World, declared: Option<&str>, a: &AxisLimits) -> Result<Result<f64, Nose>, String> {
+    let nose = nose_of(a);
+    crate::setup_trunnion::effective(world, declared)?;
+    let (Some(pivot), _) = crate::setup_trunnion::stated(world, declared) else { return Ok(nose) };
+    let Some(file) = a.pivot else {
+        return Err(format!(
+            "the setup states the trunnion {0} pivot, but the machine file states no {0}.pivot, so the line its nose_to_axis is read from is unknown",
+            a.name
+        ));
+    };
+    let dz = (pivot[2] - file[2]).max(0.0);
+    Ok(nose.map(|n| n - dz))
 }
 
 /// Fixed steel the radius cannot read (it reaches across the A line),

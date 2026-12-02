@@ -68,6 +68,21 @@ fn ok<T, E: std::fmt::Debug>(r: Result<T, E>, what: &str) -> T {
     r.unwrap_or_else(|e| panic!("{what}: {e:?}"))
 }
 
+/// Select a user's copy of the built-in Mach4 post that declares the
+/// non-RTCP trunnion pass (`trunnionInverseKinematics = true`): the post
+/// the track follows. No shipped post declares it. Each call writes its
+/// own file: tests run in parallel, and the post is read again at every
+/// check, so a shared file would be read while another test rewrites it.
+pub(crate) fn pass_post(world: &World, tag: &str) {
+    static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let text = camcraft_app::posting::builtin_post_text("Mach4").expect("mach4.cps");
+    let path = std::env::temp_dir().join(format!("camcraft_ac1973_pass_{tag}_{}_{n}.cps", std::process::id()));
+    std::fs::write(&path, format!("{text}\nvar trunnionInverseKinematics = true;\n")).expect("write the user's post");
+    let post = PostRef::File(path.to_string_lossy().into_owned());
+    History::default().execute(world, ok(SelectPost::new(world, post), "the declaring post"));
+}
+
 pub(crate) fn machine(face: f64, offset: Option<[f64; 3]>) -> Machine {
     let m = ok(parse_mch(&trunnion(face, offset)), "the test trunnion parses");
     let c = m.axes.iter().find(|a| a.name == "C").expect("a C");
@@ -79,7 +94,7 @@ pub(crate) fn machine(face: f64, offset: Option<[f64; 3]>) -> Machine {
 /// A 40 x 40 x 20 block on the platter (its bottom on the WCS origin's
 /// plane, centred on the C line), one 6 mm end mill `len` mm from nose
 /// to tip, one upright slot over the block.
-fn doc(m: Machine, len: f64) -> World {
+pub(crate) fn doc(m: Machine, len: f64) -> World {
     let world = camcraft_app::world::new_world();
     let mut h = History::default();
     h.execute(&world, ok(LoadMachine::new(&world, "test".into(), Some(m)), "machine"));
@@ -127,11 +142,11 @@ fn doc(m: Machine, len: f64) -> World {
 /// The block's sweep about the A line 40 mm over the platter, through
 /// every C turn: its bottom corners, 40 mm under the line and 20 * sqrt 2
 /// off the C line - sqrt(40^2 + 800).
-fn swept() -> f64 {
+pub(crate) fn swept() -> f64 {
     (1600.0_f64 + 800.0).sqrt()
 }
 
-fn lines(world: &World, needle: &str) -> Vec<String> {
+pub(crate) fn lines(world: &World, needle: &str) -> Vec<String> {
     verification_gate(world).into_iter().filter(|p| p.contains(needle)).collect()
 }
 

@@ -34,6 +34,12 @@ const LEAN: [f64; 3] = [0.0, 0.5, 0.866_025_403_784_438_6];
 /// path (`FIVE1`, `FIVE2`, ...), in program order, its work offset at
 /// `wcs`. Each op is generated (so it is fresh), then holds its path.
 fn doc(wcs: [f64; 3], paths: Vec<Toolpath>) -> World {
+    doc_posted(wcs, paths, true)
+}
+
+/// [`doc`], posted by a script that runs the trunnion pass (`pass`) or by
+/// the default built-in post, which does not.
+fn doc_posted(wcs: [f64; 3], paths: Vec<Toolpath>, pass: bool) -> World {
     use camcraft_app::commands::{AddTool, CreateOperation, GenerateOperation, History, ImportModel, LoadMachine, SetStock, SetWcsOrigin};
     use camcraft_app::operation::{Height, OpParams, SrcRef};
     use camcraft_app::stock::StockShape;
@@ -41,6 +47,9 @@ fn doc(wcs: [f64; 3], paths: Vec<Toolpath>) -> World {
     let mut h = History::default();
     let m: Machine = machine(300.0, Some([0.0, 0.0, -40.0]));
     h.execute(&world, LoadMachine::new(&world, "test".into(), Some(m)).expect("machine"));
+    if pass {
+        crate::ac_trunnion_swing::pass_post(&world, "entry");
+    }
     let rot = Location::default().rot;
     h.execute(&world, SetWcsOrigin::new(&world, Location { pos: Point3::new(wcs[0], wcs[1], wcs[2]), rot }).expect("G54"));
     let lo = Point3::new(wcs[0] - 20.0, wcs[1] - 20.0, wcs[2]);
@@ -187,4 +196,27 @@ fn a_simultaneous_section_posted_as_pattern_copies_is_named_not_judged() {
         let err = camcraft_app::fixture_struck::op_hits_at(&world, Some(&e2), &op2, &shifted, &[], &steel, &[]).expect_err("copy 2 is never clear");
         assert!(err.contains("posted as pattern copies"), "{mode:?} copy 2: {err}");
     }
+}
+
+#[test]
+fn a_simultaneous_section_whose_post_does_not_run_the_pass_is_named_not_judged() {
+    // The post's own predicate (review of #5219): the pass runs only for a
+    // script that declares it. The default built-in post does not, so it
+    // writes the section's rotary words itself and the track, the pass's
+    // motion, is not what the machine does.
+    let (a, b) = (Point3::new(-30.0, 0.0, 100.0), Point3::new(30.0, 0.0, 100.0));
+    let path = Toolpath::new(vec![
+        Move::new(MoveKind::Rapid, a, a, None).with_axis([0.0, 0.0, 1.0]),
+        Move::new(MoveKind::Feed, a, b, Some(300.0)).with_axis(LEAN),
+    ]);
+    let world = doc_posted([0.0; 3], vec![path.clone()], false);
+    let (e, op, p) = op_of(&world, "FIVE1");
+    let why = camcraft_app::fixture::turning_chain_of(&world, &e, &op, &p).expect_err("never read as the pass's motion");
+    assert!(why.starts_with("the trunnion track is not judged: "), "{why}");
+    assert!(why.contains("does not declare trunnionInverseKinematics = true"), "{why}");
+    // The same section with a post that runs the pass rides the track.
+    let world = doc_posted([0.0; 3], vec![path], true);
+    let (e, op, p) = op_of(&world, "FIVE1");
+    let chain = camcraft_app::fixture::turning_chain_of(&world, &e, &op, &p).expect("judged").expect("a chain");
+    assert!(!chain.track.is_empty(), "the pass's track");
 }

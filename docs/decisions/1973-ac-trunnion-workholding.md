@@ -33,8 +33,9 @@
   checks the chain against `forward_machine` for both conventions and
   stated zero offsets.
 - The track follows how the post runs the section (`Posting`). A
-  simultaneous section on a machine whose control states `rtcp: false`
-  is posted by the non-RTCP AC trunnion pass (`post::trunnion_ik`): the
+  simultaneous section on a machine whose control states `rtcp: false`,
+  posted by a script that declares the pass, is posted by the non-RTCP
+  AC trunnion pass (`post::trunnion_ik`; any other script: see Limits): the
   track is built from the pass's moves (one straight move from the pose
   held, a move to the pose held dropped, no safe retract, a move that
   states no tool axis upright), solved with the pass's options
@@ -57,8 +58,23 @@
   not judged on the track, by name (`fixture::off_origin`; its fixed
   steel is an unjudged gate problem, never clear). The pass solves the
   record's world X, Y and Z with the part origin at the C centre (plus
-  `TrunnionWcsOffset`, which the app does not write); the track solves
-  the program's. The two agree only at the world origin.
+  `TrunnionWcsOffset`, which the app writes as zero); the track solves
+  the program's. The two agree only at the world origin, and the pass
+  itself now refuses such a section by name (#5223).
+- A setup's trunnion mount (#5007, `setup_trunnion::effective`) is read
+  as the post reads it. Its pivot and work datum move the whole trunnion
+  and the posted X, Y and Z, never the work against the A and C lines:
+  the solver picks its branch by the angles alone, so the track and the
+  lines are unchanged (pinned with a pivot moved in X, Y and Z and the
+  datum on the A pivot). The index swing's tool at the safe Z is the
+  one reading that moves: the file's `nose_to_axis` is the nose's height
+  over the A line at the file's own `A.pivot`, so a setup pivot higher
+  by `dz` takes `dz` off it. A lower one never loosens the file's figure
+  (#821's rule for a stated figure). Named not judged, never clear: a
+  mount that does not resolve (the track and the swing), a setup pivot
+  on a file that states no `A.pivot` (the swing: the figure's line is
+  unknown), and a part offset from the C centre (the track does not read
+  it; the app states it zero until #1970).
 - A simultaneous section posted as pattern copies, or one whose entry is
   carried from such a section, is not judged on the track, by name
   (`fixture_turning::chain_posting`). Each copy starts where the copy
@@ -109,8 +125,9 @@ machine frame adds no second collision law.
 **Considered and dropped.**
 
 - Reading the `.mch` `pivot` as a world position: the world frame has no
-  machine datum until a setup states one (#5007, open), and the post
-  never uses it for part-relative motion.
+  machine datum, and the post uses the pivot (the file's or the
+  setup's, #5007) only for the machine X, Y and Z, never for
+  part-relative motion.
 - Replacing `axis` by the chain everywhere: about forty callers and every
   one-rotary law would change shape for no new reading.
 - A sim-side inverse kinematics: a second solver could disagree with the
@@ -130,11 +147,16 @@ machine frame adds no second collision law.
 (`operation/generate.rs`) still use the one-line frame; the post gate
 and the struck-fixture view use the chain. Plumbing the chain into the
 generator job touches `generate.rs`, which several open PRs edit. A
-per-setup work datum or trunnion pivot (#5007) would replace the setup
-law above through `ChainMachine::lines` and the solver's `wcs_offset`. A
+part offset from the C centre, once a setup can state it (#1970),
+moves the lines through `ChainMachine::lines` and the solver's
+`wcs_offset`; until then the track refuses one by name. A
 simultaneous section on a control with `rtcp: false` is read as the
-pass posts it; a post script that does not run the pass is not told
-apart.
+pass posts it only when the setup's post runs the pass: the post's own
+test (`dialect::runs_trunnion_pass`, the `trunnionInverseKinematics`
+declaration that `trunnion_ik::apply` reads). With any other script the
+section is named not judged, by name, never read as the pass's motion
+(review of #5219): such a script writes the section's rotary words
+itself. No shipped post declares the pass yet.
 
 **Cost to change later.** Low: the chain is built in one place
 (`camcraft_post::kinematics::chain`), the sim law takes it as data, and

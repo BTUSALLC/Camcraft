@@ -84,7 +84,7 @@ pub(crate) fn doc(m: Machine, tilt: Option<(f64, f64)>) -> World {
 }
 
 /// The op, its cached path and its turning chain.
-fn chain_of(world: &World) -> (camcraft_app::schema::Operation, camcraft_app::cl::Toolpath, Option<TurningChain>) {
+pub(crate) fn chain_of(world: &World) -> (camcraft_app::schema::Operation, camcraft_app::cl::Toolpath, Option<TurningChain>) {
     let e = model::find_by_name(world, "SLOT").expect("the op");
     let op = model::operation_of(world, &e).expect("an op");
     let path = model::toolpath_of(world, &e).expect("generated: a tilt on the trunnion is not refused").path;

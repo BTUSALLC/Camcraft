@@ -225,6 +225,7 @@ fn two_ops(cm_travel: (f64, f64), paths: [Toolpath; 2]) -> World {
         a.travel = Some(cm_travel);
     }
     h.execute(&world, LoadMachine::new(&world, "test".into(), Some(m)).expect("machine"));
+    crate::ac_trunnion_swing::pass_post(&world, "track");
     h.execute(&world, ImportModel::from_mesh("block", camcraft_app::geometry::cube(Point3::new(-20.0, -20.0, 0.0), Point3::new(20.0, 20.0, 20.0))));
     let at = Location { pos: Point3::new(0.0, 0.0, 0.0), ..Location::default() };
     h.execute(&world, SetStock::new(&world, StockShape::Box { dx: 40.0, dy: 40.0, dz: 20.0 }, at).expect("stock"));

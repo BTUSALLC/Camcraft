@@ -68,6 +68,9 @@ mod ac_trunnion_track;
 mod ac_trunnion_gate;
 #[path = "machine/ac_trunnion_entry.rs"]
 mod ac_trunnion_entry;
+// #1973 with a setup's trunnion mount (#5007).
+#[path = "machine/ac_trunnion_mount.rs"]
+mod ac_trunnion_mount;
 // #1970: the editor's trunnion fields and sheet rows.
 #[path = "machine/trunnion_fields.rs"]
 mod trunnion_fields;
