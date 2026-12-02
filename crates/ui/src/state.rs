@@ -90,6 +90,9 @@ mod holder_search;
 pub(crate) use holder_search::{HolderHits, HolderItem, holder_hits};
 #[cfg(test)]
 pub(crate) use holder_search::holder_searches;
+#[path = "state_component_mesh.rs"]
+mod component_mesh_ui;
+pub use component_mesh_ui::{MESH_BODY_EXTENSIONS, MeshDraft, MeshFrameDraft};
 #[path = "state_component_views.rs"]
 mod component_views;
 pub use component_views::{
@@ -482,6 +485,14 @@ pub enum CommandKind {
     /// #3898: a component action of the tool library window (the
     /// component table, a tool's component stack, the user library file).
     Component(ComponentAction),
+    /// #3643: a document component's body from a mesh file, as one
+    /// `SetComponentMesh` (the component editor's "Body from file…").
+    SetComponentMesh {
+        id: String,
+        path: PathBuf,
+        frames: Vec<(String, camcraft_app::frame::Frame)>,
+        judge: camcraft_app::commands::MeshJudge,
+    },
     /// The document's workpiece material (M13.2); `None` states none.
     SetWorkMaterial(Option<camcraft_app::tools::WorkMaterial>),
     /// The op page's "Apply suggestion" (M13.2): feed + spindle speed
@@ -3841,6 +3852,9 @@ impl State {
                 self.run_set_tool_holder(&name, &entry, gauge, projection)
             }
             CommandKind::Component(action) => self.run_component(action),
+            CommandKind::SetComponentMesh { id, path, frames, judge } => {
+                self.run_set_component_mesh(&id, &path, frames, judge)
+            }
             CommandKind::ChangeTool { name, tool } => {
                 match ChangeTool::new(&self.world, &name, tool) {
                     Ok(command) => {
