@@ -118,6 +118,8 @@ mod rotary_flow_page;
 mod transport_precalc;
 // #4266: the sim playback's work turn as the scene draws it.
 mod sim_work_turn;
+// #4500: the transport bar states the tilt chain's joint words.
+mod sim_rotary_words;
 mod sim_op_steps;
 mod page_layout;
 mod page_layout_windows;
