@@ -7,10 +7,12 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
     // file passes through v2's effects before v3's are applied.
     // #3368: a tip-form file reads as the v78 file it is (file.rs).
     file.version = super::tip_form_read_version(file.version);
-    // #3406: v86 adds spindle mode to the v85 shape; read the mode
-    // natively while retaining the existing migrations for older files.
-    if file.version == super::file::PART_IN_SPINDLE_PROJECT_VERSION
-        && super::file::PART_IN_SPINDLE_PROJECT_VERSION > PROJECT_VERSION
+    // #3406 / #4719: conditional sub-format steps share the current shape plus
+    // their optional fields, which the DTOs read natively.
+    if matches!(
+        file.version,
+        super::file::PART_IN_SPINDLE_PROJECT_VERSION | super::file::RETRACT_FEED_PROJECT_VERSION
+    ) && file.version > PROJECT_VERSION
     {
         file.version = PROJECT_VERSION;
     }

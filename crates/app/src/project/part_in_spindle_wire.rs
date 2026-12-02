@@ -14,11 +14,25 @@ pub(super) fn written_version(entities: &[EntityDto]) -> u32 {
         .iter()
         .filter_map(|entity| entity.setup.as_ref())
         .any(|setup| setup.part_in_spindle.is_some());
-    if holds_part_in_spindle {
+    let mut version = if holds_part_in_spindle {
         ordinary.max(PART_IN_SPINDLE_PROJECT_VERSION)
     } else {
         ordinary
+    };
+    let holds_retract_feed = entities
+        .iter()
+        .filter_map(|entity| entity.operation.as_ref())
+        .any(|op| {
+            matches!(
+                &op.params,
+                ParamsDto::Pocket { links: Some(l), .. }
+                    if l.approach.as_ref().is_some_and(|a| a.retract_feed.is_some())
+            )
+        });
+    if holds_retract_feed {
+        version = version.max(RETRACT_FEED_PROJECT_VERSION);
     }
+    version
 }
 
 pub(super) fn check(file: &ProjectFile) -> Result<(), ProjectError> {

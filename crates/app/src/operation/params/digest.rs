@@ -299,6 +299,12 @@ impl OpParams {
                         w(h, v);
                     }
                 }
+                // #4719: explicit vertical retract feed - bytes only when stated,
+                // so None keeps the digest.
+                if let Some(rf) = a.retract_feed {
+                    h.write_u8(0xCD);
+                    w(h, rf);
+                }
                 match a.lead_out {
                     None => h.write_u8(0xFF),
                     Some(Lead::None) => h.write_u8(0),

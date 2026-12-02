@@ -261,6 +261,16 @@ const _: () = assert!(
     "v86 is the part-in-spindle sub-format of #3406: the merged v88 ladder must stand above it"
 );
 
+/// v91 (#4719), conditional: a 2D Pocket states an explicit vertical retract
+/// feed. An older reader must refuse the file rather than silently dropping
+/// the retract feed and posting rapid vertical retracts. Unset (`None`) keeps
+/// [`PROJECT_VERSION`] (v88).
+pub const RETRACT_FEED_PROJECT_VERSION: u32 = 91;
+const _: () = assert!(
+    PROJECT_VERSION < RETRACT_FEED_PROJECT_VERSION,
+    "v91 is the retract-feed step of #4719: step it past PROJECT_VERSION, or fold retract feed into the unconditional ladder"
+);
+
 /// v79 (#3368), a conditional step of the release it shipped in: only
 /// a file that held a flat or ball taper tip said 79, and an older
 /// reader had to refuse such a file rather than read the tip as sharp
@@ -278,7 +288,8 @@ pub const TIP_FORM_PROJECT_VERSION: u32 = 79;
 /// The newest version this build reads, including conditional steps.
 pub const NEWEST_PROJECT_VERSION: u32 = {
     let ordinary = if TIP_FORM_PROJECT_VERSION > PROJECT_VERSION { TIP_FORM_PROJECT_VERSION } else { PROJECT_VERSION };
-    if PART_IN_SPINDLE_PROJECT_VERSION > ordinary { PART_IN_SPINDLE_PROJECT_VERSION } else { ordinary }
+    let spindle = if PART_IN_SPINDLE_PROJECT_VERSION > ordinary { PART_IN_SPINDLE_PROJECT_VERSION } else { ordinary };
+    if RETRACT_FEED_PROJECT_VERSION > spindle { RETRACT_FEED_PROJECT_VERSION } else { spindle }
 };
 const _: () = assert!(
     PROJECT_VERSION != TIP_FORM_PROJECT_VERSION,

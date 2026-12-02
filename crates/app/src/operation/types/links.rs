@@ -45,13 +45,17 @@ impl OpParams {
         }
     }
 
-    /// Only 2D Contour and Pocket apply a stated feed start. Offset
-    /// and Adaptive also use the pocket planner, so scope the runtime
-    /// copy here while keeping the saved approach value intact.
+    /// Only 2D Contour and Pocket apply a stated feed start; only 2D Pocket
+    /// applies an explicit vertical retract feed (#4719). Offset and Adaptive
+    /// also use the pocket planner, so scope the runtime copy here while
+    /// keeping the saved approach value intact.
     pub(in crate::operation) fn generation_links(&self) -> Links {
         let mut links = self.links().copied().unwrap_or_else(|| self.default_links());
         if !matches!(self, Self::Contour { .. } | Self::Pocket { .. }) {
             links.approach.feed_start = FeedStart::Auto;
+        }
+        if !matches!(self, Self::Pocket { .. }) {
+            links.approach.retract_feed = None;
         }
         links
     }

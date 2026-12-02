@@ -139,13 +139,22 @@ pub(super) fn approach_distance_group(ui: &mut Ui, u: Unit, start: PassStart, a:
     });
 }
 
-/// The entry moves' own feeds.
-pub(super) fn feeds_group(ui: &mut Ui, u: Unit, a: &mut Approach) {
+/// The retract feed row's label (#4719, 2D Pocket only).
+pub(crate) const RETRACT_FEED_LABEL: &str = "Retract feed";
+
+/// The entry moves' own feeds. `show_retract_feed` is true for 2D Pocket (#4719).
+pub(super) fn feeds_group(ui: &mut Ui, u: Unit, a: &mut Approach, show_retract_feed: bool) {
     group(ui, "Entry feeds", None, |ui| {
         auto_value(ui, "Ramp / helix / arc feed", "Auto", &mut a.ramp_feed, "cutting feed", 300.0, |ui, v| {
             num_feed(ui, u, v);
         });
         auto_value(ui, "Entry plunge feed", "Auto", &mut a.plunge_feed, "plunge feed", 150.0, |ui, v| num_feed(ui, u, v));
+        if show_retract_feed {
+            let mut rf = a.retract_feed.unwrap_or(0.0);
+            auto_value(ui, RETRACT_FEED_LABEL, "Rapid", &mut rf, "rapid", 2540.0, |ui, v| num_feed(ui, u, v));
+            a.retract_feed = (rf != 0.0).then_some(rf);
+            hint(ui, "vertical lift feeds to the level's switch height, then rapids");
+        }
         prop_row(ui, "Lead-in feed", |ui| num_unit(ui, &mut a.lead_feed_pct, "%"));
         hint(ui, "a share of the cutting feed");
     });
