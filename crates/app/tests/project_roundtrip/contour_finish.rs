@@ -4,12 +4,13 @@
 //!
 //! Gate map: covers app::project (wire, apply, file).
 
-use camcraft_app::commands::{AddTool, CreateOperation, History, SetStock};
+use camcraft_app::commands::{AddTool, CreateOperation, CreateSetup, History, SetSetupTrunnion, SetStock};
 use camcraft_app::machining2d::ContourFinish;
 use camcraft_app::model;
 use camcraft_app::operation::{OpParams, SrcRef, seed_params};
 use camcraft_app::project::{self, CONTOUR_FINISH_PROJECT_VERSION, PROJECT_VERSION};
 use camcraft_app::schema::Location;
+use camcraft_app::setup_trunnion::{self, WorkDatum};
 use camcraft_app::stock::StockShape;
 use camcraft_app::tools::catalog;
 use camcraft_app::world::new_world;
@@ -104,4 +105,27 @@ fn a_downgraded_finish_file_keeps_its_records_and_restores_the_version_barrier()
     assert_eq!(finish_feed, Some(650.0));
     let saved = project::save_text(&back).expect("save restored records");
     assert!(version(&saved) > u64::from(PROJECT_VERSION), "finish records must restore the barrier");
+}
+
+#[test]
+fn a_finish_file_stands_above_the_trunnion_mount_step_and_keeps_both_records() {
+    // #3592's conditional v89 reads a trunnion mount on the v88 shape. A
+    // v89 reader must refuse a finish file, so the finish step stands
+    // above it, and a file with both records keeps both.
+    const { assert!(CONTOUR_FINISH_PROJECT_VERSION > project::TRUNNION_MOUNT_PROJECT_VERSION) };
+    let finish = ContourFinish { allowance: 0.3, passes: 2, spring_passes: 1 };
+    let world = with_contour(Some(finish), Some(650.0));
+    let mut h = History::default();
+    h.execute(&world, CreateSetup::new(&world, None, None).expect("materialize"));
+    let pivot = [310.0, 75.0, -162.5];
+    let mount = SetSetupTrunnion::new(&world, "Setup1", Some(pivot), Some(WorkDatum::APivot));
+    h.execute(&world, mount.expect("state the mount"));
+    let text = project::save_text(&world).expect("save");
+    assert_eq!(version(&text), u64::from(CONTOUR_FINISH_PROJECT_VERSION), "the higher step wins");
+    let back = new_world();
+    project::open(&back, &text).expect("open");
+    let OpParams::Contour { finish: f, finish_feed, .. } = contour_of(&back) else { panic!("not a contour") };
+    assert_eq!((f, finish_feed), (Some(finish), Some(650.0)));
+    assert_eq!(setup_trunnion::stated(&back, Some("Setup1")), (Some(pivot), Some(WorkDatum::APivot)));
+    assert_eq!(project::save_text(&back).expect("save again"), text, "byte-identical round trip");
 }
