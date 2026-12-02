@@ -107,11 +107,14 @@ impl Dialect {
         }
     }
 
-    /// Tormach PathPilot 3-axis profile (`G91.1`, `P` in seconds).
+    /// Tormach PathPilot 3-axis profile (`G91.1`, `P` in seconds). `G84` takes an
+    /// optional bottom dwell `P` in seconds (LinuxCNC G-code reference, `G84`;
+    /// Tormach "PathPilot Post Processor Guidelines"), as `tormach.cps` writes it (#5183).
     #[must_use]
     pub fn tormach() -> Self {
         Self {
             name: "tormach".to_string(),
+            tap_dwell: true,
             ..Self::rs274()
         }
     }

@@ -15,6 +15,7 @@ mod numeric_domain;
 mod passive_m;
 mod sections;
 mod three_axis;
+mod tormach_tap;
 mod work_offset_data;
 
 use std::sync::mpsc;
