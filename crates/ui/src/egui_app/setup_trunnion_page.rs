@@ -7,12 +7,14 @@
 //! Provenance: our own page law over `camcraft_app::setup_trunnion`; no
 //! vendor material consulted.
 
-use egui::{ComboBox, DragValue, Id, RichText, Ui};
+use egui::{ComboBox, RichText, Ui};
 
 use camcraft_app::setup_trunnion::{self, WorkDatum};
 use camcraft_app::units::{self, Unit};
 
 use crate::state::{CommandKind, State};
+
+use super::fields::numeric::{Field, UNBOUNDED, add};
 
 /// The heading the section draws (the structural twin reads it).
 pub(crate) const HEADING: &str = "Trunnion mount";
@@ -40,16 +42,14 @@ fn xyz_rows(ui: &mut Ui, u: Unit, setup: &str, what: &str, value: [f64; 3]) -> O
     let mut out = None;
     for (i, axis) in ["X", "Y", "Z"].into_iter().enumerate() {
         ui.horizontal(|ui| {
-            let id = Id::unique(("setup_trunnion", setup, what, i));
-            let mut d = ui.data(|m| m.get_temp::<f64>(id)).unwrap_or_else(|| units::to_display(value[i], u));
+            // #5038: the seam's commit policy - focus without typing writes nothing.
+            let mut d = units::to_display(value[i], u);
             let speed = if u == Unit::Millimeters { 0.1 } else { 0.1 / 25.4 };
             let label = ui.label(format!("{what} {axis}"));
-            let resp = ui.add(DragValue::new(&mut d).speed(speed).suffix(format!(" {}", u.suffix()))).labelled_by(label.id);
-            if resp.dragged() || resp.has_focus() {
-                ui.data_mut(|m| m.insert_temp(id, d));
-            }
-            if resp.drag_stopped() || resp.lost_focus() || (resp.changed() && !resp.dragged() && !resp.has_focus()) {
-                ui.data_mut(|m| m.remove::<f64>(id));
+            let suffix = format!(" {}", u.suffix());
+            let field = Field { suffix: &suffix, ..Field::new(speed) };
+            let resp = add(ui, &mut d, UNBOUNDED, field).labelled_by(label.id);
+            if resp.changed() {
                 let mm = units::from_display(d, u);
                 if (mm - value[i]).abs() > 1e-9 {
                     let mut next = value;
