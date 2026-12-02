@@ -58,6 +58,13 @@ fn same_zero(a: &Location, b: &Location) -> bool {
     pos && (rot(1.0) || rot(-1.0))
 }
 
+/// Whether two setup contexts share one work zero (their WCS placements
+/// agree within [`SAME_MM`]): the one-file law's comparison, shared with
+/// the part-in-spindle station clause (#5124).
+pub(crate) fn same_placement(world: &World, a: Option<&str>, b: Option<&str>) -> bool {
+    same_zero(&placement(world, a), &placement(world, b))
+}
+
 /// The one-file clause (module header): one line per offset INDEX that
 /// two setups of the program post at from different placements (#931:
 /// indexes compare, so two posts naming one offset differently are still
@@ -83,7 +90,12 @@ pub(super) fn shared_word_problems_in(world: &World, only: Option<&[String]>) ->
             continue;
         }
         let setup = op.setup.as_deref();
-        let slot = wcs_slot(world, setup);
+        // The word the section writes: a part-in-spindle station's own
+        // offset replaces the setup's slot (#5124); the origin stays the
+        // setup's WCS, so the placement comparison is unchanged.
+        let slot = crate::part_in_spindle::station_of(world, setup, &op.tool)
+            .and_then(Result::ok)
+            .map_or_else(|| wcs_slot(world, setup), |(_, s)| s.work_offset.saturating_sub(1));
         let name = crate::setup::effective(world, setup).unwrap_or_default();
         if only.is_some_and(|keep| !keep.contains(&name)) {
             continue;
