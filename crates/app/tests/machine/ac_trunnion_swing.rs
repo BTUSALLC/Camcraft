@@ -79,7 +79,7 @@ pub(crate) fn machine(face: f64, offset: Option<[f64; 3]>) -> Machine {
 /// A 40 x 40 x 20 block on the platter (its bottom on the WCS origin's
 /// plane, centred on the C line), one 6 mm end mill `len` mm from nose
 /// to tip, one upright slot over the block.
-fn doc(m: Machine, len: f64) -> World {
+pub(crate) fn doc(m: Machine, len: f64) -> World {
     let world = camcraft_app::world::new_world();
     let mut h = History::default();
     h.execute(&world, ok(LoadMachine::new(&world, "test".into(), Some(m)), "machine"));
@@ -127,11 +127,11 @@ fn doc(m: Machine, len: f64) -> World {
 /// The block's sweep about the A line 40 mm over the platter, through
 /// every C turn: its bottom corners, 40 mm under the line and 20 * sqrt 2
 /// off the C line - sqrt(40^2 + 800).
-fn swept() -> f64 {
+pub(crate) fn swept() -> f64 {
     (1600.0_f64 + 800.0).sqrt()
 }
 
-fn lines(world: &World, needle: &str) -> Vec<String> {
+pub(crate) fn lines(world: &World, needle: &str) -> Vec<String> {
     verification_gate(world).into_iter().filter(|p| p.contains(needle)).collect()
 }
 

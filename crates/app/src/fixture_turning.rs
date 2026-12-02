@@ -55,12 +55,33 @@ pub fn turning_chain_at(
     }
     let Some(m) = machine::of_setup(world, op.setup.as_deref()).1 else { return Ok(None) };
     let crate::fixture_chain::ChainRead::Chain(cm) = crate::fixture_chain::chain_of(&m) else { return Ok(None) };
+    if let Some(why) = mount_refusal(world, op.setup.as_deref()) {
+        return Err(why);
+    }
     let (_, wcs) = crate::posting::wcs_context(world, op.setup.as_deref());
     let posting = chain_posting(world, op_entity, op, path, &m, &cm)?;
     if let Some(why) = off_origin(posting, wcs) {
         return Err(why);
     }
     Ok(Some(chain_turning(&cm, path, wcs, posting)))
+}
+
+/// Why the track is not judged under the setup's trunnion mount (#5007,
+/// `setup_trunnion::effective`), or None. A stated pivot and work datum
+/// move the whole trunnion and the posted X Y Z, never the work against
+/// the A and C lines: the solver picks its branch by the angles alone, so
+/// the track and the lines stay as they are. A mount that does not
+/// resolve is not judged, by name; so is a part offset from the C centre,
+/// which the lines do not read (the app states it zero until #1970).
+fn mount_refusal(world: &World, declared: Option<&str>) -> Option<String> {
+    match crate::setup_trunnion::effective(world, declared) {
+        Err(why) => Some(format!("the trunnion track is not judged: {why}")),
+        Ok(Some(m)) if m.wcs_offset != [0.0; 3] => Some(
+            "the trunnion track is not judged: the setup states a part offset from the C centre, which the track does not read"
+                .to_string(),
+        ),
+        Ok(_) => None,
+    }
 }
 
 /// Why a simultaneous section on the chain is not judged when its work
@@ -216,10 +237,11 @@ pub fn chain_turning_of(
 ) -> camcraft_sim::verify::TurningChain {
     let posting = model::operation_of(world, op_entity)
         .and_then(|op| machine::of_setup(world, op.setup.as_deref()).1.map(|m| chain_posting(world, Some(op_entity), &op, path, &m, cm)));
+    let mounted = || model::operation_of(world, op_entity).is_none_or(|op| mount_refusal(world, op.setup.as_deref()).is_none());
     match posting {
         // A track this reading cannot match to the post is left empty: the
         // caller names its steel not judged.
-        Some(Ok(posting)) if off_origin(posting, wcs).is_none() => chain_turning(cm, path, wcs, posting),
+        Some(Ok(posting)) if off_origin(posting, wcs).is_none() && mounted() => chain_turning(cm, path, wcs, posting),
         Some(Ok(_) | Err(_)) => camcraft_sim::verify::TurningChain { links: chain_links(cm, wcs), track: Vec::new() },
         None => chain_turning(cm, path, wcs, crate::fixture_chain::Posting::Indexed),
     }

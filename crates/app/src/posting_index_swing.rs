@@ -273,7 +273,14 @@ pub(super) fn index_swing_problems(world: &World) -> Vec<String> {
             }
             Some(Verdict::Chained(c)) => {
                 let RotaryLine::Horizontal(u) = rotary_line(&c.root) else { continue };
-                (c.root.name.clone(), u, super::swing_chain::nose_of(&c.root), false, Some(c))
+                let nose = match super::swing_chain::mounted_nose(world, op.setup.as_deref(), &c.root) {
+                    Ok(n) => n,
+                    Err(why) => {
+                        out.push(format!("{name}: {why} - its index swing is not judged, so the post is refused"));
+                        continue;
+                    }
+                };
+                (c.root.name.clone(), u, nose, false, Some(c))
             }
             Some(Verdict::Judged { letter, line, nose, stacked }) => (letter, line, nose, stacked, None),
         };
