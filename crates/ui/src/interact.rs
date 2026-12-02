@@ -950,15 +950,21 @@ pub(crate) fn is_axis_label(text: &str) -> bool {
 
 // ---------------------------------------------------- overlay builders
 
-/// The overlay lines, and the paths' direction arrows into `arrows`
-/// (#2261: they draw through their own pipeline).
-pub(crate) fn overlay_parts(state: &State, arrows: &mut Vec<[f32; 6]>) -> crate::overlay_parts::Overlay {
+/// The overlay lines; the paths' direction arrows go into `arrows` and
+/// their warning marks into `marks` (#2261: the viewport draws them over
+/// the lines, in that order).
+pub(crate) fn overlay_parts(
+    state: &State,
+    arrows: &mut crate::overlay_parts::Overlay,
+    marks: &mut crate::overlay_parts::Overlay,
+) -> crate::overlay_parts::Overlay {
     use crate::frame_cost::time;
     let mut out = crate::overlay_parts::Overlay::default();
     out.own(crate::overlay_parts::furniture_lines(state));
     let paths = time("scene/overlay.toolpaths", || crate::path_overlay::toolpath_overlay(state));
     out.append(paths.lines);
     *arrows = paths.arrows;
+    *marks = paths.marks;
     out.own(time("scene/overlay.regions", || region_lines(state)));
     out.own(time("scene/overlay.height_planes", || height_plane_lines(state)));
     // #1863: the active setup's DXF profiles on its stock top.

@@ -24,6 +24,21 @@
   `PathLineCache` entry, and they ride the same work turn. They travel in
   their own list (`PathOverlay::arrows`, `Scene::arrows`,
   `View3D::set_arrows`) and draw after the overlay lines.
+- Review of `edcce038c` (the decisions of the rework):
+  - One path is one shared list: its lines, then its arrows, then its
+    warning marks (`path_overlay::Built`). The frame shares ranges of it
+    (`Overlay::share_range`) and copies nothing until the upload. The
+    work turn keeps one entry for each path, so 64 visible paths fit the
+    64-entry turn cache.
+  - Each arrow records the line count that draws its feed
+    (`PathDraw::arrow_at`). When the budget cuts a path's lines, its
+    arrows stop at the last drawn feed and its marks do not draw. The
+    frame's arrow ceiling logs the arrows that it drops.
+  - The warning crosses of warned moves leave the line list for their own
+    list (`PathOverlay::marks`, `Scene::marks`, `View3D::set_marks`). The
+    viewport draws them last, with the wide line pipeline, so an arrow
+    never covers a cross. They still count in the path vertex budget.
+    The refusal mark and ghost stay in the line list.
 
 **Why.** The maintainer asked for "a small solid painted arrow in teal
 color" and "about 1/3 of arrows instead or even fewer". The chevrons had
@@ -45,6 +60,10 @@ the feed colour and the line style of the path, so the marks read as path.
   (light ground) pass at 27 or more.
 - Spacing by screen distance: needs a rebuild on each camera change, against
   the frame cost rule (#2238). The path distance is cached once.
+- Drawing the arrows before the overlay lines (so the crosses draw over
+  them): the path line then draws a stripe through each arrow head.
+- A depth bias that puts the arrows behind the crosses: it puts them
+  behind their own path line too, with the same stripe.
 
 **Cost to change later.** The spacing, the size and the colours are
 constants (`path_arrows.rs`, `viewport/arrow.rs`, `theme/verdict.rs`). A

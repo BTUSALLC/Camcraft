@@ -46,7 +46,10 @@ pub struct Scene {
     pub shade: crate::shade_pass::Shade,
     pub overlay: crate::overlay_parts::Overlay,
     /// The paths' direction arrows (#2261), for `View3D::set_arrows`.
-    pub arrows: Vec<[f32; 6]>,
+    pub arrows: crate::overlay_parts::Overlay,
+    /// The paths' warning marks (#261), for `View3D::set_marks`: drawn
+    /// over the arrows.
+    pub marks: crate::overlay_parts::Overlay,
 }
 
 impl Scene {
@@ -85,10 +88,10 @@ impl Scene {
                 eat(u64::from(f.to_bits()));
             }
         }
-        // #2261: the arrows upload with the overlay.
-        eat(self.arrows.len() as u64);
-        for e in &self.arrows {
-            for f in e {
+        // #2261: the arrows and the marks upload with the overlay.
+        for list in [&self.arrows, &self.marks] {
+            eat(list.len() as u64);
+            for f in list.slices().flatten().flatten() {
                 eat(u64::from(f.to_bits()));
             }
         }
@@ -200,9 +203,10 @@ pub fn collect(state: &State) -> Scene {
     crate::frame_memo::scene_scope(|| {
         let (parts, bodies) = crate::frame_cost::time("scene/parts", || collect_parts(state));
         let shade = crate::frame_cost::time("scene/shade", || crate::shade_cache::collect(state, &parts, &bodies));
-        let mut arrows = Vec::new();
-        let overlay = crate::frame_cost::time("scene/overlay", || crate::overlay_parts::scene_overlay(state, &mut arrows));
-        Scene { parts, shade, overlay, arrows }
+        let (mut arrows, mut marks) = Default::default();
+        let overlay =
+            crate::frame_cost::time("scene/overlay", || crate::overlay_parts::scene_overlay(state, &mut arrows, &mut marks));
+        Scene { parts, shade, overlay, arrows, marks }
     })
 }
 

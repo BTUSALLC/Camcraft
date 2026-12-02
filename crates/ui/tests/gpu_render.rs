@@ -684,14 +684,14 @@ fn render_docs_frame(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     parts: &[GpuPart],
-    overlay: &[[f32; 6]],
-    arrows: &[[f32; 6]],
+    paths: &interact::PathOverlay,
     cam: &Camera,
 ) -> Option<RgbaImage> {
     let mut view = View3D::new(device, FORMAT, DOC_W, DOC_H);
     view.set_document(device, queue, parts);
-    view.set_overlay(device, queue, overlay);
-    view.set_arrows(device, queue, arrows);
+    view.set_overlay(device, queue, &paths.lines.flat());
+    view.set_arrows(device, queue, &paths.arrows.flat());
+    view.set_marks(device, queue, &paths.marks.flat());
     let mvp = cam.mvp(f64::from(DOC_W) / f64::from(DOC_H));
     let eye = cam.eye_f32();
     let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -858,7 +858,7 @@ fn docs_images_snapshot_match_the_rendered_steps() {
         if n > 0 {
             assert!(!paths.lines.is_empty(), "step {n} draws at least one toolpath");
         }
-        let Some(frame) = render_docs_frame(device, queue, &parts, &paths.lines.flat(), &paths.arrows, &cam) else {
+        let Some(frame) = render_docs_frame(device, queue, &parts, &paths, &cam) else {
             eprintln!("docs images: readback failed - skipping");
             return;
         };

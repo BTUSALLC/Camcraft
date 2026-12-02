@@ -6,7 +6,8 @@
 //! its warnings, the palette, the viewport ground, the dim and the
 //! chevron arm. The chevron arm keys on each model's facet allocation
 //! and pose. No document counter is part of a key. The direction arrows
-//! (#2261) are built with the lines and live in the same entry.
+//! and the warning marks (#2261) are built with the lines, in the same
+//! shared list, so a work turn holds one entry for each path.
 //! Provenance: our own display cache over our own path display; split
 //! out of `interact::toolpath_lines`. No vendor material consulted.
 
@@ -21,6 +22,7 @@ use flecs_ecs::prelude::{Entity, World};
 use crate::egui_app::colorvision::Semantic;
 use crate::interact::MAX_OVERLAY_VERTICES;
 use crate::overlay_parts::Overlay;
+use crate::path_arrows::MAX_ARROWS;
 use crate::state::State;
 
 /// Unselected operations under "Show all toolpaths" draw behind the
@@ -42,26 +44,39 @@ struct LineEntry {
     moves: usize,
     warnings: Vec<Warning>,
     look: Look,
+    built: Built,
+}
+
+/// One path's cached draw data in one shared list (#2261): its lines,
+/// then its direction arrows, then its warning marks. One list is one
+/// work-turn entry, and a still frame copies none of it.
+#[derive(Clone)]
+struct Built {
+    verts: Arc<Vec<[f32; 6]>>,
+    /// The line vertices at the head of `verts`.
+    lines: usize,
+    /// The arrow vertices after the lines; the marks follow them.
+    arrows: usize,
+    /// For each arrow, the line vertices that draw its feed.
+    arrow_at: Arc<[u32]>,
     /// False when the path outgrew the vertex budget on its own.
     whole: bool,
-    lines: Arc<Vec<[f32; 6]>>,
-    /// The direction arrows, one overlay pair each (`crate::path_arrows`).
-    arrows: Arc<Vec<[f32; 6]>>,
 }
 
-/// One path's cached draw data.
-struct Built {
-    lines: Arc<Vec<[f32; 6]>>,
-    arrows: Arc<Vec<[f32; 6]>>,
-    whole: bool,
+impl Built {
+    fn marks(&self) -> usize {
+        self.verts.len().saturating_sub(self.lines + self.arrows)
+    }
 }
 
-/// The paths of one frame: the overlay lines and, apart from them, the
-/// direction arrows that the viewport fills as triangles (#2261).
+/// The paths of one frame as shared parts, in their draw order: the
+/// overlay lines, the direction arrows that the viewport fills as
+/// triangles over them (#2261), and the warning marks over the arrows.
 #[derive(Default)]
 pub struct PathOverlay {
     pub lines: Overlay,
-    pub arrows: Vec<[f32; 6]>,
+    pub arrows: Overlay,
+    pub marks: Overlay,
 }
 
 /// The chevron arm and the model bodies it was measured over.
@@ -153,13 +168,17 @@ impl PathLineCache {
                     && e.warnings == tp.warnings
             });
             if let Some(e) = hit {
-                return Built { lines: Arc::clone(&e.lines), arrows: Arc::clone(&e.arrows), whole: e.whole };
+                return e.built.clone();
             }
-            let (mut lines, mut arrows) = (Vec::new(), Vec::new());
+            let mut d = crate::path_lines::PathDraw::default();
             let pal = look.pal;
             let (dim, arm) = (f32::from_bits(look.dim), f64::from_bits(look.arm));
-            let whole = crate::path_lines::cache_lines(&mut lines, &mut arrows, tp, &pal, dim, arm);
-            let (lines, arrows) = (Arc::new(lines), Arc::new(arrows));
+            let whole = crate::path_lines::cache_lines(&mut d, tp, &pal, dim, arm);
+            let (lines, arrows) = (d.lines.len(), d.arrows.len());
+            let mut verts = d.lines;
+            verts.append(&mut d.arrows);
+            verts.append(&mut d.marks);
+            let built = Built { verts: Arc::new(verts), lines, arrows, arrow_at: d.arrow_at.into(), whole };
             inner.line_builds = inner.line_builds.saturating_add(1);
             inner.lines.retain(|e| e.entity != entity);
             inner.lines.push(LineEntry {
@@ -168,11 +187,9 @@ impl PathLineCache {
                 moves: tp.path.moves.len(),
                 warnings: tp.warnings.clone(),
                 look,
-                whole,
-                lines: Arc::clone(&lines),
-                arrows: Arc::clone(&arrows),
+                built: built.clone(),
             });
-            Built { lines, arrows, whole }
+            built
         })
     }
 
@@ -185,7 +202,8 @@ impl PathLineCache {
 
 /// The cached CL paths as overlay segments: straight moves as one line in
 /// their kind colour, arc moves as their chord runs. The direction
-/// arrows are not in this list: [`toolpath_overlay`] returns them. The selected operation always draws bright; other
+/// arrows and the warning marks are not in this list:
+/// [`toolpath_overlay`] returns them. The selected operation always draws bright; other
 /// operations show dimmed only under "Show all toolpaths", and never at
 /// all when hidden by its browser eye. Staleness is not a display state
 /// here - what is drawn is the cache itself, and the tree's STALE badge
@@ -200,15 +218,15 @@ pub fn toolpath_lines(state: &State) -> Vec<[f32; 6]> {
     toolpath_overlay(state).lines.flat()
 }
 
-/// The cached CL paths as overlay lines (see [`toolpath_lines`]) and
-/// their direction arrows (#2261): one filled arrow per stretch of feed
-/// travel, in the palette's arrow colour, for `View3D::set_arrows`. The
-/// lines are the cache's shared parts: no cached line is copied (#2653).
+/// The cached CL paths as overlay lines (see [`toolpath_lines`]), their
+/// direction arrows (#2261: one filled arrow per stretch of feed travel,
+/// in the palette's arrow colour, for `View3D::set_arrows`) and their
+/// warning marks (for `View3D::set_marks`). All three are the cache's
+/// shared parts: no cached vertex is copied (#2653).
 #[must_use]
 pub fn toolpath_overlay(state: &State) -> PathOverlay {
     let cache = &state.frame_cache.paths;
-    let mut out = Overlay::default();
-    let mut arrows = Vec::new();
+    let mut out = PathOverlay::default();
     let arm = cache.arm(&state.world);
     // M13.4: the move kinds wear the viewer's colour-vision palette.
     let pal = crate::egui_app::colorvision::palette_of(&state.world);
@@ -234,36 +252,63 @@ pub fn toolpath_overlay(state: &State) -> PathOverlay {
         let Some(built) = cache.lines_of(&state.world, entity, look) else {
             continue;
         };
-        let lines = turned(state, &built.lines, view.as_ref());
+        // The lines, arrows and marks ride one work turn: one entry.
+        let verts = turned(state, &built.verts, view.as_ref());
         drawn.push(entity);
-        // The arrows ride the same work turn as their path.
-        if !built.arrows.is_empty() {
-            let room = crate::path_arrows::MAX_ARROWS.saturating_sub(arrows.len() / 2) * 2;
-            arrows.extend(turned(state, &built.arrows, view.as_ref()).iter().take(room).copied());
-        }
         // #261: warned moves wear the gouge colour (crate::path_lines).
-        if !append(&mut out, &lines) || !built.whole {
+        if !draw_path(&mut out, &built, &verts) || !built.whole {
             cache.keep_only(&drawn);
-            return PathOverlay { lines: out, arrows };
+            return out;
         }
     }
     cache.keep_only(&drawn);
     // #261 part 3: and draws the moves it had built as a dashed ghost
     // (crate::refusal_ghost) - off the refusal, never off the operation.
-    let used = out.len();
+    let used = out.lines.len() + out.marks.len();
     let mut marks = Vec::new();
     if let Some(g) = state.refusal_ghost()
         && !crate::refusal_ghost::ghost_lines(&mut marks, used, g, pal, arm)
     {
-        out.own(marks);
-        return PathOverlay { lines: out, arrows };
+        out.lines.own(marks);
+        return out;
     }
     // #261 part 2: a standing generate refusal marks the spot it names.
     if let Some(at) = state.refusal_focus() {
         crate::path_lines::refusal_mark(&mut marks, used, at, pal, arm);
     }
-    out.own(marks);
-    PathOverlay { lines: out, arrows }
+    out.lines.own(marks);
+    out
+}
+
+/// Draw one path's shared list `verts` (its `built` counts, turned)
+/// within the vertex budget that its lines and marks share. The arrows
+/// draw only where their feed lines draw (#2261), and the frame's arrow
+/// ceiling is logged when it drops arrows. False (logged) when the
+/// budget is spent: the caller draws no further path.
+fn draw_path(out: &mut PathOverlay, built: &Built, verts: &Arc<Vec<[f32; 6]>>) -> bool {
+    let room = MAX_OVERLAY_VERTICES.saturating_sub(out.lines.len() + out.marks.len()) & !1;
+    let fits = built.lines + built.marks() <= room;
+    let used = if fits { built.lines } else { built.lines.min(room) };
+    out.lines.share_range(verts, 0, used);
+    let mut arrows = built.arrow_at.partition_point(|&at| at as usize <= used);
+    let free = MAX_ARROWS.saturating_sub(out.arrows.len() / 2);
+    if arrows > free {
+        diag_warn!(
+            "overlay: the paths reached the {MAX_ARROWS}-arrow display ceiling; {} direction arrows are not drawn",
+            arrows - free
+        );
+        arrows = free;
+    }
+    out.arrows.share_range(verts, built.lines, built.lines + 2 * arrows);
+    if fits {
+        out.marks.share_range(verts, built.lines + built.arrows, verts.len());
+        return true;
+    }
+    diag_warn!(
+        "overlay: the cached paths outgrew the {MAX_OVERLAY_VERTICES}-vertex \
+         display budget; the rest is truncated (the full path still posts)"
+    );
+    false
 }
 
 /// One path's lines under the playhead's work turn, cached under the
@@ -291,22 +336,6 @@ fn turned(
             out
         },
     )
-}
-
-/// Append one path's lines within the vertex budget. False (logged)
-/// when the budget is spent: the caller draws no further path.
-fn append(out: &mut Overlay, lines: &Arc<Vec<[f32; 6]>>) -> bool {
-    let room = MAX_OVERLAY_VERTICES.saturating_sub(out.len()) & !1;
-    if lines.len() <= room {
-        out.share(lines, lines.len());
-        return true;
-    }
-    out.share(lines, room);
-    diag_warn!(
-        "overlay: the cached paths outgrew the {MAX_OVERLAY_VERTICES}-vertex \
-         display budget; the rest is truncated (the full path still posts)"
-    );
-    false
 }
 
 #[cfg(test)]

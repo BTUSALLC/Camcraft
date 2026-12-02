@@ -40,9 +40,14 @@ pub(crate) struct ArrowWalk {
     next: f64,
     /// How far back from the anchor the direction point sits.
     back: f64,
-    /// The longest feed seen, for a path too short for one arrow.
-    longest: Option<(f64, Point3, Point3, [f32; 3])>,
+    /// The longest feed seen and its tag, for a path too short for one
+    /// arrow.
+    longest: Option<(f64, Point3, Point3, [f32; 3], u32)>,
     placed: bool,
+    /// The tag of the feed that is walked now ([`ArrowWalk::tag`]).
+    tag: u32,
+    /// The tag of each placed arrow, in order.
+    tags: Vec<u32>,
 }
 
 impl ArrowWalk {
@@ -51,7 +56,20 @@ impl ArrowWalk {
     pub(crate) fn new(arm: f64) -> Self {
         let spacing = spacing(arm);
         let back = if arm.is_finite() && arm > 0.0 { arm } else { 1.0 };
-        Self { spacing, next: spacing * 0.5, back, longest: None, placed: false }
+        Self { spacing, next: spacing * 0.5, back, longest: None, placed: false, tag: 0, tags: Vec::new() }
+    }
+
+    /// Tag the next feeds: each arrow placed on them records `tag`. The
+    /// caller tags a feed with the line count that draws it (#2261), so
+    /// an arrow shows only when its feed line shows.
+    pub(crate) fn tag(&mut self, tag: u32) {
+        self.tag = tag;
+    }
+
+    /// The tag of each placed arrow, in the order of the arrows.
+    #[must_use]
+    pub(crate) fn tags(&self) -> &[u32] {
+        &self.tags
     }
 
     /// Walk one straight feed from `from` to `to`; push an arrow in
@@ -64,11 +82,11 @@ impl ArrowWalk {
             return true;
         }
         if self.longest.is_none_or(|(l, ..)| len > l) {
-            self.longest = Some((len, from, to, c));
+            self.longest = Some((len, from, to, c, self.tag));
         }
         let mut t = self.next;
         while t <= len {
-            if !self.push(out, from, d, len, t, c) {
+            if !self.push(out, from, d, len, t, c, self.tag) {
                 return false;
             }
             t += self.spacing;
@@ -79,20 +97,22 @@ impl ArrowWalk {
 
     /// End the path: a path with feed travel but too short for one arrow
     /// gets one arrow at the middle of its longest feed.
-    pub(crate) fn finish(mut self, out: &mut Vec<[f32; 6]>) -> bool {
+    pub(crate) fn finish(&mut self, out: &mut Vec<[f32; 6]>) -> bool {
         match self.longest {
-            Some((len, from, to, c)) if !self.placed => self.push(out, from, to - from, len, len * 0.5, c),
+            Some((len, from, to, c, tag)) if !self.placed => self.push(out, from, to - from, len, len * 0.5, c, tag),
             _ => true,
         }
     }
 
-    fn push(&mut self, out: &mut Vec<[f32; 6]>, from: Point3, d: Point3, len: f64, t: f64, c: [f32; 3]) -> bool {
+    #[allow(clippy::too_many_arguments)]
+    fn push(&mut self, out: &mut Vec<[f32; 6]>, from: Point3, d: Point3, len: f64, t: f64, c: [f32; 3], tag: u32) -> bool {
         if out.len() / 2 >= MAX_ARROWS {
             diag_warn!("overlay: the paths reached the {MAX_ARROWS}-arrow display ceiling; no more direction arrows");
             return false;
         }
         let at = |s: f64| Point3::new(from.x + d.x * s / len, from.y + d.y * s / len, from.z + d.z * s / len);
         push_line(out, at(t), at(t - self.back), c);
+        self.tags.push(tag);
         self.placed = true;
         true
     }
@@ -214,13 +234,13 @@ mod tests {
             assert!(moves.len() > 10, "{name}: the dump reads as moves");
             let tp = Toolpath::new(camcraft_app::cl::Toolpath { moves, ..Default::default() }, Vec::new());
             for arm in [0.6, 1.0] {
-                let (mut lines, mut arrows) = (Vec::new(), Vec::new());
-                assert!(crate::path_lines::cache_lines(&mut lines, &mut arrows, &tp, pal, 1.0, arm));
+                let mut d = crate::path_lines::PathDraw::default();
+                assert!(crate::path_lines::cache_lines(&mut d, &tp, pal, 1.0, arm));
                 let old = old_chevron_count(&tp.path.moves, arm);
-                let new = arrows.len() / 2;
+                let new = d.arrows.len() / 2;
                 assert!(new >= 1, "{name} arm {arm}: the path still shows its direction");
                 assert!(3 * new <= old, "{name} arm {arm}: {new} arrows against {old} old marks");
-                assert!(arrows.iter().all(|v| v[3..6] == pal.arrow), "{name}: the arrow colour");
+                assert!(d.arrows.iter().all(|v| v[3..6] == pal.arrow), "{name}: the arrow colour");
             }
         }
     }

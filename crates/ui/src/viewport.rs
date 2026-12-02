@@ -132,6 +132,9 @@ pub struct View3D {
     /// The direction arrows (#2261): one instance each, same layout.
     arrow_buf: wgpu::Buffer,
     arrow_count: u32,
+    /// The warning marks (#261), wide segments drawn over the arrows.
+    mark_buf: wgpu::Buffer,
+    mark_count: u32,
     /// The ground shadow pass and the occlusion pass (#2834).
     shade: crate::shade_pass::ShadePass,
     _msaa_tex: Option<wgpu::Texture>,

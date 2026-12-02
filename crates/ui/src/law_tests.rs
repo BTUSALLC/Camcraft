@@ -557,7 +557,7 @@ mod path_tests {
         assert!(lines.len() >= cache.path.moves.len() * 2, "every move draws its own line");
         // #2261: the direction marks are filled arrows in their own
         // colour, in their own list - none rides on the path lines.
-        let arrows = crate::path_overlay::toolpath_overlay(&state).arrows;
+        let arrows = crate::path_overlay::toolpath_overlay(&state).arrows.flat();
         assert!(!arrows.is_empty(), "the feeds show their direction");
         let ink = crate::egui_app::colorvision::palette_of(&state.world).arrow;
         assert!(arrows.iter().all(|v| v[3..6] == ink), "every arrow wears the arrow colour");

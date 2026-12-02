@@ -29,6 +29,12 @@ fn top(dist: f64) -> Camera {
 
 /// One SIDE x SIDE frame with `arrows` and no lines; `None` without a device.
 fn frame(arrows: &[[f32; 6]], cam: &Camera, px: f32) -> Option<Vec<u8>> {
+    frame_with(arrows, &[], cam, px)
+}
+
+/// [`frame`] with warning `marks` too. `None` only without a device: a
+/// readback that fails on a device fails the test (review finding 4).
+fn frame_with(arrows: &[[f32; 6]], marks: &[[f32; 6]], cam: &Camera, px: f32) -> Option<Vec<u8>> {
     let _gpu_guard = GPU_TEST_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some((device, queue)) = shared_device() else {
         eprintln!("gpu_render path_arrows: no adapter - SKIP");
@@ -37,12 +43,14 @@ fn frame(arrows: &[[f32; 6]], cam: &Camera, px: f32) -> Option<Vec<u8>> {
     let mut view = View3D::new(&device, super::FORMAT, SIDE, SIDE);
     view.set_line_px(px);
     view.set_arrows(&device, &queue, arrows);
+    view.set_marks(&device, &queue, marks);
     assert_eq!(view.arrow_count() as usize, arrows.len() / 2, "one instance per arrow");
+    assert_eq!(view.mark_segments() as usize, marks.len() / 2, "one instance per mark segment");
     let mvp = cam.mvp(1.0);
     let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("path-arrows") });
     view.render(&queue, &mut enc, &mvp, cam.eye_f32(), DisplayMode::ShadedEdges);
     queue.submit([enc.finish()]);
-    let (rgba, w, h) = view.snapshot_rgba(&device, &queue)?;
+    let (rgba, w, h) = view.snapshot_rgba(&device, &queue).expect("gpu_render path_arrows: the readback failed on a device");
     assert_eq!((w, h), (SIDE, SIDE));
     Some(rgba)
 }
@@ -54,6 +62,15 @@ fn is_red(img: &[u8], x: i32, y: i32) -> bool {
     let i = ((y as u32 * SIDE + x as u32) * 4) as usize;
     let (r, g, b) = (i32::from(img[i]), i32::from(img[i + 1]), i32::from(img[i + 2]));
     r > g + 100 && r > b + 100
+}
+
+fn is_green(img: &[u8], x: i32, y: i32) -> bool {
+    if x < 0 || y < 0 || x >= SIDE as i32 || y >= SIDE as i32 {
+        return false;
+    }
+    let i = ((y as u32 * SIDE + x as u32) * 4) as usize;
+    let (r, g, b) = (i32::from(img[i]), i32::from(img[i + 1]), i32::from(img[i + 2]));
+    g > r + 100 && g > b + 100
 }
 
 /// The red pixels as (x, y).
@@ -114,4 +131,30 @@ fn the_arrow_size_does_not_follow_the_zoom() {
     let (near, far) = (red(&near).len(), red(&far).len());
     assert!(near > 20, "the default line draws a visible arrow: {near} px");
     assert!(near.abs_diff(far) * 5 <= near, "the same pixels at ten times the distance: {near} vs {far}");
+}
+
+/// Review finding 3: a short warned feed has its fallback arrow at its
+/// midpoint, where its warning cross is too. The cross draws over the
+/// arrow, so at a small screen scale the arrow never covers it.
+#[test]
+fn a_warning_cross_draws_over_an_arrow_at_the_same_spot() {
+    const GREEN: [f32; 3] = [0.0, 1.0, 0.0];
+    // A cross of half-arm 6 at the arrow's anchor: at this zoom its X arm
+    // runs through the whole arrow body.
+    let r = 6.0f32;
+    let mut marks = Vec::new();
+    for (a, b) in [([-r, 0.0, 0.0], [r, 0.0, 0.0]), ([0.0, -r, 0.0], [0.0, r, 0.0]), ([0.0, 0.0, -r], [0.0, 0.0, r])] {
+        marks.push([a[0], a[1], a[2], GREEN[0], GREEN[1], GREEN[2]]);
+        marks.push([b[0], b[1], b[2], GREEN[0], GREEN[1], GREEN[2]]);
+    }
+    let cam = top(80.0);
+    let Some(img) = frame_with(&ARROW, &marks, &cam, 4.0) else { return };
+    let [cx, cy] = pixel(&cam, [0.0, 0.0, 0.0]);
+    let (cx, cy) = (cx.floor() as i32, cy.floor() as i32);
+    // Along the move through the arrow body: the cross colour, not the arrow's.
+    for dx in [-8, -4, 0, 4, 8] {
+        assert!(is_green(&img, cx + dx, cy), "the cross shows at {dx} px along the arrow");
+    }
+    // The arrow still fills beside the cross arm.
+    assert!(red(&img).len() > 100, "the arrow still draws around the cross: {} px", red(&img).len());
 }

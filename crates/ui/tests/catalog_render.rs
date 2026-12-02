@@ -145,14 +145,14 @@ fn render_png(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     parts: &[GpuPart],
-    overlay: &[[f32; 6]],
-    arrows: &[[f32; 6]],
+    paths: &interact::PathOverlay,
     cam: &Camera,
 ) -> Option<Vec<u8>> {
     let mut view = View3D::new(device, FORMAT, SHOT_W, SHOT_H);
     view.set_document(device, queue, parts);
-    view.set_overlay(device, queue, overlay);
-    view.set_arrows(device, queue, arrows);
+    view.set_overlay(device, queue, &paths.lines.flat());
+    view.set_arrows(device, queue, &paths.arrows.flat());
+    view.set_marks(device, queue, &paths.marks.flat());
     let mvp = cam.mvp(f64::from(SHOT_W) / f64::from(SHOT_H));
     let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("catalog-screenshot-frame"),
@@ -231,7 +231,7 @@ fn render_all_catalog_screenshots() {
             state.pending.push_back(CommandKind::Select(operation));
             state.drain_actions();
             let paths = interact::toolpath_overlay(&state);
-            let bytes = render_png(&gpu.device, &gpu.queue, &parts, &paths.lines.flat(), &paths.arrows, &state.cam)
+            let bytes = render_png(&gpu.device, &gpu.queue, &parts, &paths, &state.cam)
                 .unwrap_or_else(|| panic!("readback failed for {}/{}: {shot}", case.family, case.name));
             let dest = dir.join(format!("{shot}.png"));
             fs::write(&dest, bytes).unwrap_or_else(|e| panic!("write {}: {e}", dest.display()));

@@ -145,6 +145,32 @@ impl View3D {
         self.arrow_count
     }
 
+    /// Replace the toolpaths' warning marks (#261): line pairs as in
+    /// [`View3D::set_overlay`], drawn after the arrows, so a direction
+    /// arrow never covers a warning cross (#2261).
+    pub fn set_marks(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, marks: &[[f32; 6]]) {
+        let data = segment_bytes(marks);
+        if data.is_empty() {
+            self.mark_count = 0;
+            return;
+        }
+        let buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("viewport3d-mbuf"),
+            size: data.len() as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        queue.write_buffer(&buf, 0, &data);
+        self.mark_buf = buf;
+        self.mark_count = u32::try_from(marks.len() / 2).unwrap_or(u32::MAX);
+    }
+
+    /// The warning mark segment count of the last upload.
+    #[must_use]
+    pub const fn mark_segments(&self) -> u32 {
+        self.mark_count
+    }
+
     /// The cached index partition that the draw list reads (#2818).
     #[must_use]
     pub const fn counts(&self) -> crate::draw_list::Counts {

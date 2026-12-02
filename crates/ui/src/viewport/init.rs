@@ -70,6 +70,7 @@ impl View3D {
         let edge_buf = dummy("viewport3d-ebuf", wgpu::BufferUsages::INDEX);
         let overlay_buf = dummy("viewport3d-obuf", wgpu::BufferUsages::VERTEX);
         let arrow_buf = dummy("viewport3d-abuf", wgpu::BufferUsages::VERTEX);
+        let mark_buf = dummy("viewport3d-mbuf", wgpu::BufferUsages::VERTEX);
 
         let targets = pipes::make_targets(device, format, width, height, 1);
         // #2834 + #2958: the shade pipelines draw in this pass, so they take
@@ -99,6 +100,8 @@ impl View3D {
             overlay_count: 0,
             arrow_buf,
             arrow_count: 0,
+            mark_buf,
+            mark_count: 0,
             shade,
             _msaa_tex: targets.msaa,
             msaa_view: targets.msaa_view,
