@@ -133,3 +133,70 @@ Arc CCW X 128000 Y 121000 Z 8000 F 350000 I 100000 J 25000\n",
     );
     assert!(!refused.program.contains("G91"), "{}", refused.program);
 }
+
+/// A second section of the same tool opens with a helix: no tool change, so
+/// the section's first motion block owes `G40 G90` (`modalWait`). That word
+/// pair is written in a positioning block of its own before the pole, never
+/// in the `G91` helix block (a block with G90 and G91 has no defined reading).
+#[test]
+fn a_helix_that_opens_a_section_without_a_tool_change_keeps_g90_out_of_its_g91_block() {
+    let second = STREAM
+        .split("TOOL 2 FLAT-6\n")
+        .next()
+        .expect("the stream's parameters")
+        .replace("PARAM OperationName Arc contour", "PARAM OperationName Helix bore")
+        .replace("PARAM StartX 110", "PARAM StartX 115")
+        + "SECTION\n\
+Arc CCW X 115000 Y 25000 Z 14000 F 350000 I 105000 J 25000\n\
+Feed X 110000 Y 25000 Z 14000 F 220000\n\
+Rapid X 110000 Y 25000 Z 15000\n\
+ENDSECTION\n";
+    let out = run(&picomax(), &format!("{STREAM}{second}"));
+    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    let b = bodies(&out.program);
+    assert_eq!(b.iter().filter(|l| l.starts_with("T")).count(), 1, "one tool call only: {b:#?}");
+    let words = |l: &str| l.split(' ').map(str::to_string).collect::<Vec<_>>();
+    for l in &b {
+        let w = words(l);
+        assert!(!(w.iter().any(|x| x == "G90") && w.iter().any(|x| x == "G91")), "G90 and G91 in one block: {l}");
+    }
+    let h = b.iter().position(|l| l.starts_with("G13 G91")).expect("the second section's helix");
+    assert_eq!(b[h], "G13 G91 H+360 Z-1 F350", "{b:#?}");
+    assert_eq!(b[h - 1], "I+5 J+0", "the pole: {b:#?}");
+    // The section's G40 G90 rides a positioning block at the helix start,
+    // after the first section's last block and before the pole.
+    assert_eq!(b[h - 2], "G01 G40 G90 X+15 Y+0 Z+10 F350", "{b:#?}");
+    assert_eq!(b[h + 1], "G01 G90 X+15 Y+0 Z+9 F350", "{b:#?}");
+    assert!(!b[h + 2].contains("G40"), "{b:#?}");
+}
+
+/// The end limit of the helix is 0.016 mm when the machine's own
+/// `arcTolerance` is larger. Radius 100 mm, a quarter turn from (100, 0) in
+/// the preset frame; the end is moved out along the radius, so the
+/// computed end is that far from the path end.
+#[test]
+fn the_helix_end_limit_is_0_016_mm_under_a_larger_arc_tolerance() {
+    let stream = |end_y: &str| {
+        with_arcs(&format!(
+            "Rapid X 200000 Y 25000 Z 15000\n\
+Plunge X 200000 Y 25000 Z 9000 F 120000\n\
+Arc CCW X 100000 Y {end_y} Z 8000 F 350000 I 100000 J 25000\n"
+        ))
+        .replacen("Rapid X 110000 Y 25000 Z 15000\n", "", 1)
+        .replace("PARAM StartX 110", "PARAM StartX 200")
+        .replace("Feed X 115000 Y 25000 Z 9000", &format!("Feed X 100000 Y {end_y} Z 9000"))
+        .replace("Rapid X 115000 Y 25000 Z 15000", &format!("Rapid X 100000 Y {end_y} Z 15000"))
+    };
+    let mut loose = picomax();
+    loose["arcTolerance"] = serde_json::json!(1.0);
+    let posted = run(&loose, &stream("125015"));
+    assert!(posted.warnings.is_empty(), "{:?}", posted.warnings);
+    assert!(bodies(&posted.program).iter().any(|l| l == "G13 G91 H+90 Z-1 F350"), "{}", posted.program);
+    let refused = run(&loose, &stream("125017"));
+    assert!(
+        refused.warnings.iter().any(|w| w.contains("ends 0.017000 mm from the path end X0 Y100.017, limit 0.016 mm - refused, not posted")),
+        "{:?}",
+        refused.warnings
+    );
+    assert!(!refused.program.contains("G91"), "{}", refused.program);
+}

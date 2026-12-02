@@ -819,8 +819,14 @@ function helixBlocks(p, c) {
       fu(ex) + " Y" + fu(ey) + ", limit " + tol + " mm - refused, not posted");
     return;
   }
+  // The helix block never carries the section's G40 G90 (modalWait): G90
+  // and G91 in one block have no defined reading. They ride a positioning
+  // block of their own at the helix start, which is where the tool stands.
+  if (modalWait) {
+    motion("G01", [wo("X", p.StartX, orgX), wo("Y", p.StartY, orgY), wo("Z", p.StartZ, orgZ), fw(p.FeedRate)]);
+  }
   block([wo("I", c.I, orgX), wo("J", c.J, orgY)]);
-  motion(cw ? "G12" : "G13", ["G91", hWord, sgn("Z", dz), fw(p.FeedRate)]);
+  block([cw ? "G12" : "G13", "G91", hWord, sgn("Z", dz), fw(p.FeedRate)]);
   block(["G01", "G90", wo("X", p.X, orgX), wo("Y", p.Y, orgY), wo("Z", p.Z, orgZ), fw(p.FeedRate)]);
 }
 
