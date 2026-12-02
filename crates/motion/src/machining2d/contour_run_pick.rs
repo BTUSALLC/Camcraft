@@ -15,7 +15,7 @@
 use std::borrow::Cow;
 
 use crate::geo2d::Point2;
-use crate::path_picks::{PathPick, PickRole};
+use crate::path_picks::PickRole;
 
 use super::contour::ContourParams;
 use super::face::GenError;
@@ -32,12 +32,22 @@ fn dist(a: Point2, b: Point2) -> f64 {
     (a.x - b.x).hypot(a.y - b.y)
 }
 
+/// Whether the tool centre rides the source run's own line: the ride is
+/// the source, in its order or reversed. Otherwise the ride is an offset.
+fn rides_the_line(source: &[Point2], ride: &[Point2]) -> bool {
+    let same = |a: &Point2, b: &Point2| dist(*a, *b) <= SAME;
+    source.len() == ride.len()
+        && (source.iter().zip(ride).all(|(a, b)| same(a, b))
+            || source.iter().zip(ride.iter().rev()).all(|(a, b)| same(a, b)))
+}
+
 /// Whether `at` is the image of the source end `end` (whose neighbour on
-/// the run is `next`): the end itself (the tool centre rides the line),
-/// or the end moved `d` along either normal of its end leg.
-fn is_image(at: Point2, end: Point2, next: Point2, d: f64) -> bool {
-    if dist(at, end) <= IMAGE_TOL {
-        return true;
+/// the run is `next`). One frame only, read from the ride: on the line
+/// the image is the end itself; on an offset it is the end moved `d`
+/// along either normal of its end leg, never the end itself.
+fn is_image(at: Point2, end: Point2, next: Point2, d: f64, on_line: bool) -> bool {
+    if on_line {
+        return dist(at, end) <= IMAGE_TOL;
     }
     let l = dist(end, next);
     if !(l > SAME && d.is_finite() && d > 0.0) {
@@ -50,11 +60,12 @@ fn is_image(at: Point2, end: Point2, next: Point2, d: f64) -> bool {
 
 /// The parameters `contour_along_chain` rides `ride` with, and the note
 /// of a taken pick. Without a start pick they are `p` itself. With one,
-/// the pick must be the end of `source` whose perpendicular image at `d`
-/// is the travel start of `ride` (its first point under climb, its last
-/// otherwise); the pick is then handed on as that cutter point. `source`
-/// is the run before its offset, `ride` the tool-centre run in climb
-/// order.
+/// the pick must be the one end of `source` whose image is the travel
+/// start of `ride` (its first point under climb, its last otherwise): the
+/// end itself when `ride` is the source line, else the end moved `d`
+/// along its leg normal. The pick then leaves the parameters, as the cut
+/// is the automatic cut. `source` is the run before its offset, `ride`
+/// the tool-centre run in climb order.
 pub(super) fn source_start<'a>(
     source: &[Point2],
     ride: &[Point2],
@@ -76,8 +87,9 @@ pub(super) fn source_start<'a>(
     let (Some(&start), true) = (start, n >= 2) else {
         return Err(unproved());
     };
+    let on_line = rides_the_line(source, ride);
     let ends = [(source[0], source[1]), (source[n - 1], source[n - 2])];
-    let mut owners = ends.iter().filter(|(end, next)| is_image(start, *end, *next, d));
+    let mut owners = ends.iter().filter(|(end, next)| is_image(start, *end, *next, d, on_line));
     // Exactly one end may own the start: two is a run too short to tell.
     let (Some(&(end, _)), None) = (owners.next(), owners.next()) else {
         return Err(unproved());
@@ -89,8 +101,11 @@ pub(super) fn source_start<'a>(
             q.x, q.y, end.x, end.y
         )));
     }
+    // The proved pick is the natural start, so the cut is the automatic
+    // cut: hand on no start pick. The cutter point is not a user pick and
+    // must not meet the pick bounds (it can stand one offset past them).
     let mut cp = p.clone();
-    cp.picks.start = vec![PathPick::xy(start)];
+    cp.picks.start.clear();
     let note = format!(
         "start point: the picked run end ({:.3}, {:.3}) starts the cut - the tool centre stands {:.3} mm off it at \
          ({:.3}, {:.3})",
@@ -102,3 +117,7 @@ pub(super) fn source_start<'a>(
     );
     Ok((Cow::Owned(cp), Some(note)))
 }
+
+#[cfg(test)]
+#[path = "contour_run_pick_tests.rs"]
+mod tests;

@@ -37,8 +37,17 @@ cut direction or the side.
 - Read a cutter-frame point as a pick. Dropped: the pick is a source point
   for each other contour kind.
 - Thread the offset distance out of `open_run_ride`. Dropped: the law
-  accepts the identity image and the perpendicular image, and the two
-  cannot be confused for a positive offset.
+  reads the frame from the ride itself. A ride that is the source line (in
+  its order or reversed) uses the identity image only. Each other ride is
+  an offset and uses the perpendicular image only. The review of PR #5255
+  showed that a test of the two images at once is wrong: on a U with ends
+  one offset apart, the other end's perpendicular image lands on the
+  exact start of a centre ride.
+- Hand on the proved cutter point as the start pick. Dropped (review of
+  PR #5255): the cutter point can stand one offset past the pick bounds,
+  so a valid source pick near the bound failed. The proved pick is the
+  natural start, so the start pick leaves the parameters and the cut is
+  the automatic cut.
 
 **Not in this slice.** These stay refused by name: the open boundary of the
 area controls (`contour_open.rs`, with its Boundary extension), the sided
