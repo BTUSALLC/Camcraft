@@ -51,8 +51,11 @@ fn a_hole_kind_off_the_stock_into_the_part_gouges_and_never_posts() {
     for (label, kind, model, cut) in &cases {
         for rotated in [false, true] {
             let (world, mut h) = job(*model, HALF, rotated);
-            if rotated && matches!(kind, Kind::Thread) {
-                let e = thread_refused_on_a_turned_stock(&world, &mut h, *cut);
+            if rotated && matches!(kind, Kind::Thread | Kind::Tap) {
+                let e = match kind {
+                    Kind::Tap => tap_refused_on_a_turned_stock(&world, &mut h, *cut),
+                    _ => thread_refused_on_a_turned_stock(&world, &mut h, *cut),
+                };
                 assert!(e.contains("is not drilled yet"), "{label}: refused by name: {e}");
                 assert_not_posted(&world, &format!("{label}-{rotated}"), "S1: no toolpath yet");
                 continue;
@@ -79,10 +82,10 @@ fn a_hole_kind_in_the_parts_own_hole_or_in_stock_only_material_posts() {
     ];
     for (label, kind, model, cut) in &cases {
         for rotated in [false, true] {
-            // A Thread off a turned stock never generates (#992's way-in
-            // law cannot read the program ahead there): the refusal case
-            // above pins it.
-            if rotated && matches!(kind, Kind::Thread) {
+            // A Thread or a Tap off a turned stock never generates (the
+            // way-in laws of #992 and #5180 cannot read the program ahead
+            // there): the refusal case above pins it.
+            if rotated && matches!(kind, Kind::Thread | Kind::Tap) {
                 continue;
             }
             let (world, mut h) = job(*model, HALF, rotated);

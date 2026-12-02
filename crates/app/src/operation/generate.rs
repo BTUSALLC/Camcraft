@@ -3336,8 +3336,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     // must be drilled ahead in the stock the program
                     // ahead leaves, or the tap is refused by name.
                     if taps {
-                        let stock = stock_facets.as_deref().unwrap_or(&[]);
-                        super::tap_entry::judge(holes, &t, tool.diameter, tool.pitch, stock, &mut verify_prior, lathe_axial)?;
+                        let stock = stock_facets.as_deref().or(matches!(src, SrcRef::Stock).then_some(&material.facets[..]));
+                        super::tap_entry::judge(holes, &t, &tool, stock, &mut verify_prior, lathe_axial)?;
                     }
                     Ok(t)
                 })?

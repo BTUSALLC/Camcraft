@@ -19,6 +19,19 @@ pub(super) fn tap_drill_ahead(world: &World, h: &mut History, cut: Cut) {
     h.execute(world, GenerateOperation::new(world, "S0").expect("generate drill"));
 }
 
+/// A stock-source Tap on a TURNED stock, after its tap drill: as #992
+/// refuses a thread there, #5180's way-in law reads the program ahead on
+/// the column grid, which cannot model the turn, so the tap is refused
+/// by name at generation and the setup never posts. Returns the refusal.
+pub fn tap_refused_on_a_turned_stock(world: &World, h: &mut History, cut: Cut) -> String {
+    tap_drill_ahead(world, h, cut);
+    h.execute(world, CreateOperation::new(world, "S1", TAP, SrcRef::Stock, drill(cut, CycleChoice::Tap)).expect("create"));
+    match GenerateOperation::new(world, "S1") {
+        Ok(_) => panic!("a tap off a turned stock generated"),
+        Err(e) => format!("{e:?}"),
+    }
+}
+
 /// The plate (Ø5 tap-drill hole to Z 8) with a 20 x 20 x 4 "lid" part
 /// standing on its top over the hole, in a `2 HALF` square stock 24 mm
 /// tall; then a part-source M6 Tap cycle on "part" from the lid's top

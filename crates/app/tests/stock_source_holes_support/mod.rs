@@ -13,7 +13,7 @@ use crate::common::solid_part::{circle, plate, rect};
 // #5180: the tap cases' drill ahead and the lid case.
 mod tap;
 #[allow(unused_imports)] // only the #1631 suite runs the lid case
-pub use tap::tap_through_a_lid;
+pub use tap::{tap_refused_on_a_turned_stock, tap_through_a_lid};
 use tap::tap_drill_ahead;
 
 pub use camcraft_app::commands::{AddTool, CreateOperation, GenerateOperation, History, ImportModel, SetStock};
