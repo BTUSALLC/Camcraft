@@ -5,6 +5,7 @@ use camcraft_cl::cl::ArcPlane;
 use camcraft_geometry::geometry::units::Unit;
 
 use crate::block::{set_group, DecodedBlock, Group1G, LengthOp, NonModalG, PathControlG, StopOrEnd};
+use crate::dialect::Dialect;
 use crate::lexer::Word;
 use crate::passive_m::apply_passive_m;
 use crate::types::{
@@ -12,7 +13,12 @@ use crate::types::{
     StopKind, WorkOffset,
 };
 
-pub fn apply_g(line: usize, b: &mut DecodedBlock, w: &Word) -> Result<(), GcodeError> {
+pub fn apply_g(
+    line: usize,
+    b: &mut DecodedBlock,
+    w: &Word,
+    dialect: &Dialect,
+) -> Result<(), GcodeError> {
     let Some(c) = &w.code else {
         return Err(GcodeError::UnknownWord {
             line,
@@ -115,15 +121,19 @@ pub fn apply_g(line: usize, b: &mut DecodedBlock, w: &Word) -> Result<(), GcodeE
             code: name,
             reason: "only G94 feed-per-minute mode is supported".to_string(),
         }),
-        // #5214: `G97` is the spindle speed in RPM, the one mode that this reader has.
-        (97, None) => Ok(()),
-        (96, None) => Err(GcodeError::UnsupportedCode {
+        // Validate the spindle mode group before refusing constant surface speed.
+        (96, None) => set_group(line, "spindle speed mode", &mut b.constant_surface_speed, true),
+        (97, None) if dialect.g97_rpm_mode => {
+            set_group(line, "spindle speed mode", &mut b.constant_surface_speed, false)
+        }
+        (97, None) => Err(GcodeError::UnsupportedCode {
             line,
             code: name,
-            reason: "constant surface speed (G96) is not supported; S is read as RPM (G97)".to_string(),
+            reason: format!("G97 RPM mode is not supported by the {} profile", dialect.name),
         }),
-        // #5214: `G92.1` resets the `G92` offsets. The reader has none (`G92` is refused below).
-        (92, Some(1)) if b.g92_1_resets_offsets => Ok(()),
+        (92, Some(1)) if dialect.g92_1_resets_offsets => {
+            set_group(line, "Group 0 (non-modal)", &mut b.non_modal, NonModalG::ResetG92)
+        }
         (92, None | Some(1..=3)) => Err(GcodeError::UnsupportedCode {
             line,
             code: name,

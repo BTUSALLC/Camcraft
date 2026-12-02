@@ -62,9 +62,20 @@ fn linuxcnc_tap_dwell_golden_reads_back_with_the_linuxcnc_dialect() {
 }
 
 #[test]
-fn the_strict_rs274_dialect_still_refuses_the_linuxcnc_tap_dwell_golden() {
-    // The full golden: `rs274` reads the preamble (#5214) and refuses at `P` on `G84`.
-    let e = parse_in_time(&LINUXCNC_TAP_DWELL.replace("\r\n", "\n"), &opts(Dialect::rs274()))
+fn the_strict_rs274_dialect_refuses_g97_in_the_linuxcnc_golden() {
+    let golden = LINUXCNC_TAP_DWELL.replace("\r\n", "\n");
+    let e = parse_in_time(&golden, &opts(Dialect::rs274()))
+        .expect_err("G97 is not part of strict RS-274/NGC");
+    assert!(
+        matches!(&e, GcodeError::UnsupportedCode { line: 3, code, .. } if code == "G97"),
+        "{e:?}"
+    );
+}
+
+#[test]
+fn the_strict_rs274_dialect_still_refuses_linuxcnc_tap_dwell_without_g97() {
+    let golden = LINUXCNC_TAP_DWELL.replace("\r\n", "\n").replacen(" G97", "", 1);
+    let e = parse_in_time(&golden, &opts(Dialect::rs274()))
         .expect_err("rs274 stays the strict RS-274/NGC reader");
     // Before #5195 the name `linuxcnc` read with `rs274`: this refusal at
     // the `G84 ... P2` line is the bug.
@@ -73,13 +84,15 @@ fn the_strict_rs274_dialect_still_refuses_the_linuxcnc_tap_dwell_golden() {
 }
 
 #[test]
-fn linuxcnc_differs_from_rs274_only_by_the_tap_dwell_and_the_name() {
+fn linuxcnc_differs_from_rs274_in_tap_dwell_rpm_mode_and_name() {
     let l = Dialect::linuxcnc();
     assert!(l.tap_dwell);
+    assert!(l.g97_rpm_mode);
     assert_eq!(l.name, "linuxcnc");
     let as_rs274 = Dialect {
         name: "rs274".to_string(),
         tap_dwell: false,
+        g97_rpm_mode: false,
         ..l
     };
     assert_eq!(as_rs274, Dialect::rs274());

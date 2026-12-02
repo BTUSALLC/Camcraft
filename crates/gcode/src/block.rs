@@ -18,6 +18,8 @@ pub enum NonModalG {
     SecondaryG30,
     /// `G10`: set offset data (only `L2`, a work offset origin, is read).
     OffsetData,
+    /// `G92.1`: clear the G92 offsets. The reader has no such offsets.
+    ResetG92,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,8 +63,6 @@ pub struct DecodedBlock {
     pub cycle_cancel: bool,
     /// `Dialect::g80_in_cycle_group` of the parse: `G80` decodes to `cycle_cancel`, not to `group1`.
     pub g80_in_cycle_group: bool,
-    /// `Dialect::g92_1_resets_offsets` of the parse (#5214): `G92.1` is read and changes no state.
-    pub g92_1_resets_offsets: bool,
     pub plane: Option<ArcPlane>,
     pub distance: Option<DistanceMode>,
     pub arc_center: Option<ArcCenterMode>,
@@ -73,6 +73,8 @@ pub struct DecodedBlock {
     pub work_offset: Option<WorkOffset>,
     pub cycle_return: Option<CycleReturnMode>,
     pub path_control: Option<PathControlG>,
+    /// Spindle speed mode on this block: `G96` (true) or `G97` (false).
+    pub constant_surface_speed: Option<bool>,
     pub spindle_dir: Option<SpindleDir>,
     pub tool_change: bool,
     pub stop_or_end: Option<StopOrEnd>,
@@ -106,7 +108,8 @@ pub struct DecodedBlock {
 impl DecodedBlock {
     #[must_use]
     pub fn has_executable_words(&self) -> bool {
-        self.non_modal.is_some()
+        // The reset and RPM mode words alone are inert in the reader.
+        self.non_modal.is_some_and(|code| code != NonModalG::ResetG92)
             || self.g53
             || self.group1.is_some()
             || self.cycle_cancel
@@ -158,13 +161,12 @@ pub fn decode_block(parsed: &ParsedLine, options: &crate::types::ParseOptions) -
         is_percent: parsed.is_percent,
         program_number: parsed.program_number,
         g80_in_cycle_group: options.dialect.g80_in_cycle_group,
-        g92_1_resets_offsets: options.dialect.g92_1_resets_offsets,
         ..DecodedBlock::default()
     };
 
     for w in &parsed.words {
         match w.letter {
-            'G' => apply_g(line, &mut b, w)?,
+            'G' => apply_g(line, &mut b, w, &options.dialect)?,
             'M' => apply_m(line, &mut b, w, &options.passive_m)?,
             'X' => set_unique(line, 'X', &mut b.x, w.value)?,
             'Y' => set_unique(line, 'Y', &mut b.y, w.value)?,
@@ -210,10 +212,17 @@ pub fn decode_block(parsed: &ParsedLine, options: &crate::types::ParseOptions) -
         }
     }
 
+    if b.constant_surface_speed == Some(true) {
+        return Err(GcodeError::UnsupportedCode {
+            line,
+            code: "G96".to_string(),
+            reason: "constant surface speed (G96) is not supported; S is read as RPM".to_string(),
+        });
+    }
     if b.g53 && b.non_modal.is_some() {
         return Err(GcodeError::InvalidModal {
             line,
-            message: "G53 cannot appear on the same block as G4, G28, or G30".to_string(),
+            message: "G53 cannot share a block with another Group 0 (non-modal) G-code".to_string(),
         });
     }
     if b.non_modal == Some(NonModalG::Dwell) && b.group1.is_some() {
