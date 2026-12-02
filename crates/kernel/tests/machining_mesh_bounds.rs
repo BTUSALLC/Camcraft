@@ -4,7 +4,8 @@
 //!
 //! Gate map (M12.1): covers camcraft_kernel::machining_mesh,
 //! camcraft_kernel::mesh_bound, camcraft_kernel::mesh_bound_blossom,
-//! camcraft_kernel::mesh_bound_spline, camcraft_kernel::mesh_deviation.
+//! camcraft_kernel::mesh_bound_spline, camcraft_kernel::mesh_deviation,
+//! camcraft_kernel::mesh_sweep.
 
 use std::path::PathBuf;
 
@@ -256,5 +257,45 @@ fn the_parallel_sweep_of_a_multi_face_fixture_is_the_serial_verdict() {
     println!("spline_revolved @ {TOL}: samples={} gated={:.17e} worst_face={:?}", par.samples, par.gated, par.worst_face);
     assert_eq!(par.samples, 101841, "samples golden");
     assert_eq!(par.worst_face, Some(2), "worst_face golden");
-    assert_eq!(par.gated, GOLDEN_GATED, "gated golden {} vs {}", par.gated, GOLDEN_GATED);
+    // A relative tolerance, not an exact equality: the figure crosses
+    // trigonometric evaluations, whose last bits can differ between
+    // platforms. The parallel-versus-serial asserts above stay exact.
+    let drift = (par.gated - GOLDEN_GATED).abs();
+    assert!(
+        drift <= GOLDEN_GATED.abs() * 1e-9,
+        "gated golden {} vs {} (drift {drift:e})",
+        par.gated,
+        GOLDEN_GATED
+    );
+}
+
+/// The probe path on the same multi-face fixture: a tolerance the
+/// fixture's own bound trips makes the probe stop with a partial figure
+/// that trips the acceptance expression, and a tolerance no face can
+/// reach gives the full sweep's figure exactly (a probe that never stops
+/// is byte-identical to [`mesh_deviation::measure_within`], the same
+/// refinement rule).
+#[test]
+fn the_multi_face_probe_stops_on_a_trip_and_matches_the_full_sweep_on_a_pass() {
+    let s = solid("spline_revolved.step");
+    let (plan, _) = solidcore_tess::plan(&s.record, &MeshTolerance::chord(TOL), 1.8)
+        .expect("spline_revolved.step plans");
+    let stop = CancelToken::new();
+    let snap = camcraft_kernel::mesh_weld::SNAP_MOVE_MM;
+    let trip_tol = GOLDEN_GATED * 0.5;
+    let stopped = mesh_deviation::measure_probe(&plan, &s.record, trip_tol, snap, &stop)
+        .expect("a stopped probe hands back its partial figure");
+    assert!(
+        mesh_deviation::probe_is_over(stopped.largest(), trip_tol, snap),
+        "the partial figure must trip the acceptance expression: {:?}",
+        stopped
+    );
+    // A tolerance past every bound of the fixture: the probe never stops
+    // and must hand back the full sweep's figure, byte for byte.
+    let pass_tol = 1.0;
+    let full = mesh_deviation::measure_within(&plan, &s.record, pass_tol, &stop)
+        .expect("the full sweep measures every face");
+    let passed = mesh_deviation::measure_probe(&plan, &s.record, pass_tol, snap, &stop)
+        .expect("a probe that never stops measures in full");
+    assert_eq!(passed, full, "a probe that never stops is the full sweep");
 }

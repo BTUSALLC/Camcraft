@@ -228,13 +228,24 @@ fn measure_inner(plan: &TessPlan, record: &brep::Brep, tol_mm: Option<f64>, prob
                 if stop.is_cancelled() {
                     return Err(Unmeasured::Cancelled);
                 }
-                // On a probe sweep the flag is the serial break: a face
-                // past the trip can lose its own error into the race,
-                // where the serial sweep never started that face. The
-                // partial figure stands, and the caller judges the exact
-                // expression on it (#4632). A full sweep has no flag and
-                // keeps the refusal.
-                if over.load(Ordering::Relaxed) {
+                // The probe's cross-face stop is the serial break
+                // condition: break on an error at plan index `k` only when
+                // the faces before `k` already trip the acceptance
+                // expression, `bound + snap > tol` on the partial figure
+                // (`g` of each found face is the bound the face returned).
+                // The serial sweep breaks at the first face whose
+                // cumulative bound trips, so an error the serial sweep
+                // would have met first is the sweep's finding, not one a
+                // later face's trip may absorb: return it. A trip face's
+                // returned gate can sit below the trip when it soft-stopped
+                // on another face's flag; the rule then returns the error,
+                // which is the refusal - the safe side. A full sweep has no
+                // stop rule and always keeps the refusal.
+                let tripped_before = probe.is_some_and(|p| {
+                    let bound = found.iter().flatten().map(|f| f.g).fold(0.0_f64, f64::max);
+                    p.is_over(bound)
+                });
+                if tripped_before {
                     break;
                 }
                 return Err(e);
