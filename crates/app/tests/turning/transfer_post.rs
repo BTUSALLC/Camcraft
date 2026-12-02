@@ -69,9 +69,15 @@ fn the_stream_carries_the_transfer_numbers_and_the_release_after_the_cut() {
     let hand = records.iter().position(|r| *r == Record::Transfer { from: 2, to: 3, hand: Some(want) }).expect("the hand-off");
     let rel = ReleaseRec { from: 2, to: 3, withdraw_z: 450.0, sever_check: false, unload: true };
     let release = records.iter().position(|r| *r == Record::Release(rel)).expect("the release");
-    let last_move = records.iter().rposition(|r| matches!(r, Record::Move(_))).expect("the cut");
+    // Second review of #4600 (by design): the grip stands after the blade's approach, before the
+    // cut's first feed move; the release right after its last one, before the blade's retract.
+    let cutting = |r: &Record| matches!(r, Record::Move(m) if m.kind != camcraft_app::cl::MoveKind::Rapid);
+    let first_cut = records.iter().position(cutting).expect("the cut");
+    let last_cut = records.iter().rposition(cutting).expect("the cut");
+    let last_move = records.iter().rposition(|r| matches!(r, Record::Move(_))).expect("the retract");
     let end = records.iter().rposition(|r| matches!(r, Record::Section { begin: false })).expect("the end");
-    assert!(hand < last_move && last_move < release && release + 1 == end, "grip, cut, release, end: {records:?}");
+    assert!(hand + 1 == first_cut && release == last_cut + 1, "grip, cut, release: {records:?}");
+    assert!(release < last_move && last_move < end, "the retract after the release: {records:?}");
     let begin = records.iter().position(|r| matches!(r, Record::Section { begin: true })).expect("a section");
     let named = records.iter().position(|r| *r == Record::Param { name: "WorkSpindle".into(), value: json!("main") });
     assert!(named.is_some_and(|i| i < begin), "the section names its work spindle first: {records:?}");
@@ -140,4 +146,17 @@ fn a_two_stage_program_posts_with_the_hand_off_and_the_mirrored_stage_2() {
     let stage_2 = at(&text, "(SUB-SPINDLE SUB - Z MIRRORED BY THE POST - M04 IN MACHINE FRAME)");
     assert!(hand < release && release < stage_2, "hand-off, release, then stage 2:\n{text}");
     assert!(text[stage_2..].contains("M04"), "{text}");
+    // Second review of #4600: from the clamp to the withdraw the blade leaves the cut in X only;
+    // no Z word goes past the cut's own Z toward the receiving spindle's chuck.
+    let (clamp, withdraw) = (at(&text, "M711"), at(&text, "G53 B450."));
+    assert!(clamp < withdraw, "{text}");
+    let z_words: Vec<(bool, f64)> = text[clamp..withdraw]
+        .lines()
+        .filter_map(|l| {
+            let z = l.split_whitespace().find_map(|w| w.strip_prefix('Z'))?.parse::<f64>().ok()?;
+            Some((l.starts_with("G01"), z))
+        })
+        .collect();
+    let top = z_words.iter().filter(|(feed, _)| *feed).map(|(_, z)| *z).reduce(f64::max).expect("the cut's feeds");
+    assert!(z_words.iter().all(|(_, z)| *z <= top + 1e-9), "a blade move past Z {top} while gripped:\n{text}");
 }

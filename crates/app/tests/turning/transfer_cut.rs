@@ -93,7 +93,9 @@ fn the_transfer_record_comes_before_the_cut() {
     let begin = records.iter().position(|r| matches!(r, Record::Section { begin: true })).expect("a section");
     let first_move = records.iter().position(|r| matches!(r, Record::Move(_))).expect("the cut's moves");
     let first_cut = records.iter().position(|r| matches!(r, Record::Move(m) if m.feed.is_some())).expect("a feed");
-    assert!(begin < at[0] && at[0] < first_move && first_move <= first_cut, "grip, then cut: {records:?}");
+    // Second review of #4600 (by design): the blade approaches first, then the receiving spindle
+    // grips, then the blade cuts.
+    assert!(begin < first_move && first_move < at[0] && at[0] + 1 == first_cut, "approach, grip, then cut: {records:?}");
     // The posted motion is the Part's: the blade's touched-off corner, not its centre.
     let moves = |r: &[Record]| -> Vec<String> {
         r.iter().filter(|x| matches!(x, Record::Move(_))).map(|x| format!("{x:?}")).collect()
