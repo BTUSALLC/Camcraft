@@ -22,6 +22,7 @@ with a tool.
 
 Every kind checks its tool. Face, Contour, Pocket, Adaptive, Offset, Slot,
 Trochoidal slot, Circular and Bore cut with a flat end mill or bull-nose;
+a Slot with a **Floor radius** (a round-bottom slot) cuts with a ball end mill;
 Trace and Engrave take any mill or a taper tool; V-Carve takes a chamfer
 mill (V-bit) only; Slot Undercut takes a
 T-slot, keyseat, dovetail or lollipop cutter only. A wrong tool is refused by
@@ -138,6 +139,84 @@ bosses and bores. Choose it over a pocket when only the wall needs cutting.
 
 **Picks:** faces or closed edge chains for the wall; an open chain can be
 added as an open boundary.
+
+For a placed DXF profile, each open sketch chain has a **Centerline**,
+**Left** or **Right** choice under **Per-chain overrides**. Left and Right
+put the tool center one cutter radius plus **Stock to leave** from the
+chain. The first primitive in import order belonging to the chain defines
+its direction. Direct entities precede expanded INSERTs; a block's own
+items precede nested INSERTs. Mirroring is applied before this choice.
+Mixed primitive directions have no single drawn direction, so check the
+reported endpoints and preview. Left and Right use that direction after **Reverse**;
+changing the operation's climb setting changes cutting direction, not the
+chosen physical side. Centerline keeps the existing ride on the chain.
+An explicit Left/Right choice takes precedence over the operation Side
+setting for that chain. Closed sketch chains keep their Auto, Inside and
+Outside choices.
+
+Re-picking geometry or changing the source removes inherited Left/Right
+choices for chains no longer selected; Undo restores the source and its
+choices together. Old inactive Inside/Outside or Reverse rows have no
+effect. An explicitly supplied Left/Right row must name a selected open
+chain; otherwise it is refused by name, including after opening a project.
+If the selected profile cannot be read, CamCraft keeps its choices and
+reports the read error rather than silently clearing them.
+
+MCP uses the same setting in `set_operation_geometry`: a `sketch_chain`
+pick may carry `"side":"left"` or `"side":"right"`, with optional
+`"reverse":true`. Omit `side`, or give `null`, for an open centerline.
+For an open sketch chain, `list_features` returns `drawn_start` and
+`drawn_end` in world coordinates. Choose Left/Right looking from
+`drawn_start` toward `drawn_end`, then apply Reverse. Both fields are null
+for a closed chain. The older `start` and `end` fields keep their canonical
+order for existing clients and unchanged unset centerline travel; they do
+not identify the drawing direction.
+Inside/Outside on an open chain and Left/Right on a closed chain are
+refused by chain name. These per-chain choices do not change the
+**Boundaries** material-side controls or apply to 2D Chamfer.
+
+A sided sketch chain that self-touches, retraces or has a folded offset
+is refused by chain name. Its main ride, plunge, leads and lead extensions
+must clear the selected closed walls and sided open walls at cutting depth
+by cutter radius plus **Stock to leave**. The grazing allowance is the
+smaller of 0.01 mm and half that offset; actual contact still refuses.
+A lead that crosses another leg of that wall is refused even on stock-only
+jobs. Closed-chain paths are checked against the sided open walls too,
+including their source-top height when carried into the cut. A refusal
+names the wall and the chain being cut, or says it is a group when several
+closed loops are cut in one pass. Unset open centerlines are not walls
+and keep their requested motion, but their final cuts must also clear a
+sided wall in the same operation. Use a separate centerline operation for
+an intentional crossing. With no sided open chain, existing behavior is
+unchanged.
+Unset centerlines also retain their existing refusal messages.
+Tabs and source start/exit picks are also refused for that ride. Existing
+open-chain control/wear compensation checks still apply; leads, depth
+levels, entries and links keep their existing behavior. Inspect the
+preview and generated path before posting.
+
+These added wall checks use chord approximations, not exact curve distance.
+CL arcs request 0.001 mm chord sagitta; DXF chain samples request
+0.0001-0.0005 mm, depending on operation tolerance. Each sampler caps an
+arc at 1024 segments. When those requested errors are achieved, actual
+clearance can be about 0.0015 mm less than the sampled result, beyond the
+grazing allowance. On a very large arc the sampler's limits can make its
+chords less accurate. The check then requires more clearance, so this
+limit still holds. A vertical (XZ or YZ) entry arc can be refused just
+above the material, within twice its own chord error. If the chords of a
+sided open chain are too far off to check its own ride, the chain is
+refused by name. Split that curve into shorter arcs. A closed chain is not
+refused for this alone, only when a sided cut comes near it.
+
+Changing the imported geometry, layers or drawing order in a source
+drawing makes an operation with a Left/Right chain out of date. This
+includes chains you did not select, and changes that keep every chain ID.
+Generate it again.
+
+With **Do not touch**, the preview still shows the nominal ride. It reads
+the protected items to match generation's decision; Generate checks the
+cutting path that remains after protected areas clip it. In a setup with a
+tilted work offset, the preview can show a ride that Generate refuses.
 
 | Tab | Setting | Default |
 |---|---|---|
@@ -552,6 +631,7 @@ typed in or seeded from suitable picked slot geometry;
 | Geometry | A X, A Y / B X, B Y | (-20, 0) / (20, 0) |
 | Geometry | Slot width | 4 |
 | Geometry | Extend past A / Extend past B | 0 / 0 |
+| Geometry | Floor radius | 0 (flat floor) |
 | Passes | Stepover / Stock to leave | 3 / 0 |
 | Passes | Pass starts at | Auto (fixed) |
 | Heights | Stepdown | 5 |
@@ -579,6 +659,28 @@ the committed edit is the undoable parameter change.
 
 **Common refusals:** "slot is narrower than the tool"; "slot width must be
 positive".
+
+**Floor radius** makes a round-bottom slot (a radius groove), cut with a
+ball end mill. Zero is a flat floor. Bottom Z is the lowest point of the
+round floor: the ball tip reaches it on the centreline, and the ball
+centre is one ball radius above it. A floor radius equal to the ball
+radius gives one pass along the centreline at each depth. A larger floor
+radius gives rows no more than the **Stepover** apart. One row is always
+on the centreline, and the rows on the two sides mirror it. Each row is
+cut to the depth where the ball touches the floor, and the tool lifts to
+the clearance height between rows. A smaller stepover leaves lower cusps
+on the floor. **Stock to leave** stays on the walls and on the round
+floor, measured normal to the floor.
+
+At the two ends, each row runs at its full depth to the round end wall.
+The round cross-section therefore continues to the end wall: the end of
+the floor is not a revolved (spherical) shape. Use a 3D operation if the
+part needs a spherical end.
+
+Refused by name: a ball end mill on a flat floor (the floor corners stay
+uncut), a flat end mill or bull-nose on a round floor, a floor radius
+smaller than the ball radius, a floor radius smaller than half the slot
+width, and a slot too shallow for its round floor.
 
 **Extend past A** and **Extend past B** run the pass beyond each end,
 along the slot's length. Values must be finite and non-negative.
