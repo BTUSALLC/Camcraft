@@ -75,6 +75,20 @@ impl OpParams {
             .or_else(|| self.feed_start_refusal())
     }
 
+    /// The load door (#5098): a file saved before the door refused it can
+    /// hold a stated [`FeedStart`] on a kind that does not read it. Read
+    /// it as `Auto` (generation already did); `true` when it changed.
+    pub(crate) fn read_unread_feed_start_as_auto(&mut self) -> bool {
+        let reads = self.reads_feed_start();
+        match self.links_mut() {
+            Some(l) if !reads && l.approach.feed_start != FeedStart::Auto => {
+                l.approach.feed_start = FeedStart::Auto;
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// Whether the operation's `links` values and feed-start target are sane.
     #[must_use]
     pub(super) fn links_sane(&self) -> bool {

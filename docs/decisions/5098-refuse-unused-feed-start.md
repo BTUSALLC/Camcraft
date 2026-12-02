@@ -27,3 +27,13 @@ set it to `Auto`. Default `FeedStart::Auto` stays accepted on all kinds.
 `FeedStart::rapid_stop` in its generator, add the variant to
 `OpParams::reads_feed_start` in `crates/app/src/operation/types/links.rs`,
 and show `feed_start_group` on its UI lead page.
+
+**Load door (review fix).** v0.29.0 accepted a stated `feed_start` on the
+non-reading kinds and saved it, so the refusal must not reach project load.
+The load reads such a value as `Auto` before validation
+(`crates/app/src/project/feed_start_settle.rs`, any file version) and adds a
+load note that names the operation. Generation does not change, because
+`generation_links` already used `Auto`, and the next save writes no key.
+Dropped: keep the stated value on load and skip only the refusal in
+`validate.rs`. Each later edit of that operation would then be refused, and
+the UI shows no feed-start group on these kinds to set it back to `Auto`.

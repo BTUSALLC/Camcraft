@@ -1,13 +1,14 @@
 //! #4720 / #5098: the feed-start height of a plunge - its default (no key),
 //! the MCP set through `edit_operation` (the undoable `EditOperationParams`),
 //! undo, the door refusal of a negative offset, the save / reopen round trip,
-//! and the by-name refusal on operation kinds that do not read `feed_start`.
+//! the by-name refusal on operation kinds that do not read `feed_start`, and
+//! the load door that reads such a saved value as Auto.
 //! Provenance: our own operation parameter and its MCP patch contract.
 //!
 //! Gate map: covers app::mcp (edit_operation, add_operation),
 //! app::project::approach (FeedStartDto), app::commands::operation
 //! (EditOperationParams, CreateOperation), app::operation::types::sane,
-//! app::operation::types::links.
+//! app::operation::types::links, app::project::feed_start_settle.
 
 use crate::{Client, tmp_dir};
 use camcraft_app::links::FeedStart;
@@ -155,4 +156,55 @@ fn every_kind_with_links_outside_contour_and_pocket_refuses_stated_feed_start_by
         }
     }
     assert!(non_readers >= 16, "expected at least 8 non-reading kinds * 2 cases, got {non_readers}");
+}
+
+/// The `links.approach` object of the first operation in a saved file,
+/// made when absent (every absent field is the kind's default).
+fn file_approach(file: &mut Value) -> Option<&mut serde_json::Map<String, Value>> {
+    let op = file["entities"].as_array_mut()?.iter_mut().find(|e| e["operation"].is_object())?;
+    let tagged = op["operation"]["params"].as_object_mut()?.values_mut().next()?.as_object_mut()?;
+    let links = tagged.entry("links").or_insert_with(|| json!({})).as_object_mut()?;
+    links.entry("approach").or_insert_with(|| json!({})).as_object_mut()
+}
+
+/// #5098: a project saved by v0.29.0 can hold a stated feed start on a kind
+/// that does not read it. The load door reads it as Auto: the file opens,
+/// the operation generates, and the next save writes no key.
+#[test]
+fn project_with_stated_feed_start_on_a_non_reading_kind_opens_as_auto() {
+    for kind in ["2D Adaptive", "3D Pocket"] {
+        let dir = tmp_dir("feed-start-load");
+        let mut c = Client::new();
+        c.ok("set_stock", json!({ "box": { "dx": 60.0, "dy": 50.0, "dz": 10.0 } }));
+        c.ok("add_tool", json!({ "catalog": "EM-0600-4FL" }));
+        let params = if kind == "2D Adaptive" {
+            json!({ "entry": "plunge", "top_z": 10.0, "bottom_z": 6.0 })
+        } else {
+            json!({})
+        };
+        c.ok("add_operation", json!({ "kind": kind, "tool": "EM-0600-4FL", "name": "P1", "params": params }));
+        let path = dir.join("old.camproj");
+        c.ok("save_project", json!({ "path": path.display().to_string() }));
+        let mut file: Value = serde_json::from_str(&std::fs::read_to_string(&path).expect("saved")).expect("json");
+        file_approach(&mut file)
+            .unwrap_or_else(|| panic!("{kind}: saved file has links.approach"))
+            .insert("feed_start".into(), json!({ "mode": "absolute_z", "value": 1.5 }));
+        std::fs::write(&path, serde_json::to_string(&file).expect("text")).expect("write");
+
+        let mut d = Client::new();
+        d.ok("open_project", json!({ "path": path.display().to_string() }));
+        let job = d.ok("get_job", json!({}));
+        let tagged = job["operations"][0]["params"].as_object().and_then(|m| m.values().next()).cloned();
+        let tagged = tagged.unwrap_or_else(|| panic!("{kind}: params in {job}"));
+        assert_eq!(tagged["links"]["approach"]["feed_start"], Value::Null, "{kind} reads Auto: {job}");
+        if kind == "2D Adaptive" {
+            let r = d.ok("generate", json!({ "name": "P1" }));
+            assert_eq!(r["generated"][0]["status"], json!("ok"), "{kind}: {r}");
+        }
+        let again = dir.join("again.camproj");
+        d.ok("save_project", json!({ "path": again.display().to_string() }));
+        let text = std::fs::read_to_string(&again).expect("saved again");
+        assert!(!text.contains("\"feed_start\""), "{kind}: the next save writes no key");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

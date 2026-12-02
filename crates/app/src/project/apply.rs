@@ -675,6 +675,7 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
         Some("in") => Unit::Inches,
         Some(other) => return Err(corrupt(format!("unknown units {other:?}"))),
     };
+    notes.extend(super::feed_start_settle::settle(&mut file.entities)); // #5098, any version
     // Whole-file validation BEFORE any world write: a corrupt entity deeper
     // in the list must not leave a half-loaded document behind.
     let mut held_tools = std::collections::HashSet::new();
