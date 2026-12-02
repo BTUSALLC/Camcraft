@@ -238,6 +238,7 @@ fn pocket_avoid_and_validation_honour_retract_feed() {
             holder_len: 20.0,
         }),
         clearance: 1.0,
+        rotary_travel: Default::default(),
     };
     let path = pocket_avoid(&reg, &p, &avoid).expect("pocket_avoid with retract_feed");
     let n = path.moves.len();
