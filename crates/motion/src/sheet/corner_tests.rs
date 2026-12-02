@@ -331,3 +331,32 @@ fn a_tabbed_contour_takes_no_loop_and_no_overcut_and_says_so() {
     assert!(asked.notes.iter().any(|n| n.contains("contour C0 (tabbed) takes no corner loops and no overcut")), "{:?}", asked.notes);
     assert!(plain.notes.iter().all(|n| !n.contains("corner loops")), "{:?}", plain.notes);
 }
+
+#[test]
+fn a_finite_loop_size_that_overflows_the_geometry_is_refused_by_name() {
+    // #5068 pre-review: 1.5e308 is finite and passes the door, but the
+    // arc's centre and midpoint, or the triangle's run across, overflow.
+    for shape in [LoopShape::Arc, LoopShape::Triangle] {
+        for size in [1.5e308, f64::MAX] {
+            let why = cut(&square(), &jet(loops_of(size, 60.0, shape))).map(|p| p.moves.len()).unwrap_err();
+            assert!(why.contains("waterjet profile: contour C0: the corner loop at X") && why.contains("gives no finite geometry"), "{shape:?} {size:e}: {why}");
+            assert!(why.contains("lower the corner loop size"), "{why}");
+        }
+    }
+    // A large size that stays in range is cut, all in finite numbers.
+    let ok = cut(&square(), &jet(loops_of(1.0e6, 60.0, LoopShape::Arc))).unwrap();
+    assert!(ok.moves.iter().all(|m| m.to.x.is_finite() && m.to.y.is_finite() && m.arc.as_ref().is_none_or(|a| a.center.x.is_finite() && a.center.y.is_finite())));
+}
+
+#[test]
+fn a_loop_that_overlaps_the_loop_before_it_is_dropped_by_name() {
+    use super::corner::{disjoint, Cut};
+    let at = |a: f64, b: f64, x: f64| Cut { a, b, x: Point2::new(x, 0.0), pieces: Vec::new() };
+    // Out of walk order on purpose: the guard sorts them first.
+    let cuts = vec![at(6.0, 8.0, 3.0), at(1.0, 3.0, 1.0), at(2.5, 4.0, 2.0), at(3.0, 5.0, 2.5)];
+    let mut notes = Vec::new();
+    let kept: Vec<(f64, f64)> = disjoint(cuts, &mut notes, "waterjet", "contour C0").iter().map(|c| (c.a, c.b)).collect();
+    // 2.5..4 starts inside 1..3 and is dropped; 3..5 starts where 1..3 ends.
+    assert_eq!(kept, vec![(1.0, 3.0), (3.0, 5.0), (6.0, 8.0)]);
+    assert_eq!(notes, vec!["waterjet: contour C0 takes no corner loop at X2.000 Y0.000 - it would overlap the loop before it".to_string()]);
+}

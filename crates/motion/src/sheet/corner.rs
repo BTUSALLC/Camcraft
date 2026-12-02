@@ -128,15 +128,59 @@ pub struct Seat<'a> {
 /// One loop, seated on the walk: it replaces the round join between
 /// walk positions `a` and `b`; the ride reaches `x` (where the two
 /// offset edges meet), rides `pieces` and stands on `x` again.
-struct Cut {
-    a: f64,
-    b: f64,
-    x: Point2,
-    pieces: Vec<Piece>,
+pub(super) struct Cut {
+    pub(super) a: f64,
+    pub(super) b: f64,
+    pub(super) x: Point2,
+    pub(super) pieces: Vec<Piece>,
 }
 
 fn add(p: Point2, d: Point2, k: f64) -> Point2 {
     Point2::new(p.x + d.x * k, p.y + d.y * k)
+}
+
+fn finite(p: Point2) -> bool {
+    p.x.is_finite() && p.y.is_finite()
+}
+
+/// The loop's geometry is all finite numbers: each test point, each
+/// piece end and arc centre, and each piece's length from `x` on. A
+/// huge but finite size can overflow there (#5068).
+fn finite_loop(x: Point2, pieces: &[Piece], samples: &[Point2]) -> bool {
+    let mut at = x;
+    samples.iter().all(|q| finite(*q))
+        && pieces.iter().all(|piece| {
+            let centre_ok = match piece {
+                Piece::Arc { center, .. } => finite(*center),
+                Piece::Line(_) => true,
+            };
+            let to = piece.to();
+            let ok = centre_ok && finite(to) && dist(at, to).is_finite();
+            at = to;
+            ok
+        })
+}
+
+/// The loops in walk order, less each one whose join starts before the
+/// join of the loop laid before it ends: two loops never share a stretch
+/// of the walk. A kerf ring of the offset never seats two joins so; the
+/// guard holds for a walk that does.
+pub(super) fn disjoint(mut cuts: Vec<Cut>, notes: &mut Vec<String>, short: &str, label: &str) -> Vec<Cut> {
+    cuts.sort_by(|p, q| p.a.total_cmp(&q.a));
+    let mut reached = 0.0f64;
+    let mut kept = Vec::with_capacity(cuts.len());
+    for cut in cuts {
+        if cut.a < reached {
+            notes.push(format!(
+                "{short}: {label} takes no corner loop at X{:.3} Y{:.3} - it would overlap the loop before it",
+                cut.x.x, cut.x.y
+            ));
+            continue;
+        }
+        reached = cut.b;
+        kept.push(cut);
+    }
+    kept
 }
 
 /// The walk position (segment index + fraction) of the point of `walk`
@@ -262,6 +306,13 @@ pub fn ride_looped(walk: &[Point2], loops: Option<&CornerLoops>, seat: Seat<'_>,
             let (pieces, mut samples) = shape(k, x, l, loops.shape);
             sample_line(a, x, &mut samples);
             sample_line(x, b, &mut samples);
+            // A loop with no finite geometry has no room test either:
+            // refuse it by name, never cut it or call it clear.
+            if !finite_loop(x, &pieces, &samples) {
+                return Err(voice.invalid(format!(
+                    "{label}: the corner loop at {at} gives no finite geometry at {l:e} mm - the numbers overflow; lower the corner loop size"
+                )));
+            }
             if clear(forbidden, &samples) {
                 fit = Some(pieces);
                 break;
@@ -282,26 +333,18 @@ pub fn ride_looped(walk: &[Point2], loops: Option<&CornerLoops>, seat: Seat<'_>,
         }
         cuts.push(Cut { a: pa, b: pb, x, pieces });
     }
-    cuts.sort_by(|p, q| p.a.total_cmp(&q.a));
     let mut out: Vec<Piece> = Vec::new();
     let mut laid = 0usize;
     let mut reach = 0.0f64;
     // The ride so far stands on `cur`; `next` is the first walk vertex
     // not yet ridden.
-    let (mut cur, mut next, mut reached) = (walk.first().copied(), 1usize, 0.0f64);
+    let (mut cur, mut next) = (walk.first().copied(), 1usize);
     let push = |p: Point2, sub: &mut Vec<Point2>| {
         if sub.last().is_none_or(|q| dist(*q, p) > 1e-9) {
             sub.push(p);
         }
     };
-    for cut in cuts {
-        if cut.a < reached {
-            notes.push(format!(
-                "{short}: {label} takes no corner loop at X{:.3} Y{:.3} - it would overlap the loop before it",
-                cut.x.x, cut.x.y
-            ));
-            continue;
-        }
+    for cut in disjoint(cuts, notes, short, label) {
         let mut sub: Vec<Point2> = cur.into_iter().collect();
         let last = cut.a.floor() as usize;
         for q in walk.iter().take(last + 1).skip(next) {
@@ -317,7 +360,6 @@ pub fn ride_looped(walk: &[Point2], loops: Option<&CornerLoops>, seat: Seat<'_>,
         out.extend(cut.pieces);
         cur = Some(cut.x);
         next = cut.b.floor() as usize + 1;
-        reached = cut.b;
         laid += 1;
     }
     let mut sub: Vec<Point2> = cur.into_iter().collect();
