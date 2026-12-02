@@ -7,7 +7,9 @@
 //! #2015: a Material group states the stock's workpiece material.
 //! Every change is a command: `SetStock` (Apply), `SetStockMaterial`, `StockFit` /
 //! `StockFitSides` (Fit to Models) and `DeleteByName` - the page only
-//! drafts and queues.
+//! drafts and queues. #5271: Fit to Models first queues the drafted
+//! `SetStock` (the one Apply builds), so a fit along a drafted-but-
+//! unapplied axis runs along that axis; undo walks both commands back.
 //!
 //! Provenance: behaviour specced from published CAM stock-setup practice;
 //! the layout is our own over the `layout` form helpers; no vendor material.
@@ -186,17 +188,31 @@ fn actions(ui: &mut Ui, state: &mut State) {
 }
 
 fn apply(state: &mut State) {
+    if let Some(cmd) = drafted_pose(state) {
+        state.pending.push_back(cmd);
+    }
+}
+
+/// The draft as the one `SetStockPose` Apply sends (#2576): the shape,
+/// its place and the whole turn from the axis choice. `None` - with a
+/// refusal shown - when a Custom angle is not a number. Apply and Fit
+/// build the pose through this one helper, so the two paths cannot drift.
+fn drafted_pose(state: &mut State) -> Option<CommandKind> {
     let s = &state.stock_ui;
-    // #2576: the whole turn from the axis choice, never only a yaw.
     let Some(rot) = s.draft_rot() else {
         state.refuse(ErrorScope::Setup, String::from("stock not set: a turn angle is not a number"));
-        return;
+        return None;
     };
-    let cmd = CommandKind::SetStockPose { shape: s.draft_shape(), pos: [s.x, s.y, s.z], rot };
-    state.pending.push_back(cmd);
+    Some(CommandKind::SetStockPose { shape: s.draft_shape(), pos: [s.x, s.y, s.z], rot })
 }
 
 fn fit(state: &mut State) {
+    // #5271: the fit runs against the world's applied stock, so a drafted-
+    // but-unapplied axis (or shape, place or turn) must land first. Queue
+    // the same pose Apply sends, then the fit; the round-trip re-mirrors
+    // the applied pose, so the draft survives, and undo walks both back.
+    let Some(pose) = drafted_pose(state) else { return };
+    state.pending.push_back(pose);
     let s = &state.stock_ui;
     let cmd = if per_side(state) {
         CommandKind::StockFitSides { sides: s.fit_sides }
