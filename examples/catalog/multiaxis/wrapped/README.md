@@ -15,14 +15,18 @@ The script sets a cylinder stock along X and fits it to the model with a 1 mm ma
 The stock is 22 mm across and 22 mm long.
 All three operations use the 6 mm ball end mill `BN-0600`, without a holder.
 
-The rotary kinds read Clearance, Retract, Top and Bottom as radii about the A axis.
-Rotary Contour is different: it reads Top and Bottom as stations along the axis.
+Rotary Offset and Rotary Contour read the fixed Top and Bottom settings as stations along the horizontal A axis.
+The roughing operation leaves these stations open and sets a clearance radius of 20 mm.
+Rotary Parallel uses Top and Bottom as radii about the axis.
 
 | Order | Operation | Kind | What it does |
 | --- | --- | --- | --- |
-| 1 | Wrap rough | Rotary Offset | Cuts from stock radius 11 mm to one radial level near 10 mm; leaves about 0 mm radially despite the requested 0.3 mm (#4620) |
+| 1 | Wrap rough | Rotary Offset | Cuts the outer stock and leaves about 0.3 mm radially on the plain skin |
 | 2 | Wrap finish | Rotary Parallel | Passes along X and steps around the bar; it also finishes the two end faces |
 | 3 | Groove rings | Rotary Contour | Rings around the axis from X−5 to X5, over the groove |
+
+`Wrap rough` uses a 1 mm radial stepdown and requests 0.3 mm of radial stock to leave.
+The recorded cutting tip radii are 10.292 to 10.301 mm over the nominal 10 mm skin.
 
 Rotary Parallel finishes each free end face down to the A centreline.
 The tool must reach the centreline from the stock radius.
@@ -40,13 +44,6 @@ The model mesh is embedded in `wrapped.camproj`; the project has no external mod
 The rotary kinds plan contact for a shape of revolution.
 They refuse a groove that wanders along X around the bar (a barrel cam).
 Issue #2772 tracks that limit, so this case uses a ring groove.
-
-Rotary Offset does not keep the requested radial stock allowance at the skin (#4620).
-`Wrap rough` requests 0.3 mm, but the recorded cutting tip radii are 9.992 to 10.001 mm.
-The plain skin has radius 10 mm, so the program leaves about 0 mm radially there.
-Do not rely on a radial finishing allowance from this roughing pass.
-The 0.008 mm deviation below the true cylinder is within the 0.05 mm tolerance.
-The model mesh passes verification; the missing allowance is a separate generator defect.
 
 The script requires a clean verification result before it saves the project or posts the program.
 Stock simulation cannot judge a rotary program; the radial checks at generation and the gouge and collision checks still run.

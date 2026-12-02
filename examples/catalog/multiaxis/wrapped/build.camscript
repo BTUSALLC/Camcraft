@@ -10,15 +10,13 @@ cam.call("fit_stock", { shape: "cylinder", margin: 1.0 });
 // the 15 mm flutes reach past the 11 mm stock radius.
 cam.call("add_tool", { catalog: "BN-0600", holder: "none" });
 
-// The heights of the rotary kinds are radii about the A axis; Rotary Contour
-// reads Top and Bottom as stations along the axis.
+// On this laid bar, fixed Top and Bottom would limit the axial stations.
+// Leave those bounds at their model-based defaults and set the clearance radius.
 cam.call("add_operation", {
   kind: "Rotary Offset", name: "Wrap rough", tool: "BN-0600", source: "wrapped",
   params: {
     tolerance: 0.05, stepover: 2.0, stock_to_leave: 0.3,
-    clearance_z: { reference: "fixed", offset: 20.0 },
-    top_z: { reference: "fixed", offset: 11.0 },
-    bottom_z: { reference: "fixed", offset: 8.0 },
+    clearance_r: { source: "absolute", offset: 20.0 },
     stepdown: 1.0, feed: 600.0, plunge_feed: 150.0, climb: true
   }
 });

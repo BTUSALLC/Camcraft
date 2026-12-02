@@ -36,27 +36,25 @@ section. The full regenerate and rebuild checks are in the heavy lane.
   precedent: the two full checks move to the heavy lane, and a quick test
   pins the committed program.
 
-- The rebuild is not the same on all hosts (#4604). Linux x86_64 and macOS
-  arm64 each give the same program on each run, but 42 motion blocks differ
-  in the last digit. The committed `wrapped.nc` is the Linux x86_64 output,
-  the same host family as the cut runner. The quick test accepts the A word
-  of its reference rapid from the two hosts, so it pins no single host. The
-  exact `regenerates` and `rebuilds` tests and `cargo xtask catalog --check`
-  stay red on arm64 until #4604 is fixed. Thus this PR merges after #4604.
+- `Wrap rough` leaves the axial station window open on the horizontal bar.
+  The earlier fixed stations clipped the roughing window to X8 through X10,
+  too narrow for the 6 mm tool. The case uses a 20 mm clearance radius and a
+  1 mm radial stepdown with 0.3 mm of radial stock to leave. The recorded
+  cutting tip radii are 10.292 to 10.301 mm over the nominal 10 mm skin,
+  within the 0.05 mm operation tolerance of the requested allowance.
 
-- The recorded roughing pass does not keep the requested radial allowance
-  (#4620). `Wrap rough` requests 0.3 mm, but its cutting tip radii are 9.992
-  to 10.001 mm over a plain skin at radius 10 mm. It leaves about 0 mm
-  radially. The README states this output and warns against a radial
-  finishing allowance. The generator defect has its own P3 issue, #4620.
-  This review fix changes the case notes and their pin, not the generator
-  or the recorded program. The other README numbers were checked against
-  the program, saved setup, tool, and original model generator.
+- The previous recording differed between Linux x86_64 and macOS arm64 in
+  42 motion blocks (#4604). This caused the exact catalog comparisons to
+  fail on macOS arm64. The regenerated `wrapped.nc` is the Linux x86_64
+  output, the same host family as the cut runner. The arm64 output after
+  regeneration has yet to be measured. The recommendation is to merge
+  after #4604 is fixed.
 
 **Dropped.**
-- Stack this case on a generator fix for #4620 and regenerate the program:
-  that would change the golden and need a separate output review. The
-  requested correction can state the current result without that change.
+- Keep the fixed axial stations and reduce the stepdown: the station window
+  remains too narrow.
+- Reduce the stepdown after opening the stations: the existing 1 mm
+  stepdown makes a single roughing level near the requested allowance.
 - A golden for each host, or a new rebuild on each review host: the next
   host changes the golden back (pre-review of 947f8730d).
 - A numeric tolerance in the exact NC comparison: the G93 inverse-time F

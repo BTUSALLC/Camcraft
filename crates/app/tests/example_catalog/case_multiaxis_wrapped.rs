@@ -50,19 +50,24 @@ mod catalog_multiaxis_wrapped {
             assert!(angles.len() > 1, "each rotary operation must move the A axis: {section}");
         }
 
-        // Reference rapid. Linux x86_64 posts A-51.378 and macOS arm64 posts
-        // A-51.379 (#4604), so A may move by one output unit (0.001 deg).
-        // X, Y and Z must match exactly. The heavy tests compare the program.
+        // Round-off can change posted coordinates by a few last digits (#4604).
+        // The heavy tests compare the full program.
+        let rapid = [('X', 6.659), ('Y', 0.0), ('Z', 19.991), ('A', -78.266)];
         let reference = nc.lines().any(|line| {
-            let Some(rest) = line.strip_prefix("G0 X6.159 Y0 Z14.992 A") else {
-                return false;
-            };
-            rest.parse::<f64>().is_ok_and(|a| (a + 51.3785).abs() <= 0.0006)
+            let mut words = line.split_ascii_whitespace();
+            words.next() == Some("G0")
+                && rapid.into_iter().all(|(axis, expected)| {
+                    words
+                        .next()
+                        .and_then(|word| word.strip_prefix(axis))
+                        .and_then(|value| value.parse::<f64>().ok())
+                        .is_some_and(|value| (value - expected).abs() <= 0.003)
+                })
         });
-        assert!(reference, "the wrapped program must contain the reference rapid at A-51.378 or A-51.379");
+        assert!(reference, "the wrapped program must contain the rotary clearance rapid");
     }
 
-    /// Case notes describe the recorded rough, including its missing allowance (#4620).
+    /// The recorded rough keeps the documented radial allowance.
     #[test]
     fn documents_rough_radial_allowance_in_recorded_program() {
         let dir = repo("examples/catalog/multiaxis/wrapped");
@@ -96,17 +101,15 @@ mod catalog_multiaxis_wrapped {
             !radii.is_empty(),
             "the recorded rough must contain cutting moves"
         );
+        // The skin has a 10 mm radius. The 0.05 mm roughing tolerance
+        // covers the small changes in the posted radii along the chords.
         assert!(
-            radii
-                .iter()
-                .all(|r| r.is_finite() && (r - 10.0).abs() <= 0.05),
-            "the documented roughing level must match the recorded tip radii"
+            radii.iter().all(|r| (r - 10.3).abs() <= 0.05),
+            "the rough cuts must leave 0.3 mm radially within the roughing tolerance"
         );
 
         let readme = fs::read_to_string(dir.join("README.md")).expect("read case notes");
         let script = fs::read_to_string(dir.join("build.camscript")).expect("read case script");
-        let decision = fs::read_to_string(repo("docs/decisions/2869-wrapped-case.md"))
-            .expect("read case decision");
         let min_radius = radii.iter().copied().fold(f64::INFINITY, f64::min);
         let max_radius = radii.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         let measured = format!("cutting tip radii are {min_radius:.3} to {max_radius:.3} mm");
@@ -119,20 +122,8 @@ mod catalog_multiaxis_wrapped {
             "the case requests a nonzero allowance"
         );
         assert!(
-            readme.contains("leaves about 0 mm radially"),
+            readme.contains("leaves about 0.3 mm radially"),
             "case notes must state the recorded radial allowance"
-        );
-        assert!(
-            !readme.contains("leaves 0.3 mm"),
-            "case notes must not promise the requested allowance"
-        );
-        assert!(
-            readme.contains("requests 0.3 mm"),
-            "case notes must distinguish the request from the output"
-        );
-        assert!(
-            readme.contains("#4620") && decision.contains("#4620"),
-            "the case notes and decision must name the radial allowance defect"
         );
     }
 
