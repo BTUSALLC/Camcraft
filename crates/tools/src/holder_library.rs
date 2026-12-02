@@ -364,7 +364,7 @@ pub use din::{ISO30, SK30, SK40, SK50};
 
 #[path = "holder_library_hsk.rs"]
 mod hsk;
-pub use hsk::{HSK_A63, HSK_E32, HSK_E40, HSK_F63};
+pub use hsk::{HSK_A100, HSK_A50, HSK_A63, HSK_E32, HSK_E40, HSK_F63};
 
 #[path = "holder_library_fifty.rs"]
 mod fifty;

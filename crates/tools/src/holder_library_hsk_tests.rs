@@ -106,3 +106,51 @@ fn every_hsk_profile_tops_out_at_the_plane_face() {
         }
     }
 }
+
+/// #3919 slice 6 (docs/decisions/3919-standard-holders-6.md): HSK-A100
+/// and HSK-A50 as recorded (mm): d1, f1, d2; no standoff.
+#[test]
+fn the_hsk_a100_and_a50_match_the_recorded_table() {
+    let row = |t: Taper| (t.name, t.flange_d, t.flange_t, t.gauge_d, t.standoff, t.ring);
+    assert_eq!(row(HSK_A100), ("HSK-A100", 100.0, 29.0, 75.0, 0.0, "flange"));
+    assert_eq!(row(HSK_A50), ("HSK-A50", 50.0, 26.0, 38.0, 0.0, "flange"));
+}
+
+/// HSK-A100 takes the BT50 cut (ER16-ER50 and every Weldon bore, at
+/// 100); HSK-A50 the SK30 cut (ER16-ER32 at 80, the bores up to 16 mm
+/// and 1/2 in at 70). Neither has a shrink-fit chuck yet.
+#[test]
+fn the_hsk_a100_and_a50_entries_are_listed() {
+    let names = |t: &str| hsk().iter().filter(|e| e.taper.is_some_and(|x| x.name == t)).map(|e| e.name()).collect::<Vec<_>>();
+    let a100 = [
+        "ER16", "ER20", "ER25", "ER32", "ER40", "ER50", "Weldon 6 mm", "Weldon 8 mm", "Weldon 10 mm", "Weldon 12 mm", "Weldon 16 mm",
+        "Weldon 20 mm", "Weldon 1/4 in", "Weldon 3/8 in", "Weldon 1/2 in", "Weldon 5/8 in", "Weldon 3/4 in",
+    ];
+    assert_eq!(names("HSK-A100"), a100.map(|n| format!("HSK-A100 {n}")));
+    let a50 = ["ER16", "ER20", "ER25", "ER32", "Weldon 6 mm", "Weldon 8 mm", "Weldon 10 mm", "Weldon 12 mm", "Weldon 16 mm", "Weldon 1/4 in", "Weldon 3/8 in", "Weldon 1/2 in"];
+    assert_eq!(names("HSK-A50"), a50.map(|n| format!("HSK-A50 {n}")));
+    for e in hsk().iter().filter(|e| e.taper == Some(HSK_A100)) {
+        assert_eq!(e.gauge_len, 100.0, "{}", e.name());
+    }
+    for e in hsk().iter().filter(|e| e.taper == Some(HSK_A50)) {
+        let want = if matches!(e.clamp, super::super::Clamp::Er(_)) { 80.0 } else { 70.0 };
+        assert_eq!(e.gauge_len, want, "{}", e.name());
+    }
+    for gone in ["HSK-A50 ER40", "HSK-A50 ER50", "HSK-A50 Weldon 20 mm", "HSK-A50 Weldon 5/8 in", "HSK-A100 ER11", "HSK-A100 Shrink 12 mm"] {
+        assert!(find(gone).is_err(), "{gone}");
+    }
+}
+
+/// HSK-A100 ER32 and HSK-A50 ER25, point by point: nut, body, 45-degree
+/// flare to the collar's front face (29 / 26 below the plane face), the
+/// collar at d1 up to the plane face - the gauge line.
+#[test]
+fn the_hsk_a100_and_a50_outlines_are_the_table() {
+    let zr: Vec<(f64, f64)> = entry("HSK-A100 ER32").points(40.0, 100.0).expect("draws").iter().map(|p| (p.z, p.r)).collect();
+    let want = [(40.0, 0.0), (40.0, 25.0), (62.5, 25.0), (86.0, 25.0), (111.0, 50.0), (140.0, 50.0), (140.0, 0.0)];
+    assert!(close(&zr, &want), "{zr:?}");
+    assert!((entry("HSK-A100 ER32").min_gauge() - (29.0 + 22.5 + 25.0)).abs() < 1e-9);
+    let zr: Vec<(f64, f64)> = entry("HSK-A50 ER25").points(0.0, 80.0).expect("draws").iter().map(|p| (p.z, p.r)).collect();
+    let want = [(0.0, 0.0), (0.0, 21.0), (20.0, 21.0), (50.0, 21.0), (54.0, 25.0), (80.0, 25.0), (80.0, 0.0)];
+    assert!(close(&zr, &want), "{zr:?}");
+}

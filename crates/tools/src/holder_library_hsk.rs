@@ -1,8 +1,9 @@
 //! The HSK hollow-taper holders of the built-in holder library (#3919):
-//! HSK-A63 and HSK-E40/E32 (DIN 69893-1 / -5, ISO 12164-1) and HSK-F63
-//! (DIN 69893-6). Specced from the DIN 69893 dimension tables as
-//! tooling makers publish them (the numbers and their sources are in
-//! docs/decisions/3919-standard-holders.md); the outlines are our own
+//! HSK-A63 and HSK-E40/E32 (DIN 69893-1 / -5, ISO 12164-1), HSK-F63
+//! (DIN 69893-6), and HSK-A100 and HSK-A50 (DIN 69893-1). Specced from
+//! the DIN 69893 dimension tables as tooling makers publish them (the
+//! numbers and their sources are in docs/decisions/3919-standard-holders.md
+//! and, for A100 and A50, 3919-standard-holders-6.md); the outlines are our own
 //! conservative bodies, drawn by the laws of `holder_library.rs`, not
 //! any vendor's model.
 //!
@@ -13,7 +14,7 @@
 //! orientation notch and the drive slots in it are enveloped, never cut
 //! away. The hollow taper above the gauge line is inside the spindle.
 
-use super::{family, HolderEntry, Taper, ER11, ER16, ER20, ER25, ER32, ER40, INCH_BORES, METRIC_BORES};
+use super::{family, HolderEntry, Taper, ER11, ER16, ER20, ER25, ER32, ER40, ER50, INCH_BORES, METRIC_BORES};
 
 /// DIN 69893-1 HSK-A63: Ø63 flange (d1), 26 collar (f1), Ø48 taper
 /// gauge (d2).
@@ -27,8 +28,15 @@ pub const HSK_E40: Taper = Taper { name: "HSK-E40", ring: "flange", gauge_d: 30.
 /// DIN 69893-5 HSK-E32: Ø32 flange (d1), 20 collar (f1), Ø24 taper
 /// gauge (d2).
 pub const HSK_E32: Taper = Taper { name: "HSK-E32", ring: "flange", gauge_d: 24.0, flange_d: 32.0, standoff: 0.0, flange_t: 20.0 };
+/// DIN 69893-1 HSK-A100: Ø100 flange (d1), 29 collar (f1), Ø75 taper
+/// gauge (d2).
+pub const HSK_A100: Taper = Taper { name: "HSK-A100", ring: "flange", gauge_d: 75.0, flange_d: 100.0, standoff: 0.0, flange_t: 29.0 };
+/// DIN 69893-1 HSK-A50: Ø50 flange (d1), 26 collar (f1), Ø38 taper
+/// gauge (d2).
+pub const HSK_A50: Taper = Taper { name: "HSK-A50", ring: "flange", gauge_d: 38.0, flange_d: 50.0, standoff: 0.0, flange_t: 26.0 };
 
-/// The HSK entries, in the editor's order: A63, F63, E40, E32. The ER
+/// The HSK entries, in the editor's order: A63, F63, E40, E32, A100,
+/// A50. The ER
 /// sizes and Weldon bores are the ones each flange carries; the default
 /// gauge lengths (plane face to nose face) are typical catalog lengths.
 pub(super) fn entries() -> Vec<HolderEntry> {
@@ -44,6 +52,15 @@ pub(super) fn entries() -> Vec<HolderEntry> {
     let ers = [(ER11, 60.0), (ER16, 60.0), (ER20, 60.0)];
     let bores = METRIC_BORES.iter().filter(|b| b.1 <= 8.0).chain(INCH_BORES.iter().filter(|b| b.1 <= 6.35));
     v.extend(family(HSK_E32, &ers, bores, 60.0));
+    // A100: the Ø100 flange of BT50, so the BT50 cut - ER16-ER50 and
+    // every Weldon bore, at 100.
+    let ers = [(ER16, 100.0), (ER20, 100.0), (ER25, 100.0), (ER32, 100.0), (ER40, 100.0), (ER50, 100.0)];
+    v.extend(family(HSK_A100, &ers, METRIC_BORES.iter().chain(INCH_BORES.iter()), 100.0));
+    // A50: the Ø50 flange of SK30, so the SK30 cut - ER16-ER32 and the
+    // bores up to 16 mm and 1/2 in.
+    let ers = [(ER16, 80.0), (ER20, 80.0), (ER25, 80.0), (ER32, 80.0)];
+    let bores = METRIC_BORES.iter().filter(|b| b.1 <= 16.0).chain(INCH_BORES.iter().filter(|b| b.1 <= 12.7));
+    v.extend(family(HSK_A50, &ers, bores, 70.0));
     v
 }
 
