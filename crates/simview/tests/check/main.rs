@@ -59,3 +59,9 @@ pub const TOOLS: &str = "T1=10:flute=20:holder=40x50";
 
 // #4723: the `--passive-m` flag.
 mod passive_m;
+
+// #5091: the `--indexed-a` flag.
+mod indexed_a;
+
+// #5120: the indexed-A sections judged against the stock and the travel.
+mod indexed_judge;

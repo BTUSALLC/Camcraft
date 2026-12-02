@@ -68,6 +68,9 @@ mod ac_trunnion_track;
 mod ac_trunnion_gate;
 #[path = "machine/ac_trunnion_entry.rs"]
 mod ac_trunnion_entry;
+// #1970: the editor's trunnion fields and sheet rows.
+#[path = "machine/trunnion_fields.rs"]
+mod trunnion_fields;
 
 fn catalog_tool(name: &str) -> camcraft_app::tools::Tool {
     catalog()

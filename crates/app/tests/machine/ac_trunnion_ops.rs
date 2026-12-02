@@ -57,6 +57,7 @@ pub(crate) fn doc(m: Machine, tilt: Option<(f64, f64)>) -> World {
         a: Point2::new(-10.0, 0.0),
         b: Point2::new(10.0, 0.0),
         width: 6.0,
+        floor_radius: 0.0,
         stock_to_leave: 0.0,
         clearance_z: Height::fixed(35.0),
         retract_z: Some(Height::fixed(25.0)),
