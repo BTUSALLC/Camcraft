@@ -82,6 +82,7 @@ pub mod tool_law;
 pub mod tool_gate;
 mod params;
 mod hole_digest;
+mod hole_openings;
 mod slot_fit;
 mod trochoid_op;
 pub use trochoid_op::TROCHOIDAL_SLOT_NO_PASS_ORDER;
