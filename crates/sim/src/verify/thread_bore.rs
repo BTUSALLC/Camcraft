@@ -11,12 +11,12 @@
 //!   (near-vertical, every vertex on the declared minor circle within
 //!   [`WALL_BAND`]), the face the hole opens through (a facet with a
 //!   vertex on the minor circle, wholly at or above the hole's entry
-//!   height, where the thread breaks out at its mouth), or - for a
-//!   through hole - the exit face where it opens out of the bottom
-//!   (no vertex above the exit height, and every on-circle vertex at
-//!   the exit height). Either way the
-//!   facet's NEAREST POINT to the axis must be on the band too, not only
-//!   its vertices: a chord between two on-circle vertices (a D-bore's
+//!   height, where the thread breaks out at its mouth), or - for a through
+//!   hole - the exit face where it opens out of the bottom (no vertex above
+//!   the exit height, and every on-circle vertex at the exit height).
+//!   A planar mouth facet can also start between the minor and major circles.
+//!   For a facet that shares the rim, the NEAREST POINT to the axis must be
+//!   on the band as well as the vertices: a chord between two on-circle vertices (a D-bore's
 //!   flat, a coarse polygon's side) dips inside the circle by its
 //!   sagitta, and is read as a wall only when that dip fits the band
 //!   (PR #1099 third review). The wall then stands at that nearest point,
@@ -56,6 +56,9 @@ pub const CHORD_CREDIT: f64 = crate::stock_sim::DEV_TOL;
 /// The most a wall facet's unit normal may lean out of the XY plane.
 const WALL_NZ: f64 = 0.1;
 
+/// Models can carry a round rim and its planar mouth in separate facets.
+const MOUTH_PLANE_TOL: f64 = 1.0e-6;
+
 /// One threaded hole: its axis in XY, the declared minor radius (the
 /// model's wall), the major radius the helix is cut to, the height
 /// the hole opens at (its entry), and - for a through hole - the height
@@ -78,12 +81,21 @@ impl ThreadBore {
     /// own material (module doc: the minor wall, or the face the hole opens
     /// through) - the facet's nearest point to the axis in plan, which must
     /// itself be on the minor circle's band, credited at most
-    /// [`CHORD_CREDIT`] toward its nearest on-circle vertex - else `None`.
+    /// [`CHORD_CREDIT`] toward its nearest on-circle vertex. A planar
+    /// mouth facet outside the band uses the declared minor radius.
     fn wall_radius(&self, t: &Triangle) -> Option<f64> {
         let band = (WALL_BAND_SHARE * self.minor).max(WALL_BAND);
         let on = |r: f64| (r - self.minor).abs() <= band;
-        let ons: Vec<f64> = [t.a, t.b, t.c].iter().map(|p| self.rho(*p)).filter(|r| on(*r)).collect();
         let plan = self.plan_nearest(t);
+        // The top face can have triangles in the crest's path that share no
+        // vertex with the minor rim. Prove they lie outside the minor circle
+        // in the mouth plane and judge the sweep at the declared major radius.
+        if plan >= self.minor && plan <= self.major
+            && [t.a, t.b, t.c].iter().all(|p| (p.z - self.top).abs() <= MOUTH_PLANE_TOL)
+        {
+            return Some(self.minor);
+        }
+        let ons: Vec<f64> = [t.a, t.b, t.c].iter().map(|p| self.rho(*p)).filter(|r| on(*r)).collect();
         if ons.is_empty() || !on(plan) {
             return None;
         }
@@ -200,6 +212,20 @@ mod tests {
         // A mouth facet outside the circle still is.
         let m = Triangle::new(Point3::new(5.0, 0.0, 20.0), Point3::new(9.0, 1.0, 20.0), Point3::new(9.0, -1.0, 20.0));
         assert!(bore(5.0).wall_radius(&m).is_some());
+    }
+
+    #[test]
+    fn a_planar_mouth_facet_without_a_rim_vertex_holds_to_the_major_circle() {
+        let b = bore(5.0);
+        let mouth = |z| Triangle::new(
+            Point3::new(5.25, -0.1, z), Point3::new(5.25, 0.1, z), Point3::new(6.0, 0.0, z),
+        );
+        let valid = Point3::new(2.5, 0.0, 19.0);
+        let oversize = Point3::new(2.6, 0.0, 19.0);
+        assert!(excused(&[b], &mouth(20.0), valid, valid, 3.0, 0.01));
+        assert!(!excused(&[b], &mouth(20.0), oversize, oversize, 3.0, 0.01));
+        assert!(!excused(&[b], &mouth(19.5), valid, valid, 3.0, 0.01));
+        assert!(!excused(&[b], &mouth(20.5), valid, valid, 3.0, 0.01));
     }
 
     #[test]
