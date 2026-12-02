@@ -44,17 +44,17 @@ pub use menu_bar::{menu_bar, menu_bar_h};
 pub use ribbon_strip::ribbon;
 pub use status_bar::status;
 pub(super) use cmd::Cmd;
-pub(super) use ribbon_layout::Cell;
+pub(super) use ribbon_layout::{Cell, GAP as RIBBON_GAP};
 #[cfg(test)]
-pub(super) use cmd::{label_of, ribbon_plan, text_of, tip_of};
+pub(super) use cmd::{GENERATE_NAME, label_of, ribbon_plan, text_of, tip_of};
 #[cfg(test)]
 pub(super) use menu_bar::{menu_cmds, ribbon_cmds};
 #[cfg(test)]
-pub(super) use table::{Menu, TABLE, id_of};
+pub(super) use table::{Menu, TABLE, id_of, menu_rows};
 #[cfg(test)]
 pub(super) use gates::{GateRoute, browser_refusal, disabled_reason, enabled, follow_gate, gate_route, icon_of, toggled};
 #[cfg(test)]
-pub(super) use ribbon_layout::{Drop, machine_menu_width, machine_rows, ribbon_cells, view_rows_of};
+pub(super) use ribbon_layout::{Drop, ribbon_cells, view_rows_of};
 #[cfg(test)]
 pub(super) use run::toggle_pin;
 

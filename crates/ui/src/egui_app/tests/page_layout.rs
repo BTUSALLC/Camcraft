@@ -44,18 +44,21 @@ fn page_in(mut h: H, t: UiTarget) -> H {
 /// The page law: each anchor is drawn, lies across the Properties leaf's
 /// width, starts inside its height, and the anchors stack top to bottom.
 fn assert_page_layout(h: &H, page: &str, anchors: &[&str]) {
+    super::name_census::census(h, &format!("page: {page}"));
     let Some(leaf) = super::layout::leaf_rect(&h.state().dock, &Tab::Properties) else {
         panic!("{page} page: the Properties leaf is not laid out");
     };
     let mut last: Option<(&str, f32)> = None;
     for a in anchors {
-        let node = if *a == "Delete" {
-            h.get_by_role_and_label(egui::accesskit::Role::Pane, "Properties").query_by_label(a)
-        } else {
+        let node = match *a {
+            "Delete" => h.get_by_role_and_label(egui::accesskit::Role::Pane, "Properties").query_by_label(a),
+            // The TextInput inherits this name but is deliberately next to Set,
+            // one row below the caption. Only the caption anchors the layout.
+            "STEP facet budget (next import)" => h.query_by_role_and_label(egui::accesskit::Role::Label, a),
             // A property row names its control by the row's label (#1119),
             // so one row can match both the label and the control; either
             // copy reports the row's place.
-            h.query_all_by_label(a).next()
+            _ => h.query_all_by_label(a).next(),
         };
         let Some(node) = node else {
             panic!("{page} page: no widget labelled {a:?}");
@@ -185,8 +188,15 @@ fn layout_shell_light() {
 #[test]
 fn layout_page_stock() {
     let _g = snapshot_guard();
-    let h = page(UiTarget::Stock);
-    assert_page_layout(&h, "Stock", &["Shape", "Size", "Position and rotation", "Stock axis", "Fit to models", "Apply"]);
+    let tall = Harness::builder()
+        .with_size(Vec2::new(1280.0, 1100.0))
+        .build_ui_state(frame, ShellUi::seeded());
+    let h = page_in(tall, UiTarget::Stock);
+    assert_page_layout(
+        &h,
+        "Stock",
+        &["Shape", "Size", "Position and rotation", "Stock axis", "Fit to models", "Apply", "DXF profiles", "Quick op", "Add quick op"],
+    );
 }
 
 #[test]
@@ -255,7 +265,7 @@ fn layout_page_operation() {
 fn layout_page_setups() {
     let _g = snapshot_guard();
     let h = page(UiTarget::Setups);
-    assert_page_layout(&h, "Setups", &["Setup1", "Carry stock and WCS over", "Export setup sheets…"]);
+    assert_page_layout(&h, "Setups", &["Setup1", "Carry stock and WCS over", "Guided setup…", "Export setup sheets…"]);
 }
 
 #[test]
@@ -323,7 +333,7 @@ fn layout_page_home() {
     let band = h.get_by_role_and_label(egui::accesskit::Role::Button, "Donate").rect();
     let screen = h.ctx.content_rect();
     let mut last: Option<(&str, f32)> = None;
-    for a in [TITLE, super::super::home::NO_RECENT, OPEN] {
+    for a in [TITLE, super::super::home::NO_RECENT, OPEN, "Tip of the day"] {
         let r = h.query_all_by_label(a).next().unwrap_or_else(|| panic!("home page: no widget labelled {a:?}")).rect();
         assert!(r.top() > band.bottom(), "home page: {a:?} {r:?} is below the top band");
         assert!(r.bottom() < screen.bottom(), "home page: {a:?} {r:?} is on the screen");
@@ -397,7 +407,7 @@ fn layout_window_gcode_wrap_and_trace() {
     let screen = h.ctx.content_rect();
     let gcode_rect = |h: &H| {
         h.ctx
-            .memory(|m| m.area_rect(egui::Id::new("gcode-viewer")))
+            .memory(|m| m.area_rect(egui::Id::unique("gcode-viewer")))
             .expect("G-code window: not open")
     };
     let before = gcode_rect(&h);

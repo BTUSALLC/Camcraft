@@ -57,7 +57,8 @@ pub(crate) fn has_section(kind: OpType, s: usize) -> bool {
         SEC_PASSES => {
             !matches!(
                 kind,
-                OpType::Trace | OpType::Engrave | OpType::Chamfer2D | OpType::Deburr
+                // #4587: a mark has no pass to step.
+                OpType::Trace | OpType::Engrave | OpType::Chamfer2D | OpType::Deburr | OpType::CenterPunch
             )
         }
         SEC_LEADS => matches!(
@@ -68,6 +69,7 @@ pub(crate) fn has_section(kind: OpType, s: usize) -> bool {
                 | OpType::Offset2D
                 | OpType::Circular
                 | OpType::Slot
+                | OpType::TrochoidalSlot
                 | OpType::Bore
                 | OpType::Pocket3D
                 | OpType::RotaryOffset
@@ -76,6 +78,8 @@ pub(crate) fn has_section(kind: OpType, s: usize) -> bool {
                 | OpType::PlasmaProfile
                 // The jet's leads (#1883).
                 | OpType::WaterjetProfile
+                // The beam's leads (#4081).
+                | OpType::LaserProfile
         ),
         // The probe's result action - set a work offset or stop for
         // the operator - is a machine-side act like the feeder's (#108).
@@ -177,7 +181,7 @@ pub(super) fn tab_bar(ui: &mut Ui, kind: OpType, open: &mut usize, pal: &Tokens)
                 galley,
                 ink,
             );
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, *name));
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, *name));
             if resp.clicked() {
                 tab = i;
             }

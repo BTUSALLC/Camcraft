@@ -82,6 +82,8 @@ fn plasma_op() -> PlasmaOp {
         cut_height: None,
         pierce_delay: None,
         picks: Default::default(),
+        rules: Default::default(),
+        leads: Default::default(),
     }
 }
 
@@ -127,7 +129,10 @@ fn the_plasma_family_lives_on_a_plasma_table_only() {
     assert_eq!(OpType::PlasmaProfile.info().family(), Family::Plasma);
     assert_eq!(OpType::PlasmaProfile.info().tool_kinds, &[ToolKind::Torch]);
     assert_eq!(operation::shown_for(Kind::Plasma), vec![Section::Plasma]);
-    assert_eq!(Section::Plasma.kinds_for(Kind::Plasma), vec![OpType::PlasmaProfile.ordinal()]);
+    // #4587: the Center Punch joins the plasma section behind the profile.
+    assert_eq!(Section::Plasma.kinds_for(Kind::Plasma), vec![OpType::PlasmaProfile.ordinal(), OpType::CenterPunch.ordinal()]);
+    assert_eq!(OpType::CenterPunch.info().family(), Family::Plasma);
+    assert_eq!(OpType::CenterPunch.info().tool_kinds, &[ToolKind::Torch]);
     for m in [Kind::Mill, Kind::Lathe, Kind::MillTurn] {
         assert!(!operation::shown_for(m).contains(&Section::Plasma), "{m:?}");
         assert!(!KindInfo::ALL[OpType::PlasmaProfile.ordinal()].admits(m), "{m:?}");
@@ -256,4 +261,23 @@ fn a_picked_top_face_cuts_its_hole_and_outline_the_same_way() {
     let (whole_world, mut h2) = plasma_doc();
     cut(&whole_world, &mut h2, OpParams::PlasmaProfile(plasma_op()));
     assert_eq!(path(&whole_world).plasma, picked.plasma);
+}
+
+/// #4583: the path rules are in the op's stamp - a rule edit reads the
+/// cached cut stale - and an op with no rule keeps the stamp it had.
+#[test]
+fn path_rules_enter_the_stamp_only_when_set() {
+    use camcraft_app::plasma::{CornerRule, PathRules};
+    let (world, _) = plasma_doc();
+    let src = SrcRef::Entity("plate".into());
+    let st = |p: PlasmaOp| operation::current_stamp(&world, TORCH, &src, &OpParams::PlasmaProfile(p), "Plasma1", None).expect("stamps");
+    let corner = |feed: f64| PathRules {
+        corner: Some(CornerRule { angle: 100.0, feed, before: 1.0, after: 1.0, thc_lock: true }),
+        ..PathRules::default()
+    };
+    let plain = st(plasma_op());
+    assert_eq!(plain, st(PlasmaOp { rules: PathRules::default(), ..plasma_op() }));
+    let half = st(PlasmaOp { rules: corner(0.5), ..plasma_op() });
+    assert_ne!(plain, half, "setting a rule must read the cut stale");
+    assert_ne!(half, st(PlasmaOp { rules: corner(0.4), ..plasma_op() }), "a rule's factor is in the stamp");
 }
