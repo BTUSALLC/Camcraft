@@ -1,5 +1,5 @@
 //! Motion execution (`G0`/`G1`/`G2`/`G3`, `G4`, `G28`/`G30`/`G53`, canned cycles).
-//! Provenance: motion, reference return, and canned-cycle invocation semantics from RS-274/NGC (NISTIR 6556 §3.5) and ISO 6983.
+//! Provenance: motion, reference return, and canned-cycle invocation semantics from RS-274/NGC (NISTIR 6556 §3.5) and ISO 6983; G80 in the canned-cycle group from the FANUC milling G-code table (groups 01 and 09).
 
 use camcraft_cl::cl::MoveKind;
 use crate::arc::resolve_arc;
@@ -20,6 +20,17 @@ impl<'a> Interpreter<'a> {
         if let Some(a) = b.a {
             return self.execute_index_a(b, a);
         }
+        if b.cycle_cancel {
+            // G80 and the cycle codes are all in group 09: two of them on one block is a modal conflict.
+            if matches!(b.group1, Some(Group1G::Cycle(_))) {
+                return Err(GcodeError::InvalidModal {
+                    line,
+                    message: "G80 and a canned cycle on one block are both group 09".to_string(),
+                });
+            }
+            self.cancel_cycle_group();
+        }
+
         if b.non_modal == Some(NonModalG::Dwell) {
             return self.execute_dwell(b, allow_h);
         }
@@ -262,6 +273,15 @@ impl<'a> Interpreter<'a> {
         Ok(())
     }
 
+    /// `G80` in the canned-cycle group (FANUC group 09): stop the cycle and return to
+    /// the motion mode from before it. A canned cycle does not change group 01.
+    fn cancel_cycle_group(&mut self) {
+        self.active_cycle = None;
+        if matches!(self.modal.motion, MotionMode::Cycle(_)) {
+            self.modal.motion = self.motion_before_cycle;
+        }
+    }
+
     pub(crate) fn set_group1(&mut self, g1: Group1G) {
         let next = match g1 {
             Group1G::Rapid => MotionMode::Rapid,
@@ -275,6 +295,8 @@ impl<'a> Interpreter<'a> {
         // (#3657 review 6): only a non-cycle motion code ends it.
         if !matches!(next, MotionMode::Cycle(_)) {
             self.active_cycle = None;
+        } else if !matches!(self.modal.motion, MotionMode::Cycle(_)) {
+            self.motion_before_cycle = self.modal.motion;
         }
         self.modal.motion = next;
     }
@@ -303,7 +325,10 @@ fn beside_a(b: &DecodedBlock) -> Option<&'static str> {
         (b.t.is_some() || b.tool_change, "a tool word or a tool change"),
         (b.h.is_some() || b.length_op.is_some(), "a length offset code"),
         (b.non_modal.is_some() || b.g53, "a non-modal code (G4, G10, G28, G30, G53, G92)"),
-        (matches!(b.group1, Some(g) if !matches!(g, Group1G::Rapid | Group1G::Linear)), "a motion code other than G0 or G1 (an arc, a cycle or G80)"),
+        (
+            b.cycle_cancel || matches!(b.group1, Some(g) if !matches!(g, Group1G::Rapid | Group1G::Linear)),
+            "a motion code other than G0 or G1 (an arc, a cycle or G80)",
+        ),
         (b.plane.is_some() || b.arc_center.is_some(), "a plane or arc-centre code"),
         (b.feed_mode.is_some() || b.units.is_some(), "a feed-mode or units code"),
         (b.comp_off, "a cutter compensation code"),
