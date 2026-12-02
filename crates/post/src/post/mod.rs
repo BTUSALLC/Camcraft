@@ -62,6 +62,7 @@ mod program;
 mod tool_change;
 pub mod trunnion_config;
 mod trunnion_ik;
+pub mod trunnion_mount;
 pub mod rotary_cap;
 pub mod arc_fit;
 pub mod arc_guard;
@@ -606,6 +607,12 @@ pub fn dump(t: &Toolpath, d: &Dump) -> Vec<Record> {
         {
             out.push(Record::Torch(cnc_torch::TorchRec::off(sp.contour)));
             lit_next += 1;
+        }
+        // #4587: a mark follows the last record of its rapid.
+        if plasma.and_then(|p| p.marks.as_ref()).is_some_and(|ms| ms.at.contains(&mi))
+            && anchors.get(k + 1).is_none_or(|n| *n != mi)
+        {
+            out.push(Record::Mark);
         }
     }
     if open_thread.is_some() {
