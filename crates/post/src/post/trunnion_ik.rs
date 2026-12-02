@@ -52,6 +52,17 @@ pub const MANIFEST: &str = "trunnionInverseKinematics";
 /// Extra script properties for each returned record (same index).
 pub type Extra = Vec<Option<BTreeMap<String, Value>>>;
 
+/// Whether `script` declares the pass (`trunnionInverseKinematics =
+/// true`): the script's condition of [`apply`], the one the checks read
+/// too (`dialect::runs_trunnion_pass`), so they never disagree with it.
+///
+/// # Errors
+/// A script that cannot evaluate its manifest.
+pub(crate) fn declared(script: &mut Script) -> Result<bool, PostError> {
+    let src = format!("typeof {MANIFEST} !== 'undefined' && {MANIFEST} === true");
+    Ok(is_true(&script.eval_src(&src)?))
+}
+
 /// Run the pass. Returns the records and their extra properties; the
 /// extras are empty when the pass does not run.
 pub fn apply(records: Vec<Record>, mch: &Value, script: &mut Script) -> Result<(Vec<Record>, Extra), PostError> {
@@ -67,8 +78,7 @@ pub fn apply(records: Vec<Record>, mch: &Value, script: &mut Script) -> Result<(
     if !simultaneous.iter().any(|s| *s) {
         return Ok((records, Vec::new()));
     }
-    let src = format!("typeof {MANIFEST} !== 'undefined' && {MANIFEST} === true");
-    if !is_true(&script.eval_src(&src)?) {
+    if !declared(script)? {
         return Ok((records, Vec::new()));
     }
     let machine = machine_of(mch).map_err(PostError::Refused)?;

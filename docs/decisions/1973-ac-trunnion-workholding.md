@@ -33,8 +33,9 @@
   checks the chain against `forward_machine` for both conventions and
   stated zero offsets.
 - The track follows how the post runs the section (`Posting`). A
-  simultaneous section on a machine whose control states `rtcp: false`
-  is posted by the non-RTCP AC trunnion pass (`post::trunnion_ik`): the
+  simultaneous section on a machine whose control states `rtcp: false`,
+  posted by a script that declares the pass, is posted by the non-RTCP
+  AC trunnion pass (`post::trunnion_ik`; any other script: see Limits): the
   track is built from the pass's moves (one straight move from the pose
   held, a move to the pose held dropped, no safe retract, a move that
   states no tool axis upright), solved with the pass's options
@@ -150,8 +151,12 @@ part offset from the C centre, once a setup can state it (#1970),
 moves the lines through `ChainMachine::lines` and the solver's
 `wcs_offset`; until then the track refuses one by name. A
 simultaneous section on a control with `rtcp: false` is read as the
-pass posts it; a post script that does not run the pass is not told
-apart.
+pass posts it only when the setup's post runs the pass: the post's own
+test (`dialect::runs_trunnion_pass`, the `trunnionInverseKinematics`
+declaration that `trunnion_ik::apply` reads). With any other script the
+section is named not judged, by name, never read as the pass's motion
+(review of #5219): such a script writes the section's rotary words
+itself. No shipped post declares the pass yet.
 
 **Cost to change later.** Low: the chain is built in one place
 (`camcraft_post::kinematics::chain`), the sim law takes it as data, and

@@ -68,6 +68,17 @@ fn ok<T, E: std::fmt::Debug>(r: Result<T, E>, what: &str) -> T {
     r.unwrap_or_else(|e| panic!("{what}: {e:?}"))
 }
 
+/// Select a user's copy of the built-in Mach4 post that declares the
+/// non-RTCP trunnion pass (`trunnionInverseKinematics = true`): the post
+/// the track follows. No shipped post declares it.
+pub(crate) fn pass_post(world: &World, tag: &str) {
+    let text = camcraft_app::posting::builtin_post_text("Mach4").expect("mach4.cps");
+    let path = std::env::temp_dir().join(format!("camcraft_ac1973_pass_{tag}_{}.cps", std::process::id()));
+    std::fs::write(&path, format!("{text}\nvar trunnionInverseKinematics = true;\n")).expect("write the user's post");
+    let post = PostRef::File(path.to_string_lossy().into_owned());
+    History::default().execute(world, ok(SelectPost::new(world, post), "the declaring post"));
+}
+
 pub(crate) fn machine(face: f64, offset: Option<[f64; 3]>) -> Machine {
     let m = ok(parse_mch(&trunnion(face, offset)), "the test trunnion parses");
     let c = m.axes.iter().find(|a| a.name == "C").expect("a C");

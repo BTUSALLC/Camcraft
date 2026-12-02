@@ -128,6 +128,12 @@ pub(crate) fn chain_posting(
     if !simultaneous(m, op, path) {
         return Ok(Posting::Indexed);
     }
+    // The post's own predicate (review of #5219): the pass runs only for a
+    // script that declares it; any other script writes the section's
+    // rotary words itself, which the track does not follow.
+    if !pass_declared(world, op.setup.as_deref())? {
+        return Err(NO_PASS.to_string());
+    }
     let Ok(ops) = crate::posting::program_ops(world) else { return Ok(Posting::Simultaneous { entry: None }) };
     let read = |e: &Entity| model::operation_of(world, e).zip(model::toolpath_of(world, e).map(|t| t.path));
     // The op's own place: by its entity; with none, by value, refused when
@@ -164,7 +170,7 @@ pub(crate) fn chain_posting(
         let Some((o, p)) = read(e) else { continue };
         let Some(last) = p.moves.last() else { continue };
         let (_, at_wcs) = crate::posting::wcs_context(world, o.setup.as_deref());
-        let carried = simultaneous(m, &o, &p);
+        let carried = simultaneous(m, &o, &p) && pass_declared(world, o.setup.as_deref()).unwrap_or(false);
         entry = if carried {
             cm.track(&p, at_wcs, Posting::Simultaneous { entry }).ok().and_then(|t| t.end).map(Entry::Solved)
         } else if last.axis.is_none_or(|a| a == [0.0, 0.0, 1.0]) {
@@ -181,6 +187,44 @@ pub(crate) fn chain_posting(
         return Err(AFTER_COPIES.to_string());
     }
     Ok(Posting::Simultaneous { entry })
+}
+
+/// The refusal of a simultaneous section whose post does not run the pass.
+const NO_PASS: &str = "the trunnion track is not judged: a simultaneous section on a non-RTCP AC trunnion whose post script does not run the trunnion pass (it does not declare trunnionInverseKinematics = true) - the script writes the section's rotary words itself, which the track does not follow";
+
+/// The most script texts [`pass_declared`] keeps.
+const SEEN_MAX: usize = 32;
+
+/// Whether the setup's post runs the non-RTCP AC trunnion pass
+/// (`dialect::runs_trunnion_pass`, the pass's own test), loaded once per
+/// script text: the gate asks for every op, and a load runs the script.
+///
+/// # Errors
+/// By name: a post script that cannot be read or does not load.
+fn pass_declared(world: &World, declared: Option<&str>) -> Result<bool, String> {
+    use std::collections::HashMap;
+    use std::hash::{Hash, Hasher};
+    use std::sync::{Mutex, OnceLock};
+    static SEEN: OnceLock<Mutex<HashMap<u64, bool>>> = OnceLock::new();
+    let not_judged = |why: String| format!("the trunnion track is not judged: {why}");
+    let (name, text) = crate::posting::script_of(&crate::setup_mount::post_of(world, declared)).map_err(not_judged)?;
+    let mut h = std::hash::DefaultHasher::new();
+    text.hash(&mut h);
+    let key = h.finish();
+    let seen = SEEN.get_or_init(Mutex::default);
+    if let Some(v) = seen.lock().ok().and_then(|m| m.get(&key).copied()) {
+        return Ok(v);
+    }
+    let v = crate::post::dialect::runs_trunnion_pass(&text)
+        .map_err(|e| not_judged(format!("post script {name} does not load: {e}")))?;
+    if let Ok(mut m) = seen.lock() {
+        // Bounded: each edited user script is one more text.
+        if m.len() >= SEEN_MAX {
+            m.clear();
+        }
+        m.insert(key, v);
+    }
+    Ok(v)
 }
 
 /// The refusal of a simultaneous section posted as pattern copies.
