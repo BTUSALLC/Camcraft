@@ -21,6 +21,10 @@ use solidcore_tess::{FacePlan, MeshTolerance, TessPlan};
 
 const TOL: f64 = 0.005;
 
+/// The parallel sweep's gated figure for `spline_revolved.step` at
+/// [`TOL`] (see the multi-face verdict pin below).
+const GOLDEN_GATED: f64 = 5.5873687815301025e-3;
+
 fn solid(file: &str) -> StepSolid {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/models").join(file);
     let bytes = std::fs::read(&path).unwrap_or_default();
@@ -202,4 +206,55 @@ fn a_face_with_no_surface_to_measure_is_refused_by_name() {
         let refusal = MeshRefusal::Unmeasured(err).to_string();
         assert!(refusal.contains("deviation not measurable") && refusal.contains("NoSurface"), "{refusal}");
     }
+}
+
+/// Pin (#4200 review): the parallel sweep's verdict for a multi-face
+/// in-tree fixture is the serial one, every run. `spline_revolved.step`
+/// (six faces: a spline top dome, a revolved wall, planes) plans at
+/// [`TOL`] and measures in full (the parallel sweep, faces over the
+/// sweep pool). The same plan is measured again face by face, each face
+/// alone: a one-face plan never starts pool work, so it sweeps on the
+/// calling thread with the full budget, as the serial sweep granted it.
+/// The fold here is `measure_inner`'s own fold. The parallel figures,
+/// the serial fold, and the recorded golden (samples, gated,
+/// worst_face) must all agree: the parallel verdict is the serial one
+/// and it does not move run to run.
+#[test]
+fn the_parallel_sweep_of_a_multi_face_fixture_is_the_serial_verdict() {
+    let s = solid("spline_revolved.step");
+    let (plan, _) = solidcore_tess::plan(&s.record, &MeshTolerance::chord(TOL), 1.8)
+        .expect("spline_revolved.step plans");
+    assert!(plan.faces.len() > 1, "multi-face fixture: {} faces", plan.faces.len());
+    let stop = CancelToken::new();
+    let par = mesh_deviation::measure(&plan, &s.record, &stop).expect("the plan measures in full");
+    // Each face alone on the calling thread, in plan order.
+    let (mut gated, mut samples) = (0.0_f64, 0usize);
+    let mut worst = (0.0_f64, None);
+    for f in &plan.faces {
+        if f.triangles.is_empty() {
+            continue;
+        }
+        let alone = TessPlan {
+            surfaces: f.surface.map(|k| plan.surfaces[k as usize].clone()).into_iter().collect(),
+            faces: vec![FacePlan { surface: Some(0), ..f.clone() }],
+            ..TessPlan::default()
+        };
+        let d = mesh_deviation::measure(&alone, &s.record, &stop).expect("one face measures");
+        assert_eq!(d.worst_face, Some(f.face), "the lone face names itself");
+        gated = gated.max(d.gated);
+        samples = samples.saturating_add(d.samples);
+        if d.gated > worst.0 || worst.1.is_none() {
+            worst = (d.gated, Some(f.face));
+        }
+    }
+    assert_eq!(par.samples, samples, "samples: parallel vs serial fold");
+    assert_eq!(par.gated, gated, "gated: parallel vs serial fold");
+    assert_eq!(par.worst_face, worst.1, "worst_face: parallel vs serial fold");
+    assert!(par.gated > 0.0, "the fixture's gates are measured, not exact zeros");
+    // The golden: the parallel sweep's figures, recorded. A change here
+    // is a changed verdict or a changed plan - re-triage before editing.
+    println!("spline_revolved @ {TOL}: samples={} gated={:.17e} worst_face={:?}", par.samples, par.gated, par.worst_face);
+    assert_eq!(par.samples, 101841, "samples golden");
+    assert_eq!(par.worst_face, Some(2), "worst_face golden");
+    assert_eq!(par.gated, GOLDEN_GATED, "gated golden {} vs {}", par.gated, GOLDEN_GATED);
 }
