@@ -870,6 +870,14 @@ pub enum CommandKind {
         name: String,
         delta: [f64; 3],
     },
+    /// The Model page's "Apply alignment" (#4565): turn `model` so the
+    /// picked face looks down or up along the active setup's Z, and set
+    /// it on Z = 0 when `lay.place`. One `AlignModelToZPlane`.
+    AlignModelToZ {
+        model: String,
+        picks: Vec<camcraft_app::operation::GeoSel>,
+        lay: camcraft_app::pick::ModelLay,
+    },
     /// A viewport ring drag's release (#2047): turn part `name` by
     /// `angle_rad` about SHOWN axis `axis` (0 X, 1 Y, 2 Z) through its
     /// bounding-box centre. The drain turns it into the one `MoveModel`
@@ -1981,13 +1989,7 @@ pub struct State {
     /// not undoable, not saved; the ribbon's draw retires it when a
     /// machine or document change takes the section away.
     pub ribbon_more: Option<camcraft_app::operation::Section>,
-    /// The machine door's open flag (the ribbon law): same law as
-    /// `ribbon_more` - a frame fact, not a document fact, retired by
-    /// any choice or outside press; at most one dropdown is open at a
-    /// time, so the two toggles close each other.
-    pub ribbon_mode_open: bool,
-    /// The View door's open flag: the same dropdown law as
-    /// `ribbon_mode_open` (one door open at a time, a frame fact).
+    /// The View door's open flag. At most one ribbon dropdown is open.
     pub ribbon_view_open: bool,
     /// The Theme door's open flag (#441): the same dropdown law as
     /// `ribbon_view_open` - a frame fact, one door open at a time.
@@ -2169,6 +2171,9 @@ pub struct State {
     /// The Setups page's lay-on-a-plane draft (#330); `Some` routes
     /// Face picks into it ahead of the boundary and the selection.
     pub plane_pick: Option<crate::plane_pick::PlanePick>,
+    /// The Model page's align-to-Z-plane draft (#4565): the picked face,
+    /// its options and the previewed pose. View state, never saved.
+    pub model_align: Option<crate::model_align_pick::ModelAlignDraft>,
     /// The locate-in-fixture mate draft (#561); `Some` routes Face and
     /// Vertex picks into it ahead of everything else.
     pub locate_pick: Option<crate::locate_pick::LocateDraft>,
@@ -2453,6 +2458,7 @@ impl State {
             geo_pick: GeoPick::Model,
             boundary_pick: None,
             plane_pick: None,
+            model_align: None,
             locate_pick: None,
             locate_form_drawn: false,
             axis_pick: None,
@@ -2517,7 +2523,6 @@ impl State {
             field_mode: None,
             stock_mesh: camcraft_app::stock_export::MeshCache::default(),
             ribbon_more: None,
-            ribbon_mode_open: false,
             ribbon_view_open: false,
             ribbon_theme_open: false,
             settings_open: false,
@@ -4367,6 +4372,7 @@ impl State {
                 }
             }
             CommandKind::MoveModelBy { name, delta } => self.move_model_by(&name, delta),
+            CommandKind::AlignModelToZ { model, picks, lay } => self.align_model_to_z(&model, &picks, lay),
             CommandKind::TurnModelBy { name, axis, angle_rad } => self.turn_model_by(&name, axis, angle_rad),
             CommandKind::RepairModel { name, weld_tol, max_hole_edges } => {
                 match RepairModel::new(&self.world, &name, weld_tol, max_hole_edges) {

@@ -152,6 +152,7 @@ mod probe_dto;
 pub use probe_dto::*;
 // #670: the plasma profile's file mirror and its path record.
 mod plasma_dto;
+mod plasma_leads_dto;
 mod plasma_rules_dto;
 // #890: a tool's cutting data per workpiece material.
 mod cutting_rows_dto;
@@ -163,6 +164,9 @@ pub use waterjet_dto::*;
 // #4081: the laser profile's file mirror.
 mod laser_dto;
 pub use laser_dto::*;
+// #4587: the center punch's file mirror.
+mod punch_dto;
+pub use punch_dto::*;
 mod wire_edm_dto;
 pub use wire_edm_dto::*;
 // #541: the sinker burn's file mirror.

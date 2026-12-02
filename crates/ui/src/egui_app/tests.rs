@@ -195,6 +195,8 @@ mod op_icon_table;
 mod tool_icon_wiring;
 // #330: a clicked tilted face is turned flat onto the plane.
 mod plane_face_lay;
+// #4565: the Model page aligns one picked face to the setup Z plane.
+mod model_align;
 // #554: the plane row's click takes the face, an axis row's the edge.
 mod plane_face_pick;
 // #692: one pick rule on the op page, the setup page and a smooth wall.
@@ -1387,6 +1389,7 @@ fn every_field_lives_on_exactly_one_section() {
                     "Ramp between lines",
                     "Steep flanks",
                     "Cusp height",
+                    "Chord tolerance",
                 ]),
                 ("Feeds", vec!["Feed", "Plunge feed", "Climb milling"]),
             ],
@@ -2927,10 +2930,6 @@ fn tips_match_the_imgui_table() {
         (Cmd::Stock, "Stock definition"),
         (Cmd::Origin, "Work offset (WCS)"),
         (Cmd::Tools, "Tool library"),
-        (
-            Cmd::Machine,
-            "Switch the workspace: Milling, Turning, Mill-turning, Plasma cutting, Wire EDM or Sinker EDM (mounts the kind's built-in machine, undoable)",
-        ),
         (Cmd::Undo, undo.as_str()),
         (Cmd::Redo, redo.as_str()),
         (Cmd::Run, "Generate the selected operation"),
@@ -5494,13 +5493,6 @@ fn a_lathe_over_a_mill_post_offers_the_lathe_post_and_rides_undo() {
     );
 }
 
-mod dropdown_icon_rows;
-mod dropdown_theme;
-mod review_1710_evidence;
-mod guide_projects;
-mod guide_images;
-mod step_units_prompt;
-
 
 #[test]
 fn clipboard_keeps_review_notes_after_source_is_deleted() {
@@ -5517,3 +5509,11 @@ fn clipboard_keeps_review_notes_after_source_is_deleted() {
     let copy = model::find_by_name(&shell.state.world, "Contour1 Copy").expect("copy");
     assert_eq!(model::operation_meta_of(&shell.state.world, &copy).needs_review, meta.needs_review);
 }
+
+mod dropdown_icon_rows;
+mod dropdown_theme;
+mod review_1710_evidence;
+mod guide_projects;
+mod guide_images;
+mod step_units_prompt;
+mod chord_row;

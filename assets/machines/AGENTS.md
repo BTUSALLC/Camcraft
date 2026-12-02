@@ -39,7 +39,9 @@ unstated capability into existence.
   rotary is turning unless its stated direction leans (z² < 0.99·|d|²
   — the same tilt test the RTCP judgment and `can_tilt` read, one law
   at three sites): an XYZ machine with A/B trunnions or a tilt head is
-  a MILL whose axes can lean, not a mill-turn.
+  a MILL whose axes can lean, not a mill-turn. A rotary that a leaning
+  rotary carries is not turning either (#1970): the C platter of an AC
+  trunnion tilts with A, so an XYZAC table-table is a mill.
 - `general.operator_side` (#2632, optional) ∈ `"-X"` | `"+X"` | `"-Y"` |
   `"+Y"`: the side of the work envelope from which the operator looks
   into it, named by the world axis that points from the envelope to the
@@ -243,7 +245,11 @@ unstated capability into existence.
     checker and post agree). Parent-child nesting order in
     `kinematics.default.parts` is preserved via `AxisLimits.chain_order`
     (read in order by `Machine::rotary_axes()`) and `AxisLimits.parent` even
-    when `controller.synced_configuration` sorts `Machine.axes` differently. Invalid vectors, types, or rotary
+    when `controller.synced_configuration` sorts `Machine.axes` differently. The Machines pane edits
+    `pivot`, `offset` (on a rotary that a rotary carries, or wherever stated), `zero_offset`, `rollover`
+    and `controller.rtcp` (#1970); an empty field removes the key. `ac-trunnion-mach4.mch` is the
+    shipped XYZAC example for the Mach4 post: every number in it is invented and its description
+    starts EXAMPLE, so the user replaces them with measured values. Invalid vectors, types, or rotary
     keys on linear parts refuse by name.
   - `type: "head"` parts carry the spindle and station, first match
     wins: `spindle { min_speed, max_speed }` rpm, `power` kW (stated,
