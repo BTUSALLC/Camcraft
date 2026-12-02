@@ -44,6 +44,8 @@ use camcraft_app::{machine, model, posting, project, world::new_world};
 mod model_group_ui;
 #[path = "state_per_op.rs"]
 mod per_op;
+#[path = "state_paste.rs"]
+mod paste;
 pub use model_group_ui::{ModelGroupAction, ModelGroupPicker, ModelGroupViewState};
 #[path = "state_stock_pose.rs"]
 mod stock_pose;
@@ -3299,31 +3301,6 @@ impl State {
             needs_review: model::operation_meta_of(&self.world, &entity).needs_review,
         });
         self.status = format!("copied operation {label}");
-    }
-
-    pub(crate) fn paste_operation(&mut self) {
-        let Some(clip) = self.operation_clipboard.clone() else {
-            self.status = String::from("nothing to paste: copy an operation first");
-            return;
-        };
-        let base = format!("{} Copy", clip.label);
-        let mut suffix = 1usize;
-        let name = loop {
-            let candidate = if suffix == 1 { base.clone() } else { format!("{base} {suffix}") };
-            let taken = !model::name_is_free(&self.world, &candidate)
-                || camcraft_app::setup::operation_order(&self.world)
-                    .into_iter()
-                    .any(|(key, entity)| model::operation_label(&self.world, &key, &entity) == candidate);
-            if !taken {
-                break candidate;
-            }
-            let Some(next) = suffix.checked_add(1) else {
-                self.status = String::from("paste failed: too many copies of this operation");
-                return;
-            };
-            suffix = next;
-        };
-        self.pending.push_back(CommandKind::PasteOperation { name, operation: clip.operation, needs_review: clip.needs_review });
     }
 
     /// Names of the tool entities, in document order.
