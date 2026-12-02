@@ -22,7 +22,24 @@ Gating `.camproj` saves on conditional `RETRACT_FEED_PROJECT_VERSION = 91`
 (while keeping `PROJECT_VERSION = 88` when `retract_feed` is `None`) ensures
 older CamCraft builds refuse files with an explicit retract feed instead of
 silently reverting to rapid retracts, while leaving all ordinary saves
-unchanged and avoiding version collisions with open PRs using v89 and v90.
+unchanged. v91 stands above main's conditional v89 (#3592, trunnion mount)
+and v90 (#4303, contour finish), so a v89 or v90 reader refuses a retract-feed
+file; the writer takes the highest step the document needs.
+
+v91 is not the next ladder number above `PROJECT_VERSION` (88). A later ladder
+step to v89 or v90 would otherwise read a v91 file (the v88 shape plus the key)
+as the new version and skip that step's migrations. A const assert
+`PROJECT_VERSION == 88` beside `RETRACT_FEED_PROJECT_VERSION` stops the build
+when the ladder moves, so a person maps v91 again (review of #5217; the class:
+a conditional file step that is not the next ladder number).
+
+Level links that stay down (keep-down with ramp or helix to depth) also feed
+their vertical lift up to the departed level's switch height when
+`retract_feed` is set. The issue's "Done means" asks that links which stay down
+keep their behaviour; their cutting moves and descents do, and only the vertical
+lift out of the level, which was a rapid, now feeds. A fed lift is never less
+safe than a rapid one, so this slice takes the fed choice for every vertical
+lift out of a level rather than a rapid for some of them.
 
 **What was considered and dropped:**
 - Adding a top-level field on `OpParams::Pocket` (rejected: duplicates the
@@ -38,5 +55,5 @@ unchanged and avoiding version collisions with open PRs using v89 and v90.
 a small follow-up: relax `retract_feed_elsewhere` and `generation_links`, wire
 the kind's lift call sites through `fed_retract::lift_approach`, and expose
 the existing UI row on those kinds. Folding `RETRACT_FEED_PROJECT_VERSION`
-into the unconditional ladder later is a one-constant removal once
-`PROJECT_VERSION` steps past 91.
+into the unconditional ladder is the work the `PROJECT_VERSION == 88` assert
+asks for at the next ladder step.

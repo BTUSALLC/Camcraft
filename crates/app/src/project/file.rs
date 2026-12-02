@@ -261,14 +261,53 @@ const _: () = assert!(
     "v86 is the part-in-spindle sub-format of #3406: the merged v88 ladder must stand above it"
 );
 
+/// v89 (#3592), conditional: a setup states its trunnion pivot or its
+/// work datum. Older readers must refuse these files rather than discard
+/// the mount and post the setup on the machine file's pivot, with the
+/// work offset on the C platter centre: every coordinate in the wrong
+/// place. Files without a mount keep the unconditional version. A v89
+/// file is the v88 shape plus the two keys, which this build reads
+/// natively (`apply.rs`).
+pub const TRUNNION_MOUNT_PROJECT_VERSION: u32 = 89;
+const _: () = assert!(
+    PROJECT_VERSION < TRUNNION_MOUNT_PROJECT_VERSION,
+    "v89 is the trunnion-mount step of #3592: step it past the other steps, or fold the mount into the unconditional ladder"
+);
+
+/// v90 (#4303), conditional: a 2D Contour holds a finish sequence
+/// (`finish`) or a finish feed override (`finish_feed`). Older readers
+/// must refuse these files rather than drop the records and post one
+/// pass that takes the whole finish allowance at the rough feed. Files
+/// without them keep the version they had. A finish file has the current
+/// PROJECT_VERSION shape plus these records, and may also hold #3592's
+/// trunnion keys (`apply.rs`). The step stands above v89 so that a v89
+/// (trunnion-mount) reader refuses a finish file.
+pub const CONTOUR_FINISH_PROJECT_VERSION: u32 = 90;
+const _: () = assert!(
+    CONTOUR_FINISH_PROJECT_VERSION > PROJECT_VERSION
+        && CONTOUR_FINISH_PROJECT_VERSION > TRUNNION_MOUNT_PROJECT_VERSION,
+    "the contour finish step of #4303 must stand above the unconditional project version and every other conditional step"
+);
+
 /// v91 (#4719), conditional: a 2D Pocket states an explicit vertical retract
 /// feed. An older reader must refuse the file rather than silently dropping
 /// the retract feed and posting rapid vertical retracts. Unset (`None`) keeps
-/// [`PROJECT_VERSION`] (v88).
+/// the version the file has without it. A retract-feed file has the current
+/// PROJECT_VERSION shape plus the key, and may also hold #3592's trunnion
+/// keys and #4303's finish records (`apply.rs`). The step stands above v90
+/// so that a v89 or v90 reader refuses a retract-feed file.
 pub const RETRACT_FEED_PROJECT_VERSION: u32 = 91;
 const _: () = assert!(
-    PROJECT_VERSION < RETRACT_FEED_PROJECT_VERSION,
-    "v91 is the retract-feed step of #4719: step it past PROJECT_VERSION, or fold retract feed into the unconditional ladder"
+    RETRACT_FEED_PROJECT_VERSION > CONTOUR_FINISH_PROJECT_VERSION
+        && RETRACT_FEED_PROJECT_VERSION > TRUNNION_MOUNT_PROJECT_VERSION,
+    "the retract-feed step of #4719 must stand above every other conditional step"
+);
+// v91 is not the next ladder number. If PROJECT_VERSION moves, a v91 file
+// (the v88 shape plus the key) would read as the new version and skip its
+// migrations. Stop the build so that a person maps v91 again.
+const _: () = assert!(
+    PROJECT_VERSION == 88,
+    "v91 (#4719) reads as the v88 shape: map the retract-feed step again when PROJECT_VERSION moves"
 );
 
 /// v79 (#3368), a conditional step of the release it shipped in: only
@@ -289,7 +328,9 @@ pub const TIP_FORM_PROJECT_VERSION: u32 = 79;
 pub const NEWEST_PROJECT_VERSION: u32 = {
     let ordinary = if TIP_FORM_PROJECT_VERSION > PROJECT_VERSION { TIP_FORM_PROJECT_VERSION } else { PROJECT_VERSION };
     let spindle = if PART_IN_SPINDLE_PROJECT_VERSION > ordinary { PART_IN_SPINDLE_PROJECT_VERSION } else { ordinary };
-    if RETRACT_FEED_PROJECT_VERSION > spindle { RETRACT_FEED_PROJECT_VERSION } else { spindle }
+    let trunnion = if TRUNNION_MOUNT_PROJECT_VERSION > spindle { TRUNNION_MOUNT_PROJECT_VERSION } else { spindle };
+    let finish = if CONTOUR_FINISH_PROJECT_VERSION > trunnion { CONTOUR_FINISH_PROJECT_VERSION } else { trunnion };
+    if RETRACT_FEED_PROJECT_VERSION > finish { RETRACT_FEED_PROJECT_VERSION } else { finish }
 };
 const _: () = assert!(
     PROJECT_VERSION != TIP_FORM_PROJECT_VERSION,

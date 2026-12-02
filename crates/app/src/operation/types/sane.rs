@@ -102,14 +102,14 @@ impl OpParams {
         if let Some(why) = self.pick_refusal() {
             return Some(why);
         }
-        // #3745 / #4720 / #4719: approach distance, plunge feed-start height, and retract feed, by name.
-        if let Some(why) = self.links().and_then(|l| {
-            l.approach
-                .approach_distance_refusal()
-                .or_else(|| l.approach.feed_start.validate().err())
-                .or_else(|| camcraft_motion::fed_retract::retract_feed_refusal(l.approach.retract_feed))
+        // #3745 / #4720 / #5098 / #4719: the approach distance, the plunge's
+        // feed-start height and the vertical retract feed, by name.
+        if let Some(why) = self.approach_or_feed_start_refusal().or_else(|| {
+            self.links()
+                .and_then(|l| camcraft_motion::fed_retract::retract_feed_refusal(l.approach.retract_feed))
+                .map(str::to_owned)
         }) {
-            return Some(why.into());
+            return Some(why);
         }
         match self {
             OpParams::Finish3D { direction_angle, .. } => {
@@ -121,6 +121,8 @@ impl OpParams {
             // #3334: an exit pick beside control compensation.
             // #4583: the path rules' numbers, in the generator's words.
             OpParams::PlasmaProfile(p) => p.pick_refusal().or_else(|| p.rules_refusal()).or_else(|| p.leads_refusal()),
+            // #4587: a band or a dwell the mark cannot mean.
+            OpParams::CenterPunch(p) => p.refusal(),
             OpParams::Pocket { corner_relief, .. }
             | OpParams::Offset2D { corner_relief, .. } => corner_relief.validate().err().map(|e| e.to_string()),
             OpParams::Adaptive2D { method, troch, corner_relief, pass_start, .. } => troch.refusal().or_else(|| {
@@ -143,6 +145,10 @@ impl OpParams {
             } if !(minimum_cone_radius.is_finite() && *minimum_cone_radius >= 0.0) => {
                 Some("tip offset must be finite and non-negative".into())
             }
+            // #4303: the finish sequence and the finish feed, by field and value.
+            OpParams::Contour { stock_to_leave, finish, finish_feed, .. } => finish
+                .and_then(|f| f.refusal(*stock_to_leave))
+                .or_else(|| crate::machining2d::finish_feed_refusal(*finish_feed)),
             _ => None,
         }
     }
@@ -170,8 +176,10 @@ impl OpParams {
         // The level transitions and links (M11.2) answer at the door for
         // every ladder kind at once: the ramp angle where it is read, a
         // pitch and a stay-down limit that are zero or positive.
-        let links_ok = self.links().is_none_or(|l| l.validate().is_ok());
-        // #1449 / #4719: pre-drilled entry and retract feed are read by 2-D Pocket only.
+        let links_ok = self.links_sane();
+        // #1449 / #4719: pre-drilled entry and the retract feed are read by
+        // the 2-D Pocket only - set on another kind they would be silently
+        // dropped choices.
         let links_ok = links_ok && !self.predrilled_elsewhere() && !self.retract_feed_elsewhere();
         // #1733: the corner-arc radius and the method that refuses it.
         let links_ok = links_ok && self.arc_turn_refusal().is_none();
@@ -187,6 +195,8 @@ impl OpParams {
             // The waterjet door (#1883).
             OpParams::WaterjetProfile(p) => p.is_sane(),
             OpParams::LaserProfile(p) => p.is_sane(),
+            // The center punch door (#4587).
+            OpParams::CenterPunch(p) => p.is_sane(),
             // The wire door (#532): the parameter set's own sanity; the
             // condition is the command door's world question.
             OpParams::WireContour(p) => p.is_sane(),
@@ -262,6 +272,8 @@ impl OpParams {
                 tab_height,
                 helix_radius,
                 chain_overrides,
+                finish,
+                finish_feed,
                 ..
             } => {
                 // Structural only, the pocket doors' word (M8.2 A): a
@@ -289,6 +301,8 @@ impl OpParams {
                     && nneg(*tab_height)
                     && pos(*helix_radius)
                     && lead_sane(lead)
+                    && finish.is_none_or(|f| f.refusal(*stock_to_leave).is_none())
+                    && crate::machining2d::finish_feed_refusal(*finish_feed).is_none()
             }
             OpParams::Pocket {
                 stepover,
@@ -1048,6 +1062,7 @@ impl OpParams {
                 plunge_feed,
                 extend_start,
                 extend_end,
+                floor_radius,
                 ..
             } => {
                 a.x.is_finite()
@@ -1066,6 +1081,7 @@ impl OpParams {
                     && pos(*plunge_feed)
                     && nneg(*extend_start)
                     && nneg(*extend_end)
+                    && nneg(*floor_radius)
             }
             OpParams::TrochoidalSlot {
                 a,

@@ -76,7 +76,7 @@ pub(super) fn link_at_depth(
         ));
         crate::fed_retract::lift_approach(b, m.hop_z, mat_top, m.hop_z, &m.links.approach);
         b.push(MoveKind::Rapid, Point3::new(e.x, e.y, m.hop_z), None);
-        feed_down(b, e, z, mat_top, m, m.plunge_feed);
+        feed_down(b, e, z, mat_top, m, m.links.approach.plunge(m.plunge_feed));
     }
 }
 
