@@ -108,6 +108,7 @@ pub fn op_pick_locked(state: &State) -> bool {
         && !state.wcs_ui.pick_circle
         && !crate::wcs_pick::collecting(state)
         && !crate::plane_pick::collecting(state)
+        && !crate::model_align_pick::collecting(state)
         && !crate::axis_pick::collecting(state)
         && !crate::start_exit_pick::collecting(state)
 }
@@ -1146,7 +1147,7 @@ pub(crate) fn region_lines(state: &State) -> Vec<[f32; 6]> {
         }
         // Centerline runs: open polylines, no closing chord - the run's
         // ends are where the path stops, and the outline says so.
-        for run in operation::chains_of(&state.world, &op) {
+        for run in crate::frame_memo::chains_of(&state.world, &name, &op) {
             for w in run.windows(2) {
                 let a = Point3::new(w[0].x, w[0].y, z);
                 let b = Point3::new(w[1].x, w[1].y, z);
@@ -1190,7 +1191,7 @@ pub(crate) fn shown_regions(state: &State) -> Vec<(f64, Option<Region>, Option<u
             )
         });
         if let Some(z) = z
-            && (region.is_some() || !operation::chains_of(&state.world, &op).is_empty())
+            && (region.is_some() || !crate::frame_memo::chains_of(&state.world, &name, &op).is_empty())
         {
             out.push((z, region, fill_id));
         }
@@ -1737,6 +1738,11 @@ pub(crate) fn shown_picks(state: &State) -> Vec<GeoSel> {
     }
     if let Some(draft) = state.plane_pick.as_ref().filter(|d| d.picking) {
         return draft.picks.clone();
+    }
+    // #4565: the Model page's face, while its draft collects (the
+    // preview moves the model; the fill in `align_pick_viz` follows it).
+    if crate::model_align_pick::collecting(state) {
+        return crate::model_align_pick::shown_picks(state).unwrap_or_default();
     }
     // #555: the three-points draft's picks.
     if let Some(d) = &state.points_pick {

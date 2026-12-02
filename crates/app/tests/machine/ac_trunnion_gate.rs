@@ -66,6 +66,7 @@ fn doc(m: Machine, path: Toolpath, tag: &str) -> World {
         lag_deg: 0.0,
         max_tilt_deg: 60.0,
         shank_avoid: false,
+        chord_tolerance: None,
         picks: Default::default(),
     };
     h.execute(&world, CreateOperation::new(&world, "FIVE", "BN-0600", SrcRef::Entity("block".into()), five).expect("op"));

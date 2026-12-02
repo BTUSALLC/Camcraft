@@ -12,7 +12,7 @@
 //!   letters and the tip's travel, word for word (a controller-RTCP
 //!   head, a 4th axis, 3 axes).
 //! - **Which solution.** The chain's own solve, posted as the post runs
-//!   the section (`fixture::chain_posting`): a simultaneous section as
+//!   the section (`fixture_turning::chain_posting`): a simultaneous section as
 //!   the non-RTCP AC trunnion pass solves it, from where the section
 //!   before it left the machine; any other section solved fresh, as the
 //!   3+2 post stands it.
@@ -46,6 +46,7 @@ pub(crate) fn judge(
     out: &mut MachineCheck,
     world: &flecs_ecs::prelude::World,
     name: &str,
+    entity: &flecs_ecs::prelude::Entity,
     op: &crate::schema::Operation,
     path: &Toolpath,
     machine: &Machine,
@@ -55,7 +56,13 @@ pub(crate) fn judge(
         return Judged::default();
     }
     let ChainRead::Chain(cm) = chain_of(machine) else { return Judged::default() };
-    let posting = crate::fixture::chain_posting(world, op, path, machine, &cm);
+    let posting = match crate::fixture_turning::chain_posting(world, Some(entity), op, path, machine, &cm) {
+        Ok(posting) => posting,
+        Err(why) => {
+            say(out, format!("{name}: {why}"));
+            return Judged { travel: false, pose: true };
+        }
+    };
     let simultaneous = matches!(posting, Posting::Simultaneous { .. });
     let solved = match cm.solve(path, wcs, posting) {
         Ok(solved) => solved,

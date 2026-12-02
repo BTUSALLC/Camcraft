@@ -33,6 +33,22 @@ pub fn op_hits(
     fixed: &[FixtureBox],
     meshes: &[MeshedFixture],
 ) -> Result<Vec<Warning>, String> {
+    op_hits_at(world, None, op, path, turning, fixed, meshes)
+}
+
+/// [`op_hits`] for the op at `op_entity` when the caller has it, so that
+/// an op riding a turning chain is placed in program order by its own
+/// entity (`fixture::turning_chain_at`). `Err` also names a chain track
+/// that cannot be matched to the post: not judged, never clear.
+pub fn op_hits_at(
+    world: &World,
+    op_entity: Option<&flecs_ecs::prelude::Entity>,
+    op: &Operation,
+    path: &ClPath,
+    turning: &[FixtureBox],
+    fixed: &[FixtureBox],
+    meshes: &[MeshedFixture],
+) -> Result<Vec<Warning>, String> {
     let Some((tool_entity, tool)) = model::find_by_name(world, &op.tool)
         .and_then(|t| model::tool_of(world, &t).map(|d| (t, d)))
     else {
@@ -58,7 +74,7 @@ pub fn op_hits(
         .and_then(|m| m.spindle_d.zip(m.spindle_len))
         .map(|(d, l)| (d * 0.5, l));
     // #1973: an op that turns the work on nested rotaries rides their chain.
-    let chain = fixture::turning_chain_of(world, op, path);
+    let chain = fixture::turning_chain_at(world, op_entity, op, path)?;
     let wh = crate::verify::Workholding { turning, fixed, axis: fixture::rotary_axis_of(world, op), chain: chain.as_ref() };
     // The holder stands where the real tool puts it; the steel laws
     // sweep the head's whole envelope (#1444: a lollipop's ball runs on
@@ -158,7 +174,7 @@ pub fn struck_by(world: &World, op_name: &str) -> Option<Struck> {
     let mut judge = |name: String, turning: Vec<FixtureBox>, fixed: Vec<FixtureBox>, meshes: Vec<MeshedFixture>| {
         // A tool body that no longer fits is the post gate's refusal, not
         // a fixture's: nothing is resolved through it.
-        let Ok(hits) = op_hits(world, &op, &cache.path, &turning, &fixed, &meshes) else {
+        let Ok(hits) = op_hits_at(world, Some(&e), &op, &cache.path, &turning, &fixed, &meshes) else {
             return;
         };
         let mine: Vec<usize> = warned_moves(&hits).into_iter().filter(|a| warned.binary_search(a).is_ok()).collect();

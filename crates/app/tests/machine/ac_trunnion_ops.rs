@@ -87,7 +87,7 @@ fn chain_of(world: &World) -> (camcraft_app::schema::Operation, camcraft_app::cl
     let e = model::find_by_name(world, "SLOT").expect("the op");
     let op = model::operation_of(world, &e).expect("an op");
     let path = model::toolpath_of(world, &e).expect("generated: a tilt on the trunnion is not refused").path;
-    let chain = camcraft_app::fixture::turning_chain_of(world, &op, &path);
+    let chain = camcraft_app::fixture::turning_chain_of(world, &e, &op, &path).expect("a track the post matches");
     (op, path, chain)
 }
 

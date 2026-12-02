@@ -253,7 +253,7 @@ pub fn check_ops(world: &World, machine: &Machine, program: &[(String, flecs_ecs
         // #1969: on an AC trunnion with no RTCP the rotaries and (for a
         // simultaneous section) the slides are judged on the post's own
         // solution of the path, not on the tool axis's letters.
-        let trunnion = trunnion_stroke::judge(&mut out, world, name, &op, &cache.path, machine, origin);
+        let trunnion = trunnion_stroke::judge(&mut out, world, name, e, &op, &cache.path, machine, origin);
         out.check_path_with(
             machine, Some(SourceLocation::Operation(name)), &cache.path,
             origin, flip, Judged { travel: lathe_judged || trunnion.travel, pose: trunnion.pose },
