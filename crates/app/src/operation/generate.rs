@@ -626,6 +626,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             helix_radius,
             blend_turns, blend_radius,
             picks,
+            finish,
+            finish_feed,
             ..
         } => {
             // Backstop for a committed file that carries Inside on a
@@ -657,6 +659,30 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 return Err(GenError::Invalid(format!(
                     "{comp_name} compensation does not ride a 3+2 tilt - choose In computer"
                 )));
+            }
+            // #4303: the finish sequence rides picked closed rings cut in
+            // computer, without tabs; every other form is refused by name.
+            if finish.is_some() {
+                let why = if sketch_contour.is_some() {
+                    Some("a DXF sketch source".to_string())
+                } else if contour_open {
+                    Some("an open boundary".into())
+                } else if !matches!(&src, SrcRef::Selection(_)) {
+                    Some("a whole-model source - pick the closed rings".into())
+                } else if control_comp {
+                    Some(format!("{comp_name} compensation - choose In computer"))
+                } else if *tab_count > 0 {
+                    Some("tabs - set the tab count to 0".into())
+                } else if avoid_spec.as_ref().is_some_and(|s| !s.is_empty()) {
+                    Some("'Do not touch' items".into())
+                } else {
+                    None
+                };
+                if let Some(why) = why {
+                    return Err(GenError::Invalid(format!(
+                        "the finish sequence cuts picked closed rings only, not {why}; turn the finish sequence off"
+                    )));
+                }
             }
             let cp = ContourParams {
                 tool_diameter: d,
@@ -767,9 +793,18 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                                         && m.ends_with("no safe cutting room remains")
                             )
                     };
+                    if finish.is_some() && !runs.is_empty() {
+                        return Err(GenError::Invalid(
+                            "the finish sequence cuts picked closed rings only, not open runs; turn the finish sequence off".into(),
+                        ));
+                    }
                     let rings = |cp: &ContourParams| {
                         if region.is_empty() {
                             Ok(Toolpath::new(Vec::new()))
+                        } else if let Some(f) = finish {
+                            // #4303: one fresh contour for each radial band.
+                            let part = part_solid.then_some((&m_gen.facets[..], &m_gen.bodies[..]));
+                            machining2d::contour_finish_bands(&region, part, cp, f, *finish_feed)
                         } else if part_solid {
                             // Picked rings of a part: each walked only down
                             // to the floor of the wall it trims - the part
