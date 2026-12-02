@@ -119,41 +119,6 @@ pub(super) fn w(h: &mut std::hash::DefaultHasher, v: f64) {
     h.write(&v.to_bits().to_le_bytes());
 }
 
-/// The sheet tabs of a plasma, laser or waterjet profile (#1883, #4585):
-/// the count, the width and the positions as they were always written,
-/// then the automatic tabs and the overrides only when one is stated -
-/// so the stamp of an older tabbed cut does not move.
-pub(super) fn sheet_tabs(h: &mut std::hash::DefaultHasher, t: &crate::operation::JetTabsOp) {
-    use crate::waterjet::AutoTabs;
-    h.write_u32(t.count);
-    w(h, t.width);
-    for q in &t.at {
-        w(h, q[0]);
-        w(h, q[1]);
-    }
-    let auto = |h: &mut std::hash::DefaultHasher, a: Option<AutoTabs>| match a {
-        None => h.write_u8(0),
-        Some(AutoTabs::Count(n)) => {
-            h.write_u8(1);
-            h.write_u32(n);
-        }
-        Some(AutoTabs::Spacing(s)) => {
-            h.write_u8(2);
-            w(h, s);
-        }
-    };
-    if t.auto.is_some() || !t.overrides.is_empty() {
-        h.write(b"auto");
-        auto(h, t.auto);
-        h.write_usize(t.overrides.len());
-        for o in &t.overrides {
-            w(h, o.near[0]);
-            w(h, o.near[1]);
-            auto(h, o.auto);
-        }
-    }
-}
-
 /// A height: its reference (tag, plus slot for a work offset) and its
 /// offset bits; a non-Fixed reference also writes its resolved Z (or an
 /// unresolved marker) - `stamp_with` says why.
