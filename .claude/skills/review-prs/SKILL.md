@@ -62,37 +62,49 @@ Otherwise list open PRs that are ready for review (non-draft) with their head SH
 ```bash
 export COLLABS=$(gh api repos/NeoTech/Camcraft/collaborators --jq '.[] | select(.permissions.push) | .login' | tr '\n' ' ')
 export P1=$(gh issue list --repo NeoTech/Camcraft --label P1 --state open --limit 200 --json number --jq '.[].number' | tr '\n' ' ')
+export RULE_FROM=$(gh pr view 5253 --repo NeoTech/Camcraft --json mergedAt --jq '.mergedAt // "9999"')
 gh pr list --repo NeoTech/Camcraft --state open --limit 100 \
-  --json number,isDraft,author,headRefOid,body,closingIssuesReferences,reviews,comments \
+  --json number,isDraft,author,headRefOid,body,reviews,comments \
   --jq 'def agent: [scan("(?m)^Agent: *([^·\n]*[^ ·\n])") | .[0]] | first // "";
         (env.COLLABS | split(" ")) as $c | (env.P1 | split(" ")) as $p1
         | .[] | select(.isDraft|not)
         | .headRefOid as $s | (.body // "" | agent) as $author
-        | ([.closingIssuesReferences[]?.number | tostring]
-           + [.body // "" | scan("(?:Fixes|Refs) #([0-9]+)") | .[0]]) as $iss
+        | [.body // "" | scan("(?:Fixes|Refs) #([0-9]+)") | .[0]] as $iss
         | (if any($iss[]; . as $i | $p1 | index($i)) then 2 else 1 end) as $need
-        | ([(.reviews + .comments)[] | select(.author.login as $a | $c | index($a)) | .body
-            | select(startswith("<!-- pr-reviewer: " + $s + " -->")) | agent
-            | select(. != "" and . != $author)] | unique | length) as $have
+        | ([(.reviews + .comments)[] | select(.author.login as $a | $c | index($a))
+            | select(.body | startswith("<!-- pr-reviewer: " + $s + " -->"))
+            | (.body | agent) as $g
+            | if $g != "" and $g != $author then $g
+              elif $g == "" and (.submittedAt // .createdAt) < env.RULE_FROM then "old:" + .author.login
+              else empty end] | unique | length) as $have
         | select($have < $need)
         | "\(.number) \(.author.login) \($s) \($have)/\($need)"'
 ```
+
+If the command prints an error or exits with a code that is not 0, this is
+not "no PRs need review": stop and report the error. Each `--json` field of
+the command is a field of `gh pr list` in `gh` 2.46.0. That version has no
+`closingIssuesReferences` field: the scan reads the issue numbers from the
+`Fixes #N` and `Refs #N` strings of the PR body.
 
 The scan tests "a counted review is on this exact head", not "a marker
 exists". A record is counted by the scan only when each of these is true:
 
 - a collaborator posted it;
 - its first line is the marker with the full current head sha;
-- it has an `Agent:` line, and its agent id is not the id of the PR body.
+- it has an `Agent:` line, and its agent id is not the id of the PR body;
+  or it has no `Agent:` line and its date is before `RULE_FROM`, the merge
+  time of PR #5253. While that PR is not merged, `RULE_FROM` is `9999` and
+  each such record counts.
 
 `$need` is the number of counted reviews that AGENTS.md **Review tier**
 requires: two by different agent ids for a `P1` PR, one for each other PR
 (a PR under the safety floor included). The last column is `have/need`.
 The scan does not read the evidence rows of the level, the edit history of
 a record, or a `P1` label that the issue had before. The reviewer reads
-those (`PR-reviewer.md` step 1). A review without the `Agent:` line that
-was posted before the merge of PR #5253 counts by the rules of its day:
-the scan prints its head, and the reviewer skips it.
+those (`PR-reviewer.md` step 1). A review without the `Agent:` line counts
+only when it was posted before the merge of PR #5253 (`RULE_FROM`). The
+scan does not print such a head.
 
 Only a collaborator's marker counts (AGENTS.md "Only collaborators' reviews
 count", 2026-11-12: "Any collaborator review counts"; it replaced the
@@ -146,7 +158,8 @@ it. Keep the local `.claude/pr-review.lock` and its one-review rule as well;
 it does not coordinate different checkouts or machines.
 
 Take the oldest PR needing review - **one per invocation**; the next loop tick
-takes the next. Never launch two `PR-reviewer` agents at once.
+takes the next. If the reviewer skipped that head in this session, take the
+next line. Never launch two `PR-reviewer` agents at once.
 
 1. Write the lock first:
    `echo "<N> <sha> $(date -u +%Y-%m-%dT%H:%MZ)" > "$(git rev-parse --show-toplevel)/.claude/pr-review.lock"`

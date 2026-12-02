@@ -125,7 +125,9 @@ It is a setup decision of the maintainer, as the setup of a second session
 is: thus its questions do not break the aim of few interruptions.
 
 - **The asker.** The session that the user talks to first is the asker. It
-  becomes the maintainer session unless the user says a different one.
+  becomes the maintainer session only if it is a main session of the
+  account `NeoTech`. An asker of a different account writes no `Swarm
+  setup:` comment: it sends the startup ASK for its sessions.
   Each other session does not ask: it waits for its line.
 - **List.** The asker lists each session that it can see: `coor who
   --live`, `ListAgents`, `git worktree list`, and the local terminal panes
@@ -136,13 +138,17 @@ is: thus its questions do not break the aim of few interruptions.
   The recommended role is the first option. Then it asks one question for
   the overall work, for example: work the open issues by priority; only
   reviews and merges; only one named list of issues and PRs; a cut.
+  Then it asks one more question: "How many local builds at one time on
+  this host? (recommended: 1)".
 - **Record.** The asker writes one comment on the issue "Second session
   setup" (it opens the issue if there is none): `Swarm setup: <UTC time> ·
-  <agent id> = <role> · ... · work: <the answer>`. The newest comment
+  <agent id> = <role> · ... · builds: <host label> = <n> · work: <the
+  answer>`. The newest comment
   replaces each older one. It writes the `Sessions:` comment on #681 again
   when an id changed (`second-session` skill, section 4, which says the
-  same). The comment has ids, roles and the work only: no secret, no path,
-  no personal name and no machine detail.
+  same). The comment has ids, roles, the work and the limit on local
+  builds of each host label only: no secret, no path, no personal name and
+  no machine detail.
 - **Tell.** The asker sends one line to each session, by `coor send --to
   <long agent id>` or `SendMessage`: `ORDER read setup <comment URL>`. The
   receiver reads the comment at GitHub and checks that the account

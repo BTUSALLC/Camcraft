@@ -92,26 +92,34 @@ role. A review counts by its evidence and by the independence of its agent
    a counted review:
 
    ```bash
+   export RULE_FROM=$(gh pr view 5253 --repo NeoTech/Camcraft --json mergedAt --jq '.mergedAt // "9999"')
    COLLABS=$(echo $collabs) gh pr view <N> --repo NeoTech/Camcraft \
      --json headRefOid,body,reviews,comments \
      --jq 'def agent: [scan("(?m)^Agent: *([^·\n]*[^ ·\n])") | .[0]] | first // "";
            (env.COLLABS | split(" ")) as $c
            | .headRefOid as $s | (.body // "" | agent) as $author
-           | [(.reviews + .comments)[] | select(.author.login as $a | $c | index($a)) | .body
-              | select(startswith("<!-- pr-reviewer: " + $s + " -->")) | agent
-              | select(. != "" and . != $author)] | unique | "\(length) \(join(","))"'
+           | [(.reviews + .comments)[] | select(.author.login as $a | $c | index($a))
+              | select(.body | startswith("<!-- pr-reviewer: " + $s + " -->"))
+              | (.body | agent) as $g
+              | if $g != "" and $g != $author then $g
+                elif $g == "" and (.submittedAt // .createdAt) < env.RULE_FROM then "old:" + .author.login
+                else empty end] | unique | "\(length) \(join(","))"'
    ```
 
    It prints the number and the agent ids of the records that a
    collaborator posted with the marker of the full head as the first line
-   and an `Agent:` id that differs from the PR body. Open each of them and
+   and an `Agent:` id that differs from the PR body. An id `old:<login>`
+   is a record without the `Agent:` line from before `RULE_FROM`, the merge
+   time of PR #5253 (`9999` while that PR is not merged). If the command
+   prints an error or exits with a code that is not 0, stop and report the
+   error: it is not a count of 0. Open each of them and
    check the rows of its level (AGENTS.md **Review tier**): a record
    without a row of its level is not counted. The head is reviewed when the
    count is 1 or more, and 2 or more by different agent ids for a `P1` PR.
    Then report "skipped: already reviewed at <sha7>" and stop. A
    non-collaborator's marker is ignored (AGENTS.md "Only collaborators'
-   reviews count"). A review without the `Agent:` line that was posted
-   before the merge of PR #5253 counts by the rules of its day.
+   reviews count"). A review without the `Agent:` line counts only when it
+   was posted before the merge of PR #5253 (`RULE_FROM`).
    A head that has a counted review gets no second review round (AGENTS.md
    **One review for each head**). The exceptions are only these, and the
    brief must name one: the second review of a `P1` PR, a **Review audit**,
@@ -503,11 +511,13 @@ role. A review counts by its evidence and by the independence of its agent
    **7d. The threads.** Each inline comment starts a review conversation,
    and `main` requires that each conversation is resolved before a merge
    (AGENTS.md **`main` is protected on GitHub**).
-   - The thread of a `BLOCKER` stays open. Resolve it only when you
-     withdraw the finding in a reply, or when your clean counted review is
-     on a later head that has the fix. These are the cases in which you can
-     remove `needs-rework` (AGENTS.md "Labels").
-   - Never resolve the thread of a `BLOCKER` of a different reviewer.
+   - The thread of a `BLOCKER` stays open while its change request is
+     open. Resolve it when you withdraw the finding in a reply, or when you
+     post the clean counted review of a later head: then resolve each
+     `BLOCKER` thread of the earlier heads, yours or of a different
+     reviewer, with one reply that names your review. These are the cases
+     in which you can remove `needs-rework` (AGENTS.md "Labels").
+   - Never resolve the thread of a `BLOCKER` whose change request is open.
    - The threads of `SHOULD-FIX`, `NIT` and `checked:` comments hold no
      merge. They stay open for the human reader until the merge. The merger
      resolves them immediately before the merge (`merge-ready` skill,

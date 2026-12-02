@@ -470,8 +470,10 @@ log has no line for a queue slot. Thus use these reads, in this order:
    owner record on the PR (the ownership guard,
    `../issue-claims/references/ownership.md`) names the reviewer identity,
    the base and the exact head, and its release names the review URL. The
-   agent id of that record, the `Agent:` line of the review and the `from`
-   id of the reviewer on the channel must be the same id.
+   agent id of that record, the `Agent:` line of the review and, where the
+   reviewer runs `coor`, its `from` id on the channel must be the same id.
+   For a subagent, the record names the id of the subagent and the id of
+   the session that held the slot.
 
 If the broker is down or shows no holder for that PR and head, read 3 alone
 decides. If the broker shows holders and none is that agent id, or read 3

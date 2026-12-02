@@ -383,9 +383,11 @@ coor queue merge release --pr N --head <full sha> --base main --lease-id <id>
   and `main` refuses a merge while one is open. A review gives its findings
   as inline comments (`review-prs` skill, section 2g). Immediately before
   the merge, list the open threads (the GraphQL commands are in
-  `.claude/agents/PR-reviewer.md`, step 7d). An open thread whose first
-  comment starts with `BLOCKER` is an open change request: do not merge,
-  and do not resolve it. Only a `BLOCKER` holds a merge: a review with
+  `.claude/agents/PR-reviewer.md`, step 7d). An open `BLOCKER` thread is
+  an open change request, unless its reviewer withdrew it or a clean
+  counted review is on a later head than the thread. Resolve such an ended
+  thread with one reply that names the review. Do not resolve an open one,
+  and do not merge. Only a `BLOCKER` holds a merge: a review with
   `SHOULD-FIX` or `NIT` findings only is a clean review. When merge loop
   condition 2 is true, resolve each other open thread (`SHOULD-FIX`, `NIT`,
   `checked:`, `question:`, a thread of a person), then merge. Name a
@@ -510,8 +512,10 @@ when a session chooses to check a wave before the merges. A missing
 6. A red step: attribute it to one PR. Take the PR whose diff the red test
    reads. If two or more PRs reach the lane and the cause is not clear,
    take the last of them in the planner's order. Post the record with
-   `FAIL` on that PR as a change request, and remove `merge-ready` with one
-   comment (AGENTS.md **An open change request wins**). Take that PR out of the wave. Make a new
+   `FAIL` on that PR as a change request (the marker of the head, your
+   `Agent:` line, the red step). You are the reviewer of this request: set
+   `needs-rework` and remove `merge-ready` in the same `gh pr edit` call,
+   with one comment (AGENTS.md **An open change request wins**). Take that PR out of the wave. Make a new
    trial tree without it and run step 4 again for the other PRs.
 7. Remove the trial tree after the run:
    `git worktree remove --force .claude/worktrees/heavy-wave`.

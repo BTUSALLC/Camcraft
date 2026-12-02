@@ -47,7 +47,7 @@ override earlier text):
 - (e) The five answers stay, with the change of (a) to answer 1.
 
 **Rules that get looser** (each needs the maintainer's word on the PR, as
-one `Maintainer:` line that names L1-L9, L14 to L25, U1, U2, U4 and U5):
+one `Maintainer:` line that names L1-L9, L14 to L27, U1, U2, U4 and U5):
 
 | # | Rule | Consequence |
 |---|---|---|
@@ -76,6 +76,8 @@ one `Maintainer:` line that names L1-L9, L14 to L25, U1, U2, U4 and U5):
 | L23 | A `P1` PR with two counted reviews on its head gets no **Review audit** (decision (4k)) | No third agent runs a row again for such a PR; a defect that the two reviews missed is found only by the maintainer, who still gives his word for each `P1` PR. |
 | L24 | The `PR-reviewer` agent is the reviewer when no second session takes reviews, and its review with the rows of its level counts (decision (4m)) | The older standing order "no `PR-reviewer` as a fallback; it gives a pre-check only" ends; a PR can merge on a review of that agent, at the cost hint of its agent file. |
 | L25 | Only a `BLOCKER` holds a merge; a review with only `SHOULD-FIX` or `NIT` findings is a clean review, and the merger resolves each thread that is not a `BLOCKER` thread before the merge (decision (4p)) | A PR can merge with open `SHOULD-FIX` findings; they are not fixed unless the author or a follow-up issue takes them. |
+| L26 | The default limits of the review slots (two for the channel, one for each host) are gone from `AGENTS.md`; the limits of the broker apply (found by the final review, S7) | A broker admin can permit more reviews at one time than two for the channel or one for each host; the limit on local builds still applies. |
+| L27 | A `HOLD` ends after 4 hours with no action of its sender (found by the final review, S7) | A hold that its sender forgot ends alone, and merges or work start again without a `GO`; a sender that wants a longer hold sends it again. |
 
 **The maintainer's decisions after the second review of PR #5253**
 (decided by the maintainer on 2026-12-02, relayed by the main session):
