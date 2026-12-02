@@ -44,11 +44,21 @@
   `fixture::chain_posting`) is carried through the program in order as
   the pass carries it: the pose a simultaneous section ended at (the
   solver's seed), or the last tip of a section the pass left alone with
-  the tool upright (no seed; the first move runs from that tip). After a
-  section that ends tilted the pass refuses the next one. Any other section
+  the tool upright, in world coordinates as the stream states it (no
+  seed; the first move runs from that tip). After a section that ends
+  tilted the pass refuses the next one. The op's place in program order
+  is read by its entity (`fixture::turning_chain_of`,
+  `fixture_struck::op_hits_at`); a caller with no entity finds it by
+  value and is refused when equal ops make it unknown. Any other section
   (a 3+2 index) is solved fresh, and a pose on the C line reads at C's
   kinematic zero, where the 3+2 post (`mach4.cps`) stands an upright
   section.
+- A simultaneous section whose work offset is not at the world origin is
+  not judged on the track, by name (`fixture::off_origin`; its fixed
+  steel is an unjudged gate problem, never clear). The pass solves the
+  record's world X, Y and Z with the part origin at the C centre (plus
+  `TrunnionWcsOffset`, which the app does not write); the track solves
+  the program's. The two agree only at the world origin.
 - Every stretch whose joints move the work off its home at either end is
   judged in the machine frame, an inverted (-Z) tool axis among them. A
   stretch with every joint at home at both ends is left to the
@@ -56,7 +66,7 @@
 - The chain code works on machine values only, so it lives in
   `camcraft-post` (the machine file and the solver) and `camcraft-sim`
   (the judgment, `verify::TurningChain` as data). `app` maps the post's
-  track into the sim's chain where it reads the document (`fixture.rs`),
+  track into the sim's chain where it reads the document (`fixture_turning.rs`),
   with no new crate edge.
 - The index-swing clauses read a chain about the real A line: the work's
   farthest reach through every C turn (exact for square A and C lines:

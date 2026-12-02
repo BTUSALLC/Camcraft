@@ -1089,7 +1089,7 @@ pub fn fixture_findings(world: &World) -> Result<FixtureFindings, String> {
         // view (#339 slice 4) so the two can never disagree. Its `Err`
         // is #368's tool body that no longer fits its tool: unjudged,
         // by name, never read as clear.
-        match crate::fixture_struck::op_hits(world, &op, &cache.path, &turning, &fixed, meshes) {
+        match crate::fixture_struck::op_hits_at(world, Some(&e), &op, &cache.path, &turning, &fixed, meshes) {
             Ok(hits) => out.hits.extend(hits.into_iter().map(|hit| (name.clone(), hit))),
             Err(why) => out.unjudged.push(format!("{name}: {why}")),
         }

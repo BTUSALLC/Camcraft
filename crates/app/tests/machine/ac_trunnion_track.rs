@@ -301,7 +301,7 @@ fn a_simultaneous_op_after_an_upright_one_starts_from_its_last_tip() {
     let e = camcraft_app::model::find_by_name(&world, "FIVE").expect("the op");
     let op = camcraft_app::model::operation_of(&world, &e).expect("an op");
     let path = camcraft_app::model::toolpath_of(&world, &e).expect("a path").path;
-    let chain = camcraft_app::fixture::turning_chain_of(&world, &op, &path).expect("the op rides the chain");
+    let chain = camcraft_app::fixture::turning_chain_of(&world, &e, &op, &path).expect("a track the post matches").expect("the op rides the chain");
     let first = chain.track.first().expect("a stretch");
     assert!((first.tip[0].x - up.x).abs() < 1e-9, "the track starts at the upright section's last tip: {:?}", first.tip);
     let steel = FixtureBox { min: Point3::new(-2.0, -16.0, 172.0), max: Point3::new(2.0, -14.0, 178.0) };

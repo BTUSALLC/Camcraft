@@ -195,7 +195,7 @@ pub(super) fn pattern_problems(world: &World) -> Vec<String> {
                     check.check_path(machine, source, &path, origin, [false; 3], true);
                     out.extend(check.problems);
                 }
-                match crate::fixture_struck::op_hits(world, &op, &path, &turning, &fixed, &meshes) {
+                match crate::fixture_struck::op_hits_at(world, Some(&e), &op, &path, &turning, &fixed, &meshes) {
                     Ok(hits) => out.extend(hits.into_iter().map(|hit| format!("{at}: {hit}"))),
                     Err(why) => out.push(format!("{at}: {why}")),
                 }
