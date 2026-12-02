@@ -301,8 +301,6 @@ fn skill_dir(tag: &str) -> PathBuf {
     let d = tmp(&format!("skill-{tag}"), "d");
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).expect("temp folder");
-    #[cfg(unix)]
-    let d = d.canonicalize().expect("physical temp folder");
     d
 }
 

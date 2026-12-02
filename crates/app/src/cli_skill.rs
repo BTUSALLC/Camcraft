@@ -164,14 +164,26 @@ pub fn run(args: &[String]) -> i32 {
     }
 }
 
-/// Write the target's file under `base`. Refuse symbolic links in the path
-/// and require `force` to replace an existing file.
+/// Write the target's file under `base`. Refuse symbolic links at or below
+/// the base and require `force` to replace an existing regular file.
 pub fn install(target: Target, base: &Path, force: bool) -> Result<PathBuf, String> {
-    let path = base.join(target.file());
-    let ancestors: Vec<_> = path.ancestors().collect();
-    // Check each entry before reading metadata through it. Start after the
-    // root, drive prefix or empty relative path.
-    for entry in ancestors.into_iter().rev().skip(1) {
+    // Creating a missing directory before `..` could make an unchecked
+    // path reachable. Verify each parent component before creating anything.
+    for entry in base.ancestors().filter(|entry| entry.ends_with("..")) {
+        std::fs::symlink_metadata(entry)
+            .map_err(|e| format!("cannot inspect {}: {e}", entry.display()))?;
+    }
+
+    let target_file = target.file();
+    let path = base.join(&target_file);
+    // The target components plus one include the base itself. Check each
+    // entry before reading metadata through it.
+    let entries: Vec<_> = path
+        .ancestors()
+        .take(target_file.components().count() + 1)
+        .filter(|entry| !entry.as_os_str().is_empty())
+        .collect();
+    for entry in entries.into_iter().rev() {
         match std::fs::symlink_metadata(entry) {
             Ok(metadata) if metadata.is_symlink() => {
                 return Err(format!("{} is a symbolic link; nothing was written", entry.display()));
@@ -189,9 +201,7 @@ pub fn install(target: Target, base: &Path, force: bool) -> Result<PathBuf, Stri
                 ));
             }
             Ok(_) => {}
-            // Creating a missing directory before `..` could make an
-            // unchecked path reachable. Refuse if `..` cannot be inspected.
-            Err(e) if e.kind() == ErrorKind::NotFound && !entry.ends_with("..") => {}
+            Err(e) if e.kind() == ErrorKind::NotFound => {}
             Err(e) => return Err(format!("cannot inspect {}: {e}", entry.display())),
         }
     }

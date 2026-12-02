@@ -60,16 +60,29 @@ fn skill_install_refuses_a_symlinked_parent_directory() {
         skill_cli(&project, &d, &["claude", "install"]),
         Path::new("./.claude"),
     );
-    let args = [
-        "folder",
-        "install",
-        "--dir",
-        link.to_str().unwrap(),
-        "--force",
-    ];
-    assert_symlink_refusal(skill_cli(&project, &d, &args), &link);
+    for base in [link.clone(), link.join(".")] {
+        let args = ["folder", "install", "--dir", base.to_str().unwrap(), "--force"];
+        assert_symlink_refusal(skill_cli(&project, &d, &args), &link);
+    }
     assert_eq!(std::fs::read_link(&link).unwrap(), target);
     assert!(std::fs::read_dir(&target).unwrap().next().is_none());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn skill_install_accepts_a_symlink_above_the_named_base() {
+    let d = skill_dir("symlink-above-base");
+    let actual_base = d.join("actual/project");
+    std::fs::create_dir_all(&actual_base).unwrap();
+    let alias = d.join("alias");
+    symlink("actual", &alias).unwrap();
+    let base = alias.join("project");
+
+    let args = ["claude", "install", "--dir", base.to_str().unwrap()];
+    let output = skill_cli(&d, &d, &args);
+    assert_eq!(code(&output), 0, "{}", String::from_utf8_lossy(&output.stderr));
+    let installed = read(actual_base.join(".claude/skills/camcraft-cli/SKILL.md"));
+    assert!(installed.contains("## Command reference"));
     let _ = std::fs::remove_dir_all(&d);
 }
 
