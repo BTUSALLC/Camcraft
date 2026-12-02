@@ -108,6 +108,18 @@ pub fn problems(world: &World, name: &str, op_setup: Option<&str>, params: &OpPa
             ));
         }
     }
+    // Second review of #4600: the receiving spindle's part has its own part zero. A stage 2 on the
+    // work offset of stage 1 posts its (mirrored) moves from the main spindle's part zero, toward
+    // the main chuck and the remnant.
+    if setups_ok && let Some(from_name) = from.as_deref() {
+        let (a, b) = (crate::setup_offsets::index(world, Some(from_name)), crate::setup_offsets::index(world, Some(to)));
+        if a == b {
+            let word = crate::setup_offsets::wcs_name(world, Some(to));
+            out.push(format!(
+                "{name}: transfer to setup '{to}' posts at work offset {b} ({word}), the same as setup '{from_name}' - the part on the receiving spindle needs its own part zero: give setup '{to}' another work offset"
+            ));
+        }
+    }
     let Some(machine) = machine else {
         out.push(format!("{name}: a transfer needs a machine with two work spindles; its setup has no machine mounted"));
         number_problems(name, t, &mut out);

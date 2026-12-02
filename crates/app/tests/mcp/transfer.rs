@@ -37,6 +37,7 @@ fn add_operation_makes_a_transfer_and_refuses_one_to_its_own_setup() {
     c.ok("add_setup", json!({ "name": "Main" }));
     c.ok("add_setup", json!({ "name": "Sub" }));
     c.ok("set_setup_spindle", json!({ "setup": "Sub", "spindle": "sub" }));
+    c.ok("set_work_offset", json!({ "setup": "Sub", "index": 2 }));
     c.ok("activate_setup", json!({ "name": "Main" }));
 
     let kinds = c.ok("list_operation_types", json!({}))["kinds"].as_array().cloned().unwrap_or_default();
@@ -81,6 +82,7 @@ fn add_operation_takes_the_part_off_cut_of_a_transfer() {
     c.ok("add_setup", json!({ "name": "Main" }));
     c.ok("add_setup", json!({ "name": "Sub" }));
     c.ok("set_setup_spindle", json!({ "setup": "Sub", "spindle": "sub" }));
+    c.ok("set_work_offset", json!({ "setup": "Sub", "index": 2 }));
     c.ok("activate_setup", json!({ "name": "Main" }));
 
     let kinds = c.ok("list_operation_types", json!({}))["kinds"].as_array().cloned().unwrap_or_default();

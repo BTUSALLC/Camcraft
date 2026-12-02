@@ -28,7 +28,7 @@ use flecs_ecs::prelude::*;
 use camcraft_app::accessory::Accessory;
 use camcraft_app::commands::{
     AccessoryPlacement, ActivateSetup, AlignPartToSetup, CreateOperation, CreateSetup, GenerateOperation, History,
-    ImportModel, InsertAccessory, LoadMachine, SetSetupSpindle, SetStock,
+    ImportModel, InsertAccessory, LoadMachine, SetSetupSpindle, SetSetupWorkOffset, SetStock,
 };
 use camcraft_app::geometry::Point3;
 use camcraft_app::machine::Machine;
@@ -138,6 +138,8 @@ pub(super) fn carry_world(chuck: bool, machine: Machine) -> (World, History) {
     h.execute(&world, CreateSetup::new(&world, Some("Sub"), None).expect("setup 2"));
     h.execute(&world, SetSetupSpindle::new(&world, "Main", Some("main".into())).expect("main spindle"));
     h.execute(&world, SetSetupSpindle::new(&world, "Sub", Some("sub".into())).expect("sub spindle"));
+    // Stage 2 has its own part zero: work offset 2 (G55).
+    h.execute(&world, SetSetupWorkOffset::new(&world, "Sub", Some(1)).expect("G55"));
     h.execute(&world, AlignPartToSetup::new(&world, "Sub", Some(flip_at(END_B))).expect("turned over"));
     if chuck {
         let place = InsertAccessory::new(&world, &sub_chuck(), Some("Sub"), AccessoryPlacement::At(Location::default()))

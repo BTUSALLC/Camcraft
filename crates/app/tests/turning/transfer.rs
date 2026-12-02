@@ -18,7 +18,7 @@ use flecs_ecs::prelude::World;
 
 use camcraft_app::commands::{
     ActivateSetup, AddTool, CreateOperation, CreateSetup, EditOperationParams, GenerateOperation, History,
-    ImportModel, LoadMachine, SetSetupSpindle, SetStock,
+    ImportModel, LoadMachine, SetSetupSpindle, SetSetupWorkOffset, SetStock,
 };
 use camcraft_app::geometry::{Mesh, Point3, Triangle};
 use camcraft_app::machine::{AxisLimits, Machine};
@@ -121,6 +121,8 @@ pub(super) fn two_stage_world() -> (World, History) {
     h.execute(&world, CreateSetup::new(&world, Some("Sub"), None).expect("setup 2"));
     h.execute(&world, SetSetupSpindle::new(&world, "Main", Some("main".into())).expect("main spindle"));
     h.execute(&world, SetSetupSpindle::new(&world, "Sub", Some("sub".into())).expect("sub spindle"));
+    // Stage 2 has its own part zero: work offset 2 (G55).
+    h.execute(&world, SetSetupWorkOffset::new(&world, "Sub", Some(1)).expect("G55"));
     h.execute(&world, ActivateSetup::new(&world, Some("Main")).expect("activate"));
     (world, h)
 }
@@ -193,6 +195,24 @@ fn a_transfer_to_a_missing_or_its_own_setup_is_refused_by_name() {
     assert!(err.contains("T1") && err.contains("'Nope'") && err.contains("no setup"), "{err}");
     let err = refusal(&world, TransferOp { to_setup: "Main".into(), ..transfer() });
     assert!(err.contains("T1") && err.contains("'Main'") && err.contains("its own setup"), "{err}");
+}
+
+#[test]
+fn a_transfer_to_a_setup_on_the_same_work_offset_is_refused_by_name() {
+    // Second review of #4600: stage 2 on stage 1's work offset posts its moves from the main
+    // spindle's part zero. Refused at the door and, after the offset changes, in the gate.
+    let (world, mut h) = two_stage_world();
+    h.execute(&world, SetSetupWorkOffset::new(&world, "Sub", None).expect("back to G54"));
+    let err = refusal(&world, transfer());
+    assert!(
+        err.contains("T1: transfer to setup 'Sub' posts at work offset 1 (G54), the same as setup 'Main'"),
+        "{err}"
+    );
+    h.execute(&world, SetSetupWorkOffset::new(&world, "Sub", Some(1)).expect("G55"));
+    create(&world, &mut h, "T1", OpParams::Transfer(transfer()));
+    h.execute(&world, SetSetupWorkOffset::new(&world, "Sub", None).expect("back to G54"));
+    let problems = camcraft_app::machine::check_document(&world, &sub_lathe()).expect("checks").problems;
+    assert!(problems.iter().any(|p| p.starts_with("T1:") && p.contains("the same as setup 'Main'")), "{problems:?}");
 }
 
 #[test]
