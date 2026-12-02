@@ -201,6 +201,24 @@ impl<'a> Interpreter<'a> {
         Err(refuse(line, format!("{what} while cutter compensation ({code}) holds the moves of its span: {after}")))
     }
 
+    /// The frame of the held moves is the open section's: its work origin and its A index. A block that turns the
+    /// A index (or moves the work origin by any other road) while compensation holds moves is refused by line,
+    /// because the held moves would be laid down in the section of the old frame (#4733, fourth review). The test
+    /// is made after the block's motion, where the new A index is known.
+    pub(crate) fn refuse_frame_change_while_held(&self, line: usize) -> Result<(), GcodeError> {
+        if !self.comp_holds_moves() {
+            return Ok(());
+        }
+        if self.current.index_a != self.index_a {
+            let what = format!("an A index turn (A{} to A{})", self.current.index_a, self.index_a);
+            return self.refuse_while_held(line, &what);
+        }
+        if self.current.work_origin != self.wcs_origin(self.modal.work_offset) {
+            return self.refuse_while_held(line, "a work origin change");
+        }
+        Ok(())
+    }
+
     /// The radius of the `D` register in effect, else of the active tool.
     fn comp_radius(&self, line: usize, side: CompSide) -> Result<f64, GcodeError> {
         let code = side_code(side);

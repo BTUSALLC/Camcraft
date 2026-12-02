@@ -31,7 +31,9 @@
   that runs against its own direction (a segment too short for the radius:
   gouge); inside offsets that do not meet; a side change, a new `D`, a tool
   change, a section state change, `G28`/`G30`/`G53`, a dwell or a stop with
-  compensation on; a program end with compensation on.
+  compensation on; a program end with compensation on; a change of the
+  frame of the held moves (a `G10 L2` of the active work offset, or an A
+  index turn) while compensation holds them.
 
 **Radius 0 and tangent joins.**
 - Callers choose the reading of `D`. In wear mode the NC path is the

@@ -1,7 +1,7 @@
 //! Cutter radius compensation (#2223, review of #4733): while compensation holds moves (the moves after the engage are
 //! laid down only when the next one is known), anything the parser records against the current section or the
 //! current move count would be recorded too early. A frame change inside a held span - a `G10 L2` of the active
-//! work offset - is refused by line. A dwell, a stop and a passive M code are refused where they are recorded while
+//! work offset, or an A index turn - is refused by line. A dwell, a stop and a passive M code are refused where they are recorded while
 //! the span is held: on the engage block, inside the span and on a G40 block with no XY motion.
 //! Provenance: G10 L2 and G40/G41/G42 from RS-274/NGC (NISTIR 6556 §3.5.5, §3.5.16) and the public FANUC milling
 //! operator manual. The contours are invented round numbers.
@@ -108,4 +108,25 @@ fn a_dwell_inside_a_held_span_is_refused() {
     // A G4 block has no motion of its own: it is recorded while the moves of lines 4 and 6 are held.
     let nc = "G21 G90 G17\nG0 X0. Y-5. Z0.\nG1 G41 X0. Y0. D1 F300\nG1 X10.\nG4 P1.\nG1 Y10.\nG40 G1 X-5.\nM30";
     refused_on(nc, &with_d(&[(1, 1.0)]), 5, &["dwell", "compensation", "G40"]);
+}
+
+/// An A index turn inside a held span: the A90 on line 5 turns the part while G41 holds the moves of lines 4 and 6
+/// (#4733, fourth review). The held moves would be laid down in a section of the old A index.
+const A_TURN: &str = "G21 G90 G17 G54\nG0 X0. Y-5. Z0.\nG1 G41 X0. Y0. D1 F300\nG1 X10.\nG0 A90.\nG1 Y10.\nG40 G1 X-5.\nM30";
+
+fn with_a_and_d() -> ParseOptions {
+    ParseOptions { indexed_a: Some(camcraft_gcode::IndexedA { reversed: false }), ..with_d(&[(1, 1.0)]) }
+}
+
+#[test]
+fn an_a_index_turn_inside_a_held_span_is_refused() {
+    refused_on(A_TURN, &with_a_and_d(), 5, &["A index", "compensation", "G41", "G40"]);
+}
+
+#[test]
+fn the_same_a_index_turn_outside_the_held_span_starts_a_new_section() {
+    let nc = A_TURN.replace("G0 A90.\nG1 Y10.\nG40 G1 X-5.", "G1 Y10.\nG40 G1 X-5.\nG0 A90.\nG1 X0.");
+    let p = parse_in_time(&nc, &with_a_and_d()).unwrap_or_else(|e| panic!("A90 after the span is read: {e}"));
+    assert_eq!(p.sections.len(), 2, "the A90 after G40 starts a section");
+    assert_eq!(p.sections[1].index_a, Some(90.0), "the new section stands at A90");
 }

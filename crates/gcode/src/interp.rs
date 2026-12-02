@@ -97,6 +97,7 @@ impl<'a> Interpreter<'a> {
             self.sync_section();
         }
         self.execute_motion(b)?;
+        self.refuse_frame_change_while_held(line)?;
 
         if let Some(se) = b.stop_or_end {
             let after_move = self.current.builder.moves_len().checked_sub(1);
