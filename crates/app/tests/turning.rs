@@ -68,6 +68,8 @@ mod turning_transfer_cut;
 mod turning_transfer_carry;
 #[path = "turning/transfer_post.rs"]
 mod turning_transfer_post;
+#[path = "turning/transfer_order.rs"]
+mod turning_transfer_order;
 #[path = "turning/thread_infeed.rs"]
 mod turning_thread_infeed;
 

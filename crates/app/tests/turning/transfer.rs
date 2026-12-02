@@ -198,24 +198,6 @@ fn a_transfer_to_a_missing_or_its_own_setup_is_refused_by_name() {
 }
 
 #[test]
-fn a_transfer_to_a_setup_on_the_same_work_offset_is_refused_by_name() {
-    // Second review of #4600: stage 2 on stage 1's work offset posts its moves from the main
-    // spindle's part zero. Refused at the door and, after the offset changes, in the gate.
-    let (world, mut h) = two_stage_world();
-    h.execute(&world, SetSetupWorkOffset::new(&world, "Sub", None).expect("back to G54"));
-    let err = refusal(&world, transfer());
-    assert!(
-        err.contains("T1: transfer to setup 'Sub' posts at work offset 1 (G54), the same as setup 'Main'"),
-        "{err}"
-    );
-    h.execute(&world, SetSetupWorkOffset::new(&world, "Sub", Some(1)).expect("G55"));
-    create(&world, &mut h, "T1", OpParams::Transfer(transfer()));
-    h.execute(&world, SetSetupWorkOffset::new(&world, "Sub", None).expect("back to G54"));
-    let problems = camcraft_app::machine::check_document(&world, &sub_lathe()).expect("checks").problems;
-    assert!(problems.iter().any(|p| p.starts_with("T1:") && p.contains("the same as setup 'Main'")), "{problems:?}");
-}
-
-#[test]
 fn a_transfer_between_setups_on_one_spindle_is_refused_by_name() {
     let (world, mut h) = two_stage_world();
     h.execute(&world, SetSetupSpindle::new(&world, "Sub", Some("main".into())).expect("sub on main"));
@@ -374,25 +356,6 @@ fn a_transfer_alone_still_steps_the_file_to_v89() {
     assert!(!text.contains("\"spindle\""), "no setup states a spindle");
     let again: serde_json::Value = serde_json::from_str(&text).expect("json");
     assert_eq!(again["version"], serde_json::json!(89), "the Transfer alone is the v89 step");
-}
-
-#[test]
-fn a_transfer_without_a_cut_after_a_part_operation_is_refused_by_name() {
-    // Second review of #4600, finding 4: the Part operation frees the piece before the receiving
-    // spindle grips it. Refused at the door, and in the gate when the Part is moved ahead.
-    let (world, mut h) = two_stage_world();
-    create(&world, &mut h, "P1", part_params());
-    let err = refusal(&world, transfer());
-    assert!(err.contains("T1: the Part operation 'P1' ahead of it in setup 'Main' cuts the piece free"), "{err}");
-    let (world, mut h) = two_stage_world();
-    create(&world, &mut h, "T1", OpParams::Transfer(transfer()));
-    create(&world, &mut h, "P1", part_params());
-    h.execute(&world, camcraft_app::commands::ReorderOperation::new(&world, "P1", "T1", false).expect("P1 ahead"));
-    for n in ["P1", "T1"] {
-        h.execute(&world, GenerateOperation::new(&world, n).expect("regenerate"));
-    }
-    let problems = camcraft_app::machine::check_document(&world, &sub_lathe()).expect("checks").problems;
-    assert!(problems.iter().any(|p| p.starts_with("T1:") && p.contains("'P1' ahead of it")), "{problems:?}");
 }
 
 #[test]
