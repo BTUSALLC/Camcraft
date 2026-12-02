@@ -66,10 +66,11 @@ pub fn lift_up(b: &mut PathBuilder, target_z: f64, hz: f64, retract_feed: Option
         return;
     }
     if hz.is_finite() && hz > cur.z + EPS {
-        let feed_to = hz.min(target_z);
-        b.push(MoveKind::Feed, Point3::new(cur.x, cur.y, feed_to), Some(feed));
-        if target_z > feed_to + EPS {
+        if target_z > hz + EPS {
+            b.push(MoveKind::Feed, Point3::new(cur.x, cur.y, hz), Some(feed));
             b.push(MoveKind::Rapid, Point3::new(cur.x, cur.y, target_z), None);
+        } else {
+            b.push(MoveKind::Feed, Point3::new(cur.x, cur.y, target_z), Some(feed));
         }
     } else {
         b.push(MoveKind::Rapid, Point3::new(cur.x, cur.y, target_z), None);
@@ -118,6 +119,18 @@ mod tests {
         assert_eq!(b.moves()[0].kind, MoveKind::Feed);
         assert_eq!(b.moves()[0].feed, Some(2540.0));
         assert_eq!(b.moves()[0].to, Point3::new(1.0, 2.0, -2.0));
+    }
+
+    #[test]
+    fn lift_within_eps_above_switch_height_reaches_exact_target_z() {
+        let target_z = 1.0;
+        let hz = target_z - 0.5e-9;
+        let mut b = PathBuilder::new(Point3::new(2.0, 3.0, -2.5));
+        lift_up(&mut b, target_z, hz, Some(2540.0));
+        assert_eq!(b.moves().len(), 1);
+        assert_eq!(b.moves()[0].kind, MoveKind::Feed);
+        assert_eq!(b.moves()[0].feed, Some(2540.0));
+        assert_eq!(b.moves()[0].to.z, target_z);
     }
 
     #[test]

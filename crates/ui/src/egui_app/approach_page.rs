@@ -19,7 +19,7 @@ use camcraft_app::machining3d::Entry3D;
 use camcraft_app::units::Unit;
 
 use super::fields::{combo, num, num_feed, num_unit};
-use super::layout::{auto_value, check_row, consequence, group, hint, prop_row, prop_row_hint};
+use super::layout::{auto_opt, auto_value, check_row, consequence, group, hint, prop_row, prop_row_hint};
 
 const LEAD_OUTS: [&str; 6] = ["Same as lead-in", "None", "Linear", "Arc", "Tangential", "Perpendicular"];
 const COMPS: [&str; 3] = ["In computer", "In control (G41/G42)", "Wear (G41/G42)"];
@@ -150,9 +150,7 @@ pub(super) fn feeds_group(ui: &mut Ui, u: Unit, a: &mut Approach, show_retract_f
         });
         auto_value(ui, "Entry plunge feed", "Auto", &mut a.plunge_feed, "plunge feed", 150.0, |ui, v| num_feed(ui, u, v));
         if show_retract_feed {
-            let mut rf = a.retract_feed.unwrap_or(0.0);
-            auto_value(ui, RETRACT_FEED_LABEL, "Rapid", &mut rf, "rapid", 2540.0, |ui, v| num_feed(ui, u, v));
-            a.retract_feed = (rf != 0.0).then_some(rf);
+            auto_opt(ui, RETRACT_FEED_LABEL, "Rapid", &mut a.retract_feed, "rapid", 2540.0, |ui, v| num_feed(ui, u, v));
             hint(ui, "vertical lift feeds to the level's switch height, then rapids");
         }
         prop_row(ui, "Lead-in feed", |ui| num_unit(ui, &mut a.lead_feed_pct, "%"));

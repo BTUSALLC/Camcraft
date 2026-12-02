@@ -70,7 +70,7 @@ pub(super) fn descend(
     let leg = Point2::new(cur.x, cur.y);
     match cert {
         Some(cen) => {
-            let l = Lvl { cen, passes: lv.passes, pass: lv.pass, walk: lv.walk, mat_top: lv.mat_top };
+            let l = Lvl { cen, passes: lv.passes, pass: lv.pass, walk: lv.walk, mat_top: lv.mat_top, lift_mat_top: lv.lift_mat_top };
             let d = plan(arm, zig, &l, leg, lv.z, lv.prev_z, m);
             push(b, &d, &l, lv.z, tz, m)
         }
@@ -122,7 +122,7 @@ pub(super) fn level_link(
             // at that plane by a feed proved like every planar link -
             // inside the certified area (one region at every plane),
             // crossing none of that level's cuts, within the limit.
-            let l = Lvl { cen, passes: lv.passes, pass: lv.pass, walk: lv.walk, mat_top: lv.mat_top };
+            let l = Lvl { cen, passes: lv.passes, pass: lv.pass, walk: lv.walk, mat_top: lv.mat_top, lift_mat_top: lv.lift_mat_top };
             let d = plan(arm, zig, &l, at, lv.z, lv.prev_z, m);
             let s = start(&d, &l, at, m);
             match link_proof(cen, &[lv.passes, &st.level], at, s, &m.links)
@@ -212,7 +212,7 @@ pub(super) fn pass_link(b: &mut PathBuilder, lv: &LevelWalk, m: &Motion, cert: O
         && plunge_law::into_solid(b, e, z, mat_top, m.tool_r())
         && let Some(cen) = cert
     {
-        let l = Lvl { cen, passes, pass: lv.pass, walk: lv.walk, mat_top };
+        let l = Lvl { cen, passes, pass: lv.pass, walk: lv.walk, mat_top, lift_mat_top: lv.lift_mat_top };
         let from = (mat_top + m.links.approach.plunge_height).min(plane);
         let d = if cc { entry_restart(b, &l, at, z, from, plane, m) } else { restart(b, &l, at, z, from, plane, m) };
         st.level.extend(push(b, &d, &l, z, plane, m));

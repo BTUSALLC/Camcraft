@@ -250,3 +250,86 @@ fn pocket_avoid_and_validation_honour_retract_feed() {
         assert!(err.to_string().contains("retract feed"), "{bad}: {err}");
     }
 }
+
+#[test]
+fn keep_down_level_link_with_ramp_to_depth_and_helix_feeds_to_departed_switch_height() {
+    // 1. Link::KeepDown + Entry3D::Ramp + ramp_to_depth = true on a 2-level pocket:
+    // leaving level 1 (z = -2.5, departed lift_mat_top = 0.0, switch height = 1.0)
+    // climbs vertically from -2.5 up to zf = 1.0 before ramping down to level 2.
+    // Every upward lift out of level 1 must feed at RF up to 1.0 (not rapid, and
+    // not stopping at level 2's -1.5 switch height).
+    let reg = plain_pocket();
+    for ramp_angle in [0.0, 3.0] {
+        let p_ramp = PocketParams {
+            entry: Entry3D::Ramp,
+            links: Links {
+                level: Link::KeepDown,
+                pass: Link::KeepDown,
+                approach: Approach {
+                    plunge_height: 1.0,
+                    ramp_angle,
+                    ramp_to_depth: true,
+                    retract_feed: Some(RF),
+                    ..Approach::DEFAULT
+                },
+                ..Links::PLANAR
+            },
+            ..base_params(Some(RF))
+        };
+        let ramp_path = pocket(&reg, &p_ramp).expect("keep-down ramp_to_depth pocket");
+        let lvl1_up: Vec<&Move> = ramp_path
+            .moves
+            .iter()
+            .filter(|m| is_vertical_up(m) && (m.from.z - (-2.5)).abs() < 1e-6)
+            .collect();
+        assert!(!lvl1_up.is_empty(), "ramp_angle={ramp_angle}: expected vertical lift from level 1");
+        for mv in &lvl1_up {
+            assert_eq!(mv.kind, MoveKind::Feed, "ramp_angle={ramp_angle}: level 1 upward lift must feed: {mv:?}");
+            assert_eq!(mv.feed, Some(RF));
+            assert!(
+                (mv.to.z - 1.0).abs() < 1e-6,
+                "ramp_angle={ramp_angle}: lift must feed to departed switch 1.0 (not -1.5), got {}",
+                mv.to.z
+            );
+        }
+    }
+
+    // 2. Link::KeepDown + Entry3D::Helix on pocket with island: no vertical Rapid
+    // may start below its departed level's switch height (1.0 on level 1, -1.5 on level 2).
+    let reg_island = pocket_with_island();
+    let p_helix = PocketParams {
+        entry: Entry3D::Helix,
+        helix_radius: 1.5,
+        links: Links {
+            level: Link::KeepDown,
+            pass: Link::KeepDown,
+            approach: Approach {
+                plunge_height: 1.0,
+                retract_feed: Some(RF),
+                ..Approach::DEFAULT
+            },
+            ..Links::PLANAR
+        },
+        ..base_params(Some(RF))
+    };
+    let helix_path = pocket(&reg_island, &p_helix).expect("keep-down helix pocket");
+    let mut seen_lvl2_cut = false;
+    for mv in &helix_path.moves {
+        if mv.kind != MoveKind::Rapid && mv.to.z < -4.9 {
+            seen_lvl2_cut = true;
+        }
+        if is_vertical_up(mv) && mv.kind == MoveKind::Rapid {
+            let expected_switch = if seen_lvl2_cut { -1.5 } else { 1.0 };
+            assert!(
+                mv.from.z >= expected_switch - 1e-6,
+                "vertical rapid under KeepDown+Helix started below departed switch height {expected_switch}: {mv:?}"
+            );
+        }
+    }
+    let n = helix_path.moves.len();
+    assert_eq!(helix_path.moves[n - 2].kind, MoveKind::Feed);
+    assert_eq!(helix_path.moves[n - 2].feed, Some(RF));
+    assert!((helix_path.moves[n - 2].to.z - (-1.5)).abs() < 1e-6);
+    assert_eq!(helix_path.moves[n - 1].kind, MoveKind::Rapid);
+    assert!((helix_path.moves[n - 1].to.z - 10.0).abs() < 1e-6);
+}
