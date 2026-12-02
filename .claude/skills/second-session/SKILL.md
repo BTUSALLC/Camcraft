@@ -41,7 +41,7 @@ session and keeps a copy (section 4). No GitHub issue is necessary.
 5. Read `.claude/tmp/second-session.md` if it exists. Offer to keep that
    setup before you ask all questions again.
 6. Arm one filtered monitor with the Monitor tool (30 minutes):
-   `coor monitor 2>&1 | grep --line-buffered -E '"to":"<agent id>"|ORDER|HOLD|GO |ASK:'`.
+   `coor monitor 2>&1 | grep --line-buffered -E '"to":"<agent id>"|ORDER|HOLD|GO |ASK:|^coor monitor:'`.
    Arm it again at each expiry. Never run two monitors on one settings folder.
    An event of a different agent is not a task. Send the second session the
    sections "Reach the maintainer", "Setup of a session" and "Admin orders"

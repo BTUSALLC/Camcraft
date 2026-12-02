@@ -172,7 +172,7 @@ Use the Monitor tool only for a short watch where each line must reach you.
 It makes one notification for each line.
 
 ```text
-Monitor(command: "coor monitor 2>&1 | grep --line-buffered -E '\"to\":\"<your agent id>\"|ORDER|HOLD|GO |ASK:'", description: "coor lines for me", timeout_ms: 1800000)
+Monitor(command: "coor monitor 2>&1 | grep --line-buffered -E '\"to\":\"<your agent id>\"|ORDER|HOLD|GO |ASK:|^coor monitor:'", description: "coor lines for me", timeout_ms: 1800000)
 ```
 
 - Never run a bare `coor monitor`. A busy channel (fleet workers, leases,
@@ -344,7 +344,7 @@ coor send --to <long agent id> "ASK: #N <question> | recommend: <option> | why"
 ```
 
 - Use the long id. The broker uses the id of the token, for example
-  `gh-168627.sarges_main-1`. The short `agent_id` of `config.toml` does not
+  `gh-12345.worker-1`. The short `agent_id` of `config.toml` does not
   deliver. Take the id that `coor who` or `coor doctor` prints.
 - A broadcast to `all` is data. Always send a direct message.
 - Test it at the start: send `ASK: test` and wait for the answer `got it`.
