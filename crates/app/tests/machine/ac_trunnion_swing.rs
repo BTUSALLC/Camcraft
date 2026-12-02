@@ -70,10 +70,14 @@ fn ok<T, E: std::fmt::Debug>(r: Result<T, E>, what: &str) -> T {
 
 /// Select a user's copy of the built-in Mach4 post that declares the
 /// non-RTCP trunnion pass (`trunnionInverseKinematics = true`): the post
-/// the track follows. No shipped post declares it.
+/// the track follows. No shipped post declares it. Each call writes its
+/// own file: tests run in parallel, and the post is read again at every
+/// check, so a shared file would be read while another test rewrites it.
 pub(crate) fn pass_post(world: &World, tag: &str) {
+    static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let text = camcraft_app::posting::builtin_post_text("Mach4").expect("mach4.cps");
-    let path = std::env::temp_dir().join(format!("camcraft_ac1973_pass_{tag}_{}.cps", std::process::id()));
+    let path = std::env::temp_dir().join(format!("camcraft_ac1973_pass_{tag}_{}_{n}.cps", std::process::id()));
     std::fs::write(&path, format!("{text}\nvar trunnionInverseKinematics = true;\n")).expect("write the user's post");
     let post = PostRef::File(path.to_string_lossy().into_owned());
     History::default().execute(world, ok(SelectPost::new(world, post), "the declaring post"));
