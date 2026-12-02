@@ -44,7 +44,7 @@ pub struct MoveInput {
     pub index: usize,
     /// Tool tip at the end of the move (part frame, mm).
     pub to_tip: [f64; 3],
-    /// Tool axis at the start and at the end (part frame).
+    /// Tool axis at the start of the move (part frame).
     pub from_axis: [f64; 3],
     /// Tool axis at the end (part frame).
     pub to_axis: [f64; 3],

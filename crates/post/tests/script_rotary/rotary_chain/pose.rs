@@ -176,8 +176,9 @@ fn forward_of_inverse_is_identity_for_each_class() {
 #[test]
 fn agrees_with_the_ac_trunnion_solver() {
     let ac = AcTrunnionConfig {
-        a: RotaryAxisConfig { name: "A".into(), axis: [1.0, 0.0, 0.0], travel: Some((-110.0, 30.0)), zero_offset_deg: 0.0, rollover: false },
-        c: RotaryAxisConfig { name: "C".into(), axis: [0.0, 0.0, 1.0], travel: Some((-720.0, 720.0)), zero_offset_deg: 0.0, rollover: false },
+        // The default A and C axes with this travel, so a new axis field changes no line here.
+        a: RotaryAxisConfig { travel: Some((-110.0, 30.0)), ..AcTrunnionConfig::default().a },
+        c: RotaryAxisConfig { travel: Some((-720.0, 720.0)), ..AcTrunnionConfig::default().c },
         a_pivot: [120.0, -40.0, -150.0],
         c_offset: [0.0, 12.5, 28.0],
         wcs_offset: [-15.0, 8.0, 42.0],

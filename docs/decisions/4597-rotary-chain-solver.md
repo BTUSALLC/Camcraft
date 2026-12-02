@@ -26,7 +26,12 @@ API. Adding a layout class is one row of 3.2.
 - The `.mch` schema states a rotary chain as data (#1962): `parent`, `chain_order`, `turns_part`, `axis`, `pivot`,
   `offset`, `zero_offset`, `rollover`, `sign_convention` (each axis and machine level, `trunnion.rs:162`),
   `travel`, `nose_to_axis` (#804) and `controller.rtcp` (`trunnion.rs:149`).
-- Nothing calls the solver (`CHANGELOG.md:736`).
+- One pass calls `AcSolver` (#3590, e6c5beef1): `post/trunnion_ik.rs` posts a simultaneous section on a non-RTCP A/C
+  table-table machine as pre-compensated `X Y Z A C`, with G93 feeds. It runs only when the machine states
+  `controller.rtcp: false`, the section is simultaneous and the script declares `trunnionInverseKinematics = true`. No
+  shipped script declares it yet. The same change gave `RotaryAxisConfig` a per-axis
+  `sign: Option<RotarySignConvention>` (`None` uses the machine-level sign).
+- Nothing calls the new chain solver of this decision.
   - The G43.4 posts write tool-relative letters from `crates/cl/src/cl/pose.rs:53`.
   - PR #4499 (qsmits, draft) adds a second, narrow joint-angle rule for an A-about-X with B-about-Y chain
     (`post/tilt_chain.rs`, `machine/tilt_chain.rs`).
@@ -40,7 +45,8 @@ API. Adding a layout class is one row of 3.2.
    `kinematics::types::RotarySignConvention::TableRightHand`). Nothing says what an unstated sign means.
 3. No proof for the interior of a move: travel and the pole are checked only at the poses.
 4. Three angle paths (this solver, #4499, `mach4.cps`) can disagree.
-5. No post, check or simulation uses the solved machine coordinates (#3590, #3591, #1969, #4500).
+5. Only the A/C pass of #3590 uses solved machine coordinates, for one layout and for scripts that opt in. No check,
+   simulation or other layout uses them (#3591, #1969, #4500).
 
 ## 3. Decision
 
@@ -322,9 +328,11 @@ publishes or permits.
 1. `RotaryChain` from an explicit Rust spec, orientation, position, the pose branch filter and tie-break (3.1-3.4
    for one pose, 3.7, 3.9), with tests 1-4 and 7-10. No change to posted output.
 1b. The `.mch` mapping: the head fields of 3.1 (`spindle_axis`, gauge point) in the schema, and the merge of the two
-   sign enums. This is a separate PR because it changes the schema and every user of the old enum.
+   sign enums. The merge also covers the per-axis `RotaryAxisConfig.sign` of #3590, so each axis keeps one sign
+   source. This is a separate PR because it changes the schema and every user of the old enum.
 2. Interior proof, continuity along a move and `BranchChange`, singularities (3.4 along a move, 3.5, 3.6), with tests 5-6.
-3. The post pass for `Joint` mode with G93 (#3590), the `SolvedMove` script interface, then `mach4.cps` with its
+3. The post pass for `Joint` mode with G93: move the A/C pass of #3590 (`post/trunnion_ik.rs`) onto `RotaryChain`, so
+   it serves every class, with its opt-in and refusals kept; then the `SolvedMove` script interface, then `mach4.cps` with its
    JavaScript solver removed (#3591).
 4. The gate on the solved coordinates (#1969), with 3.10.
 5. `RtcpAngles` for chains that #4499 does not cover, then the follow-up onto #4499 after it merges.
