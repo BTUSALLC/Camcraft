@@ -1,6 +1,7 @@
 //! The value checks of a URDF machine model (#3640): each joint states a
 //! supported type, a real `<axis>` and, when it moves to a stop, a
-//! `<limit>` with lower at most upper; each axis of the map states a
+//! `<limit>` with lower at most upper, each finite and in range in mm or
+//! degrees; each axis of the map states a
 //! letter, a sign of 1 or -1, a finite zero and a real travel; the root
 //! frame is finite. A refusal names the joint, the axis letter or the key.
 //!
@@ -34,6 +35,22 @@ pub(super) fn joint(j: &UrdfJoint) -> Result<(), String> {
     let [x, y, z] = j.axis;
     if (x * x + y * y + z * z).sqrt() <= 1e-9 {
         return Err(err(format!("joint {name}: the <axis> is the zero vector; a moving joint needs a direction")));
+    }
+    // Review of #5092: the stop as the checks read it (mm or degrees) must
+    // be a finite number in range, or the travel law can never see it.
+    if let Some(l) = j.limit {
+        let (unit, most, conv): (&str, f64, fn(f64) -> f64) = match j.kind {
+            UrdfJointType::Prismatic => ("mm", MAX_DIM, |v| v * super::MM_PER_M),
+            _ => ("deg", MAX_ANGLE, f64::to_degrees),
+        };
+        for (key, v) in [("lower", l.lower), ("upper", l.upper)] {
+            let at = conv(v);
+            if !at.is_finite() || at.abs() > most {
+                return Err(err(format!(
+                    "joint {name}: the <limit> {key} {v} is {at} {unit}, past the {most} {unit} that a stop can be"
+                )));
+            }
+        }
     }
     match j.limit {
         Some(l) if l.lower > l.upper => {

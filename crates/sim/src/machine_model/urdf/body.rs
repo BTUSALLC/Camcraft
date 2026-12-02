@@ -132,15 +132,29 @@ fn shape_triangles(link: &str, s: &UrdfShape, base_dir: &Path) -> Result<Vec<Tri
 /// One body: the shape placed at its `<origin>` in the link frame.
 fn body(link: &UrdfLink, part: usize, g: &UrdfGeometry, base_dir: &Path) -> Result<Body, String> {
     let rpy = g.origin.rpy.map(f64::to_degrees);
-    let frame = Frame::origin(g.origin.xyz.map(|v| v * MM_PER_M), rpy);
+    let xyz = g.origin.xyz.map(|v| v * MM_PER_M);
+    // Review of #5092: the origin and every corner past it are finite and
+    // within MAX_DIM, or the body is refused by its link's name.
+    if let Some(v) = xyz.iter().find(|v| !v.is_finite() || v.abs() > MAX_DIM) {
+        return Err(err(&link.name, format!("<origin xyz> reaches {v} mm, over {MAX_DIM} mm")));
+    }
+    let frame = Frame::origin(xyz, rpy);
     let at = |p: Point3| {
         let [x, y, z] = frame.apply([p.x, p.y, p.z]);
         Point3::new(x, y, z)
     };
-    let triangles = shape_triangles(&link.name, &g.shape, base_dir)?
+    let triangles: Vec<Triangle> = shape_triangles(&link.name, &g.shape, base_dir)?
         .iter()
         .map(|t| Triangle::new(at(t.a), at(t.b), at(t.c)))
         .collect();
+    let far = triangles
+        .iter()
+        .flat_map(|t| [t.a, t.b, t.c])
+        .flat_map(|p| [p.x, p.y, p.z])
+        .find(|v| !v.is_finite() || v.abs() > MAX_DIM);
+    if let Some(v) = far {
+        return Err(err(&link.name, format!("the body reaches {v} mm after its <mesh scale> and <origin>, over {MAX_DIM} mm")));
+    }
     Ok(Body { part, part_id: link.name.clone(), kind: BodyKind::Link, source: BodySource::Urdf, triangles })
 }
 
