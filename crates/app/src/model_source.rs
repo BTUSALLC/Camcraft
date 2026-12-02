@@ -39,7 +39,6 @@ pub fn resolve(path: &str, project: Option<&Path>) -> PathBuf {
 
 /// Every model linked to `path`, with each model's original link text.
 /// The caller can therefore update every copy and preserve relative links.
-#[must_use]
 pub fn linked_models_at(
     world: &World,
     path: &Path,
