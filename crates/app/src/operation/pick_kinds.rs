@@ -92,6 +92,8 @@ impl KindInfo {
             OpType::SinkerBurn => PickCapability::Ring,
             OpType::SinkerSideBurn => PickCapability::Ends,
             OpType::Probe => PickCapability::NotTaken(PICK_NO_PATH),
+            // #4587: the marks run nearest first; no start or exit pick.
+            OpType::CenterPunch => PickCapability::NotTaken(PICK_NO_PATH),
             // #3334: the pierce and the torch-off place on a closed contour.
             OpType::PlasmaProfile => PickCapability::Ring,
             // #3328: the first hole and the last hole of the list.
@@ -100,7 +102,7 @@ impl KindInfo {
             OpType::Facing | OpType::ProfileRough | OpType::ProfileFinish => PickCapability::Meridian,
             OpType::Threading => PickCapability::NotTaken(PICK_THREAD_LAW),
             // #3325: the end where the pass starts, and where it stops.
-            OpType::Slot => PickCapability::Ends,
+            OpType::Slot | OpType::TrochoidalSlot => PickCapability::Ends,
             // #3330: the raster corner where the cut starts, and the end
             // of the last pass.
             OpType::Parallel5D => PickCapability::Raster,
@@ -140,7 +142,6 @@ impl KindInfo {
             | OpType::WaterjetProfile
             // #4081: the laser rides the waterjet's generator; its lead picks too.
             | OpType::LaserProfile
-            | OpType::TrochoidalSlot
             | OpType::SlotUndercut
             // #2826: the flow band's own start and exit ride its
             // picked chains' own ends, the planner's choice.
@@ -204,7 +205,7 @@ impl OpParams {
             // #2826: the flow band's picks ride the op's own chain
             // selection, the planner reads them there.
             OpParams::RotaryFlow { .. } => None,
-            OpParams::Probe { .. } => None,
+            OpParams::Probe { .. } | OpParams::CenterPunch(_) => None,
         }
     }
 
@@ -263,7 +264,7 @@ impl OpParams {
             // #2826: the flow band's picks ride the op's own chain
             // selection, the planner reads them there.
             OpParams::RotaryFlow { .. } => None,
-            OpParams::Probe { .. } => None,
+            OpParams::Probe { .. } | OpParams::CenterPunch(_) => None,
         }
     }
 

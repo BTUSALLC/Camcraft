@@ -195,6 +195,7 @@ fn torch(model_excess: f64) -> PlasmaParams {
         file_tolerance: false,
         rules: Default::default(),
         tabs: None,
+        leads: Default::default(),
     }
 }
 

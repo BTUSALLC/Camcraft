@@ -34,6 +34,8 @@ mod axial;
 mod boss;
 mod cylinder;
 mod cross;
+// #4798: the radial traverse law, split from `cross.rs`.
+mod cross_travel;
 mod cycle;
 mod fine_bore;
 mod hole;
@@ -60,10 +62,12 @@ mod tests_fine_bore;
 mod tests_ream;
 #[cfg(test)]
 mod tests_auto_depth;
+#[cfg(test)]
+mod tests_guards;
 
 pub use axial::{axial_doors, axial_warnings, AXIAL_TOL};
 pub use boss::recognize_bosses;
-pub use cross::{cross_drill, CrossParams};
+pub use cross::{cross_drill, cross_drill_with_mesh_entry, CrossParams};
 pub use cycle::drill;
 pub use fine_bore::FINE_BORE_MAX_SHIFT_UM;
 pub use hole::{
@@ -79,3 +83,5 @@ mod tests_opposite;
 mod tests_punched_bar;
 #[cfg(test)]
 mod tests_tilted;
+#[cfg(test)]
+mod tests_user_values;

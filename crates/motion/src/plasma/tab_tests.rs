@@ -47,6 +47,7 @@ fn params(tabs: SheetTabs) -> PlasmaParams {
         file_tolerance: false,
         rules: PathRules::default(),
         tabs: Some(tabs),
+        leads: LeadPlan::default(),
     }
 }
 

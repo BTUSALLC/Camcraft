@@ -363,6 +363,8 @@ mod sim_clause_impl;
 #[path = "posting_plasma.rs"]
 mod plasma_clause_impl;
 pub use plasma_clause_impl::{plasma_clause, GateWarning, PlasmaClause, PLASMA_VERDICT};
+// #4587: the marking clause (marks before the cuts).
+pub use plasma_clause_impl::marks::{mark_clause, phase_of as sheet_phase_of, MarkClause};
 #[path = "posting_wire.rs"]
 mod wire;
 pub use wire::{wire_clause, WireClause, WIRE_VERDICT};
@@ -374,6 +376,7 @@ mod suppressed;
 mod wcs_rotation;
 #[path = "posting_wcs_slot.rs"]
 mod wcs_slot;
+pub(crate) use wcs_slot::same_placement;
 #[path = "posting_mounts.rs"]
 mod mounts;
 #[path = "posting_setup_change.rs"]
@@ -943,8 +946,8 @@ pub fn verification_report_by(world: &World, voice: &dyn Fn(Option<&str>) -> pos
     problems.extend(crate::setup_workholding::program_problems_by(world, voice));
     // #3070: a sheet job's allowance floor and clamp plane, by name.
     problems.extend(crate::sheet_job::program_problems(world));
-    // #3406: a part-in-spindle setup - its collet's rating, and no post
-    // section for its table stations yet - by name.
+    // #3406 / #4486: a part-in-spindle setup - its collet's rating, a tool
+    // with no table station, a station's shared work offset - by name.
     problems.extend(crate::part_in_spindle::program_problems(world));
     // The carried-stock clause (#319): a feed move into carried material
     // outside a setup's declared stock is engagement nothing verified.
@@ -1198,6 +1201,12 @@ pub(crate) fn op_streams_by(world: &World, by_post: bool) -> Result<Vec<(String,
             .find(|(n, _)| *n == op.tool)
             .map_or(0, |(_, t)| *t);
         let (wcs, origin) = wcs_context(world, setup);
+        // #4486: in a part-in-spindle setup the op posts at its tool's
+        // table station (the station's own work offset); no station refuses.
+        let station = crate::part_in_spindle::station_of(world, setup, &op.tool)
+            .transpose()
+            .map_err(|e| format!("{name}: {e}"))?;
+        let wcs = station.as_ref().map_or(wcs, |(_, s)| u32::try_from(s.work_offset).unwrap_or(u32::MAX));
         // The stock box is THIS operation's setup context (M3.2 A): a
         // later setup's block is where and how tall its own stock says.
         let boxz = model::stock_world_aabb_for(world, setup);
@@ -1313,6 +1322,10 @@ pub(crate) fn op_streams_by(world: &World, by_post: bool) -> Result<Vec<(String,
             stock_top_z,
             stock_bottom_z,
             stock_turn_radius,
+            // #5013: the machine's stated rotary strokes ride in - the
+            // letter walk prefers an in-stroke branch, and the machine
+            // check judges the same bands.
+            rotary_travel: machine.as_ref().map_or(Default::default(), |m| m.rotary_travel()),
             // The scallop reading (M13.9) is a quality note: shown on
             // the op, never a WARN record - a WARN record holds the
             // post, and a scallop is neither a gouge nor a collision.
@@ -1328,6 +1341,9 @@ pub(crate) fn op_streams_by(world: &World, by_post: bool) -> Result<Vec<(String,
         edm_params::insert(&op.params, &tool, &mut records);
         // #2769: what the stock box bounds, for a post's blank definition.
         stock_shape::insert(world, setup, &mut records);
+        // #3592: the setup's trunnion pivot and work datum ride the
+        // section; a stated mount that cannot be resolved refuses the post.
+        crate::setup_trunnion::insert(world, setup, &mut records).map_err(|e| format!("{display_name}: {e}"))?;
         // #988: a left-hand-cut thread mill turns M4 - and only an
         // operation that ASKS to reverse gets the ask on the records
         // (#4031: the request, not the post, decides).
@@ -1338,6 +1354,9 @@ pub(crate) fn op_streams_by(world: &World, by_post: bool) -> Result<Vec<(String,
             setup_change::ask(&changes, name, &mut records);
         }
         section_mode::insert(&op.params, &posted, &mut records);
+        if let Some((h, s)) = &station {
+            post::table_station::state(&mut records, *h, s.side.word(), s.spindle.word());
+        }
         streams.push((name.clone(), records));
     }
     Ok(streams)
@@ -1346,15 +1365,16 @@ pub(crate) fn op_streams_by(world: &World, by_post: bool) -> Result<Vec<(String,
 /// The work offset an operation of the `setup` context posts to: the
 /// setup's 1-based offset index (#196, #342, #931: its label, else 1)
 /// and the setup's one WCS origin as the machine would measure it.
-/// `pub(crate)` so the machine-limit travel check (M2.3 C) reads program
-/// coordinates by exactly this law, not by a second copy of it.
+/// `pub` so the document's readers (the machine-limit travel check, M2.3
+/// C; the display's judged-axis key, #2774) read program coordinates by
+/// exactly this law, not by a second copy of it.
 ///
 /// The stream carries the INDEX; the post writes its own word for it. An
 /// index the post cannot express is never read as offset 1 here - the
 /// gate refuses it by setup name ([`crate::setup_offsets::range_problems`]).
 /// The ENTITY the origin is measured from is the setup's WCS (M3.2 A,
 /// #342), whatever offset it is labelled.
-pub(crate) fn wcs_context(world: &World, setup: Option<&str>) -> (u32, [f64; 3]) {
+pub fn wcs_context(world: &World, setup: Option<&str>) -> (u32, [f64; 3]) {
     let index = crate::setup_offsets::index(world, setup);
     let origin = crate::setup::wcs_entity(world, setup)
         .and_then(|e| model::transform_of(world, &e))
@@ -1387,6 +1407,7 @@ impl HeightRefs for OpParams {
             OpParams::PlasmaProfile(p) => vec![&p.clearance_z, &p.top_z, &p.bottom_z],
             OpParams::WaterjetProfile(p) => vec![&p.clearance_z, &p.top_z, &p.bottom_z],
             OpParams::LaserProfile(p) => vec![&p.clearance_z, &p.top_z, &p.bottom_z],
+            OpParams::CenterPunch(p) => vec![&p.clearance_z, &p.top_z],
             OpParams::WireContour(p) => vec![&p.top_z, &p.bottom_z],
             OpParams::SinkerBurn(p) | OpParams::SinkerSideBurn(crate::operation::SinkerSideBurnOp { burn: p, .. }) => vec![&p.clearance_z, &p.top_z, &p.floor_z],
             OpParams::SlotUndercut(p) => {

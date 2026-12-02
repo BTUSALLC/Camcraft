@@ -84,6 +84,7 @@ fn plasma_op_with(comp: PlasmaComp) -> OpParams {
         picks: Default::default(),
         rules: Default::default(),
         tabs: None,
+        leads: Default::default(),
     })
 }
 

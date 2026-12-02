@@ -203,6 +203,12 @@ impl OpParams {
                     h.write(b"tabs");
                     digest::sheet_tabs(h, t);
                 }
+                // #4586: the lead plan, only when it is not the default -
+                // a cut with the default plan keeps the stamp it had.
+                if !p.leads.is_default() {
+                    h.write(format!("{:?}", p.leads).as_bytes());
+                    h.write_u8(0xfd);
+                }
             }
             // The waterjet profile (#1883): every stored number, the
             // optional ones and the tabs with a presence byte.
@@ -263,6 +269,16 @@ impl OpParams {
                     }
                     None => h.write_u8(0),
                 }
+            }
+            // The center punch (#4587): the two planes, the band, the
+            // dwell and the head.
+            OpParams::CenterPunch(p) => {
+                wh(h, p.clearance_z);
+                wh(h, p.top_z);
+                for v in [p.min_diameter, p.max_diameter, p.dwell] {
+                    w(h, v);
+                }
+                h.write_u8(p.head as u8);
             }
             _ => {}
         }

@@ -18,6 +18,7 @@
 pub mod provider;
 // #1947: the tool reference and local prompt, generated from the tool table.
 pub mod catalog;
+pub mod tips;
 mod provider_calls;
 mod fallback;
 mod nested_keys;
@@ -37,6 +38,12 @@ mod cutter_tools;
 mod cutting_tools;
 mod do_not_touch;
 mod edit;
+// #3812: external stdio MCP servers - their tools' names, and the client.
+pub mod external_tools;
+#[cfg(not(target_arch = "wasm32"))]
+mod external_child;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod external_client;
 mod features;
 mod fixture_profile_tools;
 mod fixture_tools;
@@ -52,6 +59,7 @@ pub mod link_owner;
 mod port_flag;
 mod wire;
 mod live;
+mod model_align_tools;
 mod model_tools;
 // #1862: DXF profiles placed on a setup's stock.
 mod sketch_tools;
@@ -73,6 +81,7 @@ mod pockets;
 // #1534: document and per-setup post options (`SetPostOptions` / `SetSetupPostOptions`).
 mod agie_inspection;
 mod post_options_tools;
+mod output_schemas;
 mod post_files;
 mod post_tools;
 mod post_offer_view;
@@ -109,6 +118,8 @@ mod model_link_tools;
 // #1339: vouch for a mesh of unknown fidelity.
 mod vouch_tools;
 mod rotary_tools;
+// #3592: a setup's trunnion pivot and work datum.
+mod trunnion_tools;
 mod thread_infeed_tools;
 mod workholding_tools;
 // #3070: the guided sheet job.
@@ -125,6 +136,7 @@ mod recipe_tools;
 mod assembly_tools;
 mod component_library_tools;
 mod component_tools;
+mod component_mesh_tools;
 // #4391: edit a user holder by its shape fields (the holder form's door).
 mod holder_shape_tools;
 // #4389: holder files.

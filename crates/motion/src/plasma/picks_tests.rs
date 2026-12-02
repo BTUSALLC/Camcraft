@@ -42,6 +42,7 @@ fn params() -> PlasmaParams {
         file_tolerance: false,
         rules: Default::default(),
         tabs: None,
+        leads: Default::default(),
     }
 }
 

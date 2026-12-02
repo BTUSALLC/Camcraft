@@ -111,6 +111,7 @@ fn plasma_params() -> OpParams {
         picks: Default::default(),
         rules: Default::default(),
         tabs: None,
+        leads: Default::default(),
     })
 }
 

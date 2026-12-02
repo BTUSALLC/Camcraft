@@ -57,6 +57,10 @@ pub struct DecodedBlock {
     pub non_modal: Option<NonModalG>,
     pub g53: bool,
     pub group1: Option<Group1G>,
+    /// `G80` in the canned-cycle group (`Dialect::g80_in_cycle_group`); else `G80` is `group1`.
+    pub cycle_cancel: bool,
+    /// `Dialect::g80_in_cycle_group` of the parse: `G80` decodes to `cycle_cancel`, not to `group1`.
+    pub g80_in_cycle_group: bool,
     pub plane: Option<ArcPlane>,
     pub distance: Option<DistanceMode>,
     pub arc_center: Option<ArcCenterMode>,
@@ -76,6 +80,8 @@ pub struct DecodedBlock {
     pub tsc: Option<bool>,
     /// Listed passive M codes on the block, in written order.
     pub passive_m: Vec<u16>,
+    /// The A word, read only with `ParseOptions::indexed_a` (#5091).
+    pub a: Option<f64>,
     pub x: Option<f64>,
     pub y: Option<f64>,
     pub z: Option<f64>,
@@ -101,6 +107,7 @@ impl DecodedBlock {
         self.non_modal.is_some()
             || self.g53
             || self.group1.is_some()
+            || self.cycle_cancel
             || self.plane.is_some()
             || self.distance.is_some()
             || self.arc_center.is_some()
@@ -125,6 +132,7 @@ impl DecodedBlock {
     #[must_use]
     pub fn has_any_param_or_axis(&self) -> bool {
         self.x.is_some()
+            || self.a.is_some()
             || self.y.is_some()
             || self.z.is_some()
             || self.i.is_some()
@@ -147,6 +155,7 @@ pub fn decode_block(parsed: &ParsedLine, options: &crate::types::ParseOptions) -
         line,
         is_percent: parsed.is_percent,
         program_number: parsed.program_number,
+        g80_in_cycle_group: options.dialect.g80_in_cycle_group,
         ..DecodedBlock::default()
     };
 
@@ -171,6 +180,7 @@ pub fn decode_block(parsed: &ParsedLine, options: &crate::types::ParseOptions) -
             'T' => set_unique_int(line, 'T', &mut b.t, w)?,
             'H' => set_unique_int(line, 'H', &mut b.h, w)?,
             'L' => set_unique_int(line, 'L', &mut b.l, w)?,
+            'A' if options.indexed_a.is_some() => set_unique(line, 'A', &mut b.a, w.value)?,
             'A' | 'B' | 'C' => {
                 return Err(GcodeError::UnsupportedCode {
                     line,
