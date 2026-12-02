@@ -60,9 +60,32 @@
     are absent when not set. A plasma op without tabs writes no `tabs`
     key and keeps its stamp. A waterjet or laser op with manual tabs only
     keeps its stamp bytes.
+12. **A tabbed plasma contour enters through the door of each closed
+    contour** (maintainer decision of 2026-12-02 on PR #5079, after the
+    lead plan #4586 merged). `plasma::emit::plan_closed` plans a contour
+    with tabs and a contour without them. The stretches go through
+    `plasma::seat::Seat`, as a whole contour does.
+    - An edge start on a hole is refused in the same words, with tabs or
+      without them.
+    - Under an edge start, each stretch starts off the plate edge on its
+      own. A stretch with no clear straight path from the plate edge to
+      its start is refused by name. A cut with no plate outline is
+      refused in the same words as an untabbed cut.
+    - The lead override of the contour gives each stretch its lead
+      lengths and styles. A style that leans to the gap (the arc, the
+      tangent, an angle below 90 degrees) is laid square to the cut. The
+      notes say so for a tangent or angled style.
+    - The corner start is not used on a tabbed contour, because each
+      stretch starts beside its tab. The notes say so.
+    - The bridge law walks out past the longest lead that the cut lays:
+      the operation's leads, each override, and the straight lead of
+      each edge start.
 
 **Why**
 
+- One entry rule keeps the edge-start checks of #4586 for each pierce. A
+  stretch that pierced the plate under an edge start would be the pierce
+  that the user switched off for a plate above the pierce capacity.
 - The issue asks for one engine, automatic spacing with corner avoidance,
   manual tabs, per-contour overrides and the bridge law on all three
   cuts.
@@ -75,6 +98,16 @@
   the warning.
 
 **Considered and dropped**
+
+- Refusal of each edge start on a tabbed contour. Dropped: the maintainer
+  asked for one entry rule, and a stretch that faces the plate edge can
+  start there safely.
+- One edge-start lead for the first stretch only, and a pierce for each
+  other stretch. Dropped: it pierces the plate under an edge start with
+  no word to the user.
+- Tangent and arc leads on a stretch, judged by the bridge law only.
+  Dropped: a short lead along the cut makes the tab narrower than its
+  stated width, and the bridge law accepts that.
 
 - A new record type for a tabbed contour (a list of gaps beside the torch
   spans). Dropped: the post needs a second source for torch on and off.
@@ -102,6 +135,12 @@
   plasma generator is new, so it has the better order from the start.
 
 **What it would cost to change later**
+
+- Edge-started stretches slit the skeleton one time for each stretch.
+  With two or more tabs, the plate around the part is then in pieces
+  that the tabs join through the part. The bridge law judges each bridge
+  strip, not the skeleton as a whole. A law for the skeleton needs the
+  plate outline in `sheet::tabs::bridges_hold`.
 
 - The 30 degree corner threshold and the one-kerf-width clearance are
   constants in `sheet/tabs_auto.rs`. A change moves automatic tab
