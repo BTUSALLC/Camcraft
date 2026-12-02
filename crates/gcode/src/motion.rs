@@ -130,6 +130,7 @@ impl<'a> Interpreter<'a> {
                 message: "G4 dwell requires a P or X duration".to_string(),
             });
         };
+        self.refuse_while_held(line, "a dwell (G4)")?;
         self.dwells.push(DwellEvent {
             line,
             seconds,

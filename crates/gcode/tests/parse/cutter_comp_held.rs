@@ -102,3 +102,10 @@ fn a_stop_on_the_block_that_lays_the_span_down_follows_the_last_move() {
     let moves = p.sections[s.section].toolpath.moves.len();
     assert_eq!(s.after_move, moves.checked_sub(1), "the stop follows the cancel move, the last of the section");
 }
+
+#[test]
+fn a_dwell_inside_a_held_span_is_refused() {
+    // A G4 block has no motion of its own: it is recorded while the moves of lines 4 and 6 are held.
+    let nc = "G21 G90 G17\nG0 X0. Y-5. Z0.\nG1 G41 X0. Y0. D1 F300\nG1 X10.\nG4 P1.\nG1 Y10.\nG40 G1 X-5.\nM30";
+    refused_on(nc, &with_d(&[(1, 1.0)]), 5, &["dwell", "compensation", "G40"]);
+}

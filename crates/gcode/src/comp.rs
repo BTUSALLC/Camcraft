@@ -147,8 +147,6 @@ impl<'a> Interpreter<'a> {
             (Some(NonModalG::SecondaryG30), _) => Some("G30"),
             (_, Some(StopOrEnd::EndM2)) => Some("M2"),
             (_, Some(StopOrEnd::EndM30)) => Some("M30"),
-            (Some(NonModalG::Dwell), _) if self.comp_holds_moves() => Some("a dwell (G4)"),
-            (_, Some(StopOrEnd::Stop(_))) if self.comp_holds_moves() => Some("a program stop (M0/M1)"),
             _ => None,
         };
         if let Some(what) = what {
@@ -166,10 +164,10 @@ impl<'a> Interpreter<'a> {
         Ok(())
     }
 
-    /// While compensation holds moves, the moves of the span are not laid down yet: anything recorded against the
-    /// current section or move count would land too early (#4733 review). Refuse a frame change inside a held span
-    /// (a `G10 L2` that writes the active work offset) and a passive M code, as a dwell and a stop are refused. The
-    /// cancelling block lays the span down before its M codes are recorded, so its passive M codes are kept.
+    /// While compensation holds moves, the moves of the span are not laid down yet: a frame change inside a held
+    /// span (a `G10 L2` that writes the active work offset) would move the frame of moves already read (#4733
+    /// review). It is refused by line. The events recorded against the move count are refused where they are
+    /// recorded ([`Self::refuse_while_held`]).
     fn held_span_guard(&self, b: &DecodedBlock, code: &str, after: &str) -> Result<(), GcodeError> {
         let line = b.line;
         let active = self.modal.work_offset;
@@ -183,10 +181,24 @@ impl<'a> Interpreter<'a> {
                 format!("a G10 L2 of the active work offset ({active:?}) while cutter compensation ({code}) is active moves the frame of the held moves: {after}"),
             ));
         }
-        if let Some(m) = b.passive_m.first().filter(|_| !b.comp_off) {
-            return Err(refuse(line, format!("a passive M code (M{m}) while cutter compensation ({code}) is active: {after}")));
-        }
         Ok(())
+    }
+
+    /// One rule for each event recorded against the move count (#4733, third review): a dwell, a program stop
+    /// (`M0`/`M1`) and a passive M code. While compensation holds moves (from the engage move until the span is
+    /// laid down), the held moves are not counted yet, so the event would be recorded too early: it is refused by
+    /// line. The test is made where the event is recorded, after the block's motion. So the engage block, a body
+    /// block and a `G40` block with no XY motion are refused, and a `G40` block whose XY move lays the span down
+    /// keeps its events.
+    pub(crate) fn refuse_while_held(&self, line: usize, what: &str) -> Result<(), GcodeError> {
+        let Mode::Active(h) = &self.comp.mode else { return Ok(()) };
+        let code = side_code(h.cfg.side);
+        let after = if h.cancel.is_some() {
+            "the span is laid down by the first XY move after G40; put it on or after that block"
+        } else {
+            "cancel compensation with G40 first"
+        };
+        Err(refuse(line, format!("{what} while cutter compensation ({code}) holds the moves of its span: {after}")))
     }
 
     /// The radius of the `D` register in effect, else of the active tool.

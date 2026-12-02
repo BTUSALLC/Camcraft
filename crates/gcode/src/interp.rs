@@ -96,12 +96,10 @@ impl<'a> Interpreter<'a> {
         if let Some(se) = b.stop_or_end {
             let after_move = self.current.builder.moves_len().checked_sub(1);
             match se {
-                StopOrEnd::Stop(kind) => self.stops.push(StopEvent {
-                    line,
-                    kind,
-                    section: self.current.index,
-                    after_move,
-                }),
+                StopOrEnd::Stop(kind) => {
+                    self.refuse_while_held(line, "a program stop (M0/M1)")?;
+                    self.stops.push(StopEvent { line, kind, section: self.current.index, after_move });
+                }
                 StopOrEnd::EndM2 => {
                     self.active_cycle = None;
                     self.modal.motion = MotionMode::None;
@@ -114,7 +112,7 @@ impl<'a> Interpreter<'a> {
                 }
             }
         }
-        self.record_passive_m(b);
+        self.record_passive_m(b)?;
         Ok(())
     }
 
