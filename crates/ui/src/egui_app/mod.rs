@@ -322,6 +322,8 @@ mod world_verts;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+pub(crate) mod test_harness;
+#[cfg(test)]
 mod heights_tests;
 #[cfg(test)]
 mod radial_rows_tests;
