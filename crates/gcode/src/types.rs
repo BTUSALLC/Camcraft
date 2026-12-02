@@ -259,6 +259,9 @@ pub struct ParsedSection {
     /// `None` when neither states it. The shared default
     /// (`ReferencePositions::g53_origin`) is not given here: it is not a known
     /// origin of one offset.
+    ///
+    /// In a section with an [`Self::index_a`] the move points are in the part frame
+    /// (#5091): the origin plus a move point is then not the machine position of the move end.
     pub work_origin: Option<Point3>,
     pub length_offset: Option<u32>,
     pub spindle_rpm: Option<f64>,
@@ -285,6 +288,20 @@ pub struct ParsedProgram {
     pub ended: Option<ProgramEnd>,
     pub tools: Vec<u32>,
     pub final_modal: ModalState,
+    /// Each turn of an indexed A axis (#5091), in program order: the block's line and the
+    /// index before and after it. A turn moves no tool point, so no section move carries it.
+    pub index_turns: Vec<IndexTurn>,
+}
+
+/// One turn of an indexed A axis (#5091): an A block that changed the index.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct IndexTurn {
+    /// 1-based NC line of the A block.
+    pub line: usize,
+    /// The index before the block (degrees).
+    pub from_deg: f64,
+    /// The index after it (degrees).
+    pub to_deg: f64,
 }
 
 impl ParsedProgram {

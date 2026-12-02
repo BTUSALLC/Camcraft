@@ -22,6 +22,7 @@ pub(crate) struct Interpreter<'a> {
     pub(crate) pos: Point3,
     /// The A index of an indexed 4th axis (#5091), degrees.
     pub(crate) index_a: f64,
+    pub(crate) index_turns: Vec<crate::types::IndexTurn>,
     pub(crate) active_cycle: Option<ActiveCycle>,
     program_number: Option<u32>,
     pub(crate) sections: Vec<ParsedSection>,
@@ -46,6 +47,7 @@ impl<'a> Interpreter<'a> {
             modal,
             pos,
             index_a: 0.0,
+            index_turns: Vec::new(),
             active_cycle: None,
             program_number: None,
             sections: Vec::new(),
@@ -236,6 +238,7 @@ impl<'a> Interpreter<'a> {
             ended: self.ended,
             tools: self.tools,
             final_modal: self.modal,
+            index_turns: self.index_turns,
         }
     }
 }

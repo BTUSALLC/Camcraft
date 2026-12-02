@@ -40,6 +40,8 @@ pub struct Program {
     pub mm: bool,
     /// The NC line of the first move whose start is not known, and why.
     pub first_sweep: Option<(usize, &'static str)>,
+    /// Each turn of an indexed A axis (#5091): its line and the index before and after it.
+    pub turns: Vec<(usize, f64, f64)>,
 }
 
 impl Program {
@@ -146,6 +148,7 @@ pub fn read_with(
         *slot = Some(Point3::new(at[0], at[1], at[2]));
     }
     let parsed = parse_with(text, &ParseOptions { dialect, references, ..Default::default() }).map_err(|e| e.to_string())?;
+    let turns = parsed.index_turns.iter().map(|t| (t.line, t.from_deg, t.to_deg)).collect();
     let source: Vec<&str> = text.lines().collect();
     let words_at = |line: usize| source.get(line.wrapping_sub(1)).map(|l| g_words(l)).unwrap_or_default();
     let mut sections = Vec::with_capacity(parsed.sections.len());
@@ -201,7 +204,7 @@ pub fn read_with(
         }
     }
     let all: Vec<f64> = source.iter().flat_map(|l| g_words(l)).collect();
-    Ok(Program { sections, inch: all.contains(&20.0), mm: all.contains(&21.0), first_sweep })
+    Ok(Program { sections, inch: all.contains(&20.0), mm: all.contains(&21.0), first_sweep, turns })
 }
 
 const NO_START: &str = "no --start is given";
