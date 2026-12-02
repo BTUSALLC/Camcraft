@@ -20,7 +20,7 @@ use camcraft_motion::cl::{Move, MoveKind, Toolpath};
 use camcraft_motion::entry::Entry3D;
 use camcraft_motion::geo2d::{Loop, Point2, Region};
 use camcraft_motion::links::Links;
-use camcraft_motion::machining2d::{CircularParams, circular};
+use camcraft_motion::machining2d::{CircularParams, PassStart, circular};
 use camcraft_motion::verify::{Mode, ToolGeom, VerifyContext, Warning, verify};
 
 const C: Point2 = Point2 { x: 30.0, y: 30.0 };
@@ -331,4 +331,40 @@ fn a_circular_ring_link_that_lifts_names_its_reason() {
     assert!(low_traverses(&t).is_empty(), "every traverse must ride over the stock");
     let warns = judge(&t);
     assert!(warns.is_empty(), "the lifted links verify clean: {warns:?}");
+}
+
+/// Each axial re-entry after a lifted flat ring link names the substitute.
+#[test]
+fn lifted_circular_ring_links_name_each_substitute_entry() {
+    for entry in [Entry3D::Helix, Entry3D::Ramp] {
+        for pass_start in [PassStart::Auto, PassStart::Inside, PassStart::Outside] {
+            for fraction in [0.95, 1.0] {
+                let mut p = params(entry, Links::PLANAR, false);
+                p.pass_start = pass_start;
+                p.stepover = fraction * R_TOOL;
+                let path = circular(&disk(10.0), &p).expect("a legal hole");
+                let mut plunges = 0;
+                for (_, arcs) in ring_arcs_by_level(&path) {
+                    let (rings, remainder) = arcs.as_chunks::<2>();
+                    assert!(remainder.is_empty(), "each ring has two half-turns");
+                    for pair in rings.windows(2) {
+                        let between = &path.moves[pair[0][1].0 + 1..pair[1][0].0];
+                        for m in between.iter().filter(|m| {
+                            m.kind == MoveKind::Plunge && m.to.z < m.from.z
+                        }) {
+                            plunges += 1;
+                            let site = format!(
+                                "lifted Circular ring link at ({:.3}, {:.3}), Z {:.3}",
+                                m.to.x, m.to.y, m.to.z,
+                            );
+                            let note = format!("{site} - used Plunge in place of {entry:?}");
+                            assert!(path.notes.iter().any(|n| n.contains(&note)), "{pass_start:?}/{fraction}: {note}");
+                        }
+                    }
+                }
+                assert!(plunges > 0, "{entry:?}/{pass_start:?}/{fraction}: the fixture must exercise the fallback");
+                assert!(judge(&path).is_empty(), "{entry:?}/{pass_start:?}/{fraction}: the path must verify clean");
+            }
+        }
+    }
 }
