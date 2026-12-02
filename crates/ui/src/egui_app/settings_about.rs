@@ -36,6 +36,8 @@ pub(super) fn draw(ui: &mut Ui) {
         .id_salt("settings-about")
         .auto_shrink([false, true])
         .show(ui, |ui| {
+            // Egui's text selection gives visible links a plain label role in AccessKit.
+            ui.style_mut().interaction.selectable_labels = false;
             ui.heading("CamCraft");
             ui.add(Label::new("CamCraft turns 3D models and 2D sketches into G-code for CNC mills.").wrap());
             ui.add(Label::new("CamCraft is independent of Autodesk, which owns the HSMWorks trademark.").wrap());

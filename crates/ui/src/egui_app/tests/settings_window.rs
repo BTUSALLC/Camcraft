@@ -141,7 +141,7 @@ fn layout_window_about() {
     ] {
         let link = h.get_by_role_and_label(Role::Link, label);
         assert!(!link.accesskit_node().is_disabled(), "{label} is enabled");
-        link.click();
+        link.click_accesskit();
         h.step();
         assert!(h.output().platform_output.commands.iter().any(|command| {
             matches!(command, egui::OutputCommand::OpenUrl(link) if link.url == url)
