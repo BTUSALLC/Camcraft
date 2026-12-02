@@ -41,7 +41,9 @@ pub(super) fn open_footprint(
     air: bool,
     leave: f64,
 ) -> Result<Region, GenError> {
-    if !source_built || !matches!(src, SrcRef::Entity(_)) {
+    // #5181: picks of a part read that part's silhouette (`region_core`),
+    // so their open sides are the part's own.
+    if !source_built || !matches!(src, SrcRef::Entity(_) | SrcRef::Selection(_)) {
         return Ok(region);
     }
     if tilted {

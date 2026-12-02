@@ -11,6 +11,9 @@
 //! app::commands (CreateOperation, GenerateOperation).
 
 mod pocket_support;
+// #5181: an open U notch a little wider than the tool.
+#[path = "pocket_recognition/open_notch.rs"]
+mod open_notch;
 
 use camcraft_app::cl::MoveKind;
 use camcraft_app::commands::{AddTool, CreateOperation, GenerateOperation, History, ImportModel, SetStock};
@@ -301,7 +304,9 @@ fn an_open_slot_machined_as_a_pocket_cuts_its_floor_without_a_gouge() {
     let (moves, warnings) = path_of(&world, "P1");
     assert!(!warnings.iter().any(|w| matches!(w, Warning::Gouge { .. })), "{warnings:?}");
     let feeds: Vec<_> = moves.iter().filter(|m| m.kind == MoveKind::Feed).collect();
-    assert!(feeds.iter().all(|m| m.to.y.abs() <= 2.0 + 1e-6 && m.to.x >= -7.0 - 1e-6 && m.to.x <= 27.0 + 1e-6));
+    // #5181: the open end at X 30 is air - the centre rides up to it.
+    assert!(feeds.iter().all(|m| m.to.y.abs() <= 2.0 + 1e-6 && m.to.x >= -7.0 - 1e-6 && m.to.x <= 30.0 + 1e-6));
+    assert!(feeds.iter().any(|m| m.to.x > 27.0 + 1e-3), "the open end is cleared to the edge");
     let low = feeds.iter().map(|m| m.to.z).fold(f64::INFINITY, f64::min);
     assert!((low - 10.0).abs() < 1e-6, "{low}");
 }
