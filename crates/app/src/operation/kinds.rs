@@ -972,6 +972,7 @@ fn seed_slot(c: &Carried) -> OpParams {
         tilt: c.tilt,
         extend_start: 0.0,
         extend_end: 0.0,
+        floor_radius: 0.0,
         picks: crate::path_picks::PathPicks::default(),
     }
 }
@@ -2057,7 +2058,7 @@ impl KindInfo {
             mode: Mode::Area,
             section: Section::Mill2D,
             seed: seed_slot,
-            tool_kinds: tk::FLAT_MILLS,
+            tool_kinds: tk::SLOT_MILLS,
         },
         KindInfo {
             ty: OpType::Trace,

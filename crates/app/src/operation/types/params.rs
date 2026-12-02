@@ -533,6 +533,13 @@ pub enum OpParams {
         extend_start: f64,
         /// How far the pass runs past `b`, on along `a -> b`, mm (#1731).
         extend_end: f64,
+        /// The radius of a round floor across the slot's width, mm
+        /// (#4741). Zero is the flat floor of every earlier slot. Over
+        /// zero the slot is a round-bottom slot: a ball end mill cuts
+        /// it, `bottom_z` is the floor's lowest point (the ball tip on
+        /// the centre line), and `stepover` spaces the rows of a floor
+        /// wider than the ball (`machining2d::slot_round`).
+        floor_radius: f64,
         picks: crate::path_picks::PathPicks,
     },
     /// Trochoidal slotting (#220): the channel of `width` along `a -> b`

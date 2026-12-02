@@ -1031,6 +1031,7 @@ impl OpParams {
                 plunge_feed,
                 extend_start,
                 extend_end,
+                floor_radius,
                 ..
             } => {
                 a.x.is_finite()
@@ -1049,6 +1050,7 @@ impl OpParams {
                     && pos(*plunge_feed)
                     && nneg(*extend_start)
                     && nneg(*extend_end)
+                    && nneg(*floor_radius)
             }
             OpParams::TrochoidalSlot {
                 a,

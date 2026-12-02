@@ -2710,6 +2710,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             helix_radius, blend_turns, blend_radius,
             extend_start,
             extend_end,
+            floor_radius,
             picks,
             ..
         } => {
@@ -2742,7 +2743,11 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             // #3325: a start or exit pick chooses which end the pass
             // starts on; without a pick the ends come back as they are.
             let (ea, eb) = machining2d::slot_picked_ends(ea, eb, &sp, picks)?;
-            let path = machining2d::slot(ea, eb, &sp)?;
+            // #4741: a flat floor takes a flat tool; a round floor, a ball that fits it.
+            if let Some(why) = super::slot_floor::refusal(&tool_name, &tool, Some(*width), *floor_radius) {
+                return Err(GenError::Invalid(why));
+            }
+            let path = if *floor_radius > 0.0 { machining2d::slot_round(ea, eb, &sp, *floor_radius)? } else { machining2d::slot(ea, eb, &sp)? };
             let region = region_for_job(
                     &mut picked_region,
                     &mut section_z,
