@@ -3,6 +3,10 @@
 //! app::mcp::tool_edit, app::mcp::setup_tools, app::posting_plasma.
 //! Provenance: our own MCP tests; the holed plate follows plasma_gate.rs.
 
+// #4587: the Center Punch through MCP.
+#[path = "mcp_plasma/center_punch.rs"]
+mod center_punch;
+mod common;
 mod pocket_support;
 
 use camcraft_app::cl::{ContourRole, MoveKind, PathBuilder, TorchSpan};
@@ -317,3 +321,6 @@ fn plasma_mcp_verify_lists_a_tip_up_as_a_finding_and_an_operation_warning() {
 
 #[path = "mcp_plasma/path_rules.rs"]
 mod path_rules;
+
+#[path = "mcp_plasma/lead_plan.rs"]
+mod lead_plan;
