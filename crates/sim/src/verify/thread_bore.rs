@@ -22,8 +22,9 @@
 //!   (PR #1099 third review). The wall then stands at that nearest point,
 //!   credited at most [`CHORD_CREDIT`] of the dip - tessellation of a
 //!   round hole, never a flat. A floor, a wall of another radius, another
-//!   hole, or anything below the entry that is not the wall is never
-//!   excused;
+//!   hole, or an unproved interruption is never excused. A blind bore can
+//!   open into a slot; those faces are proved by the edge links in
+//!   [\`super::thread_opening\`];
 //! - the swept cutter piece stays inside the major cylinder OF THE MODEL'S
 //!   OWN WALL: the farther tip end's distance from the axis plus the
 //!   atom's radius is at most the hit facet's own nearest distance to the
@@ -70,10 +71,12 @@ pub struct ThreadBore {
     pub major: f64,
     pub top: f64,
     pub exit: Option<f64>,
+    /// Bottom of the programmed blind thread, for proving a side opening.
+    pub opening_floor: Option<f64>,
 }
 
 impl ThreadBore {
-    fn rho(&self, p: Point3) -> f64 {
+    pub(super) fn rho(&self, p: Point3) -> f64 {
         (p.x - self.xy.x).hypot(p.y - self.xy.y)
     }
 
@@ -132,7 +135,7 @@ impl ThreadBore {
     /// falls inside its plan, else the nearest of its edges (a chord's
     /// middle, not its ends). Non-finite input reads as infinite, which no
     /// band holds.
-    fn plan_nearest(&self, t: &Triangle) -> f64 {
+    pub(super) fn plan_nearest(&self, t: &Triangle) -> f64 {
         let (a, b, c) = (Point2::new(t.a.x, t.a.y), Point2::new(t.b.x, t.b.y), Point2::new(t.c.x, t.c.y));
         let o = self.xy;
         let side = |u: Point2, v: Point2| (v.x - u.x) * (o.y - u.y) - (v.y - u.y) * (o.x - u.x);
@@ -153,17 +156,23 @@ impl ThreadBore {
     fn holds(&self, wall: f64, p: Point3, q: Point3, rho: f64, allow: f64) -> bool {
         self.rho(p).max(self.rho(q)) + rho <= wall + (self.major - self.minor) + allow
     }
+
+    pub(super) fn valid(&self) -> bool {
+        self.xy.x.is_finite() && self.xy.y.is_finite() && self.minor.is_finite()
+            && self.minor > 0.0 && self.major.is_finite() && self.major >= self.minor
+            && self.top.is_finite() && self.exit.is_none_or(|e| e.is_finite() && e <= self.top)
+    }
+
+    pub(super) fn holds_opening(&self, p: Point3, q: Point3, rho: f64, allow: f64) -> bool {
+        self.holds(self.minor, p, q, rho, allow)
+    }
 }
 
 /// Whether the hit of an upright cutter disc of radius `rho`, swept
 /// between tips `p` and `q`, on facet `t` is a thread being cut.
 pub(super) fn excused(bores: &[ThreadBore], t: &Triangle, p: Point3, q: Point3, rho: f64, allow: f64) -> bool {
     bores.iter().any(|b| {
-        b.minor.is_finite()
-            && b.major >= b.minor
-            && b.top.is_finite()
-            && b.exit.is_none_or(|e| e.is_finite() && e <= b.top)
-            && b.wall_radius(t).is_some_and(|wall| b.holds(wall, p, q, rho, allow))
+        b.valid() && b.wall_radius(t).is_some_and(|wall| b.holds(wall, p, q, rho, allow))
     })
 }
 
@@ -172,7 +181,7 @@ mod tests {
     use super::*;
 
     fn bore(minor: f64) -> ThreadBore {
-        ThreadBore { xy: Point2::new(0.0, 0.0), minor, major: minor + 0.5413, top: 20.0, exit: None }
+        ThreadBore { xy: Point2::new(0.0, 0.0), minor, major: minor + 0.5413, top: 20.0, exit: None, opening_floor: None }
     }
 
     /// A vertical wall facet on the chord between plan points `a` and `b`.
