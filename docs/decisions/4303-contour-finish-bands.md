@@ -54,9 +54,9 @@ The first slice of the research in #4204. Taken unattended.
   the restriction. #4308 and #4309 open them.
 - Project file: optional `finish` and `finish_feed` keys on the Contour
   row. `"finish": {}` reads as the defaults (0.25 mm, 1, 0). A file that
-  holds either key says v87, a conditional step above the v86
-  part-in-spindle step, so a v85 or v86 reader refuses it. A file without
-  them keeps its version and its bytes.
+  holds either key says v89, a conditional step above the v88 base format
+  for chord tolerance. A v88 reader refuses it. A file without the finish
+  keys uses the base version.
 - Digest: each present record is written with its own tag. Absent
   records write nothing, so the digest of every earlier contour is
   unchanged.
@@ -85,5 +85,5 @@ The first slice of the research in #4204. Taken unattended.
   from the motion ladder when equal steps or a top level applies.
 
 **Cost to change later.** The motion API takes the finish record as a
-parameter, so #4308 can call it from the other sources. The v87 step can
+parameter, so #4308 can call it from the other sources. The v89 step can
 fold into the unconditional ladder at a later breaking cut.

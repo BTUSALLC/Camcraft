@@ -14,6 +14,8 @@
 //! -- --ignored`).
 
 mod common;
+#[path = "operations/chord_tolerance.rs"]
+mod chord_tolerance;
 #[path = "operations/rotary_contact.rs"]
 mod rotary_contact;
 #[path = "operations/rotary_flow_spiral.rs"]
@@ -4109,6 +4111,7 @@ fn finish_params(top_z: f64, bottom_z: f64, tolerance: f64) -> OpParams {
         pass_start: camcraft_app::machining2d::PassStart::Auto,
         stepover: None,
         tolerance,
+        chord_tolerance: None,
         clearance_z: Height::fixed(25.0),
         retract_z: None,
         top_z: Height::fixed(top_z),
@@ -5002,6 +5005,7 @@ fn verifies_clean(world: &World, op: &str) {
 fn flow5d_params(top_z: f64, bottom_z: f64) -> OpParams {
     OpParams::Flow5D {
         tolerance: 0.1,
+        chord_tolerance: None,
         stepover: Some(2.0),
         clearance_z: Height::fixed(25.0),
         retract_z: None,
@@ -5021,6 +5025,7 @@ fn flow5d_params(top_z: f64, bottom_z: f64) -> OpParams {
 fn contour5d_params(top_z: f64, bottom_z: f64) -> OpParams {
     OpParams::Contour5D {
         tolerance: 0.1,
+        chord_tolerance: None,
         clearance_z: Height::fixed(25.0),
         retract_z: None,
         top_z: Height::fixed(top_z),
@@ -5085,6 +5090,7 @@ const HILL_RIM_Z: f64 = 6.0;
 fn parallel5d_params(top_z: f64, bottom_z: f64) -> OpParams {
     OpParams::Parallel5D {
         tolerance: 0.1,
+        chord_tolerance: None,
         stepover: Some(2.0),
         clearance_z: Height::fixed(25.0),
         retract_z: None,
@@ -5306,11 +5312,11 @@ fn axis_twins_refuse_nonsense_pose_at_creation() {
             op,
         )
     };
-    let OpParams::Contour5D { tolerance, .. } = contour5d_params(18.0, DOME_RIM_Z) else {
+    let OpParams::Contour5D { tolerance, chord_tolerance: None, .. } = contour5d_params(18.0, DOME_RIM_Z) else {
         unreachable!()
     };
     let mut zero_tol = contour5d_params(18.0, DOME_RIM_Z);
-    if let OpParams::Contour5D { tolerance: t, .. } = &mut zero_tol {
+    if let OpParams::Contour5D { tolerance: t, chord_tolerance: None, .. } = &mut zero_tol {
         *t = 0.0;
     }
     assert!(
@@ -5386,6 +5392,7 @@ fn blade_mesh() -> camcraft_app::geometry::Mesh {
 fn swarf_params(top_z: f64, bottom_z: f64) -> OpParams {
     OpParams::Swarf {
         tolerance: 0.1,
+        chord_tolerance: None,
         stepover: Some(2.0),
         clearance_z: Height::fixed(25.0),
         retract_z: None,
@@ -5406,6 +5413,7 @@ fn swarf_params(top_z: f64, bottom_z: f64) -> OpParams {
 fn advanced_swarf_params(top_z: f64, bottom_z: f64, passes: u32) -> OpParams {
     OpParams::AdvancedSwarf {
         tolerance: 0.1,
+        chord_tolerance: None,
         stepover: Some(2.0),
         clearance_z: Height::fixed(25.0),
         retract_z: None,
@@ -5665,7 +5673,7 @@ fn advanced_swarf_refuses_passes_nonsense_at_creation() {
     mk(advanced_swarf_params(11.0, -11.0, 1), "SwOne").expect("1 is the plain ladder alone");
     mk(advanced_swarf_params(11.0, -11.0, 4), "SwFour").expect("4 is the ladder's reach");
     let mut zero_tol = swarf_params(11.0, -11.0);
-    if let OpParams::Swarf { tolerance, .. } = &mut zero_tol {
+    if let OpParams::Swarf { tolerance, chord_tolerance: None, .. } = &mut zero_tol {
         *tolerance = 0.0;
     }
     assert!(matches!(
@@ -5794,6 +5802,7 @@ fn freeform_box() -> camcraft_app::geometry::Mesh {
 fn rotary_contour_params(top_z: f64, bottom_z: f64) -> OpParams {
     OpParams::RotaryContour {
         tolerance: 0.1,
+        chord_tolerance: None,
         clearance_z: Height::fixed(25.0),
         retract_z: None,
         top_z: Height::fixed(top_z),
@@ -5816,6 +5825,7 @@ fn rotary_contour_params(top_z: f64, bottom_z: f64) -> OpParams {
 fn rotary_parallel_params(top_z: f64, bottom_z: f64) -> OpParams {
     OpParams::RotaryParallel {
         tolerance: 0.1,
+        chord_tolerance: None,
         stepover: Some(2.0),
         clearance_z: Height::fixed(25.0),
         retract_z: None,
@@ -6234,7 +6244,7 @@ fn rotary_twins_refuse_nonsense_pose_at_creation() {
         CreateOperation::new(&world, name, "BN-0600", SrcRef::Entity("lathe".into()), op)
     };
     let mut zero_tol = rotary_contour_params(14.0, -14.0);
-    if let OpParams::RotaryContour { tolerance, .. } = &mut zero_tol {
+    if let OpParams::RotaryContour { tolerance, chord_tolerance: None, .. } = &mut zero_tol {
         *tolerance = 0.0;
     }
     assert!(matches!(
