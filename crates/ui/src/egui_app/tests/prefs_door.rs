@@ -94,3 +94,25 @@ fn a_pick_keeps_the_stated_cadmpeg_path() {
     assert_eq!(saved.theme, light(), "the pick is written");
     assert_eq!(saved.cadmpeg_path.as_deref(), Some("/opt/cad/cadmpeg"), "the path is still there");
 }
+
+/// #3812: no control sets the external MCP servers yet, so a pick keeps
+/// those of the file. A refused entry goes, and takes no other with it.
+#[test]
+fn a_pick_keeps_the_external_mcp_servers() {
+    let store = temp_dir("mcp-servers").join(FILE_NAME);
+    let text = format!(
+        r#"{{"format":"{}","externalMcpServers":[{{"id":"solidcraft","command":"solidcraft-cli","args":["mcp"]}},
+            {{"id":"bad","command":"x","args":["--token","HUSH"]}},{{"id":"other","command":"y"}}]}}"#,
+        prefs::FORMAT
+    );
+    std::fs::write(&store, text).expect("a file with servers");
+    let mut state = State::new();
+    state.load_prefs_from(store.clone());
+    run(&mut state, CommandKind::SelectTheme(light()));
+    assert_eq!(prefs::load(&store).0.theme, light(), "the pick is written");
+    let saved = std::fs::read_to_string(&store).expect("read back");
+    let v: serde_json::Value = serde_json::from_str(&saved).expect("json");
+    let ids: Vec<_> = v["externalMcpServers"].as_array().into_iter().flatten().map(|s| &s["id"]).collect();
+    assert_eq!(ids, ["solidcraft", "other"]);
+    assert!(!saved.contains("HUSH"), "{saved}");
+}

@@ -37,6 +37,12 @@ mod cutter_tools;
 mod cutting_tools;
 mod do_not_touch;
 mod edit;
+// #3812: external stdio MCP servers - their tools' names, and the client.
+pub mod external_tools;
+#[cfg(not(target_arch = "wasm32"))]
+mod external_child;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod external_client;
 mod features;
 mod fixture_profile_tools;
 mod fixture_tools;

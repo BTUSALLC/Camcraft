@@ -9,8 +9,9 @@
 //! #889: the tool-holder import choice rides the same file.
 //! #1945: so does the AI Chat's offline-only switch - and never a key.
 //! #1873: so does the optional path of the cadmpeg program.
+//! #3812: so do the external MCP servers - and never a secret.
 //!
-//! Gate map (M4.4): covers app::prefs, app::commands (theme, color_vision).
+//! Gate map (M4.4): covers app::prefs, app::prefs_mcp, app::commands (theme, color_vision).
 
 use std::path::PathBuf;
 
@@ -150,6 +151,7 @@ fn offline_only_survives_and_the_file_stores_zero_keys() {
         cadmpeg_path: Some("/opt/CAD tools/cadmpeg".into()),
         check_for_updates: false,
         last_update_check_utc: Some(1_795_348_000),
+        ..ViewPrefs::default()
     };
     prefs::save(&path, &all).expect("save");
     let (back, note) = prefs::load(&path);
@@ -235,4 +237,78 @@ fn update_check_preference_and_timestamp_survive_a_restart() {
     assert!(!recovered.check_for_updates);
     assert_eq!(recovered.last_update_check_utc, None);
     assert_eq!(notes.len(), 1);
+}
+
+/// Read prefs text with this `externalMcpServers` list, and write it again:
+/// the written list, the written text and the load notes.
+fn rewrite(servers: &str) -> (Vec<serde_json::Value>, String, Vec<String>) {
+    let text = format!("{{\"format\":\"{FORMAT}\",\"colorVision\":\"tritan\",\"externalMcpServers\":{servers}}}");
+    let (read, notes) = ViewPrefs::from_json(&text).expect("the rest of the file reads");
+    assert_eq!(read.color_vision, ColorVision::Tritan, "the other preferences survive");
+    let written = read.to_json();
+    let v: serde_json::Value = serde_json::from_str(&written).expect("json");
+    (v["externalMcpServers"].as_array().cloned().unwrap_or_default(), written, notes)
+}
+
+/// #3812: an external MCP server survives a load and a save whole.
+#[test]
+fn external_servers_round_trip_in_prefs_json() {
+    let entry = serde_json::json!({
+        "id": "solidcraft", "command": "solidcraft-cli", "args": ["mcp", "--connect", "127.0.0.1:7777"],
+        "enabled": true, "trustedHash": "0123456789abcdef".repeat(4), "allowCloudData": true, "allowReadOnlyAuto": true,
+    });
+    let (kept, _, notes) = rewrite(&format!("[{entry}]"));
+    assert_eq!(kept, [entry]);
+    assert!(notes.is_empty(), "{notes:?}");
+    assert!(!ViewPrefs::default().to_json().contains("externalMcpServers"), "none is the absent key");
+}
+
+/// #3812: an entry that states no switch has each one off.
+#[test]
+fn external_server_defaults_are_off() {
+    let (kept, _, _) = rewrite(r#"[{"id":"solidcraft","command":"solidcraft-cli","args":["mcp"]}]"#);
+    assert_eq!(kept.len(), 1, "the entry is kept");
+    for switch in ["enabled", "allowCloudData", "allowReadOnlyAuto"] {
+        assert_ne!(kept[0][switch], true, "{switch} is off");
+    }
+    assert!(kept[0].get("trustedHash").is_none(), "nothing is trusted yet");
+}
+
+/// #3812: no secret text of a bad entry reaches the file or a note, and
+/// the good entries stay.
+#[test]
+fn external_server_secrets_never_reach_the_file() {
+    let (kept, written, notes) = rewrite(
+        r#"[{"id":"clean","command":"solidcraft-cli","args":["mcp"],"env":{"API":"HUSH0"},"apiKey":"HUSH1"},
+            {"id":"flag","command":"x","args":["--token","HUSH2"]},
+            {"id":"pair","command":"x","args":["MY_API_KEY=HUSH3"]},
+            {"id":"url","command":"x","args":["https://me:HUSH4@host/mcp"]},
+            {"id":"header","command":"x","args":["Authorization: Bearer HUSH5"]},
+            {"id":"shell","command":"sh","args":["-c","x --password=HUSH6"]},
+            {"id":"issued","command":"x","args":["sk-HUSH7"]},
+            {"id":"hash","command":"x","trustedHash":"HUSH8"},
+            {"id":"HUSH_9","command":"x"},
+            {"id":"type","command":{"HUSH10":1}},
+            {"id":"args","command":"x","args":"HUSH11"},
+            {"id":"last","command":"y"}]"#,
+    );
+    let ids: Vec<_> = kept.iter().map(|s| s["id"].as_str().unwrap_or_default()).collect();
+    assert_eq!(ids, ["clean", "last"]);
+    assert!(!written.contains("HUSH"), "{written}");
+    assert_eq!(notes.len(), 10, "each refused entry has a note: {notes:?}");
+    assert!(!notes.join(" ").contains("HUSH"), "{notes:?}");
+    assert!(notes.iter().any(|n| n.contains("'flag'") && n.contains("secret")), "{notes:?}");
+}
+
+/// #3812: the first entry of an id wins, and the other is named. A value
+/// that is not a list is noted.
+#[test]
+fn external_server_ids_are_unique() {
+    let (kept, _, notes) =
+        rewrite(r#"[{"id":"one","command":"first"},{"id":"one","command":"second"},{"id":"two","command":"third"}]"#);
+    let commands: Vec<_> = kept.iter().map(|s| s["command"].as_str().unwrap_or_default()).collect();
+    assert_eq!(commands, ["first", "third"]);
+    assert!(notes.len() == 1 && notes[0].contains("'one'"), "{notes:?}");
+    let (kept, _, notes) = rewrite(r#"{"id":"one"}"#);
+    assert!(kept.is_empty() && notes.len() == 1, "{notes:?}");
 }
