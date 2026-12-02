@@ -17,6 +17,8 @@ use thiserror::Error;
 
 mod arc;
 mod clip_line;
+// #2440: a triangle against the inside of a ring.
+pub mod overlap;
 mod segments;
 mod slivers;
 mod sweep;
@@ -24,6 +26,8 @@ mod sweep;
 mod delaunay;
 mod medial;
 mod side_offset;
+// #4732: the convex loop of one contribution to `Region::union_all`.
+mod hull;
 
 pub use arc::{MAX_ARC_CHORDS, arc_points};
 pub use clip_line::RingClip;
