@@ -23,6 +23,12 @@
 //! radius on purpose: a centre a full radius past the edge could ride
 //! round the end of a wall and along the part's outer face.
 //!
+//! A pocket has a wall: the law runs only where part material stands on
+//! some of the picked outline. A picked face with no wall at all (the
+//! top of a slab or of a boss) is a boundary the user drew, not an open
+//! pocket, and stays as picked - so does every law that reads its
+//! corners (corner relief against the stock outline).
+//!
 //! A region with no open edge is returned as it is, byte for byte. The
 //! law stands down where the operation's Boundary settings are edited
 //! (they say where the tool goes), for an open-edge band (#1735, its
@@ -47,6 +53,9 @@ pub(super) const OPEN_PASS_PER_R: f64 = 0.5;
 /// erodes with chorded arcs, and a chord about the sharp end of a wall
 /// would cut inside the arc by its sagitta.
 const WALL_END_GUARD: f64 = 0.01;
+/// The width (mm) of the rim just outside the picked outline where part
+/// material is a wall of the pocket.
+const WALL_RIM: f64 = 0.1;
 
 /// `picked` (the selection region of `op`) grown past its open edges
 /// for a tool of radius `tool_r`; `picked` itself where the law stands
@@ -103,13 +112,19 @@ fn standing(facets: &[Triangle], planes: &[f64]) -> Result<Region, GenError> {
 /// The law itself, world-free: `region` united with its growth by
 /// `reach` past its outer edges, `blocked` taken out of the growth.
 /// `None` when no growth is left (every outer edge is a wall, or the
-/// growth lies beyond one).
+/// growth lies beyond one) and when no part material stands on the
+/// outline (a face with no wall).
 pub(super) fn grow_past_open(region: &Region, blocked: &Region, reach: f64) -> Result<Option<Region>, GenError> {
     let shells: Vec<Loop> = region.loops().iter().filter(|l| l.is_ccw()).cloned().collect();
     if shells.is_empty() || !(reach.is_finite() && reach > 2.0 * WALL_NOISE) {
         return Ok(None);
     }
     let filled = Region::union_all(shells)?;
+    // No wall on the outline: a face, not a pocket.
+    let rim = filled.offset(WALL_RIM)?.difference(&filled)?;
+    if rim.intersect(blocked)?.area().abs() < BAND_AREA_MIN {
+        return Ok(None);
+    }
     let band = filled.offset(reach)?.difference(&filled)?.difference(blocked)?;
     // Opened: a strip thinner than the noise goes, an open edge's band
     // (as wide as the reach) stays.

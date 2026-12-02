@@ -69,3 +69,15 @@ fn a_reach_that_is_not_usable_grows_nothing() {
         assert_eq!(grow_past_open(&floor, &walls, reach).expect("law"), None, "reach {reach}");
     }
 }
+
+#[test]
+fn a_face_with_no_wall_is_not_an_open_pocket() {
+    // The top of a slab: no part material stands on its outline. A boss
+    // inside it, or a part beside it, is not a wall of it.
+    let top = rect(0.0, 0.0, 40.0, 40.0);
+    let boss = rect(15.0, 15.0, 25.0, 25.0);
+    let beside = rect(45.0, 0.0, 60.0, 40.0);
+    for blocked in [Region::empty(), boss.clone(), boss.union(&beside).expect("union")] {
+        assert_eq!(grow_past_open(&top, &blocked, 12.9).expect("law"), None);
+    }
+}

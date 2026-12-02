@@ -38,6 +38,11 @@ impossible for each stock to leave. Half a radius is the middle of the range.
   dropped.
 
 **Where the law does not run.**
+- No part material stands on the picked outline. A picked face with no wall
+  (the top of a slab or of a boss) is a boundary that the user drew. It is not
+  an open pocket, and it stays as picked. The first quick gate showed this
+  case: `corner_relief_safety` (a relief that leaves the stock must refuse)
+  and `do_not_touch` pick the top face of a slab.
 - The Boundary settings of the operation are edited (containment, offset,
   extension, an open or an extra boundary). Those settings say where the tool
   goes, as before.
