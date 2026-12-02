@@ -370,7 +370,7 @@ fn layout_window_settings() {
     assert_window_layout(
         &h,
         title,
-        &["Appearance", "Graphics", "Graphics device", "Tools and import", "AI", "Updates"],
+        &["Appearance", "Graphics", "Graphics device", "Tools and import", "AI", "Updates", "About"],
     );
     assert_window_layout(&h, title, &["Colour theme", "Colour vision", "Reset to defaults"]);
     h.get_by_label("Graphics").click();
