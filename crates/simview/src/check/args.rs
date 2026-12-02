@@ -18,7 +18,7 @@ USAGE:
                the diameter in mm, then optional words: `ball`, `flute=<length>`,
                `shank=<diameter>x<length>`, `holder=<diameter>x<length>`
     --post     the post's manifest gives the dialect, units, work offsets and kinds served
-    --dialect  rs274, fanuc, haas, tormach, grblhal, tinyg or carvera (overrides the post's)
+    --dialect  rs274, linuxcnc, fanuc, haas, tormach, grblhal, tinyg or carvera (overrides the post's)
     --machine  the machine file: travel limits and the generated machine model
     --wcs      the machine position of a work offset (one for each offset)
     --fixture  a fixture box, in the frame of the stock
