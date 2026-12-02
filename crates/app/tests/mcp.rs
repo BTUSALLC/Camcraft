@@ -13,6 +13,8 @@
 //! app::commands::align_model, app::mcp::model_align_tools (#4565).
 
 mod common;
+#[path = "mcp/tips.rs"]
+mod tips;
 #[path = "mcp/add_tool_spindle_warning.rs"]
 mod add_tool_spindle_warning;
 #[path = "mcp/background_generate.rs"]

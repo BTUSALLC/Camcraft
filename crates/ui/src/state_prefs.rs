@@ -38,6 +38,7 @@ impl State {
         self.import_tool_holders = !stored.skip_tool_holders;
         self.ai_chat.offline_only = stored.ai_offline_only;
         self.check_for_updates = stored.check_for_updates;
+        self.show_start_tip = stored.show_start_tip;
         self.last_update_check_utc = stored.last_update_check_utc;
         if !self.check_for_updates {
             self.update_available = None;
@@ -74,6 +75,7 @@ impl State {
             ai_offline_only: self.ai_chat.offline_only,
             cadmpeg_path: stated.cadmpeg_path,
             check_for_updates: self.check_for_updates,
+            show_start_tip: self.show_start_tip,
             last_update_check_utc: self.last_update_check_utc,
             external_mcp_servers: stated.external_mcp_servers,
             external_mcp_servers_stated: stated.external_mcp_servers_stated,

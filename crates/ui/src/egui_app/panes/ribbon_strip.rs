@@ -43,13 +43,14 @@ pub fn ribbon(
     let donate_left = crate::egui_app::donate::draw(ui, state, pal, icons, band);
     let home_left = crate::egui_app::home::button(ui, state, pal, icons, band, donate_left - pal.item_spacing_x);
     let settings_left = crate::egui_app::settings_drop::button(ui, state, pal, band, home_left - pal.item_spacing_x);
+    let help_left = crate::egui_app::tips::help_button(ui, state, pal, band, settings_left - pal.item_spacing_x);
     crate::egui_app::update_notice::draw(
         ui,
         state,
         pal,
         band,
         tabs_right + pal.item_spacing_x,
-        settings_left - pal.item_spacing_x,
+        help_left - pal.item_spacing_x,
     );
     let body = Rect::from_min_max(egui::Pos2::new(rect.left(), band.bottom()), rect.max);
     // The plan is read fresh every frame from the two facts it is a
