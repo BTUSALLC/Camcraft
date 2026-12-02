@@ -17,7 +17,7 @@ Since 2026-11-12 a conflicting PR is refreshed **only at merge time**
 `conflicts` and is otherwise left alone by maintenance and by reviewers.
 Its author's agents refresh it only under AGENTS.md "Own blocked PRs
 first" (before they claim a new issue). Nobody refreshes all of them at
-session start. The merging session (or the author, when asked for one named PR)
+session start. The merger (or the author, when asked for one named PR)
 runs this skill on the PR the merge batch is about to merge, in the order
 `cargo xtask merge-plan` gives. Its delta check after a refresh is
 `cargo xtask merge-plan --delta <PR> --reviewed <sha>`.
@@ -52,9 +52,9 @@ fork, `upstream` is NeoTech/Camcraft and `origin` is the fork).
   a draft", superseded since 2026-11-12 by the decision "Refresh only at
   merge time", issue #1221): that one is pushed as it is, and the comment
   says so.
-- The ready flag after a merge-time refresh is the merging session's: when
+- The ready flag after a merge-time refresh is the merger's: when
   it refreshes a PR for the batch and `--delta` says SAME, or MECHANICAL
-  after its own read, the merging session flags the PR ready (`gh pr ready
+  after its own read, the merger flags the PR ready (`gh pr ready
   <N>`) right before it merges it, with one PR comment naming the class.
   Nothing is pushed after that flag. A PR under an orange `conflicts` verdict
   is a draft (review-prs), so this step is what makes it mergeable again.
@@ -165,7 +165,7 @@ reports `CONFLICTING` without the label - add the label to those):
 
 1. Re-read `mergeable` (retry while `UNKNOWN`).
 2. **Still `CONFLICTING`:** keep `conflicts` and leave the PR alone. Ask the
-   author only when the PR is in the batch the merging session is about to
+   author only when the PR is in the batch the merger is about to
    merge (`cargo xtask merge-plan --label merge-ready` puts it in wave 2);
    otherwise say nothing, and never ask for a refresh of a PR that is not
    about to merge (AGENTS.md "Refresh only at merge time"). When asked, and
@@ -189,7 +189,7 @@ reports `CONFLICTING` without the label - add the label to those):
    - **MECHANICAL** (hand edits only in rule-settled files: `.claude/
      PROCESS_VERSION`, `CHANGELOG.md`, `RECOMMENDED.md`, `Cargo.lock`, PNGs
      taken from main; `PROCESS_VERSION` stays listed for branches opened before
-     #1153 that still edit it): the merging session reads `git show --remerge-diff
+     #1153 that still edit it): the merger reads `git show --remerge-diff
      <merge>` itself, and restores `merge-ready` when it is right.
    - **DELTA** (a conflict was resolved by hand): a **delta review** - a
      reviewer checks only the remerge-diff of those merges (both sides kept,
@@ -224,5 +224,5 @@ reports `CONFLICTING` without the label - add the label to those):
 - Contributors running it from a fork use their own `gh` login; the
   maintainer runs it from the canonical repo.
 - Changing this skill is a process change: the PR body says `Process
-  change: yes`; the merging session bumps `.claude/PROCESS_VERSION` and
+  change: yes`; the merger bumps `.claude/PROCESS_VERSION` and
   announces it on the pinned issue #681.

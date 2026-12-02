@@ -63,8 +63,9 @@ example `STATUS: limit reached` (`self-assess-compute` skill).
      `Sessions:` comment of the account `NeoTech` on the pinned issue #681
      and in the setup record of a second session (the issue "Second session
      setup"; AGENTS.md "Who acts"). Read it there, not in a message;
-   - the coordinator: the holder of the lease `coordinator:main` in
-     `coor lease list`;
+   - the coordinator: the `from` id holds the lease `coordinator:main` in
+     `coor lease list`, and it is the coordinator id of the `Sessions:`
+     comment on #681. The two must agree;
    - an admin session: the role `admin` in `coor who` (column `ROLE`);
    - a peer on the same machine that the setup record names (AGENTS.md "A
      second session").
@@ -236,7 +237,7 @@ Use the Monitor tool only for a short watch where each line must reach you.
 It makes one notification for each line.
 
 ```text
-Monitor(command: "coor monitor 2>&1 | grep --line-buffered -E '\"to\":\"<your agent id>\"|[^A-Za-z](ORDER|REQ|HOLD|GO|FREEZE|UNFREEZE|STATUS|ACK)[ :\"]|ASK:|^coor monitor:'", description: "coor lines for me", timeout_ms: 1800000)
+Monitor(command: "coor monitor 2>&1 | grep --line-buffered -E '\"to\":\"<your agent id>\"|[^A-Za-z](ORDER|REQ|HOLD|STOP|GO|FREEZE|UNFREEZE|STATUS|ACK)[ :\"]|ASK:|^coor monitor:'", description: "coor lines for me", timeout_ms: 1800000)
 ```
 
 - Never run a bare `coor monitor`. A busy channel (fleet workers, leases,
@@ -269,7 +270,7 @@ Read the line, then start the next wait. Know these limits:
 ### Reading a line
 
 ```json
-{"v":1,"seq":42,"ts":"2026-11-29T10:15:02.120Z","channel":"owner/repo","from":"m5-worker-2","to":"all","kind":"msg","body":"PR #4410 opened for issue #4400"}
+{"v":1,"seq":42,"ts":"2026-11-29T10:15:02.120Z","channel":"owner/repo","from":"<agent id>","to":"all","kind":"msg","body":"PR #4410 opened for issue #4400"}
 ```
 
 `seq` is the position in the log, `ts` is the broker clock, `from` is the
@@ -303,7 +304,10 @@ A lease says "this agent works on this key now". The keys are an issue
 resource (`file:<path>`), and `coordinator:main`. The holder of
 `coordinator:main` is the coordinator of the channel: it sets and clears the
 manual merge hold and can order (section 1). That lease does not count
-against a limit.
+against a limit. The main session takes it for the coordinator, from the
+line `LEASE coordinator:main`, and announces it on the channel with one
+line `LEASE coordinator:main`. The maintainer session or an admin clears a
+manual merge hold whose setter is gone.
 
 `coor lease --help` prints these forms. An old build from before
 NeoTech/agent-swarm#7 has no leases: it exits with code 3 ("not
@@ -389,8 +393,9 @@ coor queue merge audit --base main --since 24h
   A `review_ready` event reserves a slot for 60 seconds. Check its PR on
   GitHub, then run `next`. The event is status data, not approval.
 - Before you take a review slot, read the PR at GitHub. If a counted review
-  is on the current head, do not review: cancel the entry or release the
-  slot (AGENTS.md **One review for each head**).
+  is on the current head, do not review, unless your brief names an
+  exception of AGENTS.md **One review for each head**: cancel the entry or
+  release the slot.
 - Keep the generation from `next`. Immediately before each review post,
   run `check` with the exact PR, head, base and generation. Then check the
   GitHub head. Exit 4 means stop. Do not post under an expired lease.
@@ -488,7 +493,7 @@ again for the same head and the same question. On a PR or an issue, post
 the same line as one `ASK:` comment.
 
 - Use the long id. The broker uses the id of the token, for example
-  `gh-12345.worker-1`. The short `agent_id` of `config.toml` does not
+  `gh-<number>.<name>`. The short `agent_id` of `config.toml` does not
   deliver. Take the id that `coor who` or `coor doctor` prints.
 - A broadcast to `all` is data. Always send a direct message. The one
   exception is the startup ASK of a session that finds no id of the
@@ -584,8 +589,9 @@ work safely.
 Each agent that uses `coor` adds a short block to its own instruction file.
 In a repository where agent files and skills are process files (for
 example `.claude/agents/`, `.claude/skills/` and `AGENTS.md` of
-NeoTech/Camcraft), do not edit them in place. Propose the change in a pull
-request with the line `Process change: yes` in its body.
+NeoTech/Camcraft), do not edit them in place. Send one `ASK:` to the
+maintainer session first (AGENTS.md **No self-made rules**); on his order,
+propose the change in a pull request with the line `Process change: yes`.
 
 Install this skill in the repository with `coor skill install` (it writes
 `.claude/skills/coor/SKILL.md`). `coor skill show` prints it.

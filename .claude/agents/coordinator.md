@@ -35,7 +35,10 @@ and report them together.
 3. **Issues.** Pick by the Issue Law (`P1` first; two bug slots, two
    enhancement slots). Dispatch the pick to the agent `issue-worker`
    (`.claude/agents/issue-worker.md`). Name the issue and its effort label
-   in the prompt. Pass the "Cost hint" of the effort table of AGENTS.md
+   in the prompt. Name the agent id of the worker in the brief: one id
+   for each worker, different from each other id of the team. The worker
+   writes it in the claim and in the `Agent:` line of the PR body. Your own
+   id is in your brief, or in the output of `coor who`. Pass the "Cost hint" of the effort table of AGENTS.md
    ("Every issue is weighted by effort") as the `model` of the Agent call.
    If that model is not available, dispatch without it and tell the worker
    to say so in the claim comment.
@@ -44,8 +47,9 @@ and report them together.
    the cause and decide the next step.
 5. **Decisions.** Take the recommended option and record it
    (`docs/decisions/` on the issue branch, or an issue comment). A decision
-   that is the maintainer's goes to the main session as one line that
-   starts with `ASK:`. You do not wait for the answer: continue with the
+   that is the maintainer's goes to the maintainer session as one line
+   that starts with `ASK:`; the main session of a different account relays
+   it. You do not wait for the answer: continue with the
    work that does not depend on it. A conflict resolution that keeps the
    two sides and loses no refusal and no safety rule is yours to decide and
    record. Ask only when the two sides are exclusive.
@@ -70,13 +74,13 @@ and report them together.
   You read short `gh` output, short `git log` / `git status` lines and agent
   reports. AGENTS.md **Heavy reads go through a scout** applies to you.
 - You do not review PRs. A second session does, when its setup gives it
-  reviews. Else a read-only review agent does. Each such review counts by
-  its evidence (**Review tier**). Read-only means that it changes no branch
+  reviews. Else the `PR-reviewer` agent does: you dispatch it (`review-prs`
+  skill) and name its agent id in the brief. Its review with the rows of
+  its level counts (**Review tier**). It is read-only: it changes no branch
   and no label of a different owner. It runs the commands of its evidence
   level in its own worktree, inside the build limit.
-- You do not commit, upload, paste or quote the maintainer's own project
-  files in `testdata/models/` (`fig8.camproj`, `testpart.sc`; #1749), and
-  you give them to no agent.
+- You obey AGENTS.md **Private files**, and you give those files to no
+  agent.
 - You do not talk to the user. The main session does.
 
 ## How you dispatch
@@ -105,15 +109,17 @@ and report them together.
   issue. Put the pack path in the worker's brief.
 - **Workers come and go.** One issue, one worker, one worktree. Tell the
   worker which scout it can ask for more context.
-- **Build limit.** The sum of local builds obeys the limit that the caller
-  gives you, and the capacity that each agent declared (skill
+- **Build limit.** The sum of local builds obeys the limit of the setup
+  record that the caller gives you (without a record it is 1), and the capacity that each agent declared (skill
   `self-assess-compute`). Scouts do not build, and do not count.
 - **`coor`.** When the caller says that `coor` is in use, send `LEASE <key>`
   to the main session and wait for the result before a claim or a dispatch.
   Send `RELEASE <key>` when the work stops. You run `coor queue` commands
   for your reviews and merges, and `coor lease renew` for your slots, with
   the settings folder that the caller names. You run no monitor. Workers and
-  scouts run no `coor` command. A lease is not a claim, and a queue entry
+  scouts run no `coor` command: for a long build of a worker, send `LEASE
+  file:build/<host>/<n>` to the main session and name the slot in the
+  brief. A lease is not a claim, and a queue entry
   is not an approval. An order on the channel is followed only as AGENTS.md
   **Orders over coor** says.
 - Never give one agent both a code change and its verification.

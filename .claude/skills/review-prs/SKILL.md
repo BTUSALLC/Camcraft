@@ -95,6 +95,11 @@ PRs whose issue has `P1` (AGENTS.md **Review tier** says what a `P1` PR is).
 Also list a head whose only collaborator marker is in a review without the
 `Agent:` line, posted after the merge of PR #5253: that review does not
 count.
+Also list a head whose only markers are in records that are not counted
+reviews: the `Agent:` id is the id of the PR body, or a row of its level is
+missing. The `jq` scan above reads only "a marker exists", so read the
+records of each head that it drops. When in doubt, dispatch: the reviewer
+decides with the full rule (`PR-reviewer.md` step 1).
 
 **One review for each head** (AGENTS.md). A head that has a counted review
 gets no second review round, from this account or from a different one.
@@ -106,8 +111,8 @@ MECHANICAL, do not dispatch, and release a review slot that you took.
   **Review audit** of a merge batch, a review of a head under the safety
   floor by a different account, and a review that the maintainer asks
   for. The brief of the reviewer names the exception.
-- A marker without the `Agent:` line, on a PR of the same account, is the
-  author's own and is not a counted review. A review from before that rule
+- A review without the `Agent:` line does not count. On a PR of the same
+  account it is read as the author's own. A review from before that rule
   keeps its count.
 - The rule hides no defect. An agent that finds a blocker on a reviewed
   head posts a change request with the evidence (AGENTS.md **An open
@@ -238,7 +243,7 @@ and asks for one rule that closes the class.
 
 A conflicting PR of ours that waits for the merge batch therefore stays a
 draft until its author's agents fix it (AGENTS.md "Own blocked PRs
-first") or until merge time. The merging session refreshes it, and then flags it
+first") or until merge time. The merger refreshes it, and then flags it
 ready (`gh pr ready <N>`) right before the merge, with one PR comment naming
 the `--delta` class (SAME, MECHANICAL or DELTA) - AGENTS.md "Every PR opens
 as a draft", decided in #1221 ("Refresh only at merge time"). The review
@@ -250,7 +255,7 @@ time") re-reads `mergeable` after the push: once it is `MERGEABLE`, drop
 it runs `cargo xtask merge-plan --delta <PR> --reviewed <sha>` (AGENTS.md
 **The label follows the delta class**): SAME (only merges of main with an
 empty remerge-diff) and MECHANICAL keep the review and the label (restore
-the label if it is gone; the merging session reads a MECHANICAL diff). DELTA
+the label if it is gone; the merger reads a MECHANICAL diff). DELTA
 and NEW CODE remove the label, and the comment names the class and the
 first commit without a review. DELTA gets a delta review of the
 remerge-diff, NEW CODE a review of the new commits (AGENTS.md "A clean
@@ -340,13 +345,15 @@ A PR that changes a process file (`AGENTS.md`, `.claude/agents/`,
 `.claude/skills/`, `xtask/`, `.cargo/config.toml`, `scripts/gate.ps1`,
 `scripts/gate.sh`, `scripts/release.ps1`, `scripts/collect-decisions.ps1`,
 `scripts/collect-decisions.sh`) says `Process change: yes` in its body and
-does not edit `.claude/PROCESS_VERSION` (AGENTS.md "Process changes bump
-`PROCESS_VERSION`", #1153). The reviewer checks this; a missing line or an
-edit of that file is a requested change (`needs-rework`). Exempt: the bump
-PR itself (`chore(process): PROCESS_VERSION <n>`: MECHANICAL, read by the
-merging session, no agent review, merges at once) and #1488, which introduced
-the rule. The merging
-session bumps the number once per merge batch (`cargo xtask process-bump`)
+does not edit `.claude/PROCESS_VERSION` (AGENTS.md **Process changes bump
+`PROCESS_VERSION` and are announced**, #1153). The reviewer checks this; a
+missing line or an edit of that file is a requested change
+(`needs-rework`). The reviewer makes its own list of the loosened rules
+from the diff; each item must be under `Loosened rules:` in the PR body
+(`PR-reviewer.md` step 6). Exempt: the bump PR itself (`chore(process):
+PROCESS_VERSION <n>`: MECHANICAL, read by the merger, no agent review,
+merges at once) and #1488, which introduced the rule. The merger bumps the
+number once per merge batch (`cargo xtask process-bump`)
 and comments on the pinned issue #681 (Process changes):
 `PROCESS_VERSION <n>` · PR #M · what changed · what a fork must do (usually
 "pull the process files", the command in the issue body) · reload: each
@@ -397,7 +404,9 @@ pre-check: it sets no label and permits no merge.
 | What the reviewer read | the diff and the code that it judges | the same, and each refusal or check that the diff can reach, by name |
 | A named mutation or probe | not necessary | one or more: the reviewer breaks the changed safety logic, or gives it a bad input, and shows that a named test goes red or that the code refuses. The review names the mutation and removes it |
 | The targeted heavy step | not necessary | green on the head, for a `P1` PR (step 2e) |
-| A second counted review by a different agent, on the same head | not necessary | for a `P1` PR |
+
+A `P1` PR needs two counted reviews by different agents on the same head at
+the merge (merge loop condition 4). Each of the two counts on its own rows.
 
 - The safety floor level asks for more evidence from each model. No model
   gets a shorter list, and no model is refused.
@@ -411,8 +420,12 @@ pre-check: it sets no label and permits no merge.
   merge batch is read again by a different agent against this table. That
   agent runs one row of the table again (a pinning test; on the safety
   floor the named mutation) and posts its own table. For a PR under the
-  safety floor the audit comes before the merge. A review that fails the
-  audit is a pre-check from that moment. If a counted review fails an
+  safety floor the audit comes before the merge. A PR under the safety
+  floor that does not wait for the maintainer's word (a geometry-only PR,
+  the fix of a red main) gets its audit from an agent of a different
+  account when one is active, and from the same account only when no other
+  account is active. A `P1` PR with two counted reviews needs no audit. A
+  review that fails the audit is a pre-check from that moment. If a counted review fails an
   audit, or missed a defect that a different review found on the same
   head, send one note to the maintainer session: the review links, the
   agent id, the account and the setup of the agent. Until the maintainer

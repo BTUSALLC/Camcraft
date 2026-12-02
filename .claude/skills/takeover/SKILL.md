@@ -37,6 +37,9 @@ AGENTS.md takes precedence. This procedure grants no repository permissions.
    - The claimant commented on the issue in the last 48 hours.
    Only when all three are absent can it be stale. Owner-account agent
    claims use the separate 4-hour rule in `issue-claims`.
+   For **Take over** and for the maintainer's word (step 3, cases 3 and
+   4), the open PR is the object of the takeover: its claim does not stop
+   you. The writer and reviewer records of step 6 still do.
 5. Do not push while the author is active. Approval alone does not release
    an active writer or reviewer. Obtain an explicit handoff and release.
    A released writer record does not release a live issue claim. If the

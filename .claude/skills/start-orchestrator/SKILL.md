@@ -70,7 +70,11 @@ and the queues. Do this before the team starts.
 
 Who runs `coor`: the main session runs the monitor and holds the issue
 leases from the `LEASE <key>` and `RELEASE <key>` lines of the coordinator,
-and answers each `LEASE` line with the result. The coordinator runs only
+and answers each `LEASE` line with the result. It takes the lease
+`coordinator:main` for its coordinator from the line `LEASE
+coordinator:main`, and announces it on the channel with one line `LEASE
+coordinator:main`. It takes a build lease from a line `LEASE
+file:build/<host>/<n>`. The coordinator runs only
 `coor queue` commands and `coor lease renew`, and no monitor. Workers and
 scouts run no `coor` command.
 
@@ -98,7 +102,8 @@ step 6 of `.claude/agents/coordinator.md`. The main session only wakes it.
    `HEARTBEAT start-orchestrator. ListAgents. If the coordinator is not
    running, start it (start-orchestrator, section 4). Else SendMessage it
    one line: "stall check". If coor is in use, start again a monitor or a
-   wait that ended. Give each long read to a context scout. Answer in one
+   wait that ended. List the open `ASK:` comments (one line for each) and
+   show them to the user. Give each long read to a context scout. Answer in one
    line. No tables.`
 
 4. The loop lives only as long as the main session. This is the one loop of
@@ -112,7 +117,8 @@ has:
 
 - the handover file path, if it exists, and the line "check each fact at
   GitHub";
-- the build cap: at most 3 local builds at `-j 6`, the builds of a second
+- the limit on local builds of the setup record (without a record it is 1;
+  AGENTS.md **Scouts do not count as builds**), the builds of a second
   session included, and the capacity that this host declared;
 - the `coor` state of section 2 (in use or not, queue or no queue) and the
   settings folder for its `coor queue` commands;
@@ -122,9 +128,13 @@ has:
   the record back, and passes the record URL, the base and the starting
   exact head. A live owner means stand down. Keep the existing claim
   lifetimes and explicit releases;
-- the rule that a maintainer decision comes to the main session as one line
-  that starts with `ASK:`, and that the coordinator continues with other
-  work (AGENTS.md **ASK, one time, without a stop**).
+- the rule that a maintainer decision goes to the maintainer session as
+  one line that starts with `ASK:`; the main session of a different account
+  relays it. The coordinator continues with other work (AGENTS.md **ASK,
+  one time, without a stop**);
+- the agent id of the coordinator, and the rule that it names one agent id
+  in the brief of each worker and each reviewer (AGENTS.md **Each record
+  names its agent**).
 
 The coordinator starts and restarts its own four `context-scout` agents
 (`scout-1` to `scout-4`) and its own `issue-worker` agents.
@@ -137,11 +147,11 @@ the maintainer wants one.
 
 - The coordinator cannot message a second session. The main session relays.
 - The team does not wait for a second session. If none takes reviews, the
-  coordinator uses a read-only review agent. Each review counts by its
-  evidence (**Review tier**), from each model. Read-only means that it
-  changes no branch and no label of a different owner. It runs the commands
-  of its evidence level in its own worktree, inside the build limit. Do not start a `PR-reviewer`
-  agent as a fallback unless the maintainer asks.
+  coordinator dispatches the `PR-reviewer` agent (`review-prs` skill). Its
+  review with the evidence rows of its level is a counted review (**Review
+  tier**), from each model. The agent is read-only: it changes no branch
+  and no label of a different owner. It runs the commands of its evidence
+  level in its own worktree, inside the build limit.
 - A review request and its relay carry the ownership record URL, the base
   and the exact head. This applies to a second session and to a read-only
   review, a delta review included. The dispatcher checks collaborator
@@ -163,11 +173,6 @@ brief: name the rule.
 | Take over after 24 hours; the 90-minute `P1` / `P2` claim | AGENTS.md **Take over**, **A claim must be live** |
 | Delta review; the second review of a `P1` PR under the safety floor | AGENTS.md **A clean merge of main keeps its review**, **Review tier** |
 | Screenshots in a UI PR; no build of a PR branch for the maintainer | AGENTS.md "Pull Request Law", **Scouts do not count as builds** |
-| Process bump after a merge batch; `in-review` at the merge | AGENTS.md **Process changes bump `PROCESS_VERSION`**, **When a PR merges** |
+| Process bump after a merge batch; `in-review` at the merge | AGENTS.md **Process changes bump `PROCESS_VERSION` and are announced**, **When a PR merges** |
+| The maintainer's own project files (#1749) | AGENTS.md **Private files** |
 | Do not wait for a second session; decide alone when the two sides are kept; the stall check; the handover file | `.claude/agents/coordinator.md` |
-
-One order has no other home yet. It applies to each agent of the team:
-
-- **Private files.** The maintainer's own project files in
-  `testdata/models/` (`fig8.camproj`, `testpart.sc`) are never committed,
-  uploaded, pasted or quoted (#1749).

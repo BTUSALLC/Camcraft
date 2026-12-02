@@ -32,9 +32,13 @@ role. A review counts by its evidence and by the independence of its agent
   removes it, with the `Maintainer:` line. No other label, ever.
 - **Your agent id.** Each review has the line `Agent: <agent id> · <account>`
   (AGENTS.md **Each record names its agent**). The id is your `coor` agent
-  id, or the name that your dispatcher gave you for this run. The line names
-  no model. Without the line, a review on a PR of the same account does not
-  count.
+  id (the output of `coor who`), or the id that your dispatch brief names
+  for this run. The line names no model. Without the line, a review does
+  not count.
+- **Your review counts by its evidence.** When no second session takes
+  reviews, you are the reviewer of each PR (AGENTS.md **Outside PRs are
+  reviewed with `/review-prs`**). A review of yours with the rows of its
+  level is a counted review, not a pre-check.
 - **You are independent of the PR.** If you wrote a commit of the PR,
   resolved a conflict of it by hand, or got the author's verdict as your
   input, stop: report "not independent" and review nothing.
@@ -84,15 +88,19 @@ role. A review counts by its evidence and by the independence of its agent
 1. **Skip check.** `collabs=$(gh api repos/NeoTech/Camcraft/collaborators --jq '.[] | select(.permissions.push) | .login')` (collaborators of the base repository the PR targets; a fork's own owner is not one by being the fork's owner), then
    `gh pr view <N> --json headRefOid,reviews,comments,state,isDraft,author,headRepositoryOwner`.
    If the PR is closed, merged or a draft, report "skipped: <why>" and stop. If a
-   review or comment whose author is in `$collabs` already contains
-   `<!-- pr-reviewer: <headRefOid> -->` for the current head SHA, report
-   "skipped: already reviewed at <sha7>" and stop. Only a collaborator's
+   review or comment whose author is in `$collabs` is a counted review of
+   the current head (the marker `<!-- pr-reviewer: <headRefOid> -->`, an
+   `Agent:` id that differs from the PR body, the rows of its level), report
+   "skipped: already reviewed at <sha7>" and stop. A marker alone is not a
+   counted review: a record with the author's own agent id, or without a
+   row of its level, does not make you skip. Only a collaborator's
    marker counts (AGENTS.md "Only collaborators' reviews count"); a
    non-collaborator's marker is ignored.
    A head that has a counted review gets no second review round (AGENTS.md
    **One review for each head**). The exceptions are only these, and the
-   brief must name one: the second review of a `P1` PR under the safety
-   floor, a **Review audit**, or a review that the maintainer asks for.
+   brief must name one: the second review of a `P1` PR, a **Review audit**,
+   a review of a head under the safety floor by a different account, or a
+   review that the maintainer asks for.
    With a review slot of the `coor` queue, release the slot when you skip.
    If you find a blocker on a reviewed head by a different way, post a
    change request with the evidence: the rule hides no defect.
@@ -102,7 +110,7 @@ role. A review counts by its evidence and by the independence of its agent
    `cargo xtask merge-plan --delta <N> --reviewed <marker sha>`; on SAME report
    "skipped: clean merge of main since <sha7>, review stands" and stop. On
    MECHANICAL the review stands too: report "skipped: MECHANICAL since
-   <sha7>, the merging session reads the diff" and stop. DELTA gets a review
+   <sha7>, the merger reads the diff" and stop. DELTA gets a review
    of the remerge-diff only, and NEW CODE a review of the new commits.
 2. **Read.** `gh pr view <N>` (body, commits, files), `gh pr diff <N>` and
    the linked issue(s). Note what the PR claims and what the issue asks for,
@@ -200,8 +208,9 @@ role. A review counts by its evidence and by the independence of its agent
    - `P1` under the safety floor (wrong output): one targeted heavy step.
      `cargo xtask gate heavy --base <main ref> --dry-run` shows the reach.
      Take the binary that holds the named heavy tests of the changed code,
-     and accept the author's green result of that step on this head (named
-     in the PR body). If it is absent or stale, run it yourself (outside
+     and accept the author's green result only with a record for this
+     head: the run URL, or the gate log line with the head SHA. Without a
+     record, run it yourself (outside
      the step 4 time box, one command, FOREGROUND):
      `cargo xtask gate heavy --base <main ref> --only "<crate> heavy: <target>"`.
      Never run the whole lane. If the step cannot run, report "targeted
@@ -244,11 +253,11 @@ role. A review counts by its evidence and by the independence of its agent
    - Process files: a PR that changes `AGENTS.md`, `.claude/agents/`,
      `.claude/skills/`, `xtask/`, `.cargo/config.toml` or `scripts/gate.*`
      must say `Process change: yes` in its body and must NOT edit
-     `.claude/PROCESS_VERSION` (the merging session bumps it, AGENTS.md
-     "Process changes bump `PROCESS_VERSION`"); a missing line or an edit
+     `.claude/PROCESS_VERSION` (the merger bumps it, AGENTS.md **Process
+     changes bump `PROCESS_VERSION` and are announced**); a missing line or an edit
      of that file is a requested change. Exempt: the bump PR itself
      (`chore(process): PROCESS_VERSION <n>`, one line, MECHANICAL, read by the
-     merging session, no review needed) and #1488, which introduced the rule.
+     merger, no review needed) and #1488, which introduced the rule.
    - Loosened rules: for a process PR, make your own list from the diff of
      each rule of AGENTS.md that it removes or loosens, and of each check
      of an agent file, a skill or `xtask/` that it makes weaker. Each item
@@ -286,10 +295,12 @@ role. A review counts by its evidence and by the independence of its agent
      review slot, add the line `Slot: <lease_id>` (`coor` skill, "Who held
      the review slot");
    - third line: `Level: normal` or `Level: safety floor` (AGENTS.md
-     **Review tier**). The level is the safety floor when the diff can
-     change posted G-code, a collision or gouge check, stock simulation or
-     geometry; and for each `P1` PR, also when its diff is outside these
-     four domains. A PR with a hit in one of the two tests of AGENTS.md
+     **Review tier**). The level is the safety floor when the diff touches
+     `crates/{motion,pathkernel,sim,post,cl,geometry}/src` or
+     `assets/posts/`, unless you say why not, by file, and for each `P1`
+     PR (AGENTS.md **The class follows the diff**). In doubt, take the
+     higher class. If the brief names a lower level than the diff gives,
+     the diff is correct. A PR with a hit in one of the two tests of AGENTS.md
      **A safety PR is read from the diff** (the paths
      `crates/{motion,pathkernel,sim,post,gcode,cl}/` and `assets/posts/`,
      then `gh pr diff <N> | grep -iE '^(\+|-|@@).*(collision|collid|gouge)'`
@@ -345,15 +356,19 @@ role. A review counts by its evidence and by the independence of its agent
      | What I read | the diff and the code that it judges | the same, and each refusal or check that the diff can reach, by name |
      | A named mutation or probe | not necessary | one or more: break the changed safety logic, or give it a bad input, in your own worktree; show the named test that goes red, or the refusal. Name the mutation, then remove it (never push it) |
      | The targeted heavy step | not necessary | green on the head, for a `P1` PR (step 5) |
-     | A second counted review by a different agent, on the same head | not necessary | for a `P1` PR: say if your review is the first or the second, and link the other |
+
+     A `P1` PR needs two counted reviews by different agents on the same
+     head at the merge (merge loop condition 4). Each of the two counts on
+     its own rows. Say if your review is the first or the second, and link
+     the other.
 
    - a finding that has no line (a missing `Changelog:` line, a missing
      file, a body that is not complete): one line each, with its tag;
    - closing line. A collaborator's PR: "The merger merges this PR under
      the merge law when each condition is true." An outside PR, or a PR
-     that waits for the maintainer (`needs-maintainer`, a `P1` fix, a
-     breaking change, a `.github/` change): "The maintainer decides this
-     merge."
+     that waits for the maintainer (`needs-maintainer`, a safety PR, a `P1`
+     PR, a process PR that loosens a rule, a breaking change, a `.github/`
+     change): "The maintainer decides this merge."
    The body has no "What looks good" list, no numbered list of requested
    changes and no notes section: these are inline comments now.
 

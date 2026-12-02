@@ -45,7 +45,7 @@ what a merger must check, or how to tell two agents of one account apart.
 - (e) The five answers stay, with the change of (a) to answer 1.
 
 **Rules that get looser** (each needs the maintainer's word on the PR, as
-one `Maintainer:` line that names L1-L9, L14 to L22, U1, U2, U4 and U5):
+one `Maintainer:` line that names L1-L9, L14 to L25, U1, U2, U4 and U5):
 
 | # | Rule | Consequence |
 |---|---|---|
@@ -71,6 +71,9 @@ one `Maintainer:` line that names L1-L9, L14 to L22, U1, U2, U4 and U5):
 | L20 | The startup ASK has one repeat after 10 minutes and then one comment on #681, and it can go to `all` (decision (k)) | A new session can send the maintainer two lines and one issue comment for one question; each other ASK still has no repeat. |
 | L21 | The roster record (`Swarm setup:`) and the agent ids are written to GitHub; the `second-session` skill no longer keeps each setup answer off GitHub (decision (j)) | Each person who can read the repository can see which agent id has which role and what the swarm works on; secrets, paths, personal names and machine details stay out. |
 | L22 | The `coor` skill no longer sends `ASK: test` and no longer waits for `got it` before work (decision (l)) | A broken way to the maintainer session is found only at the first real ASK, not at the start; a session with a role in the record starts work without a wait. |
+| L23 | A `P1` PR with two counted reviews on its head gets no **Review audit** (decision (4k)) | No third agent runs a row again for such a PR; a defect that the two reviews missed is found only by the maintainer, who still gives his word for each `P1` PR. |
+| L24 | The `PR-reviewer` agent is the reviewer when no second session takes reviews, and its review with the rows of its level counts (decision (4m)) | The older standing order "no `PR-reviewer` as a fallback; it gives a pre-check only" ends; a PR can merge on a review of that agent, at the cost hint of its agent file. |
+| L25 | Only a `BLOCKER` holds a merge; a review with only `SHOULD-FIX` or `NIT` findings is a clean review, and the merger resolves each thread that is not a `BLOCKER` thread before the merge (decision (4p)) | A PR can merge with open `SHOULD-FIX` findings; they are not fixed unless the author or a follow-up issue takes them. |
 
 **The maintainer's decisions after the second review of PR #5253**
 (2026-12-02, relayed by the main session):
@@ -124,6 +127,58 @@ main session):
 - (l) The `coor` skill uses the ASK line form only: no `ASK: test`, no
   wait for `got it`. Consequence: see L22.
 
+**The maintainer's decisions for fixer round 4** (2026-12-02, relayed by
+the main session, after the third review of PR #5253; the letters have the
+prefix 4 because (j), (k) and (l) are in use above):
+
+- (4j) A PR under the safety floor that does not wait for his word (a
+  geometry-only PR, the fix of a red main) gets its **Review audit** from
+  an agent of a different account when one is active, and from the same
+  account only when no other account is active. Consequence: such a merge
+  waits for a session of a second account when the roster names one. This
+  is stricter than U2.
+- (4k) A `P1` PR with two counted reviews needs no further audit.
+  Consequence: see L23.
+- (4l) The number of the limit on local builds has one home: the setup
+  record gives it, and without a record it is 1. The fixed "3 local builds
+  at `-j 6`" is removed from `start-orchestrator`. Consequence: a host
+  without a setup record runs one build at a time until the maintainer
+  records a number.
+- (4m) When no second session reviews, the `PR-reviewer` agent is the
+  reviewer, and its review with the evidence rows of its level counts.
+  This replaces the older standing order. Consequence: see L24.
+- (4n) The main session takes the lease `coordinator:main` for its
+  coordinator and announces it with a `LEASE coordinator:main` line. The
+  coordinator is verified by that lease and the `Sessions:` comment on
+  #681, which must agree. The maintainer session or an admin clears a
+  manual merge hold whose setter is gone. Consequence: an agent that only
+  takes the lease cannot order, and a hold of a dead session stops merges
+  until the maintainer session or an admin acts.
+- (4o) The order **Private files** (#1749) is one rule in "Who acts".
+  Consequence: the rule applies to each agent of each account, not only to
+  the team that `start-orchestrator` starts.
+- (4p) His answers of about 20:20 UTC: the merger resolves each review
+  thread except a `BLOCKER` thread before the merge; only a `BLOCKER` holds
+  a merge; a `SHOULD-FIX` alone is a clean review. Consequence: see L25.
+  The merger also resolves a thread of a person that has no `BLOCKER` tag,
+  and names it in the merge comment.
+- (4q) **No agent ids in documents.** No file of the repository names the
+  id of a real session or agent. Consequence: an example uses a
+  placeholder, and a worker reads its id in its dispatch brief or in the
+  output of `coor who`.
+
+Also in round 4, stricter or only clearer: each `gh pr merge` of an agent
+has `--match-head-commit <full sha>`; the two reviews of a `P1` PR are a
+merge condition and not a row of the evidence table (the row made the
+count circular); the author's targeted heavy result counts only with a
+record of the head (the run URL or the gate log line); a main session of
+a different account relays an `ASK:` and never answers it; the merger does
+not set `needs-rework`; and the rule "a skill holds commands and cites a
+rule by its bold name; it does not restate the rule". The copies of rule
+tables that `review-prs`, `merge-ready` and `PR-reviewer.md` still have
+stay in this PR, because xtask tests pin strings of these files. Their
+removal is a follow-up issue.
+
 Not looser, from the second review: inside one batch the merges follow each
 other without a wait for a run (this is answer 2, said in full); the
 `PROCESS_VERSION` PR needs no counted review and no quick gate (the rule
@@ -174,7 +229,8 @@ is at most one such PR for each run.
 **Standing orders that now have a home in the file** (from
 `start-orchestrator`): before and after screenshots in a UI PR; no build of
 a PR branch for the maintainer unless he asks; **Take over** after 24 hours;
-the 90-minute claim on a `P1` or `P2` issue.
+the 90-minute claim on a `P1` or `P2` issue; **Private files** (#1749,
+decision (4o)).
 
 **Skills in the same PR.** The branches `issue/5249-skills-s1`,
 `issue/5249-skills-s2` and `issue/5249-startup` (the new `agent-startup`
@@ -213,4 +269,6 @@ never uses them). Consequence: each inline comment is a review conversation,
 and `main` requires resolved conversations. Thus the reviewer keeps the
 thread of a `BLOCKER` open, and the merger resolves the other threads
 immediately before the merge (`PR-reviewer` step 7d, `merge-ready` step 4).
-The maintainer has still to confirm who resolves the threads.
+The maintainer confirmed it (decision (4p)): the merger resolves each
+thread except a `BLOCKER` thread, only a `BLOCKER` holds a merge, and a
+`SHOULD-FIX` alone is a clean review.

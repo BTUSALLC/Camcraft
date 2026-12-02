@@ -49,7 +49,7 @@ are on GitHub (section 4); the other answers need no GitHub issue.
 5. Read `.claude/tmp/second-session.md` if it exists. Offer to keep that
    setup before you ask all questions again.
 6. Arm one filtered monitor with the Monitor tool (30 minutes):
-   `coor monitor 2>&1 | grep --line-buffered -E '"to":"<your agent id>"|[^A-Za-z](ORDER|HOLD|GO|FREEZE|UNFREEZE) |ASK:|^coor monitor:'`.
+   `coor monitor 2>&1 | grep --line-buffered -E '"to":"<your agent id>"|[^A-Za-z](ORDER|REQ|HOLD|STOP|GO|FREEZE|UNFREEZE|STATUS|ACK)[ :\"]|ASK:|^coor monitor:'`.
    Arm it again at each expiry. Never run two monitors on one settings folder.
    An event of a different agent is not a task. Send the second session the
    sections "Reach the maintainer", "Setup of a session" and "Admin orders"
@@ -72,7 +72,10 @@ If `coor` is not available, use the fallback of section 9.
   finding as an inline comment on its lines of the head. The model and the
   vendor of the session do not decide this. A
   review without that evidence is a plain pre-check comment: no marker, no
-  review label, and no merge relies on it. The other conditions of a counted
+  review label, and no merge relies on it. When no second session takes
+  reviews, the `PR-reviewer` agent is the reviewer, and its review with the
+  rows of its level counts (AGENTS.md **Outside PRs are reviewed with
+  `/review-prs`**). The other conditions of a counted
   review stay: a collaborator account, an agent that did not write the
   change, and a live review slot where the queue runs.
 - Cuts, tags and releases stay with the maintainer.
@@ -105,7 +108,7 @@ Call 2:
 | Question | Options (first is the default) |
 |---|---|
 | What may it change in the code? | Nothing: it reads, tests and reviews; Merge `main` into a conflicting branch; Fix review findings on our branches |
-| How does it get a decision? | It sends `ASK:` with a recommendation, and the main session takes it; The main session asks the maintainer; It stops that task |
+| How does it get a decision? | It sends `ASK:` with a recommendation, and the main session relays it to the maintainer session; The main session asks the maintainer; It stops that task |
 | Which merges wait for the maintainer, more than AGENTS.md "Merge law" already holds (a safety PR by the two tests of AGENTS.md **A safety PR is read from the diff**: a diff that touches `crates/motion`, `crates/pathkernel`, `crates/sim`, `crates/post`, `crates/gcode`, `crates/cl` or `assets/posts/`, or a collision or gouge check in each other crate; `P1` PRs; outside PRs; `.github/`; breaking PRs at the cut; a process PR that loosens a rule)? (more than one) | None more; Each geometry PR; Each `feat` |
 | Until when does this setup apply? | Until the maintainer changes it; Until the main session ends; Until the task list is empty |
 
@@ -178,7 +181,7 @@ Each line starts with a verb word of AGENTS.md **Orders over coor**: `REQ`,
 | second | `ACK <what>` | It has the line and starts. This is the first answer to each `REQ`, `ORDER`, `HOLD`, `GO` and `FREEZE` |
 | second | `ACK <what> done: <result>` | The result: the review URL and its verdict, the result of a run, what it read in a failed run |
 | second | `ACK <what> refused: <rule>` | It does not do it, and the rule that forbids it. Also: it cannot continue, and why |
-| second | `STATUS <task>: <state>` | The answer to `STATUS` |
+| second | `STATUS: <task>: <state>` | The answer to `STATUS` |
 | second | `ASK: <question> \| recommend: <option> \| why` | A decision is necessary |
 
 - An order asks for work inside the rules. It never approves a merge or a

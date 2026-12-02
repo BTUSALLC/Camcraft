@@ -8,11 +8,14 @@ description: Measure what this agent and its host can take before it takes work 
 Each agent of the fleet runs this skill: a session, a subagent, a pool job,
 a second session. The rules are the same for each tool and each model, also
 for a self-hosted model. No agent gets an exception for its model.
+A worker or a scout runs no `coor` command: it gives its level to its
+caller, and the main session takes the build lease for it from the line
+`LEASE file:build/<host>/<n>` of the coordinator.
 
 The ceiling is AGENTS.md "the limit on local builds" (**Scouts do not count
 as builds**, **Review slots**). It counts the builds of all sessions on one
-host. The maintainer sets its number, and the caller's brief or the setup
-record gives it to you. Without a number, the limit is 1. This skill never
+host. The setup record gives its number, and the caller's brief passes it
+to you. Without a record, the limit is 1. This skill never
 raises it.
 
 ## 1. Measure (start, and each tick)
@@ -23,12 +26,14 @@ Run these as one short command. They read only, and they cost no build.
 cores=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
 load=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null || sysctl -n vm.loadavg | awk '{print $2}')
 free_gb=$(df -Pk . | awk 'NR==2 {printf "%d", $4/1048576}')
-builds=$(pgrep -x cargo | wc -l); rustc=$(pgrep -x rustc | wc -l)
+builds=$(ps -eo pid=,ppid=,comm= | awk '$3=="cargo"{p[$1]=$2} END{for(i in p) if(!(p[i] in p)) n++; print n+0}')
+rustc=$(pgrep -x rustc | wc -l)
 echo "cores=$cores load=$load free_gb=$free_gb cargo=$builds rustc=$rustc"
 ```
 
 - Run it in the checkout: `df` reads its file system. One `target/` is
-  10-20 GB. `cargo` counts the builds of each session on the host.
+  10-20 GB. `cargo` counts the builds of each session on the host: one for each
+  `cargo` process whose parent is not `cargo`.
 - **Usage budget.** If your tool shows your usage (a status line, a usage
   command, a quota answer of your provider), read it. `low` is less than
   about 10 % left, or not enough for one more task. If your tool shows
@@ -38,9 +43,11 @@ echo "cores=$cores load=$load free_gb=$free_gb cargo=$builds rustc=$rustc"
 
 ## 2. Decide the level
 
-Take the first row whose condition is true. `LIMIT` is the limit on local
-builds of the host. `free slots` is `LIMIT` less the builds that run now
-(the larger of the build leases and the `cargo` count).
+Read the rows in the order `NONE`, `REVIEW-ONLY`, `FULL`, `ONE-BUILD` and
+take the first whose condition is true. `LIMIT` is the limit on local
+builds of the host. `free slots` is `LIMIT` less the builds that run now:
+the build leases where `coor` runs; without `coor`, the `cargo` processes
+whose parent is not `cargo`.
 
 | Level | Condition | You can take |
 |---|---|---|
@@ -92,7 +99,7 @@ coor lease release "file:build/<host>/$slot"
 At the start, and at each tick where the level changed, send one line:
 
 ```sh
-coor send "STATUS: can take ONE-BUILD | host <host> | builds 1/3 | budget ok"
+coor send "STATUS: can take ONE-BUILD | host <host> | builds 1/<LIMIT> | budget ok"
 ```
 
 - Use the four level words exactly. Put no core count, load, path or

@@ -12,7 +12,12 @@ This file has no `model:` line. The dispatcher passes the cost hint of the
 effort table of AGENTS.md ("Every issue is weighted by effort") as the
 `model` of the Agent call. The hint is for Claude models only and saves
 tokens. It is not a trust rule: you do the same work, with the same gates,
-on each model. If you run without the hint, say so in the claim comment.
+on each model. If the brief says that the hint was not passed, say so in
+the claim comment.
+
+Your agent id is the id that the brief names. Without one, take the output
+of `coor who`, or a name that stays the same for this run. Write it in the
+claim and in the `Agent:` line of the PR body.
 
 Load and follow the `work-issue` skill (`.claude/skills/work-issue/SKILL.md`)
 with the effort of the prompt. AGENTS.md is the law where the two differ -
