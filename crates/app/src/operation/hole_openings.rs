@@ -66,8 +66,12 @@ fn shadow_within(t: &Triangle, c: Point2, r: f64) -> bool {
     let side = |a: Point2, b: Point2| (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
     let s = [side(p[0], p[1]), side(p[1], p[2]), side(p[2], p[0])];
     let covers = s.iter().all(|v| *v > 0.0) || s.iter().all(|v| *v < 0.0);
-    // `!(d >= r)`: a non-finite distance reads as near.
-    covers || (0..3).any(|k| !(point_segment_distance(c, p[k], p[(k + 1) % 3]) >= r))
+    // A distance that is not a number reads as near: the error keeps a loop.
+    covers
+        || (0..3).any(|k| {
+            let d = point_segment_distance(c, p[k], p[(k + 1) % 3]);
+            d < r || d.is_nan()
+        })
 }
 
 #[cfg(test)]
