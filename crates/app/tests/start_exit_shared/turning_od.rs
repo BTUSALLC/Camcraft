@@ -224,6 +224,17 @@ fn an_impossible_pick_on_the_od_rides_is_refused_by_name() {
     }
 }
 
+/// Multi-Pass Turning leaves `stock_to_leave` (0.25) on the wall. A pick at
+/// r 6.9 is 0.9 mm off the r 6 wall: clear of the nose (0.8) but inside
+/// the nose plus the stock to leave (1.05). Its feed must be refused.
+#[test]
+fn a_multi_pass_pick_inside_the_stock_to_leave_is_refused() {
+    let label = "Multi-Pass Turning";
+    let near_wall = at(-14.0, 6.9);
+    refused(label, picked(multi_pass(), Some(near_wall), None), &["start point", "stock to leave"]);
+    refused(label, picked(multi_pass(), None, Some(near_wall)), &["exit point", "stock to leave"]);
+}
+
 #[test]
 fn undo_and_redo_restore_the_od_ride_path() {
     let Case { params, start, exit, .. } = cases().into_iter().last().expect("Multi-Pass Turning");
