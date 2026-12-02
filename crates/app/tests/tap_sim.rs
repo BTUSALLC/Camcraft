@@ -66,19 +66,27 @@ fn hole(radius: f64) -> Hole {
     Hole { xy: Point2::new(0.0, 0.0), radius, entry_z: TOP, floor_z: HOLE_FLOOR, through: false, stepped: false }
 }
 
-/// A world holding the block (hole of `half_width`), a box stock that
-/// is exactly the block, and one operation `params` with `tool`,
-/// generated through the command path as the post would find it.
-fn world_with_op(half_width: f64, tool_name: &str, tool: Tool, params: OpParams) -> (World, History) {
+/// A world holding the block (hole of `half_width`) and stock made from
+/// the block, hole and all, and one operation `params` with `tool`.
+/// #5180 (by design): the stock holds the hole, so a tap has it to enter
+/// with nothing drilled ahead; a box stock solid over the hole refuses
+/// the tap at generate ([`tap_refusal`]).
+fn world_ready(half_width: f64, tool_name: &str, tool: Tool, params: OpParams) -> (World, History) {
     let world = new_world();
     let mut history = History::default();
-    let stock_at = Location { pos: Point3::new(0.0, 0.0, BOTTOM), ..Location::default() };
-    let stock = SetStock::new(&world, StockShape::Box { dx: 40.0, dy: 40.0, dz: TOP - BOTTOM }, stock_at);
-    history.execute(&world, stock.expect("box stock"));
     history.execute(&world, AddTool::new(&world, tool_name, tool).expect("tool"));
     history.execute(&world, ImportModel::from_mesh("block", block_with_hole(half_width)));
+    let stock = SetStock::new(&world, StockShape::FromModel { source: "block".into() }, Location::default());
+    history.execute(&world, stock.expect("stock from the block"));
     let op = CreateOperation::new(&world, "Op1", tool_name, SrcRef::Entity("block".into()), params);
     history.execute(&world, op.expect("create op"));
+    (world, history)
+}
+
+/// [`world_ready`] with the operation generated through the command path
+/// as the post would find it.
+fn world_with_op(half_width: f64, tool_name: &str, tool: Tool, params: OpParams) -> (World, History) {
+    let (world, mut history) = world_ready(half_width, tool_name, tool, params);
     history.execute(&world, GenerateOperation::new(&world, "Op1").expect("generate op"));
     let e = model::find_by_name(&world, "Op1").expect("op");
     let cache = model::toolpath_of(&world, &e).expect("cached path");
@@ -97,23 +105,40 @@ fn blocking_warnings(world: &World) -> Vec<String> {
 /// The catalog M6 tap's Tap cycle in a hole of `half_width`.
 fn tapped_world(half_width: f64) -> (World, History) {
     let tool = catalog().into_iter().find(|(n, _)| *n == TAP).map(|(_, t)| t).expect("catalog tap");
-    let params = OpParams::Drill {
+    world_with_op(half_width, TAP, tool, tap_params(half_width, None))
+}
+
+/// #5180: the words of the generate refusal of the catalog M6 tap in a
+/// hole of `half_width`, cut to `bottom` when stated.
+fn tap_refusal(half_width: f64, bottom: Option<f64>) -> String {
+    let tool = catalog().into_iter().find(|(n, _)| *n == TAP).map(|(_, t)| t).expect("catalog tap");
+    let (world, _history) = world_ready(half_width, TAP, tool, tap_params(half_width, bottom));
+    GenerateOperation::new(&world, "Op1").err().map(|e| e.to_string()).expect("the tap is refused at generate")
+}
+
+/// The Tap cycle's params in a hole of `half_width`, cut to `bottom`
+/// when stated (a tap deeper than its hole when below `HOLE_FLOOR`).
+fn tap_params(half_width: f64, bottom: Option<f64>) -> OpParams {
+    let hole = match bottom {
+        Some(b) => Hole { floor_z: b, ..hole(half_width) },
+        None => hole(half_width),
+    };
+    OpParams::Drill {
         break_through: None,
         break_through_from: Default::default(),
         clearance_z: Height::fixed(TOP + 10.0),
         retract_z: None,
         top_z: Height::fixed(TOP),
-        bottom_z: None,
+        bottom_z: bottom.map(Height::fixed),
         cycle: CycleChoice::Tap,
         peck: 0.0,
         dwell: 0.0,
         feed: 600.0,
         plunge_feed: 600.0,
-        holes: vec![hole(half_width)],
+        holes: vec![hole],
         cross: vec![],
         picks: Default::default(),
-    };
-    world_with_op(half_width, TAP, tool, params)
+    }
 }
 
 #[test]
@@ -134,37 +159,12 @@ fn a_tap_in_a_hole_modelled_at_tap_drill_size_is_not_a_gouge() {
 fn a_tap_wider_than_its_hole_is_still_a_gouge() {
     // Guards the other side of #266: sweeping the core must not let a
     // tap into metal it cannot enter. A Ø3 hole under the M6 tap: the
-    // Ø4.917 core cuts the wall, so the post stays blocked.
-    let (world, _history) = tapped_world(1.5);
-    assert!(!blocking_warnings(&world).is_empty(), "the generator still convicts the tap");
-    let sim = simulate_document(&world).expect("a fresh tap program simulates");
-    assert!(sim.dev.gouge_cells > 0, "the tap's core cuts below the model around a Ø3 hole");
-    assert!(sim.dev.max_gouge > 1.0, "the gouge runs down the hole wall: {:.3} mm", sim.dev.max_gouge);
+    // Ø4.917 core would cut the wall. #5180 (by design): the tap is now
+    // refused at generate, before a path exists for the post.
+    let msg = tap_refusal(1.5, None);
+    assert!(msg.contains("the hole at (0.000, 0.000) is not drilled yet") && msg.contains("stands at z 20.000"), "{msg}");
 }
 
-
-/// The catalog M6 tap's Tap cycle over a hole of `half_width` whose
-/// floor is `floor`, cut to `bottom` (a tap deeper than its hole when
-/// `bottom` is below `floor`).
-fn tapped_to(half_width: f64, bottom: f64) -> (World, History) {
-    let tool = catalog().into_iter().find(|(n, _)| *n == TAP).map(|(_, t)| t).expect("catalog tap");
-    let params = OpParams::Drill {
-        break_through: None,
-        break_through_from: Default::default(),
-        clearance_z: Height::fixed(TOP + 10.0),
-        retract_z: None,
-        top_z: Height::fixed(TOP),
-        bottom_z: Some(Height::fixed(bottom)),
-        cycle: CycleChoice::Tap,
-        peck: 0.0,
-        dwell: 0.0,
-        feed: 600.0,
-        plunge_feed: 600.0,
-        holes: vec![Hole { floor_z: bottom, ..hole(half_width) }],
-        cross: vec![], picks: Default::default(),
-    };
-    world_with_op(half_width, TAP, tool, params)
-}
 
 #[test]
 fn a_tap_in_a_tap_drill_hole_carries_no_blocking_warning() {
@@ -179,32 +179,29 @@ fn a_tap_in_a_tap_drill_hole_carries_no_blocking_warning() {
 #[test]
 fn a_tap_in_a_hole_under_its_minor_diameter_is_still_convicted() {
     // Ø4.6: under M6 x 1's basic minor diameter (Ø4.917) by more than
-    // the gouge tolerance. The tap cannot cut its own pilot.
-    let (world, _history) = tapped_world(2.3);
-    let warns = blocking_warnings(&world);
-    assert!(warns.iter().any(|w| w.contains("cuts past the finish surface")), "convicted: {warns:?}");
-    let sim = simulate_document(&world).expect("a fresh tap program simulates");
-    assert!(sim.dev.gouge_cells > 0, "the core cuts the undersized wall");
+    // the gouge tolerance. The tap cannot cut its own pilot. #5180 (by
+    // design): refused at generate, with the minor diameter to drill.
+    let msg = tap_refusal(2.3, None);
+    assert!(msg.contains("not drilled yet") && msg.contains("stands at z 20.000"), "{msg}");
+    assert!(msg.contains("at least the 4.917 mm minor diameter"), "{msg}");
 }
 
 #[test]
 fn a_tap_deeper_than_its_hole_is_still_convicted() {
     // The Ø5 hole stops at z 8; the tap goes on to z 5, into solid
-    // metal under the floor. The core re-read must not excuse that.
-    let (world, _history) = tapped_to(2.5, HOLE_FLOOR - 3.0);
-    let warns = blocking_warnings(&world);
-    assert!(warns.iter().any(|w| w.contains("cuts past the finish surface")), "a tap past the hole's floor is convicted: {warns:?}");
-    let sim = simulate_document(&world).expect("a fresh tap program simulates");
-    assert!(sim.dev.gouge_cells > 0, "the tap cuts below the hole's floor");
+    // metal under the floor. #5180 (by design): refused at generate,
+    // naming the floor that stands in the tap's way.
+    let msg = tap_refusal(2.5, Some(HOLE_FLOOR - 3.0));
+    assert!(msg.contains("not drilled yet") && msg.contains("stands at z 8.000") && msg.contains("lowest point at z 5.000"), "{msg}");
 }
 
 #[test]
 fn a_tap_with_no_hole_under_it_is_still_convicted() {
     // A hole record over solid metal (the model's hole is elsewhere,
     // here: a 0.5 mm slit): the tap would have to cut its own pilot.
-    let (world, _history) = tapped_world(0.25);
-    let warns = blocking_warnings(&world);
-    assert!(warns.iter().any(|w| w.contains("cuts past the finish surface")), "a tap into solid metal is convicted: {warns:?}");
+    // #5180 (by design): refused at generate.
+    let msg = tap_refusal(0.25, None);
+    assert!(msg.contains("not drilled yet") && msg.contains("stands at z 20.000"), "a tap into solid metal is refused: {msg}");
 }
 
 #[test]

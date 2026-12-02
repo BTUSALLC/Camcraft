@@ -123,10 +123,14 @@ fn a_tap_through_a_neighbouring_part_is_not_acquitted_at_its_core() {
     // acquitted unread: an M6 tap fed through a lid that models no hole,
     // on its way into the tap-drill hole of the part under it, carried
     // no gouge on the op. The core now answers to every part law.
-    for rotated in [false, true] {
-        let warns = tap_through_a_lid(rotated);
-        assert!(gouges(&warns) > 0, "rotated {rotated}: the lid is convicted: {warns:?}");
-    }
+    // #5180 (by design): a tap drill goes ahead. This tap is part-source:
+    // on the turned stock its way-in law cannot read the program ahead
+    // (the column sim cuts only a stock square to the machine axes), so
+    // it is refused by name there.
+    let warns = tap_through_a_lid(false).unwrap_or_else(|e| panic!("the tap generates after its drill: {e}"));
+    assert!(gouges(&warns) > 0, "the lid is convicted: {warns:?}");
+    let e = tap_through_a_lid(true).expect_err("refused off a turned stock");
+    assert!(e.contains("is not drilled yet"), "{e}");
 }
 
 #[test]
