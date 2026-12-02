@@ -90,7 +90,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
                     hole_floor(ui, world, op_ctx.as_deref(), bottom_z, top_z, "drill.bottom");
                     break_through_row(ui, u, break_through, &drill_default(u));
                     let lathe = setup_mount::kind_of_setup(world, op_ctx.as_deref()) == Kind::Lathe && cross.is_empty();
-                    let idle = break_through_from_idle(lathe, bottom_z.is_some(), holes, cycle, cx.tool);
+                    let idle = break_through_from_idle(lathe, bottom_z.is_some(), holes, cross, cycle, cx.tool);
                     break_through_from_row(ui, break_through_from, idle);
                 });
             }
@@ -338,6 +338,7 @@ pub(super) fn break_through_from_idle(
     lathe: bool,
     bottom_set: bool,
     holes: &[camcraft_app::drilling::Hole],
+    cross: &[camcraft_app::drilling::CrossHole],
     cycle: &camcraft_app::drilling::CycleChoice,
     tool: Option<&camcraft_app::tools::Tool>,
 ) -> Option<&'static str> {
@@ -349,7 +350,7 @@ pub(super) fn break_through_from_idle(
         Some("no effect on a lathe: the axial drill always measures to the tip")
     } else if bottom_set {
         Some("no effect: the stated Bottom sets the depth of every hole")
-    } else if !holes.iter().any(|h| h.through) {
+    } else if !holes.iter().any(|h| h.through) && !cross.iter().any(|h| h.through) {
         Some("no effect: no hole in the list is through")
     } else if matches!(cycle, C::Spot | C::Tap | C::FloatingTap | C::Ream) {
         Some("no effect: a spot, tap or ream cycle measures to the tip")
@@ -382,7 +383,7 @@ fn break_through_from_row(ui: &mut Ui, from: &mut camcraft_app::drilling::BreakT
         Some(why) => {
             row.response.on_disabled_hover_text(why);
         }
-        None => hint(ui, "Full diameter adds the drill point cone so the full diameter breaks through; Tip measures to the point tip"),
+        None => hint(ui, "Axial and radial through holes: Full diameter adds the drill point cone; Tip measures to the point tip"),
     }
 }
 

@@ -9,7 +9,8 @@
 //! app::cli, app::tool_library, app::commands (tool_import),
 //! app::operation (detect_holes, #312), app::mcp::pockets (detect_pockets, #35),
 //! app::pattern_folder, app::commands::pattern_folder, app::mcp::pattern_tools (#3012),
-//! app::commands::face_to_size, app::mcp::face_to_size_tools (#3196).
+//! app::commands::face_to_size, app::mcp::face_to_size_tools (#3196),
+//! app::commands::align_model, app::mcp::model_align_tools (#4565).
 
 mod common;
 #[path = "mcp/add_tool_spindle_warning.rs"]
@@ -34,6 +35,11 @@ mod mcp_open;
 // #3449: every accepted field of a kind, optional ones and enum words.
 #[path = "mcp/hole_pattern.rs"]
 mod hole_pattern;
+// #4565: align_model_to_z_plane over AlignModelToZPlane.
+#[path = "mcp/model_align.rs"]
+mod model_align;
+#[path = "mcp/nested_unknown_keys.rs"]
+mod nested_unknown_keys;
 #[path = "mcp/op_type_fields.rs"]
 mod op_type_fields;
 // #4081: the Laser Profile over MCP.
@@ -55,6 +61,9 @@ mod pocket_tool_fit;
 // #3915: import_model's `changes` when it updates a model.
 #[path = "mcp/reimport_changes.rs"]
 mod reimport_changes;
+// #4445: `mcp --schemas` and the output schemas.
+#[path = "mcp/schemas.rs"]
+mod schemas;
 #[path = "mcp/slot_tool_fit.rs"]
 mod slot_tool_fit;
 // #3915: SolidCraft face names on features and picks.
@@ -68,6 +77,15 @@ mod sketch_recipe;
 mod svg;
 #[path = "mcp/trochoid_pass_start.rs"]
 mod trochoid_pass_start;
+// #3406: part-in-spindle mode and table stations.
+#[path = "mcp/part_in_spindle.rs"]
+mod part_in_spindle;
+// #4608: the New setup guide's Finish as one undo step.
+#[path = "mcp/setup_guide.rs"]
+mod setup_guide;
+// #3568: the Multi-Axis Deburr's Axis4 reads the machine's tilting rotary.
+#[path = "mcp/multiaxis_deburr_rotary.rs"]
+mod multiaxis_deburr_rotary;
 
 use camcraft_app::mcp::{self, Server};
 

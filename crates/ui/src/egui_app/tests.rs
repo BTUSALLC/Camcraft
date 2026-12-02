@@ -61,24 +61,8 @@ use super::{theme, world};
 
 
 
-#[test]
-fn empty_egui_meshes_are_filtered_before_gpu_submission() {
-    let empty = egui::ClippedPrimitive {
-        clip_rect: egui::Rect::EVERYTHING,
-        primitive: egui::epaint::Primitive::Mesh(egui::Mesh::default()),
-    };
-    assert!(!super::shell::renderable_paint_job(&empty));
-    let mut mesh = egui::Mesh::default();
-    mesh.add_colored_rect(
-        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(10.0, 10.0)),
-        egui::Color32::WHITE,
-    );
-    let nonempty = egui::ClippedPrimitive {
-        clip_rect: egui::Rect::EVERYTHING,
-        primitive: egui::epaint::Primitive::Mesh(mesh),
-    };
-    assert!(super::shell::renderable_paint_job(&nonempty));
-}
+mod gpu_meshes;
+mod source_size;
 
 mod face_origin;
 mod geo_row_hover;
@@ -90,6 +74,7 @@ mod pick_mode;
 mod spindle_row;
 mod stock_size;
 mod dxf_profile;
+mod stock_quick_op;
 mod stock_axis;
 mod stock_material;
 mod stock_face_to_size;
@@ -114,6 +99,7 @@ mod agie_post;
 mod program_units;
 mod gcode_viewer;
 mod first_setup;
+mod guided_setup;
 mod work_envelope;
 // #2632: the operator-side arrow and text of the work envelope.
 mod operator_side;
@@ -135,6 +121,10 @@ mod sim_work_turn;
 mod sim_op_steps;
 mod page_layout;
 mod page_layout_windows;
+// #1119: the census of unnamed widgets, run from the layout tests.
+mod name_census;
+// #1119 slice 6: the setup rows with their own label name each control.
+mod setup_row_names;
 // #3892: the tool library window (page_layout.rs is full).
 mod page_layout_tool_library;
 // #3893: the tool editor in the tool library window.
@@ -157,6 +147,7 @@ mod tool_library_component_copies;
 mod tool_library_holders_ui;
 // #4338 (U12 of #3663): the holder search and the holder form.
 mod tool_library_holder_form;
+mod tool_library_holder_rail;
 // #4455: the holder form's largest diameter and an Apply with no edit.
 mod tool_library_holder_largest;
 // #4389: the Holders page's holder files.
@@ -179,6 +170,7 @@ mod stock_source_default;
 mod ribbon_rows;
 mod ribbon_cell_fill;
 mod theme_op_tabs_tree;
+mod theme_strong_ink;
 mod theme_tree_hits;
 mod waterjet_recipe;
 // #4081: the Laser Profile on the ribbon and its page.
@@ -203,6 +195,8 @@ mod op_icon_table;
 mod tool_icon_wiring;
 // #330: a clicked tilted face is turned flat onto the plane.
 mod plane_face_lay;
+// #4565: the Model page aligns one picked face to the setup Z plane.
+mod model_align;
 // #554: the plane row's click takes the face, an axis row's the edge.
 mod plane_face_pick;
 // #692: one pick rule on the op page, the setup page and a smooth wall.
@@ -262,6 +256,7 @@ mod tool_holder;
 mod tool_holder_reference;
 // #889: the Tool library page's "Import tool holders" toggle.
 mod tool_library_import;
+mod tool_library_layout_4456;
 // #93 slice 2: the Profile tab's drawn cutter.
 mod tool_cutter;
 // #93 slice 3: the drawn cutter edited by its parameters.
@@ -270,6 +265,7 @@ mod tool_cutter_params;
 mod tool_undercut;
 // #2397: the new-tool flow in Properties and the shape window it opens.
 mod tool_shape_window;
+mod guided_tool;
 // #441: the Theme ribbon door; the Stock page shows stock only.
 mod theme_door;
 mod recent_door;
@@ -278,6 +274,9 @@ mod home_page;
 // #2428: startup update check, Settings dropdown toggle, and title-bar notice.
 mod update_check;
 mod settings_window;
+// #4563: the UI scale setting and its Ctrl+Plus / Ctrl+Minus / Ctrl+0 keys.
+mod ui_scale;
+mod window_chrome;
 // #1431: the browser build's Save, Save As and Post as downloads; the rest refused by name.
 mod browser_files;
 mod browser_delete;
@@ -1390,6 +1389,7 @@ fn every_field_lives_on_exactly_one_section() {
                     "Ramp between lines",
                     "Steep flanks",
                     "Cusp height",
+                    "Chord tolerance",
                 ]),
                 ("Feeds", vec!["Feed", "Plunge feed", "Climb milling"]),
             ],
@@ -3418,7 +3418,7 @@ fn a_create_cell_darkens_with_the_tool_laws_reason() {
     harness.run();
     let label = camcraft_app::operation::KindInfo::ALL[kind].label;
     let reason = format!(
-        "No drill, tap or boring bar in the setup's tools - a {label} operation cuts with one; add it to the tool library - add 'DR-0600' (6 mm drill) from the catalog?"
+        "No drill, tap, boring bar, reamer or counterbore in the setup's tools - a {label} operation cuts with one; add it to the tool library - add 'DR-0600' (6 mm drill) from the catalog?"
     );
     {
         let st = &harness.state().state;
@@ -5497,13 +5497,6 @@ fn a_lathe_over_a_mill_post_offers_the_lathe_post_and_rides_undo() {
     );
 }
 
-mod dropdown_icon_rows;
-mod dropdown_theme;
-mod review_1710_evidence;
-mod guide_projects;
-mod guide_images;
-mod step_units_prompt;
-
 
 #[test]
 fn clipboard_keeps_review_notes_after_source_is_deleted() {
@@ -5520,3 +5513,11 @@ fn clipboard_keeps_review_notes_after_source_is_deleted() {
     let copy = model::find_by_name(&shell.state.world, "Contour1 Copy").expect("copy");
     assert_eq!(model::operation_meta_of(&shell.state.world, &copy).needs_review, meta.needs_review);
 }
+
+mod dropdown_icon_rows;
+mod dropdown_theme;
+mod review_1710_evidence;
+mod guide_projects;
+mod guide_images;
+mod step_units_prompt;
+mod chord_row;
