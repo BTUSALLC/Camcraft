@@ -15,8 +15,9 @@ what a merger must check, or how to tell two agents of one account apart.
 **The maintainer's five answers** (relayed by the coordinator session on
 2026-12-02; the main session confirms them on the PR before it merges):
 
-1. A PR under the safety floor can merge on its safety floor evidence from
-   each model. A PR that fixes a `P1` issue still needs the maintainer's word.
+1. A review of a PR under the safety floor counts on its safety floor
+   evidence, from each model. A `P1` PR still needs the maintainer's word.
+   Decision (a) below changed the merge part of this answer.
 2. A batch is at most four PRs. Then the merger waits for the green
    post-merge run.
 3. An ASK does not set `needs-maintainer`.
@@ -26,23 +27,66 @@ what a merger must check, or how to tell two agents of one account apart.
    maintainer must decide. A breaking PR stays at the cut (the conservative
    reading: his answer named `feat` only).
 
-**Rules that get looser** (accepted; each needs the maintainer's word on the
-PR):
+**The maintainer's decisions after the three reviews of PR #5253**
+(2026-12-02, relayed by the main session; they override earlier text):
+
+- (a) A PR that changes stock simulation, a collision or gouge check, or
+  posted G-code needs the maintainer's word to merge, `P1` or not. A `P1` PR
+  also waits. The one exception is the fix of a red main: it merges on a
+  counted review, and the maintainer is told in one line.
+- (b) **Take over** after 24 hours stays (U1). The author is told on the PR.
+- (c) A `Maintainer:` line counts when the maintainer writes it by hand, or
+  when an agent of the account `NeoTech` writes it. It names the PR, the head
+  and the decision. A plain label removal is not a `Maintainer:` line. The
+  line is recorded on the PR, and the merger checks it against the exact
+  head.
+- (d) U2 and U4 are accepted as looser rules. For U4, merge loop condition 3
+  also reads the label events.
+- (e) The five answers stay, with the change of (a) to answer 1.
+
+**Rules that get looser** (each needs the maintainer's word on the PR, as
+one `Maintainer:` line that names L1-L9, L14, U1, U2, U4 and U5):
 
 | # | Rule | Consequence |
 |---|---|---|
 | L1 | A review from each model counts if it shows the evidence | A small or local model can give the review that lets a PR merge. |
-| L2 | The safety floor has no model floor | A G-code, collision, simulation or geometry PR can merge on a review from each model, if the review shows a named mutation, the catalog suites and the other rows; the evidence is self-reported. |
+| L2 | The safety floor has no model floor | The review of a G-code, collision, simulation or geometry PR counts from each model, if it shows a named mutation, the catalog suites and the other rows. A different agent runs one row again before the merge (**Review audit**). A G-code, collision, gouge or simulation PR then waits for the maintainer's word (decision (a)). A PR that changes only geometry merges on the review and the audit. |
 | L3 | The reviews of the second session and of pool jobs count | They post counted reviews with a marker, without an approval for each model. |
 | L4 | A different agent of the author's account can give the independent review | The proof is the `Agent:` line, the author id in the PR body and the review slot at the broker. |
-| L5 | Class MECHANICAL keeps `merge-ready` | After a refresh with a hand edit in `Cargo.lock`, `CHANGELOG.md` and the like, the PR gets no new review; the merger reads that diff. |
+| U2 | That different agent can be a subagent or a pool job of the author's side | A session can start the reviewer of its own PR. Where no broker shows the slot holder, only the self-written `Agent:` line shows the independence, so a self-review under a second name is possible and is found only by the audit. |
+| L5 | Class MECHANICAL keeps `merge-ready` | After a refresh with a hand edit in `Cargo.lock`, `CHANGELOG.md` and the other files of class MECHANICAL, the PR gets no new review; the merger reads that diff. |
 | L6 | Class DELTA gets a delta review only | After a conflict resolved by hand, only the conflict lines get a review. |
 | L7 | One review for each head | A second collaborator cannot start a full review of a head that has a counted review; a defect still goes in as a change request. |
 | L8 | Orders over coor | A typed order from the maintainer session, the coordinator, an admin session or a named peer on the same machine is followed, inside the existing rules. |
 | L9 | Reviews from before the `Agent:` rule keep their count | Old reviews without the line count, also on a PR of the same account. |
 | L14 | A `feat` PR merges when it is reviewed (answer 5) | A new feature can get to `main` between cuts; a cut ships what is on `main`. |
+| U1 | **Take over**: a `conflicts` or `needs-rework` PR of a different author that is idle for more than 24 hours is fixed without the maintainer's word | An agent of a different account can push to the branch of an author who is away for one day; the author is told in one PR comment before the first push, and the claim rules and the ownership guard still apply. |
+| U4 | `needs-maintainer` is not set again after the account `NeoTech` removed it, and an ASK does not set it | If an agent of `NeoTech` removes the label by error, no label shows the open question; the PR still does not merge, because merge loop condition 3 reads the label events and asks for the `Maintainer:` line for that head. A removal by a different account is void, and the label is set again one time. |
+| U5 | A change request can be withdrawn by a different agent of the reviewer's account, if that agent is independent of the PR (new in the fix commit, from review findings R1 F13 and R3 F12) | When the reviewer was a pool job that ended, its account can still withdraw a wrong blocker; an account can thus remove the `needs-rework` of its own agent, with a reason and an `Agent:` line. |
+
+**Tighter than the first draft** (from the reviews): a `Loosened rules:`
+list and the maintainer's word for each process PR that loosens a rule; a
+record in a comment that a different account edited is data; the class of a
+PR follows its diff, not its title; `Cargo.lock` is MECHANICAL only as the
+result of the merge; the audit runs one row again; the **Post-merge hold**
+reads the run of the current head of `main`, whoever merged last; a `HOLD`
+has a scope and ends after 4 hours unless its sender sends it again.
+
+**Expected rate.** A PR under the safety floor merges alone, and the next
+merge waits for a green post-merge run (about 60 minutes under load). With
+decision (a), most of these PRs also wait for the maintainer, so the rate
+is at most one such PR for each run.
 
 **Considered and dropped.**
+
+- The maintainer's line only from the main session (review finding R1 F4).
+  Dropped by decision (c): each agent of `NeoTech` can write it, and the
+  merger checks the PR, the head and the decision.
+- An author-side subagent is never independent (review finding R1 F3).
+  Dropped by decision (d): see U2.
+- A review by a different account ends an open change request after 24
+  hours (review finding R1 F13). Dropped: it weakens **An open change
+  request wins**. U5 is the smaller change.
 
 - L10: a quoted maintainer word lifts the red main hold (variant A). Any
   account can write a quote. Dropped.
@@ -64,7 +108,12 @@ PR):
 a PR branch for the maintainer unless he asks; **Take over** after 24 hours;
 the 90-minute claim on a `P1` or `P2` issue.
 
-**Cost to change later.** The skills and agent files of the follow-up issue
-cite these rules. A change of a rule name or of the `Agent:` line format
+**Skills in the same PR.** The branches `issue/5249-skills-s1` and
+`issue/5249-skills-s2` are merged into this PR: one `issue-worker` agent
+file, a short `start-orchestrator`, and the `coor`, `second-session`,
+`review-prs`, `merge-ready`, `takeover`, `resolve-conflicts` and
+`self-assess-compute` skills follow the new rules.
+
+**Cost to change later.** The skills and agent files cite these rules. A change of a rule name or of the `Agent:` line format
 needs a search in `.claude/` and `xtask/`. The broker does not enforce the
 red main hold, the batch limit or the post-merge hold; the merger does.

@@ -1,6 +1,6 @@
 ---
 name: work-issue
-description: Work ONE claimed-or-free GitHub issue of NeoTech/Camcraft end to end as an issue worker - check the claim, claim it, branch a worktree from the latest main, fix it with a pinning test, run the quick gate, push and open a draft PR, move the issue to in-review. Escalates the issue's effort label and releases it when the work is bigger than the worker. Used by the issue-worker-<effort> agents (AGENTS.md "Every issue is weighted by effort"); never merges.
+description: Work ONE claimed-or-free GitHub issue of NeoTech/Camcraft end to end as an issue worker - check the claim, claim it, branch a worktree from the latest main, fix it with a pinning test, run the quick gate, push and open a draft PR, move the issue to in-review. Escalates the issue's effort label and releases it when the work is bigger than the worker. Used by the issue-worker agent (AGENTS.md "Every issue is weighted by effort"); never merges.
 ---
 
 # work-issue - one issue, worked by the agent its effort calls for
@@ -47,7 +47,7 @@ order of the steps. Load the `gh-issues` skill for the `gh` mechanics.
 - The dispatcher (or the self-started worker) posts a new claim only when
   needed: `gh issue edit N --add-label claimed --add-assignee @me` and
   `gh issue comment N --body-file <claim-and-writer-record-file>`.
-  Start the body with `claimed: issue-worker-<tier> (<model>) · <UTC> · worktree/branch issue/N-<slug> · plan: <one line>`.
+  Start the body with `claimed: issue-worker (<effort>) · <UTC> · worktree/branch issue/N-<slug> · plan: <one line>`.
   Contributors without label permission use the same claim comment. Read
   back the result; do not report denied labels or assignment as set.
 - For an existing PR fix, reuse the existing branch and worktree. The new
@@ -140,7 +140,8 @@ something under the safety floor that your label didn't account for):
 - Commit (`<type>(<scope>): <subject>`, body ends `Fixes #N`, plus the
   session's Co-Authored-By line), push, open a **draft** PR with
   `--body-file`: what changed, how tested (pinning tests named), what was
-  not exercised, `Changelog:` line, `Effort: <tier>`, `Fixes #N`.
+  not exercised, `Changelog:` line, `Effort: <tier>`, the `Agent:` line of
+  the author agent, `Fixes #N`.
   A sub-PR of a side branch: `--base side/path-kernel`, the body starts
   with `Side branch: side/path-kernel`, the commit and the body end with
   `Refs #N`, and the quick gate diffs against `origin/side/path-kernel`.

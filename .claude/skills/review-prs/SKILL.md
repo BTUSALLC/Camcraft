@@ -387,11 +387,15 @@ pre-check: it sets no label and permits no merge.
   no commit of the PR, resolved no conflict of it by hand and did not get
   the author's verdict as its input.
 - **Review audit.** When the merger asks for it, one counted review of a
-  merge batch is read again by a different agent against this table. If a
-  counted review missed a defect that a different review found on the same
-  head, send one note with the two review links and the agent id to the
-  maintainer session. Until the maintainer decides, the reviews of that
-  agent id count.
+  merge batch is read again by a different agent against this table. That
+  agent runs one row of the table again (a pinning test; on the safety
+  floor the named mutation) and posts its own table. For a PR under the
+  safety floor the audit comes before the merge. A review that fails the
+  audit is a pre-check from that moment. If a counted review fails an
+  audit, or missed a defect that a different review found on the same
+  head, send one note to the maintainer session: the review links, the
+  agent id, the account and the setup of the agent. Until the maintainer
+  decides, the other reviews of that setup count.
 
 ## 3. Report
 

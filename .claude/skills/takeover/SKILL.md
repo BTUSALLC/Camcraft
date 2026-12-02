@@ -28,7 +28,8 @@ AGENTS.md takes precedence. This procedure grants no repository permissions.
      account `NeoTech`). A draft is taken over only on his word.
 
    The claim rules and the ownership guard come first in each case: steps
-   4 to 6 apply. For a PR without `conflicts` or `needs-rework`, the age of
+   4 to 6 apply. Tell the author in one PR comment before your first push
+   (AGENTS.md **Take over**). For a PR without `conflicts` or `needs-rework`, the age of
    the PR, silence on the PR, or a missing label is not enough.
 4. A contributor's claim remains live if any of these is true:
    - The claimant has an open PR for the issue, even an old draft.

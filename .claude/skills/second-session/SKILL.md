@@ -118,9 +118,16 @@ committed). Use ASD-STE100. It has:
    run". Never write a list of approved numbers without the conditions.
 6. Each merge that waits for the maintainer.
 
-Do not file an issue or write a GitHub comment for the setup or for a change
-of it. A maintainer can ask for a GitHub record. Then write it as one comment
-and give its URL.
+Do not write the answers of the setup to GitHub. A maintainer can ask for a
+GitHub record. Then write it as one comment and give its URL.
+
+The agent ids are the exception (AGENTS.md "Who acts"): agents of other
+accounts read them at GitHub. The main session writes one comment on the
+pinned issue #681: `Sessions: maintainer session <agent id> · coordinator
+<agent id> · second session <agent id> · <UTC time>`. If the issue "Second
+session setup" exists, it writes the same line there. The comment has ids
+only: no secret, no path and no machine detail. Write it again when an id
+changes.
 
 ## 5. Tell the second session
 
@@ -149,7 +156,7 @@ Each line starts with a verb word of AGENTS.md **Orders over coor**: `REQ`,
 | main | `REQ watch <run id or #N>` | Report the result of a run |
 | main | `ORDER <task>` | Take this task of the setup, or change the order of the work |
 | main | `STATUS` | Report the state of the tasks |
-| main | `HOLD <what>` / `GO <what>` | Stop or resume merges or builds |
+| main | `HOLD <scope>: <reason>` / `GO <what>` | Stop or resume merges or builds. The scope is `merges`, `#N` or `all`. `STOP` is read as `HOLD`. A `HOLD` ends after 4 hours unless its sender sends it again |
 | main | `FREEZE <version>` / `UNFREEZE` | A cut is in progress: merge nothing to `main` except the listed items |
 | second | `ACK <what>` | It has the line and starts. This is the first answer to each `REQ`, `ORDER`, `HOLD`, `GO` and `FREEZE` |
 | second | `ACK <what> done: <result>` | The result: the review URL and its verdict, the result of a run, what it read in a failed run |
