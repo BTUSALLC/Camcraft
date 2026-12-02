@@ -165,6 +165,19 @@ pub struct SolidRanges {
     pub ranges: std::sync::Arc<[std::ops::Range<usize>]>,
 }
 
+/// The SolidCraft source faces of a model's facets (#3915): the name of
+/// each face of the design's body and the facets it became. Valid only at
+/// the `Revision` and the facet count it was landed with (`rev`, `len`);
+/// any other landing makes it stale. Saved under `source_faces`. Written by
+/// the import, update and delete commands, read and written only through
+/// `source_faces::{of, set}`.
+#[derive(Component, Debug, Clone)]
+pub struct SourceFaces {
+    pub rev: u64,
+    pub len: usize,
+    pub record: std::sync::Arc<crate::geometry::source_faces::SourceFaces>,
+}
+
 /// Selection marker (tag). Only `SelectEntity` writes it (AGENTS.md: changes
 /// go through commands); the tree and viewport read it to highlight.
 #[derive(Component, Debug)]
@@ -192,6 +205,9 @@ pub struct StockDef {
 pub struct StockSourceOnly {
     pub source: String,
     pub print: GeomPrint,
+    /// Per-session acknowledgement to report unchanged deficits in
+    /// this incoming stock separately. Opening a project clears it.
+    pub incoming_stock_print: Option<GeomPrint>,
 }
 
 /// #2015: the workpiece material a setup's stock states. Rides the stock
@@ -234,11 +250,16 @@ pub struct GeomPrintMemo {
 /// source units, the join tolerance, the chains and the import summary;
 /// it is shared (`Arc`) and freed when the last holder goes. Written only
 /// by `ImportDxf`, `InsertText` (#2679: typed text as engraving strokes),
-/// `MoveSketch`, `DeleteEntity` and the project loader.
+/// `MoveSketch`, `CreateSketchRecipe` and `EditSketchRecipe` (#3194),
+/// `MoveChainsToLayer` and `SplitSketch` (#4581), `DeleteEntity` and the
+/// project loader. `recipe` is the shape a
+/// recipe profile was made from; `data` is always that recipe's outline.
+/// A drawing or a text has no recipe.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct Sketch {
     pub setup: Option<String>,
     pub data: std::sync::Arc<crate::sketch_data::SketchData>,
+    pub recipe: Option<crate::sketch_recipe::SketchRecipe>,
 }
 
 /// Unit tag marking an entity as a work coordinate system origin: a
@@ -269,6 +290,14 @@ pub struct ToolDef {
     /// import to the lowest unused number in `1-99999` and frozen at legacy
     /// list position on pre-#2442 load; changed only through `SetToolNumber`.
     pub number: Option<u32>,
+}
+
+/// Signals writes to the tool picker inputs. The observers start on first
+/// use; neither the counters nor the observers are saved.
+#[derive(Component, Clone, Default)]
+pub struct ToolPickerRevisions {
+    pub(crate) tools: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    pub(crate) machines: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
 
 /// A tool's modelled body (#368): a holder or assembly mesh (a vendor
@@ -333,6 +362,81 @@ impl ToolBody {
     }
 }
 
+/// #3644: one shared tool component of the document: the catalog fact
+/// (`ToolComponent`, checked when made) and where its ports, cutting
+/// point and body sit (`ComponentGeometry`). Not a component itself: the
+/// rows of [`DocumentComponents`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct DocumentComponent {
+    pub component: camcraft_tools::component::ToolComponent,
+    pub geometry: camcraft_tools::component_geometry::ComponentGeometry,
+    /// #3645: the user library copy this row was taken from, if any.
+    /// The row itself is what the document judges and posts; the link
+    /// only lets the sync status compare it with the library.
+    pub library_ref: Option<LibraryRef>,
+    /// #3646: the catalog facts of a multi-seat cutter body (`DC`,
+    /// `KAPR`, `APMX`, centre cutting, seat count). Only on a tool item;
+    /// a tool whose insert sits on such a body takes its whole milling
+    /// record from it.
+    pub milling: Option<camcraft_tools::milling_cutter::MillingBody>,
+    /// #3646: an insert's own tool material and cutting rows. Only on
+    /// an insert; each tool that cuts with it takes them.
+    pub running: Option<InsertRunning>,
+    /// #3643: a lathe component's body (boxes or facets in its own
+    /// frame) for a turning stack. A spindle stack refuses a row that
+    /// has one by name; it is never dropped in silence.
+    pub lathe_body: Option<camcraft_tools::lathe_assembly::LatheBody>,
+}
+
+impl DocumentComponent {
+    /// A row with no library link, no cutter facts, no running data and
+    /// no lathe body.
+    #[must_use]
+    pub fn new(
+        component: camcraft_tools::component::ToolComponent,
+        geometry: camcraft_tools::component_geometry::ComponentGeometry,
+    ) -> Self {
+        Self { component, geometry, library_ref: None, milling: None, running: None, lathe_body: None }
+    }
+}
+
+/// #3645: a document component's link to the user component library:
+/// the library id and the content hash of the copy that was taken.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LibraryRef {
+    pub id: String,
+    pub content_hash: String,
+}
+
+/// #3646: what an insert gives each tool that cuts with it, over the
+/// tool's own running data.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct InsertRunning {
+    pub tool_material: Option<camcraft_tools::cutting::ToolMaterial>,
+    pub cutting: Vec<camcraft_tools::cutting_rows::CuttingRow>,
+}
+
+/// #3644: the document's component table, one row for each id (the
+/// singleton). Written only through the component commands
+/// (`crate::commands::tool_assembly`) and the project loader.
+#[derive(Component, Debug, Clone, Default, PartialEq)]
+pub struct DocumentComponents(pub Vec<DocumentComponent>);
+
+/// #3644: one node of a tool's component stack: the id of a row of
+/// [`DocumentComponents`] and how it sits on its parent (`None`: the
+/// root, on the spindle).
+#[derive(Debug, Clone, PartialEq)]
+pub struct AssemblyLink {
+    pub component: String,
+    pub mount: Option<camcraft_tools::tool_assembly::Mount>,
+}
+
+/// #3644: the component stack a tool is built from. The tool's
+/// `ToolDef` and `ToolBody` are derived from it by `SetToolAssembly` and
+/// `EditDocumentComponent`, in the same undo step, never apart.
+#[derive(Component, Debug, Clone, PartialEq)]
+pub struct ToolAssembly(pub Vec<AssemblyLink>);
+
 /// One machine setup (M3.2 stage A): the named context that says WHICH
 /// raw material and WHICH work coordinate system an operation is
 /// machined against. The strings are entity NAMES, resolved through
@@ -394,6 +498,11 @@ impl ToolBody {
 /// through-cut allowance, XY zero, clamp clearance); `None`, the default
 /// and every earlier file, states none. Read through [`crate::sheet_job`];
 /// written only by `SetSheetJob` and the project loader.
+/// `part_in_spindle` (#3406) is a mill setup's part-in-spindle mode: the
+/// mill spindle holds the stock, and lathe tools stand on the table at
+/// their own work offsets. `None`, the default and every earlier file,
+/// states none. Read through [`crate::part_in_spindle`]; written only by
+/// `SetPartInSpindle`, `SetTableStation` and the project loader.
 /// `order` (#3447) is the setup's place in the program: `CreateSetup`
 /// writes the next number, so a setup added later posts later whatever
 /// its name. `None`, every earlier file, sorts first and by name
@@ -415,6 +524,7 @@ pub struct SetupDef {
     pub nose_to_axis: Option<f64>,
     pub workholding_max_rpm: Option<f64>,
     pub sheet_job: Option<crate::sheet_job::SheetJob>,
+    pub part_in_spindle: Option<crate::part_in_spindle::PartInSpindle>,
     pub order: Option<u32>,
 }
 
@@ -517,6 +627,44 @@ pub struct ProgramEntry {
     pub setup: Option<String>,
     /// Left out of the posted program, like a suppressed operation.
     pub suppressed: bool,
+}
+
+/// How a pattern folder (#3012) puts its copies in the program.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PatternOrder {
+    /// Each member operation cuts every enabled copy in one section,
+    /// so its tool changes once.
+    #[default]
+    ByTool,
+    /// Every member operation cuts one copy, then the next copy.
+    ByPart,
+}
+
+/// The copies of a pattern folder (#3012). Directions are unit vectors
+/// in the XY plane of the setup's WCS; spacings are millimetres. Copy 1
+/// is the members' own place.
+#[derive(Debug, Clone, PartialEq)]
+pub enum PatternKind {
+    Linear { dir: [f64; 3], count: u32, spacing: f64 },
+    Grid { dir1: [f64; 3], count1: u32, spacing1: f64, dir2: [f64; 3], count2: u32, spacing2: f64 },
+}
+
+/// A pattern folder in the operation list (#3012): member operations of
+/// one setup, posted again at each enabled copy, all in the setup's WCS.
+/// Like a `ProgramEntry` it is not an `Operation` and takes its row by
+/// `OperationMeta::order`; its members stand directly after it.
+#[derive(Component, Debug, Clone, PartialEq)]
+pub struct PatternDef {
+    /// The setup it stands in, the `Operation::setup` law.
+    pub setup: Option<String>,
+    /// Suppressed: no copies; the members post once, as plain operations.
+    pub suppressed: bool,
+    pub order_mode: PatternOrder,
+    pub kind: PatternKind,
+    /// Member operation keys, in folder order.
+    pub members: Vec<String>,
+    /// 1-based copy numbers left out of the program.
+    pub disabled_instances: Vec<u32>,
 }
 
 /// The cached result of generating an operation: the path plus the
@@ -643,12 +791,12 @@ impl PostScriptOptions {
         let aliased: Vec<String> = self
             .by_post
             .keys()
-            .filter(|k| crate::posting::agie::current_key(k) != **k)
+            .filter(|k| crate::posting::aliases::current_key(k) != **k)
             .cloned()
             .collect();
         for old in aliased {
             if let Some(v) = self.by_post.remove(&old) {
-                self.by_post.entry(crate::posting::agie::current_key(&old)).or_insert(v);
+                self.by_post.entry(crate::posting::aliases::current_key(&old)).or_insert(v);
             }
         }
     }
@@ -927,6 +1075,7 @@ pub fn register_schema(world: &World) {
     world.component::<ModelSource>();
     world.component::<MeshOpen>();
     world.component::<SolidRanges>();
+    world.component::<SourceFaces>();
     world.component::<Selected>();
     world.component::<StockDef>();
     world.component::<StockSourceOnly>();
@@ -936,11 +1085,15 @@ pub fn register_schema(world: &World) {
     world.component::<Sketch>();
     world.component::<WcsFlip>();
     world.component::<ToolDef>();
+    world.component::<ToolPickerRevisions>();
     world.component::<ToolBody>();
     world.component::<ToolCutter>();
+    world.component::<DocumentComponents>();
+    world.component::<ToolAssembly>();
     world.component::<Operation>();
     world.component::<OperationMeta>();
     world.component::<ProgramEntry>();
+    world.component::<PatternDef>();
     world.component::<Toolpath>();
     world.component::<Units>();
     world.component::<MachineDef>();

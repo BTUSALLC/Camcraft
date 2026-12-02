@@ -15,7 +15,7 @@
 //! whether a number participates, mirroring the checker's law that
 //! `None` checks nothing and a zero is not a ceiling.
 
-use egui::{ComboBox, DragValue, TextEdit, Ui, Window};
+use egui::{ComboBox, DragValue, TextEdit, Ui};
 use camcraft_app::machine::{self, AxisDirection, Coolant, Kind, Machine};
 use camcraft_app::units::Unit;
 
@@ -30,7 +30,7 @@ pub struct MachineEditor {
     pub machine: Machine,
 }
 
-const KIND_WORDS: [&str; 8] = [
+const KIND_WORDS: [&str; 9] = [
     "auto (axis inventory)",
     "mill",
     "lathe",
@@ -38,6 +38,8 @@ const KIND_WORDS: [&str; 8] = [
     "plasma",
     "wire_edm",
     "sinker_edm", "waterjet",
+    // #4081
+    "laser",
 ];
 
 pub(crate) fn window(ctx: &egui::Context, state: &mut State) {
@@ -54,7 +56,7 @@ pub(crate) fn window(ctx: &egui::Context, state: &mut State) {
     } else {
         format!("Machine: {}", ed.machine.model)
     };
-    Window::new(title)
+    super::window_chrome::window(ctx, title)
         .id(egui::Id::new("machine-editor"))
         .open(&mut open)
         .default_size([480.0, 560.0])
@@ -137,6 +139,7 @@ fn draw_kind(ui: &mut Ui, m: &mut Machine) {
         Some(Kind::WireEdm) => 5,
         Some(Kind::SinkerEdm) => 6,
         Some(Kind::Waterjet) => 7,
+        Some(Kind::Laser) => 8,
         None => 0,
     };
     let before = idx;

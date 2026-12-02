@@ -56,7 +56,7 @@ pub fn side_names() -> &'static [&'static str] {
 pub fn cycle_names() -> &'static [&'static str] {
     &[
         "Auto", "Spot", "Drill", "Peck", "Tap (rigid)", "Bore", "Back bore", "Tap (floating holder)",
-        "Ream (feed in, feed out)", "Fine bore (oriented stop, shift)",
+        "Ream (feed in, feed out)", "Fine bore (oriented stop, shift)", "Deep peck (full retract)",
     ]
 }
 
@@ -74,6 +74,7 @@ pub(crate) fn cycle_index(c: &camcraft_app::drilling::CycleChoice) -> usize {
         C::BackBore => 6,
         C::Ream => 8,
         C::FineBore { .. } => 9,
+        C::Deep => 10,
     }
 }
 
@@ -94,6 +95,8 @@ pub(crate) fn cycle_from_index(i: usize) -> camcraft_app::drilling::CycleChoice 
         // (zero); the page's two shift fields state it, and Apply refuses
         // the cycle by name while it is zero.
         9 => C::FineBore { shift_x_um: 0, shift_y_um: 0 },
+        // #2443: full-retract pecking, appended so older indices stay.
+        10 => C::Deep,
         _ => C::Auto,
     }
 }
@@ -138,6 +141,38 @@ pub(crate) fn height_echo(
             None => format!("(= Z {})", units::len(z, units::of(world), 3)),
         },
         Err(reason) => format!("(unresolved: {reason})"),
+    }
+}
+
+/// What a radial row echoes after its offset box: the radius it resolves
+/// to about the judged axis, or - never a stale or guessed number - what
+/// is missing. The twin of [`height_echo`] for the rotary kinds' radial
+/// heights (#2774); the same axis the generators pose about (a stated axis
+/// first, the free fit otherwise, #2772 - `stated` is the open draft's own
+/// statement). `name` is the slot's name: a field that permits a zero
+/// radius (the band's Bottom floor, the checkbox default) displays the
+/// resolved zero - a valid radius, not an unresolved one.
+pub(crate) fn radial_echo(
+    world: &World,
+    setup: Option<&str>,
+    src: Option<&camcraft_app::operation::SrcRef>,
+    stated: Option<[f64; 3]>,
+    name: &str,
+    h: &camcraft_app::operation::RadialHeight,
+) -> String {
+    let Some(src) = src else {
+        return "(unresolved: the operation has no source to read its radii about)".to_string();
+    };
+    let permits_zero = name.eq_ignore_ascii_case("Bottom");
+    match crate::height_memo::radial_axis(world, setup, src, stated) {
+        Some(v) => match operation::resolve_one(name, *h, v.part_rho, v.stock_rho) {
+            Ok(r) if r.is_finite() && (r > 0.0 || (permits_zero && r == 0.0)) => {
+                format!("(= R {})", units::len(r, units::of(world), 3))
+            }
+            Ok(r) => format!("(unresolved: the radius {r:.3} is not one the {name} slot permits)"),
+            Err(reason) => format!("(unresolved: {reason})"),
+        },
+        None => "(unresolved: the model gives no rotation axis to read about)".to_string(),
     }
 }
 
@@ -320,6 +355,8 @@ pub fn fold_warnings_located(warnings: &[Warning]) -> Vec<(String, Option<usize>
             // uncut stock of a start-side pass - advisory, own lines.
             Warning::EntryStandIn { .. } => (228, false),
             Warning::PlungeIntoStock { .. } => (229, false),
+            // #3849: trochoidal clean-up engagement above limit - advisory.
+            Warning::EngagementExceeded { .. } => (230, false),
             // A lathe holder's rub (#369) splits part from stock too.
             Warning::HolderHit { part, .. } => (212 + *part as u8, false),
         }
@@ -352,7 +389,8 @@ pub fn fold_warnings_located(warnings: &[Warning]) -> Vec<(String, Option<usize>
             | Warning::PlungeTooDeep { at, .. }
             | Warning::EntryNotRecommended { at, .. }
             | Warning::EntryStandIn { at, .. }
-            | Warning::PlungeIntoStock { at } => *at,
+            | Warning::PlungeIntoStock { at }
+            | Warning::EngagementExceeded { at, .. } => *at,
         }
     }
     let mut lines: Vec<(String, Option<usize>)> = Vec::new();
@@ -739,5 +777,18 @@ mod warning_fold_tests {
         let at: Vec<_> = super::fold_warnings_located(&w).into_iter().map(|(_, at)| at).collect();
         assert_eq!(at, [Some(10), Some(500), Some(3), Some(4)]);
         assert!(w[5].blocks_post(), "a part rapid remains a blocking warning");
+    }
+
+    #[test]
+    fn engagement_exceeded_surfaces_as_advisory_status_line_and_keeps_own_group() {
+        let w = [
+            Warning::PlungeIntoStock { at: 2 },
+            Warning::EngagementExceeded { at: 9, measured_deg: 102.5, limit_deg: 90.0 },
+        ];
+        assert!(!w[1].blocks_post());
+        let located = super::fold_warnings_located(&w);
+        assert_eq!(located.len(), 2, "{located:?}");
+        assert_eq!(located[1].1, Some(9));
+        assert!(located[1].0.contains("102.5 deg") && located[1].0.contains("90.0 deg"), "{:?}", located[1]);
     }
 }

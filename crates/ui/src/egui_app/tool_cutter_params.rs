@@ -16,7 +16,7 @@ use camcraft_app::cutter_fit::Neck;
 use camcraft_app::tools::ToolKind;
 use camcraft_app::units::{self, Unit};
 
-use super::tool_profile_page::{BAD, len_cell};
+use super::tool_profile_page::{bad_ink, len_cell};
 use crate::state::State;
 
 /// The parameters grid and the neck row, above the points table.
@@ -55,8 +55,13 @@ pub(super) fn params_block(ui: &mut Ui, state: &mut State, u: Unit) {
         ui.end_row();
         ui.label("flutes");
         size_cell(ui, u, &mut t.flute_len, form);
-        ui.label("");
-        ui.label("");
+        if t.tool_kind() == ToolKind::Dovetail {
+            ui.label("corner R");
+            len_cell(ui, u, &mut t.corner_r);
+        } else {
+            ui.label("");
+            ui.label("");
+        }
         ui.end_row();
         ui.label("shank Ø");
         len_cell(ui, u, &mut t.shank_d);
@@ -93,7 +98,7 @@ fn neck_row(ui: &mut Ui, state: &mut State, u: Unit) {
         }
     });
     if let Some(why) = &state.tool_cutter_ui.neck_refusal {
-        ui.colored_label(BAD, why);
+        ui.colored_label(bad_ink(), why);
     }
 }
 

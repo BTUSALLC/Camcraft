@@ -36,7 +36,7 @@ Shortcuts on this page are written with Ctrl. On macOS, press Cmd in their place
     3D, Drilling and Multi-axis on a mill; Turning on a lathe. Each group
     opens a list of its operations. Right-click (Control-click or a two-finger
     click on a Mac) an operation to pin it to the ribbon (up to four pins).
-  - **Modify:** {{ <icon name="arrow-back-up" /> }} **Undo** (Ctrl+Z), {{ <icon name="arrow-forward-up" /> }} **Redo** (Ctrl+Y), {{ <icon name="act-generate" /> }} **Run** (generate the selected
+  - **Modify:** {{ <icon name="arrow-back-up" /> }} **Undo** (Ctrl+Z), {{ <icon name="arrow-forward-up" /> }} **Redo** (Ctrl+Y), {{ <icon name="act-generate" /> }} **Generate** (generate the selected
     operation) and {{ <icon name="trash" /> }} **Delete**.
   - **Inspect:** {{ <icon name="act-frame-all" /> }} **Frame** (F), {{ <icon name="act-show-paths" /> }} **Paths** (show every toolpath), {{ <icon name="act-simulate" /> }} **Simulate** and
     {{ <icon name="tree-stock" /> }} **Deviate**.
@@ -46,7 +46,7 @@ Shortcuts on this page are written with Ctrl. On macOS, press Cmd in their place
   {{ <icon name="tree-machine" /> }} machine, {{ <icon name="act-post" /> }} post, {{ <icon name="tree-fixture" /> }} fixtures and {{ <icon name="tools" /> }} tools, and the {{ <icon name="tree-op-group" /> }} operations.
 - **The properties pane** shows the page of whatever you selected. For a
   tool, it shows that tool's settings; browsing the tool library happens in
-  the separate **Tool library** pane (see [Tools](@/guide/set-up/tools.md)).
+  the separate **Tool library** window (see [Tools](@/guide/set-up/tools.md)).
 - **The viewport** shows the model, stock, toolpaths and simulation.
 
 Hover any ribbon button to read what it does. A greyed-out operation says

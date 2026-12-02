@@ -57,7 +57,7 @@ var justRetracted = false, homedAt = -1;
 
 var planeG = 17;
 var inCycle = false, cycleSig = "", seatKnown = false, cycX = 0, cycY = 0, cycR = 0;
-var smoothTol = 0, smoothMode = "";
+var smoothTol = 0, smoothMode = "", smoothNamed = false;
 var compG = "", compD = "", compOn = false, wearNoted = false;
 var probeBase = 100;
 
@@ -368,7 +368,11 @@ function onOpen() {
     block(["(MACHINE " + ax + "+ MOVES " + (dirDesc[ax] || "THE OTHER WAY") + " - INVERTED AXIS)"]);
   }
   block([inch ? "G20" : "G21"]);
-  block(["G90", "G94", "G91.1", "G40", "G49", "G17", "G64"]);
+  // #4522: Mach4 keeps the canned cycles in a modal group of their own
+  // (Mach4 Mill G-code Programming Guide, safe-start block): a G00 or G01
+  // does not end a cycle that MDI or a stopped program left active, so
+  // the start block states G80.
+  block(["G90", "G94", "G91.1", "G40", "G49", "G80", "G17", "G64"]);
   checkSafeRetractZ();
 }
 
@@ -461,6 +465,12 @@ function startPreamble() {
   opName = ""; opKind = "";
   // #1649: the operator reads why every sign on a flipped axis is the other one.
   if (wcsFlip) note("WCS " + wcsFlip.split("").join(" AND ") + " FLIPPED - PROGRAM MIRRORED");
+  // #4522: the safe-start block of each section, before its tool change.
+  // A restart at a tool change runs from here, so the plane, the offset,
+  // the compensation cancel and the cycle cancel are stated again before
+  // the M6 macro and the first move.
+  block(["G17", "G90", wcsWord, "G40", "G80"]);
+  planeG = 17;
   if (toolWait) {
     if (spindleOn) { block(["M5"]); spindleOn = false; }
     if (coolant) { block(["M9"]); coolant = ""; }
@@ -478,7 +488,6 @@ function startPreamble() {
     toolWait = false;
     if (sRpm > 0) spindleWait = true;
   }
-  block(["G90", wcsWord]);
   if (spindleWait && sRpm > 0) {
     block(["S" + ni(sRpm), spinRev ? "M4" : "M3"]);
     spindleOn = true;
@@ -496,6 +505,17 @@ function startPreamble() {
     coolant = nextCoolant;
     if (coolant) block([coolant]);
   }
+  smoothOn();
+}
+
+function smoothOn() {
+  if (!(smoothTol > 0) || smoothNamed) return;
+  note("SMOOTHING NOT WRITTEN - MACH4 G64 HAS NO TOLERANCE");
+  smoothNamed = true;
+}
+function smoothOff() {
+  smoothTol = 0;
+  smoothMode = "";
 }
 
 function restorePlane() {
@@ -539,7 +559,7 @@ function onSectionEnd() {
     compG = ""; compD = ""; compOn = false;
   }
   wearNoted = false;
-  smoothTol = 0; smoothMode = "";
+  smoothOff();
   sectionOpen = false;
   wcsFlip = "";
   seatKnown = false;
@@ -809,7 +829,9 @@ function onCycle() {
     }
     g = "G84";
   } else if (p.CycleType === "BORE") g = "G86";
-  else if (p.CycleType === "BACKBORE") g = "G89";
+  // #4142: a back-bore with no dwell is G85 (feed in, feed out): a G89
+  // with no P word would leave the dwell to the control's modal P.
+  else if (p.CycleType === "BACKBORE") g = secDwell > 0 ? "G89" : "G85";
   else if (p.CycleType === "REAM") g = "G85";
   else { msg(who() + "canned cycle " + p.CycleType + " is not supported by Mach4 post"); return; }
 
@@ -838,7 +860,7 @@ function onCycle() {
     block(["G99"]);
     var ws = [g, "X" + fu(qBot[0]), "Y" + fu(qBot[1]), "Z" + fu(qBot[2]), "R" + fu(qR[2])];
     if ((p.CycleType === "PECK" || p.CycleType === "DEEP") && has(p.Q) && Number(p.Q) > 0) ws.push("Q" + fu(Number(p.Q)));
-    if (secDwell > 0 && (g === "G82" || g === "G89")) ws.push("P" + trimDec(secDwell, 3, false));
+    if (secDwell > 0 && (g === "G82" || g === "G89")) ws.push("P" + trimDec(secDwell, 3, true));
     ws.push(g === "G84" ? "F" + fn(Number(p.FeedRate)) : ff(Number(p.FeedRate)));
     block(ws);
     cycleSig = sig;

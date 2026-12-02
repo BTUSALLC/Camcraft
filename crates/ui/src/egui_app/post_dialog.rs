@@ -11,7 +11,7 @@ use camcraft_app::commands::PostSettingsEdit;
 use camcraft_app::post::options::{DeclaredOption, OptionValue};
 use camcraft_app::schema::{PostOptions, PostRef, ProgramInfo};
 use camcraft_app::{posting, setup_post_options};
-use egui::{RichText, ScrollArea, Window};
+use egui::{RichText, ScrollArea};
 
 use super::colorvision::text_inks;
 use super::contrast;
@@ -127,7 +127,7 @@ pub(crate) fn window(ctx: &egui::Context, state: &mut State) {
     let mut clicked_action: Option<usize> = None;
     let pal = theme::current();
 
-    Window::new("Post")
+    super::window_chrome::window(ctx, "Post")
         .id(egui::Id::new("post-dialog"))
         .open(&mut open)
         .default_size([560.0, 660.0])
@@ -279,12 +279,12 @@ fn queue_post_after_apply(
             return;
         }
         if dlg.options.per_op {
-            dlg.error = Some("Choose One program to create a native wire EDM job directory".into());
+            dlg.error = Some("Choose One program to create an Agie Wire EDM job directory".into());
             state.post_dialog = Some(dlg);
             return;
         }
         let parent = if dir_trim.is_empty() {
-            crate::file_dialog::FileDialog::new().set_title("Choose a parent folder for the native wire EDM job").pick_folder()
+            crate::file_dialog::FileDialog::new().set_title("Choose a parent folder for the Agie Wire EDM job").pick_folder()
         } else {
             Some(PathBuf::from(dir_trim))
         };

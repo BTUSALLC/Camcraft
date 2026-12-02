@@ -29,7 +29,10 @@ pub mod drilling;
 pub mod break_through;
 pub mod entry;
 pub mod entry_arc;
+// #4720: where a vertical descent changes from rapid to feed.
+pub mod feed_start;
 pub mod links;
+pub mod kernel_emit;
 // #1558: a zig-zag ramp flown as the ring's own helical arcs.
 pub mod ring_zig;
 #[cfg(test)]
@@ -43,6 +46,8 @@ pub mod plasma;
 // #1883: the 2D sheet kernel shared by plasma, wire EDM and waterjet.
 pub mod sheet;
 pub mod waterjet;
+// #4081: the laser profile, on the waterjet generator under its own voice.
+pub mod laser;
 pub mod wire_edm;
 pub mod probing;
 // #541: sinker EDM burn to depth.
@@ -77,3 +82,6 @@ pub use camcraft_geometry::{geo2d, geometry};
 pub use camcraft_geometry::geometry::{stock, units};
 pub use camcraft_sim::{fixture, stock_sim, verify};
 pub use camcraft_tools::tools;
+/// #4055: the path kernel (record RECOMMENDED.md `## #4024`);
+/// the app reaches it through this re-export, with no direct edge.
+pub use camcraft_pathkernel as pathkernel;

@@ -53,6 +53,8 @@ pub fn collect(world: &World) -> ProjectFile {
                 Some(EntityKind::Setup)
             } else if crate::program_entry::is_entry(world, &entity) {
                 Some(EntityKind::Entry)
+            } else if crate::pattern_folder::is_pattern(world, &entity) {
+                Some(EntityKind::Pattern)
             } else if crate::sketch::is_sketch(world, &entity) {
                 Some(EntityKind::Sketch)
             } else {
@@ -68,6 +70,9 @@ pub fn collect(world: &World) -> ProjectFile {
                 holder,
                 cutter: crate::tool_cutter::cutter_of(world, &entity)
                     .map(|c| super::tool_body_wire::spun_to_dto(&c)),
+                // #3645: the tool's component stack, by row id.
+                assembly: crate::tool_assembly::assembly_of(world, &entity)
+                    .map(|a| super::assembly_wire::assembly_to_dto(&a)),
                 ..ToolDto::from_tool(&t)
             });
             // The setup payload only ever rides a setup row (the kind test
@@ -90,6 +95,7 @@ pub fn collect(world: &World) -> ProjectFile {
                         nose_to_axis: d.nose_to_axis.filter(|v| v.is_finite()),
                         workholding_max_rpm: d.workholding_max_rpm,
                         sheet_job: d.sheet_job,
+                        part_in_spindle: d.part_in_spindle.clone(),
                         order: d.order,
                     })
             } else {
@@ -141,7 +147,8 @@ pub fn collect(world: &World) -> ProjectFile {
                 | Some(EntityKind::Operation)
                 | Some(EntityKind::Setup)
                 | Some(EntityKind::Sketch)
-                | Some(EntityKind::Entry) => None,
+                | Some(EntityKind::Entry)
+                | Some(EntityKind::Pattern) => None,
                 Some(EntityKind::Stock)
                     if matches!(
                         stock,
@@ -182,6 +189,7 @@ pub fn collect(world: &World) -> ProjectFile {
                     .then(|| crate::model_source::of(world, &entity))
                     .flatten()
                     .map(|s| super::SourceDto::of(&s)),
+                source_faces: kind.is_none().then(|| super::source_faces_dto::collect(world, &entity)).flatten(),
                 kind,
                 raw_stock_only: mark.is_some(),
                 raw_stock_print: mark.as_ref().map(crate::stock_print::to_text),
@@ -195,6 +203,7 @@ pub fn collect(world: &World) -> ProjectFile {
                 setup,
                 fixture,
                 entry: super::program_entry_dto::collect(world, &entity),
+                pattern: super::pattern_dto::collect(world, &entity),
                 sketch: super::sketch_dto::collect(world, &entity),
                 flip: matches!(kind, Some(EntityKind::Wcs))
                     .then(|| crate::setup_wcs_flip::of_entity(world, &entity))
@@ -204,12 +213,8 @@ pub fn collect(world: &World) -> ProjectFile {
         })
         .collect();
     ProjectFile {
-        // #3368: a flat or ball taper tip steps the version (file.rs).
-        version: super::written_project_version(
-            entities.iter().filter_map(|e| e.tool.as_ref()).any(|t| !t.tip_form.is_sharp()),
-        ),
-        // mm omits the field (the default); only an inch document pays
-        // for saying so.
+        version: super::part_in_spindle_wire::written_version(&entities),
+        // Only an inch document states its units.
         units: match units::of(world) {
             Unit::Millimeters => None,
             Unit::Inches => Some("in".into()),
@@ -284,6 +289,11 @@ pub fn collect(world: &World) -> ProjectFile {
         smoothing: crate::setup_post_options::document(world).smoothing,
         // Off writes no key (#1386).
         explain: crate::setup_post_options::document(world).explain,
+        // #3645: an empty table writes no key.
+        components: crate::tool_assembly::components(world)
+            .iter()
+            .map(super::component_wire::component_to_dto)
+            .collect(),
         entities,
     }
 }

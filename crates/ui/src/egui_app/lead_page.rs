@@ -19,7 +19,7 @@ use camcraft_app::machining2d::{PassStart, entry_advice};
 use camcraft_app::machining3d::Entry3D;
 use camcraft_app::units::Unit;
 
-use super::approach_page::{arm_fields, engagement_group, feeds_group, plunge_group};
+use super::approach_page::{arm_fields, engagement_group, feed_start_group, feeds_group, plunge_group};
 use super::fields::{combo, num, num_unit};
 use super::layout::{auto_value, check_row, consequence, group, hint, prop_row, prop_row_hint};
 
@@ -87,8 +87,29 @@ pub(super) fn leads_tab_with_retract(
     }
     group(ui, "Linking", None, |ui| linking_group(ui, u, tag, entry, links, has_retract));
     plunge_group(ui, u, &mut links.approach);
+    // #4720: the 2-D Contour and Pocket plunges honour a stated feed start.
+    if matches!(tag, "c" | "p") {
+        feed_start_group(ui, u, tag, &mut links.approach);
+    }
     feeds_group(ui, u, &mut links.approach);
     engagement_group(ui, &mut links.approach);
+}
+
+/// The Bore's own Entry group: plunge, ramp or helix (no arc on a ring
+/// ladder), then ONLY that type's fields. The ramp and helix angles are
+/// the links' approach and cap every descent of the hole.
+pub(super) fn bore_entry_group(ui: &mut Ui, u: Unit, entry: &mut Entry3D, links: &mut Links) {
+    group(ui, "Entry", None, |ui| {
+        let mut idx = entry_idx(*entry).min(2);
+        let before = idx;
+        prop_row_hint(ui, "Type", "how the tool first reaches each level's depth in a hole", |ui| {
+            combo(ui, "bore_entry", &mut idx, &ENTRY_KINDS[..3])
+        });
+        if idx != before {
+            *entry = entry_of(idx);
+        }
+        arm_fields(ui, u, *entry, &mut links.approach);
+    });
 }
 
 fn entry_group(ui: &mut Ui, u: Unit, tag: &str, entry: &mut Entry3D, helix_radius: &mut f64, links: &mut Links, start: PassStart) {

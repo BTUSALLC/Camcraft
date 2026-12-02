@@ -44,6 +44,20 @@ refuses by name rather than silently picking another.
 A flag with no value (`--gpu-backend needs a value ...`, `--gpu needs an
 adapter name ...`) is refused the same way: give it one.
 
+## GPU compute falls back to the CPU
+
+The log can report `uncaptured GPU error` or `GPU compute device lost`.
+The shared compute device then stays disabled for the rest of the process.
+CamCraft keeps the first failure reason, logs it once, and uses the CPU
+path for later stock-cut calculations. It does not repeatedly recreate
+the failed compute device.
+
+To start with compute disabled, set `CAMCRAFT_GPU_COMPUTE=off` before
+starting CamCraft. This does not select the adapter that draws the window.
+A compute fallback is not recovery from every graphics driver failure:
+if the window cannot render, use the window troubleshooting steps above.
+The CPU fallback does not bypass verification or establish machine safety.
+
 ## Posting
 
 All of these appear in the **Post refused** window; nothing was written to
@@ -138,6 +152,13 @@ that runs at generation, so nothing judged it.
 
 **Fix.** Regenerate the operation.
 
+## Operations go stale after an update
+
+A new build can fix a defect in a toolpath generator. When such a fix
+changes the toolpath, each cached toolpath that a project saved before the
+fix reads stale once. Generate those operations again before you post. An
+old wrong move can then never post silently.
+
 ## Verify warnings (collisions)
 
 These show on the operation page and in the viewport, and block the post.
@@ -170,7 +191,20 @@ carries the note `Clearance in stock: ...` with the heights.
 stock top or above, and regenerate. Facing the stock down in an earlier
 operation does not fix a clearance plane that is inside the stock: the
 first move of the operation still has to clear the stock as it was at the
-start (see the next entry).
+start (see the first-rapid entry below).
+
+### `tool meets the part on rapid move <n>`
+
+**Means.** The tool, its shank or its holder touches the finished part
+on a fast move. The move can be a lift or a drop, not only a traverse.
+This is not the stock message above: the clearance plane can be correct.
+The diagnostics show the part rapids in their own group, apart from the
+stock rapids, each with its move number. MCP `verify` reports the kind
+`rapid_in_part`. The finding blocks the post.
+
+**Fix.** Select the named move in the viewport. Move the entry or the
+link away from the part, raise the retract or clearance height, or use a
+shorter or slimmer tool assembly. Then regenerate.
 
 ### `the first rapid (move <n>) comes from an unknown X/Y at the clearance height Z<h>, under the <stock|fixture> top at Z<t> - raise the clearance height above Z<t>`
 
@@ -485,6 +519,8 @@ The same button asks for a screenshot of the whole application window
 and copies it to the clipboard. Paste the image into the GitHub issue
 description. The status line confirms the copy or reports that no
 screenshot arrived. Check the open issues first to avoid a duplicate.
+If CamCraft cannot read back the window picture, the status line says so
+and does not stay at copying. The complete text report is kept.
 
 ## AI Chat connection settings
 
@@ -496,7 +532,7 @@ no endpoint field. For other runtimes and external agents, see the
 `OPENAI_API_KEY` or `GEMINI_API_KEY` first, then the OS keychain. Keys are not saved in the project or preferences; there
 is no key-entry control in this panel yet.
 
-**Offline only** is remembered between runs and permits only loopback
+**Offline only** (in **Settings > AI**) is remembered between runs and permits only loopback
 endpoints on this computer. Turn it off to use a cloud provider. A
 nonlocal plain HTTP endpoint is refused. This is a short connection
 pointer; see the [AI guide](../../automate/ai/) for the full setup steps.

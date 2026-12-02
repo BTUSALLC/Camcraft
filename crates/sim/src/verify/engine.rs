@@ -63,6 +63,22 @@ pub fn verify_bodies(
     } else if cx.mode == Mode::Undercut {
         // #1444: no region tangency under a roof; the mesh still speaks.
         section::solid(path, cx, &cutter, &mut warns);
+    } else if cx.mode == Mode::Envelope
+        && !(cx.tool.nose_radius.is_finite() && cx.tool.nose_radius > 0.0)
+        && let Some(facets) = cx.model
+    {
+        // #4062: the envelope measures cutting, and (d)'s height field
+        // cannot see an upward rapid crossing a roof. #4684: nor a posed
+        // sideways rapid whose shank passes through the part while the
+        // ball is clear, and law (c) skips rapids. Sweep EVERY rapid
+        // against the part with the whole stack, in both directions.
+        // Nose-center turning paths stay with the revolved verdict (f).
+        let law = super::SolidLaw {
+            step: 0.0, // only straight rapids enter this check
+            allow: cx.tightened(cx.gouge_tol),
+            hole_walls: false,
+        };
+        warns.extend(super::solid::envelope_rapid_hits(path, facets, &cutter, &law, cx.finish_tol));
     }
 
     // (c) Shank/holder reach and (c3) the mid-turn sweep - [`reach`].

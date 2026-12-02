@@ -32,6 +32,7 @@ use camcraft_app::operation::{
     self, AreaControls, FeatureSel, GeoSel, Height, HeightReference, OpParams, SrcRef,
 };
 use camcraft_app::schema::{ColorVision, Location, Operation as OperationDef, PostRef, ThemeRef};
+use camcraft_app::sketch_recipe::SketchRecipe;
 use camcraft_app::geometry::stock_axis::{StockAxis, stock_axis_of};
 use camcraft_app::stock::StockShape;
 use camcraft_app::stock_fit::FitKind as StockFitKind;
@@ -57,13 +58,52 @@ mod test_import;
 mod program_info;
 #[path = "state_tool_library.rs"]
 mod tool_library_io;
+#[path = "state_holder_files.rs"]
+mod holder_files;
 #[path = "state_tool_library_dialog.rs"]
 mod tool_library_dialog;
+#[path = "state_tool_rename.rs"]
+mod tool_rename;
+pub use tool_rename::RenameDraft;
 pub use tool_library_dialog::{
     EditorFace, HoldersView, LibraryPage, PreviewMode, ToolCategory, ToolEditorTab, ToolLibraryView, ToolSource,
 };
+pub use tool_library_dialog::{DerivedKey, RecipesView};
+#[path = "state_tool_convert.rs"]
+mod tool_convert_ui;
+pub use tool_convert_ui::ConvertView;
+#[path = "state_components.rs"]
+mod components_ui;
+pub use components_ui::{
+    ComponentAction, ComponentDraft, ComponentGroup, ComponentLib, ComponentsView, LoadedLibrary, StackDraft,
+};
+#[cfg(test)]
+pub(crate) use components_ui::library_loads;
+pub(crate) use components_ui::{draft_of, gauge_of, group_of, holder_entry};
+#[path = "state_holder_form.rs"]
+mod holder_form;
+#[cfg(test)]
+pub(crate) use holder_form::shape_reads;
+pub(crate) use holder_form::shape_of;
+#[path = "state_holder_search.rs"]
+mod holder_search;
+pub(crate) use holder_search::{HolderHits, HolderItem, holder_hits};
+#[cfg(test)]
+pub(crate) use holder_search::holder_searches;
+#[path = "state_component_views.rs"]
+mod component_views;
+pub use component_views::{
+    ComponentRow, ComponentViews, Derived as ComponentDerived, StackValues, StackView, SwapOffer, ViewBuilds, candidates,
+};
+#[path = "state_tool_list.rs"]
+mod tool_list;
+pub use tool_list::{ListBuilds, ToolHits, ToolListCache, ToolRow};
+#[path = "state_guided_tool.rs"]
+pub(crate) mod guided_tool;
 #[path = "state_setup_mount.rs"]
 mod setup_mount;
+#[path = "state_guided_setup.rs"]
+pub(crate) mod guided_setup;
 #[path = "state_pockets.rs"]
 mod pockets;
 pub use pockets::PocketScan;
@@ -71,6 +111,8 @@ pub use pockets::PocketScan;
 mod setup_post_options;
 #[path = "state_setup_workholding.rs"]
 mod setup_workholding;
+#[path = "state_face_to_size.rs"]
+mod face_to_size;
 #[path = "state_sheet_job.rs"]
 mod sheet_job;
 #[path = "state_fixture.rs"]
@@ -174,7 +216,7 @@ pub enum CommandKind {
     /// via `posting::post_setup`.
     PostProgramDialog,
     ExportAgieInspection(String),
-    ImportAgieDrawing,
+    ImportInspectionDrawing,
     CreateAgieInspection {
         name: String, tool: String, drawing: String,
         chain: camcraft_app::geometry::sketch_chains::ChainId, start: [f64; 2], setup: Option<String>,
@@ -299,6 +341,8 @@ pub enum CommandKind {
     SetSetupWorkholdingRpm { setup: String, max_rpm: Option<f64> },
     /// #3070: set up (`Some`) or clear the setup's sheet job (`SetSheetJob`).
     SetSheetJob { setup: String, job: Option<camcraft_app::sheet_job::SheetJob> },
+    /// #3196: face a block to height from numbers (`FaceToSize`), one undo step.
+    FaceToSize(camcraft_app::commands::FaceToSizeSpec),
     /// The post's user options (issue #34): the undoable
     /// `SetPostOptions` with the picked value.
     SetPostOptions(camcraft_app::schema::PostOptions),
@@ -347,6 +391,8 @@ pub enum CommandKind {
         name: String,
         tool: Tool,
     },
+    /// Add the reviewed guide draft through the existing AddTool command.
+    FinishGuidedTool,
     /// Tool library: replace a tool entity's numbers (referencing
     /// operations read Stale from their stamp - no cascade writes).
     ChangeTool {
@@ -359,6 +405,20 @@ pub enum CommandKind {
         number: Option<u32>,
     },
     DeleteTool(String),
+    /// #4340: copy a stored tool with its holder and component stack
+    /// (`DuplicateTool`) and open the copy in the tool library's editor.
+    DuplicateTool(String),
+    /// #4370: rename a stored tool and each operation that uses it
+    /// (`RenameTool`) - the tool library editor's Apply of its Name field.
+    RenameTool {
+        from: String,
+        to: String,
+    },
+    /// Run the editor's Apply steps in order and stop at the first refusal.
+    ApplyLibraryTool {
+        name: String,
+        steps: Vec<CommandKind>,
+    },
     /// #371: set (`Some`) or clear (`None`) a tool's modelled body - the
     /// tool editor's Apply body / Clear body, one `SetToolBody`.
     SetToolBody {
@@ -419,6 +479,9 @@ pub enum CommandKind {
         gauge: Option<f64>,
         projection: Option<f64>,
     },
+    /// #3898: a component action of the tool library window (the
+    /// component table, a tool's component stack, the user library file).
+    Component(ComponentAction),
     /// The document's workpiece material (M13.2); `None` states none.
     SetWorkMaterial(Option<camcraft_app::tools::WorkMaterial>),
     /// The op page's "Apply suggestion" (M13.2): feed + spindle speed
@@ -508,6 +571,9 @@ pub enum CommandKind {
     /// Generate and verify the cached path. The command does the work at
     /// construction, synchronously; status arrives with the result.
     GenerateOperation(String),
+    /// Read the visible draft after rendering has committed pending numeric
+    /// text. Menu and ribbon actions can run before the properties pane.
+    GenerateOperationDraft(String),
     /// The batch fix (M3.1 C): regenerate every Stale operation in one
     /// undo unit. What it finds stale at dispatch is what it fixes.
     RegenerateAll,
@@ -520,6 +586,7 @@ pub enum CommandKind {
         name: Option<String>,
         datum_from: Option<String>,
     },
+    FinishGuidedSetup,
     DeleteSetup(String),
     /// Move the active-setup cursor. Inert for every stamp - it decides
     /// where NEW things join, never what already cuts.
@@ -780,6 +847,10 @@ pub enum CommandKind {
     ResolveDxfUnits(Option<camcraft_app::units::Unit>),
     /// #1863: move and turn a DXF profile on its stock top - one `MoveSketch`.
     MoveSketch { name: String, x: f64, y: f64, angle_deg: f64 },
+    /// #4464: place a recipe profile and a 2D Contour in one undo step. Depth is in mm below stock top.
+    AddQuickOp { recipe: Result<SketchRecipe, CommandError>, tool: String, depth: f64 },
+    /// #4464: give an existing recipe profile new dimensions.
+    EditSketchRecipe { name: String, recipe: Result<SketchRecipe, CommandError> },
     /// Part orientation (M5.2 G): a model's full rigid placement -
     /// position plus yaw-pitch-roll degrees (R = Rz ⊗ Ry ⊗ Rx, the
     /// `SetWcs` voice). The world stores a unit quaternion; the
@@ -798,6 +869,14 @@ pub enum CommandKind {
     MoveModelBy {
         name: String,
         delta: [f64; 3],
+    },
+    /// The Model page's "Apply alignment" (#4565): turn `model` so the
+    /// picked face looks down or up along the active setup's Z, and set
+    /// it on Z = 0 when `lay.place`. One `AlignModelToZPlane`.
+    AlignModelToZ {
+        model: String,
+        picks: Vec<camcraft_app::operation::GeoSel>,
+        lay: camcraft_app::pick::ModelLay,
     },
     /// A viewport ring drag's release (#2047): turn part `name` by
     /// `angle_rad` about SHOWN axis `axis` (0 X, 1 Y, 2 Z) through its
@@ -930,6 +1009,8 @@ pub struct WcsUi {
     /// `sync_setup_ui` zero the readout when an origin is undone without
     /// wiping typing into a never-placed slot.
     pub(crate) placed: bool,
+    /// Display-only refusal, shared by the flip status and the WCS page.
+    pub(crate) flip_note: wcs_ui::FlipNote,
 }
 
 /// Editable fields of the Setups page (M3.2 A). Transient like [`StockUi`]:
@@ -942,6 +1023,7 @@ pub struct WcsUi {
 pub struct SetupsUi {
     pub pick: usize,
     pub datum: bool,
+    pub(crate) guide: Option<guided_setup::GuidedSetup>,
 }
 
 /// The fixtures section's placement draft (M3.2 stage B): one fixture's
@@ -1194,7 +1276,7 @@ fn fit_circle(pts: &[[f64; 3]]) -> Option<([f64; 2], f64)> {
 /// Editable fields of the Tool Library pane's tool page; see [`StockUi`]
 /// for the transient-ness rule. `exists` records whether `name` resolved
 /// to a tool entity when the draft was fetched: Apply edits, Add creates.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ToolUi {
     pub name: String,
     pub exists: bool,
@@ -1216,6 +1298,9 @@ pub struct ToolUi {
     pub pitch_min: f64,
     /// Tap thread hand; older tools default to right-hand.
     pub thread_hand: camcraft_app::tools::ThreadHand,
+    /// The cutter's hand (#4031): right runs M3, left needs the spindle
+    /// reversed (M4) - the app's `Tool` field's law, mirrored.
+    pub cutter_hand: camcraft_app::tools::CutterHand,
     /// Insert nose radius; the turning kind's cutting ball, inert on
     /// the mills (the app's `Tool` field's law, mirrored).
     pub nose_radius: f64,
@@ -1305,6 +1390,10 @@ impl ToolUi {
                 ToolKind::Dovetail => 20,
                 ToolKind::Lollipop => 21,
                 ToolKind::FormMill => 22,
+                ToolKind::Laser => 23,
+                // #3573: the reamer and the counterbore append.
+                ToolKind::Reamer => 24,
+                ToolKind::Counterbore => 25,
             },
             diameter: t.diameter,
             corner_r: t.corner_r,
@@ -1312,6 +1401,7 @@ impl ToolUi {
             pitch: t.pitch,
             pitch_min: t.pitch_min,
             thread_hand: t.thread_hand,
+            cutter_hand: t.cutter_hand,
             nose_radius: t.nose_radius,
             width: t.width,
             flute_len: t.flute_len,
@@ -1367,6 +1457,9 @@ impl ToolUi {
             20 => ToolKind::Dovetail,
             21 => ToolKind::Lollipop,
             22 => ToolKind::FormMill,
+            23 => ToolKind::Laser,
+            24 => ToolKind::Reamer,
+            25 => ToolKind::Counterbore,
             _ => ToolKind::EndMill,
         }
     }
@@ -1402,6 +1495,7 @@ impl ToolUi {
             pitch: self.pitch,
             pitch_min: self.pitch_min,
             thread_hand: self.thread_hand,
+            cutter_hand: self.cutter_hand,
             nose_radius: self.nose_radius,
             width: self.width,
             flute_len: self.flute_len,
@@ -1442,54 +1536,9 @@ pub fn quat_yaw_deg(q: [f64; 4]) -> f64 {
     (2.0 * q[2].atan2(q[3])).to_degrees()
 }
 
-/// Which viewport drag is live; ephemeral UI state, deliberately not
-/// undoable (AGENTS.md). The shell's pointer layer owns it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DragMode {
-    Orbit,
-    Pan,
-    Zoom,
-}
-
-/// Where a Face/Edge viewport pick lands while the Boundary group is
-/// collecting (M11.5): an include or exclude boundary, or the open
-/// boundary - into the page's draft, committed by Apply like every
-/// other draft field. `None` on [`State::boundary_pick`] is the plain
-/// selection pick. Ephemeral view state, never a command.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BoundaryPick {
-    /// A new include boundary: the first pick creates it, and the target
-    /// becomes [`BoundaryPick::Extra`] of it (`boundary_draft::take_pick`).
-    Include,
-    /// A new exclude boundary, likewise.
-    Exclude,
-    /// The open boundary (created by the first pick if there is none).
-    Open,
-    /// An existing entry of `AreaControls::extra` (M11.5 UX re-pick).
-    Extra(usize),
-    /// Protected faces and edges for "Do not touch" (#2055).
-    DoNotTouch,
-}
-
-/// What a viewport click selects. Transient view state - the mode
-/// itself is not undoable; what the click does with it is (a pick in
-/// Face/Edge mode queues `CommandKind::SetOperationGeometry`). The
-/// same rule `wcs_ui.pick_anchor` follows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GeoPick {
-    /// Whole entities: click raycasts to a facet and selects the model.
-    Model,
-    /// One planar face of a feature: click raycasts, then maps the facet
-    /// to its feature face id.
-    Face,
-    /// One tangent-continuous edge chain: click finds the nearest visible
-    /// feature edge in screen space (Alt narrows it to that single
-    /// segment). Falls back to Face behavior when nothing is close.
-    Edge,
-    /// One feature corner (M13.4): the nearest visible vertex in screen
-    /// space, depth-tested against the part. Nothing else falls through.
-    Vertex,
-}
+#[path = "state_viewport_pick.rs"]
+mod viewport_pick;
+pub use viewport_pick::{BoundaryPick, DragMode, GeoPick};
 
 /// How the viewport paints solid geometry. View state - like the camera
 /// and [`GeoPick`], never a command; a kept preference since #2818, never
@@ -1723,9 +1772,9 @@ pub struct State {
     /// #225: the Feeds tab shows the spindle speed as surface (cutting)
     /// speed instead of rpm. View state - never a command, never saved.
     pub spindle_as_vc: bool,
-    /// Catalog filters are temporary view state, outside the document and history.
-    pub tool_catalog_kind: Option<camcraft_app::tools::ToolKind>,
-    pub tool_catalog_name: String,
+    /// #4335: the tool library's search text - view state, outside the
+    /// document and the history; it holds between two openings.
+    pub tool_search: String,
     /// #899: how the Tool library page's Import treats a name the
     /// document already has. View state - the import itself is the command.
     pub tool_import_mode: camcraft_app::commands::ImportMode,
@@ -1834,6 +1883,8 @@ pub struct State {
     /// anti-aliasing, kept in the same per-user view file.
     pub line_width: camcraft_app::view::LineWidth,
     pub antialias: camcraft_app::view::Antialias,
+    /// #4563: the zoom of the whole UI, kept in the same per-user view file.
+    pub ui_scale: camcraft_app::view::UiScale,
     /// #2958: the sample counts the graphics device offers for the 3D
     /// targets, set by the windowed shell at bring-up. Headless and the
     /// browser keep WebGPU's guaranteed pair, 1 and 4.
@@ -1977,8 +2028,10 @@ pub struct State {
     pub last_update_check_utc: Option<u64>,
     /// #2428: strictly newer release discovered by the startup check (or test injection).
     pub update_available: Option<camcraft_app::update_check::ReleaseInfo>,
-    /// #2428: top-band Settings dropdown open flag.
-    pub ribbon_settings_open: bool,
+    /// #4493: the Settings window is open (view state, closed on a fresh State).
+    pub settings_open: bool,
+    /// #4493: the Settings window's shown section.
+    pub settings_section: crate::egui_app::settings_window::Section,
     /// #2428: non-blocking watcher for the one-shot startup update check.
     pub(crate) update_watcher: crate::update_check::UpdateWatcher,
     /// The dock's closable panels as of this frame (see [`PanelsOpen`]).
@@ -1997,6 +2050,9 @@ pub struct State {
     pub setup_name_draft: String,
     /// The window's pending dock ask (see [`PanelSetupAsk`]).
     pub panel_setup_ask: Option<PanelSetupAsk>,
+    /// #4483: each folded side pane, its open share and its split width
+    /// (`layout::fold::PaneFolds`). View state, like the dock it belongs to.
+    pub(crate) pane_folds: Vec<(crate::egui_app::shell::Tab, f32, f32)>,
     /// The browser row whose retype menu stands open (M9.1): the op's
     /// name, anchored to its row and recomputed per frame like the
     /// ribbon's dropdowns - a frame fact, not a document fact; the
@@ -2121,6 +2177,9 @@ pub struct State {
     /// The Setups page's lay-on-a-plane draft (#330); `Some` routes
     /// Face picks into it ahead of the boundary and the selection.
     pub plane_pick: Option<crate::plane_pick::PlanePick>,
+    /// The Model page's align-to-Z-plane draft (#4565): the picked face,
+    /// its options and the previewed pose. View state, never saved.
+    pub model_align: Option<crate::model_align_pick::ModelAlignDraft>,
     /// The locate-in-fixture mate draft (#561); `Some` routes Face and
     /// Vertex picks into it ahead of everything else.
     pub locate_pick: Option<crate::locate_pick::LocateDraft>,
@@ -2197,6 +2256,14 @@ pub struct State {
     pub tool_shape_editor: Option<String>,
     /// #3892: the tool library window - `None` closed (view state).
     pub tool_library: Option<ToolLibraryView>,
+    pub(crate) guided_tool: Option<guided_tool::GuidedTool>,
+    /// #3898: the component library the tool library window reads (a
+    /// cached read of the built-ins and the user's file).
+    pub component_lib: ComponentLib,
+    /// #3898: the component pages' derived sets, keyed on their inputs.
+    pub component_views: ComponentViews,
+    /// #4335: the tool list's rows and the search's hits.
+    pub tool_list: ToolListCache,
     /// #2397: Properties is showing the blank new-tool form. The Tool
     /// target with the empty name is the destination; this says which of
     /// its two faces shows - the pointer to the library, or the draft.
@@ -2383,8 +2450,7 @@ impl State {
             frame_rate: crate::egui_app::frame_rate::FrameRate::default(),
             gpu_line: None,
             spindle_as_vc: false,
-            tool_catalog_kind: None,
-            tool_catalog_name: String::new(),
+            tool_search: String::new(),
             tool_import_mode: camcraft_app::commands::ImportMode::default(),
             doc_version: 0,
             selection_version: 0,
@@ -2398,6 +2464,7 @@ impl State {
             geo_pick: GeoPick::Model,
             boundary_pick: None,
             plane_pick: None,
+            model_align: None,
             locate_pick: None,
             locate_form_drawn: false,
             axis_pick: None,
@@ -2438,6 +2505,7 @@ impl State {
             show_gizmo_names: true,
             line_width: camcraft_app::view::LineWidth::default(),
             antialias: camcraft_app::view::Antialias::default(),
+            ui_scale: camcraft_app::view::UiScale::default(),
             samples_offered: crate::viewport::GUARANTEED_SAMPLES.to_vec(),
             show_all_paths: false,
             display: DisplayMode::default(),
@@ -2464,7 +2532,8 @@ impl State {
             ribbon_mode_open: false,
             ribbon_view_open: false,
             ribbon_theme_open: false,
-            ribbon_settings_open: false,
+            settings_open: false,
+            settings_section: crate::egui_app::settings_window::Section::Appearance,
             home_page: None,
             ribbon_recent_open: None,
             recent: camcraft_app::recent::RecentFiles::default(),
@@ -2483,6 +2552,7 @@ impl State {
             panel_setups_open: false,
             setup_name_draft: String::new(),
             panel_setup_ask: None,
+            pane_folds: Vec::new(),
             tree_menu: None,
             retype_confirm: None,
             rename_draft: None,
@@ -2544,6 +2614,10 @@ impl State {
             },
             tool_shape_editor: None,
             tool_library: None,
+            guided_tool: None,
+            component_lib: ComponentLib::default(),
+            component_views: ComponentViews::default(),
+            tool_list: ToolListCache::default(),
             new_tool_form: false,
             tool_body_ui: ToolBodyUi::default(),
             tool_profile_ui: ToolProfileUi::default(),
@@ -3383,6 +3457,8 @@ impl State {
     /// call every frame; never blocks.
     pub fn drain_actions(&mut self) {
         use crate::frame_cost::span;
+        // #4370: the views follow a tool that a command renames.
+        let views = self.tool_views();
         while let Some(action) = self.pending.pop_front() {
             let _s = span("commands/run");
             self.run(action);
@@ -3409,6 +3485,7 @@ impl State {
         crate::frame_cost::time("commands/retire_feedback", || self.retire_stale_feedback());
         // #406: the incoming stock's sheet follows the open setup page.
         crate::frame_cost::time("commands/incoming_view", || crate::incoming_view::refresh(self));
+        self.follow_renamed_tools(views);
         let _s = span("commands/tool_shape_editor");
         // The editor window's ghost law, mirroring `pane_target`: an open
         // editor never keeps pointing at a name the document lost under it
@@ -3470,8 +3547,10 @@ impl State {
             CommandKind::OpenModelDialog => self.open_model_dialog(),
             CommandKind::ImportFile(path) => self.import_path(path),
             CommandKind::NewDocument => {
+                self.guided_tool = None;
                 self.reset_ai_document();
                 self.abandon_imports();
+                self.setups_ui.guide = None;
                 self.project_path = None;
                 self.project_read_only = false;
                 self.hidden_stocks.clear();
@@ -3490,6 +3569,10 @@ impl State {
                 // script. The theme is NOT reset: it is the user's
                 // preference, not the document's (#877).
                 posting::post_set(&self.world, &PostRef::Builtin);
+                // #3644: the component table is the document's too; a
+                // blank holds no row of the last document (open clears it
+                // the same way).
+                camcraft_app::tool_assembly::table_set(&self.world, Vec::new());
                 self.history.clear();
                 // Frozen evidence of the old document retires with it.
                 self.post_view = None;
@@ -3532,7 +3615,7 @@ impl State {
             CommandKind::SaveProjectFile(path) => self.save_project_path(path),
             CommandKind::OpenRecent(kind, path) => self.open_recent(kind, path),
             CommandKind::ClearRecent(kind) => self.clear_recent(kind),
-            CommandKind::ImportAgieDrawing => self.import_agie_drawing(),
+            CommandKind::ImportInspectionDrawing => self.import_inspection_drawing(),
             CommandKind::CreateAgieInspection { name, tool, drawing, chain, start, setup } => {
                 self.create_agie_inspection(name, tool, drawing, chain, start, setup);
             }
@@ -3647,6 +3730,7 @@ impl State {
             CommandKind::SetupNoseToAxis { setup, value } => self.set_setup_nose(&setup, value),
             CommandKind::SetSetupWorkholdingRpm { setup, max_rpm } => self.set_workholding_rpm(&setup, max_rpm),
             CommandKind::SetSheetJob { setup, job } => self.set_sheet_job(&setup, job),
+            CommandKind::FaceToSize(spec) => self.face_to_size(&spec),
             CommandKind::EditMachineDialog => {
                 let (path, m) = machine::of(&self.world);
                 match m {
@@ -3726,19 +3810,11 @@ impl State {
             CommandKind::SetWcsFlip { flip } => self.dispatch_set_wcs_flip(flip),
             // #828: a new tool starts with the machine's default holder,
             // named in the status line (or why it was left off).
-            CommandKind::AddTool { name, tool } => match AddTool::with_holder(&self.world, &name, tool, HolderPick::MachineDefault) {
-                Ok(command) => {
-                    let number = command.number();
-                    let note = command.note();
-                    self.history.execute(&self.world, command);
-                    self.doc_version += 1;
-                    self.status = match note {
-                        Some(n) => format!("tool {name} added (T{number}) - {n}"),
-                        None => format!("tool {name} added (T{number})"),
-                    };
-                }
-                Err(err) => self.refuse(ErrorScope::Tool, format!("tool not added: {err}")),
-            },
+            CommandKind::AddTool { name, tool } => {
+                let command = AddTool::with_holder(&self.world, &name, tool, HolderPick::MachineDefault);
+                self.land_added_tool(&name, command);
+            }
+            CommandKind::FinishGuidedTool => self.finish_guided_tool(),
             CommandKind::SetToolNumber { name, number } => {
                 match SetToolNumber::new(&self.world, &name, number) {
                     Ok(command) => {
@@ -3764,6 +3840,7 @@ impl State {
             CommandKind::SetToolHolder { name, entry, gauge, projection } => {
                 self.run_set_tool_holder(&name, &entry, gauge, projection)
             }
+            CommandKind::Component(action) => self.run_component(action),
             CommandKind::ChangeTool { name, tool } => {
                 match ChangeTool::new(&self.world, &name, tool) {
                     Ok(command) => {
@@ -3811,6 +3888,9 @@ impl State {
                 }
                 Err(err) => self.refuse(ErrorScope::Tool, format!("tool not deleted: {err}")),
             },
+            CommandKind::DuplicateTool(name) => self.run_duplicate_tool(&name),
+            CommandKind::RenameTool { from, to } => self.run_rename_tool(&from, &to),
+            CommandKind::ApplyLibraryTool { name, steps } => self.run_library_tool_apply(&name, steps),
             CommandKind::CreateOperation {
                 name,
                 tool,
@@ -4008,6 +4088,7 @@ impl State {
                 }
                 Err(err) => self.refuse(ErrorScope::Operation, format!("mark reviewed failed: {err}")),
             },
+            CommandKind::GenerateOperationDraft(name) => self.generate_operation(&name),
             CommandKind::GenerateOperation(name) => {
                 // Generation happens in the constructor (a refusal writes
                 // nothing); the status line reports what was produced.
@@ -4071,6 +4152,7 @@ impl State {
                     }
                 }
             }
+            CommandKind::FinishGuidedSetup => self.finish_guided_setup(),
             CommandKind::DeleteSetup(name) => match DeleteSetup::new(&self.world, &name) {
                 Ok(command) => {
                     self.history.execute(&self.world, command);
@@ -4297,6 +4379,7 @@ impl State {
                 }
             }
             CommandKind::MoveModelBy { name, delta } => self.move_model_by(&name, delta),
+            CommandKind::AlignModelToZ { model, picks, lay } => self.align_model_to_z(&model, &picks, lay),
             CommandKind::TurnModelBy { name, axis, angle_rad } => self.turn_model_by(&name, axis, angle_rad),
             CommandKind::RepairModel { name, weld_tol, max_hole_edges } => {
                 match RepairModel::new(&self.world, &name, weld_tol, max_hole_edges) {
@@ -4342,6 +4425,8 @@ impl State {
             CommandKind::ImportDxf { source, units } => self.import_dxf(source, units),
             CommandKind::ResolveDxfUnits(units) => self.resolve_dxf_units(units),
             CommandKind::MoveSketch { name, x, y, angle_deg } => self.move_sketch(&name, x, y, angle_deg),
+            CommandKind::AddQuickOp { recipe, tool, depth } => self.add_quick_op(recipe, &tool, depth),
+            CommandKind::EditSketchRecipe { name, recipe } => self.edit_sketch_recipe(&name, recipe),
             CommandKind::InsertBuiltinVise { setup, params, fit_stock, pos, yaw_deg } => {
                 self.insert_builtin_vise(setup, &params, fit_stock, pos, yaw_deg);
             }
@@ -4571,9 +4656,10 @@ impl State {
                 }
                 if model::find_by_name(&self.world, &name).is_some() {
                     let (coarse, budget, hole) = (command.coarse_mm, command.facet_budget, command.hole);
-                    match UpdateModel::new(&self.world, &name, command.mesh).map(|u| u.with_fidelity(coarse).with_file_tolerance(command.file_tolerance).with_hole(hole).with_budget(budget).with_step_source(command.step_source).with_source(command.source)) {
+                    match UpdateModel::new(&self.world, &name, command.mesh).map(|u| u.with_fidelity(coarse).with_file_tolerance(command.file_tolerance).with_hole(hole).with_budget(budget).with_step_source(command.step_source).with_source(command.source).with_source_faces(command.source_faces)) {
                         Ok(upd) => {
-                            let summary = upd.changes().describe();
+                            // #3915: with the picks that followed SolidCraft names.
+                            let summary = upd.summary();
                             self.history.execute(&self.world, upd);
                             self.doc_version += 1;
                             self.note_recent_model(file.as_deref());
@@ -4807,11 +4893,13 @@ impl State {
     /// Install a fully loaded replacement (disk or browser bytes, #1613).
     /// User preferences belong to the window, not to either document.
     fn reset_for_open(&mut self, loaded: World) {
+        self.guided_tool = None;
         use camcraft_app::commands::{color_vision_of, color_vision_set, theme_set};
         theme_set(&loaded, &theme_of(&self.world));
         color_vision_set(&loaded, color_vision_of(&self.world));
         self.reset_ai_document();
         self.abandon_imports();
+        self.setups_ui.guide = None;
         self.project_path = None;
         self.project_read_only = false;
         self.hidden_stocks.clear();
@@ -4915,7 +5003,7 @@ impl State {
                 if !posted.bundle_files.is_empty() {
                     self.post_view = None;
                     self.status = format!(
-                        "Native wire EDM job prepared in {} ({} controller files, zero working steps)",
+                        "Agie Wire EDM job prepared in {} ({} controller files, zero working steps)",
                         path.display(), posted.bundle_files.len()
                     );
                     if let Some(review) = posted.controller_review {
@@ -4985,15 +5073,15 @@ impl State {
                 }
             },
         };
-        let mesh = match self.stock_mesh.get(&fv) {
-            Ok(m) => m,
+        let (bytes, n) = match self.stock_mesh.get(&fv).and_then(|m| camcraft_app::stock_export::file_bytes(&m)) {
+            Ok(b) => b,
             Err(err) => {
                 self.status = format!("stock export refused: {err}");
                 return;
             }
         };
-        match std::fs::write(&path, camcraft_app::stock_export::stl_bytes(&mesh)) {
-            Ok(()) => self.status = format!("machined stock: {} facets written to {}", mesh.len(), path.display()),
+        match std::fs::write(&path, bytes) {
+            Ok(()) => self.status = format!("machined stock: {n} facets written to {}", path.display()),
             Err(err) => self.status = format!("stock export write failed: {err}"),
         }
     }

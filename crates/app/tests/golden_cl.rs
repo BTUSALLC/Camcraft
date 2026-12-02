@@ -488,6 +488,7 @@ fn cycle_tool(kind: ToolKind, diameter: f64, tip_angle: f64, pitch: f64) -> Tool
         orientation: None,
         pitch_min: 0.0,
         thread_hand: Default::default(),
+        cutter_hand: Default::default(),
         catalog: camcraft_tools::catalog_fields::ToolCatalog::default(),
         cutting: Vec::new(),
         outline: Vec::new(),
@@ -524,6 +525,7 @@ fn drill_plate_matches_golden() {
         },
     ];
     let p = CycleParams {
+        material_top: &[],
         through_clear: camcraft_app::drilling::THROUGH_CLEAR,
         break_through_from: BreakThroughFrom::Tip,
         clearance_z: 5.0,
@@ -562,6 +564,7 @@ fn drill_peck_matches_golden() {
         stepped: false,
     }];
     let p = CycleParams {
+        material_top: &[],
         through_clear: camcraft_app::drilling::THROUGH_CLEAR,
         break_through_from: BreakThroughFrom::Tip,
         clearance_z: 6.0,
@@ -598,6 +601,7 @@ fn tap_plate_matches_golden() {
         stepped: false,
     }];
     let p = CycleParams {
+        material_top: &[],
         through_clear: camcraft_app::drilling::THROUGH_CLEAR,
         break_through_from: BreakThroughFrom::Tip,
         clearance_z: 5.0,
@@ -653,6 +657,7 @@ fn finish3d_waterline_cone() {
             stepover: None,
             tool_diameter: 6.0,
             tolerance: 0.1,
+            chord_tolerance: None,
             clearance_z: 25.0,
             retract_z: None,
             top_z: 16.0,
@@ -710,6 +715,7 @@ fn finish3d_scallop_plateau() {
             stepover: None,
             tool_diameter: 6.0,
             tolerance: 0.1,
+            chord_tolerance: None,
             clearance_z: 25.0,
             retract_z: None,
             top_z: 10.0,
@@ -763,6 +769,7 @@ fn finish3d_ramp_parallel_plateau() {
         stepover: None,
         tool_diameter: 6.0,
         tolerance: 0.1,
+        chord_tolerance: None,
         clearance_z: 25.0,
         retract_z: None,
         top_z: 10.0,
@@ -836,6 +843,7 @@ fn finish3d_radial_dome() {
             stepover: None,
             tool_diameter: 6.0,
             tolerance: 0.1,
+            chord_tolerance: None,
             clearance_z: 25.0,
             retract_z: None,
             top_z: 12.0,
@@ -885,6 +893,7 @@ fn finish3d_spiral_plateau() {
             stepover: None,
             tool_diameter: 6.0,
             tolerance: 0.1,
+            chord_tolerance: None,
             clearance_z: 25.0,
             retract_z: None,
             top_z: 10.0,
@@ -934,6 +943,7 @@ fn finish3d_contour_plateau() {
             stepover: None,
             tool_diameter: 6.0,
             tolerance: 0.1,
+            chord_tolerance: None,
             clearance_z: 25.0,
             retract_z: None,
             top_z: 10.0,
@@ -1001,6 +1011,7 @@ fn finish3d_project_dome() {
             stepover: None,
             tool_diameter: 6.0,
             tolerance: 0.1,
+            chord_tolerance: None,
             clearance_z: 25.0,
             retract_z: None,
             top_z: 12.0,
@@ -1056,6 +1067,8 @@ fn plasma_plate_with_holes_matches_golden() {
         pierce_delay: Some(0.5),
         model_excess: 0.0,
         file_tolerance: false,
+        rules: Default::default(),
+        leads: Default::default(),
     };
     let path = plasma_profile(&loops, &[], &part, &p).unwrap();
     let text = gen_to_cltext(&path);
@@ -1101,6 +1114,7 @@ fn waterjet_tabbed_plate_with_holes_matches_golden() {
         clearance_z: 10.0,
         cut_z: 6.0,
         model_excess: 0.0,
+        voice: camcraft_motion::sheet::Voice::WATERJET,
     };
     let path = waterjet_profile(&loops, &[], &part, &p).unwrap();
     assert!(path.notes.iter().any(|n| n.contains("3 hole(s), 2 tab(s)), 5 pierce(s)")), "{:?}", path.notes);
@@ -1267,6 +1281,7 @@ fn wire_contour_die_and_punch_match_golden() {
             stock: None,
             clearance: 1.0,
             sharp_corners: false,
+            overlap: 0.0,
         };
         let path = wire_contour(std::slice::from_ref(&profile), &[], &p).unwrap();
         assert!(path.is_prismatic() && path.moves.iter().all(|m| m.kind == MoveKind::Feed && m.feed.is_none()));
@@ -1298,6 +1313,7 @@ fn wire_open_cutoff_matches_golden() {
         clearance: 1.0,
         tabs: None,
         sharp_corners: false,
+        overlap: 0.0,
     };
     let line = vec![Point2::new(60.0, 0.0), Point2::new(60.0, 50.0)];
     let path = wire_contour(&[], &[line], &p).unwrap();

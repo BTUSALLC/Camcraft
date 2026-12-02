@@ -54,6 +54,8 @@ enum KindWord {
     Probe,
     Torch,
     Waterjet,
+    // #4081: the laser head.
+    Laser,
     Electrode,
     ThreadMill,
     ThreadMillSingle,
@@ -63,6 +65,9 @@ enum KindWord {
     Dovetail,
     Lollipop,
     FormMill,
+    // #3573: the reamer and the counterbore.
+    Reamer,
+    Counterbore,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -90,6 +95,9 @@ struct Def {
     /// Tap thread hand; older tools default to right-hand.
     #[serde(default)]
     thread_hand: crate::thread_hand::ThreadHand,
+    /// #4031: the cutter's hand (right M3, left M4); absent is right-hand.
+    #[serde(default)]
+    cutter_hand: crate::cutter_hand::CutterHand,
     #[serde(default)]
     nose_radius: f64,
     #[serde(default)]
@@ -149,6 +157,7 @@ impl Def {
                 KindWord::Probe => ToolKind::Probe,
                 KindWord::Torch => ToolKind::Torch,
                 KindWord::Waterjet => ToolKind::Waterjet,
+                KindWord::Laser => ToolKind::Laser,
                 KindWord::Electrode => ToolKind::Electrode,
                 KindWord::ThreadMill => ToolKind::ThreadMill,
                 KindWord::ThreadMillSingle => ToolKind::ThreadMillSingle,
@@ -158,6 +167,8 @@ impl Def {
                 KindWord::Dovetail => ToolKind::Dovetail,
                 KindWord::Lollipop => ToolKind::Lollipop,
                 KindWord::FormMill => ToolKind::FormMill,
+                KindWord::Reamer => ToolKind::Reamer,
+                KindWord::Counterbore => ToolKind::Counterbore,
             },
             diameter: self.diameter,
             corner_r: self.corner_r,
@@ -165,6 +176,7 @@ impl Def {
             pitch: self.pitch,
             pitch_min: self.pitch_min.unwrap_or(0.0),
             thread_hand: self.thread_hand,
+            cutter_hand: self.cutter_hand,
             nose_radius: self.nose_radius,
             width: self.width,
             flute_len: self.flute_len,

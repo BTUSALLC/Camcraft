@@ -10,6 +10,9 @@
 pub(super) use egui::{ComboBox, DragValue, Ui};
 pub(super) use flecs_ecs::prelude::World;
 
+#[path = "fields_numeric.rs"]
+pub(super) mod numeric;
+
 pub(super) use camcraft_app::machining2d::{ARC_FIT_TOL, FaceHoles, Lead, PocketStrategy, Side};
 pub(super) use camcraft_app::model;
 pub(super) use camcraft_app::operation::{
@@ -22,11 +25,11 @@ pub(super) use crate::operations::{
 };
 pub(super) use crate::state::State;
 
-pub(super) use super::heights_page::{HEIGHT_SRC_ID, LEVELS, corner_note, height_editor, retract_hop, retract_radius_hop, retract_note};
+pub(super) use super::heights_page::{HEIGHT_SRC_ID, LEVELS, corner_note, height_editor, radial_row, radial_rows, retract_hop, retract_note, retract_radius_hop};
 pub(super) use super::kind_editors::*;
 pub(super) use super::layout::{
-    CTRL_W, auto_opt, auto_value, button, check_row, consequence, group, hint, list_row, prop_row,
-    radio_pair, small_button,
+    CTRL_W, auto_opt, auto_value, button, button_enabled, check_row, consequence, drag_row, drag_sized_row, group,
+    hint, list_row, list_row_truncated, prop_row, radio_pair, small_button, small_button_enabled, text_row,
 };
 pub(super) use super::lead_page;
 pub(super) use super::op_tabs::{SEC_FEEDS, SEC_GEO, SEC_HEIGHTS, SEC_LEADS, SEC_MACHINE, SEC_PASSES};
@@ -64,8 +67,22 @@ pub(crate) fn field(ui: &mut Ui, label: &str) {
     ui.label(label);
 }
 
+/// [`field`] over one control: the caption names the seam's control that
+/// `add` draws under it (#1119). Nothing visible changes.
+pub(crate) fn captioned<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.add_space(3.0);
+    let lab = ui.label(label);
+    super::layout::named_by(ui, lab.id, add)
+}
+
 pub(crate) fn num(ui: &mut Ui, u: Unit, v: &mut f64) {
     num_prec(ui, u, v, 4, u.suffix());
+}
+
+/// Like `num`, with the field's text validity for explicit submit buttons.
+pub(super) fn num_valid(ui: &mut Ui, u: Unit, v: &mut f64) -> bool {
+    let response = num_prec(ui, u, v, 4, u.suffix());
+    !numeric::refused(ui, response.id)
 }
 
 /// The unit-lens widget law (M1.1): in mm mode the historical
@@ -78,8 +95,8 @@ pub(crate) fn num(ui: &mut Ui, u: Unit, v: &mut f64) {
 /// rounds a drag toward the nicest number of the SHOWN unit within a
 /// one-pixel radius; because of that speed law the radius is the same
 /// ±0.1 mm in both modes, so the assist is unit-fair.
-fn num_prec(ui: &mut Ui, u: Unit, v: &mut f64, prec: usize, unit: &str) {
-    num_sized(ui, u, v, prec, &format!(" {unit}"), CTRL_W);
+fn num_prec(ui: &mut Ui, u: Unit, v: &mut f64, prec: usize, unit: &str) -> egui::Response {
+    num_sized(ui, u, v, prec, &format!(" {unit}"), CTRL_W)
 }
 
 /// A narrow length field without a unit suffix, for a row of several
@@ -94,7 +111,7 @@ const NARROW_W: f32 = 62.0;
 
 fn num_sized(ui: &mut Ui, u: Unit, v: &mut f64, prec: usize, suffix: &str, width: f32) -> egui::Response {
     let r = num_lens(ui, u, v, prec, suffix, width);
-    ring(ui, r)
+    super::layout::name_by_row(ui, ring(ui, r))
 }
 
 /// #2516: a value field joins the pane's Tab / Enter ring.
@@ -111,17 +128,17 @@ fn num_lens(ui: &mut Ui, u: Unit, v: &mut f64, prec: usize, suffix: &str, width:
         .with_cross_align(egui::Align::Min);
     if u == Unit::Millimeters {
         ui.allocate_ui_with_layout([width, h].into(), layout, |ui| {
-            ui.add(DragValue::new(v).speed(0.1).suffix(suffix))
+            numeric::add(ui, DragValue::new(v).speed(0.1).suffix(suffix), None)
         })
         .inner
     } else {
         let mut d = units::to_display(*v, u);
         let resp = ui.allocate_ui_with_layout([width, h].into(), layout, |ui| {
-            ui.add(
+            numeric::add(ui,
                 DragValue::new(&mut d)
                     .speed(0.1 / 25.4)
                     .custom_formatter(move |n, _| format!("{n:.prec$}"))
-                    .suffix(suffix),
+                    .suffix(suffix), None,
             )
         })
         .inner;
@@ -145,8 +162,8 @@ pub(crate) fn num_feed(ui: &mut Ui, u: Unit, v: &mut f64) {
 
 fn plain_drag(ui: &mut Ui, v: &mut f64) -> egui::Response {
     let h = ui.spacing().interact_size.y;
-    let r = ui.add_sized([CTRL_W, h], DragValue::new(v).speed(0.1));
-    ring(ui, r)
+    let r = numeric::add(ui, DragValue::new(v).speed(0.1), Some([CTRL_W, h].into()));
+    super::layout::name_by_row(ui, ring(ui, r))
 }
 
 /// Rpm, counts, ratios: no lens - these were never millimeters.
@@ -170,28 +187,20 @@ pub(crate) fn num_plain_named(ui: &mut Ui, v: &mut f64, name: &str) {
     named(plain_drag(ui, v), name);
 }
 
-/// [`num`] inside a `prop_row`, named by that row's label (#1119).
+/// [`num`] inside a `prop_row`. Since #1119 slice 3 [`num`] itself takes
+/// the open row's name, so this is the same field.
 pub(crate) fn num_row(ui: &mut Ui, u: Unit, v: &mut f64) {
-    let r = num_sized(ui, u, v, 4, &format!(" {}", u.suffix()), CTRL_W);
-    if let Some(l) = super::layout::row_label_id(ui) {
-        r.labelled_by(l);
-    }
+    num(ui, u, v);
 }
 
-/// [`num_feed`] inside a `prop_row`, named by that row's label (#1119).
+/// [`num_feed`] inside a `prop_row` (the same field, see [`num_row`]).
 pub(crate) fn num_feed_row(ui: &mut Ui, u: Unit, v: &mut f64) {
-    let r = num_sized(ui, u, v, 2, &format!(" {}", u.feed_suffix()), CTRL_W);
-    if let Some(l) = super::layout::row_label_id(ui) {
-        r.labelled_by(l);
-    }
+    num_feed(ui, u, v);
 }
 
-/// [`num_plain`] inside a `prop_row`, named by that row's label (#1119).
+/// [`num_plain`] inside a `prop_row` (the same field, see [`num_row`]).
 pub(crate) fn num_plain_row(ui: &mut Ui, v: &mut f64) {
-    let r = plain_drag(ui, v);
-    if let Some(l) = super::layout::row_label_id(ui) {
-        r.labelled_by(l);
-    }
+    plain_drag(ui, v);
 }
 
 /// Give an input with no visible label a plain-English accessible name
@@ -213,11 +222,8 @@ pub(crate) fn int_range_row<N: egui::emath::Numeric>(
     v: &mut N,
     range: std::ops::RangeInclusive<N>,
 ) {
-    let r = ui.add(DragValue::new(v).range(range));
-    let r = ring(ui, r);
-    if let Some(l) = super::layout::row_label_id(ui) {
-        r.labelled_by(l);
-    }
+    let r = numeric::add(ui, DragValue::new(v).range(range), None);
+    super::layout::name_by_row(ui, ring(ui, r));
 }
 
 /// A lens-free number with its unit as the suffix ("°", "s", "%").
@@ -225,12 +231,10 @@ pub(crate) fn num_unit(ui: &mut Ui, v: &mut f64, unit: &str) {
     unit_drag(ui, v, unit);
 }
 
-/// [`num_unit`] inside a `prop_row`, named by that row's label.
+/// [`num_unit`] inside a `prop_row` (the same field: `value_with_unit`
+/// takes the open row's name).
 pub(crate) fn num_unit_row(ui: &mut Ui, v: &mut f64, unit: &str) {
-    let r = unit_drag(ui, v, unit);
-    if let Some(l) = super::layout::row_label_id(ui) {
-        r.labelled_by(l);
-    }
+    unit_drag(ui, v, unit);
 }
 
 fn unit_drag(ui: &mut Ui, v: &mut f64, unit: &str) -> egui::Response {
@@ -262,23 +266,30 @@ pub(super) fn orientation_editor(ui: &mut Ui, u: Unit, tilt: &mut Option<Tilt>) 
 }
 
 /// Combo over `&[&str]` with a usize model (imgui's combo idiom).
-pub(crate) fn combo(ui: &mut Ui, id: &str, idx: &mut usize, names: &[&str]) {
-    let cur = names.get((*idx).min(names.len().saturating_sub(1))).copied().unwrap_or("");
-    ComboBox::from_id_salt(id).width(CTRL_W).selected_text(cur).show_ui(ui, |ui| {
+pub(crate) fn combo(ui: &mut Ui, id: &str, idx: &mut usize, names: &[&str]) -> egui::Response {
+    combo_with_missing(ui, id, idx, names, None)
+}
+
+/// Optionally show the current label when its index is outside the options.
+pub(super) fn combo_with_missing(ui: &mut Ui, id: &str, idx: &mut usize, names: &[&str], missing: Option<&str>) -> egui::Response {
+    let cur = names.get(*idx).copied().or(missing).or_else(|| names.last().copied()).unwrap_or("");
+    let r = ComboBox::from_id_salt(id).width(CTRL_W).selected_text(cur).show_ui(ui, |ui| {
         for (i, n) in names.iter().enumerate() {
             ui.selectable_value(idx, i, *n);
         }
     });
+    super::layout::name_by_row(ui, r.response)
 }
 
 /// Same, for owned name lists (tool/source lists built per frame).
-pub(crate) fn combo_owned(ui: &mut Ui, id: &str, idx: &mut usize, names: &[String]) {
+pub(crate) fn combo_owned(ui: &mut Ui, id: &str, idx: &mut usize, names: &[String]) -> egui::Response {
     let cur: String = names.get((*idx).min(names.len().saturating_sub(1))).cloned().unwrap_or_default();
-    ComboBox::from_id_salt(id).width(CTRL_W).selected_text(cur).show_ui(ui, |ui| {
+    let r = ComboBox::from_id_salt(id).width(CTRL_W).selected_text(cur).show_ui(ui, |ui| {
         for (i, n) in names.iter().enumerate() {
             ui.selectable_value(idx, i, n.as_str());
         }
     });
+    super::layout::name_by_row(ui, r.response)
 }
 
 /// #1864: Per-chain side and direction overrides for DXF sketch contours.
@@ -295,7 +306,7 @@ pub(super) fn sketch_chain_overrides_ui(
         return;
     }
     group(ui, "Per-chain overrides", None, |ui| {
-        hint(ui, "Override Auto side or cut direction per DXF chain");
+        hint(ui, "Closed: Auto/Inside/Outside. Open: Centerline/Left/Right after Reverse.");
         for (i, info) in infos.iter().enumerate() {
             let existing = overrides
                 .iter()
@@ -312,25 +323,23 @@ pub(super) fn sketch_chain_overrides_ui(
                 }
             };
             ui.horizontal(|ui| {
-                ui.label(format!("{} · {} ({auto_tag})", info.label, info.layer));
-                if info.closed {
-                    let mut idx = match side {
-                        None => 0,
-                        Some(ChainSide::Inside) => 1,
-                        Some(ChainSide::Outside) => 2,
-                    };
-                    combo(ui, &format!("c_ov_side_{i}"), &mut idx, &["Auto", "Inside", "Outside"]);
-                    side = match idx {
-                        1 => Some(ChainSide::Inside),
-                        2 => Some(ChainSide::Outside),
-                        _ => None,
-                    };
+                // #1119: the chain's line names its side combo.
+                let lab = ui.label(format!("{} · {} ({auto_tag})", info.label, info.layer));
+                let (mut choices, mut names) = if info.closed {
+                    (vec![None, Some(ChainSide::Inside), Some(ChainSide::Outside)],
+                     vec!["Auto".to_owned(), "Inside".to_owned(), "Outside".to_owned()])
                 } else {
-                    ui.label("Centerline");
-                    if side.is_some() && small_button(ui, "Clear side").clicked() {
-                        side = None;
-                    }
+                    (vec![None, Some(ChainSide::Left), Some(ChainSide::Right)],
+                     vec!["Centerline".to_owned(), "Left".to_owned(), "Right".to_owned()])
+                };
+                // A bad loaded draft stays visible until the operator changes it.
+                if !choices.contains(&side) {
+                    choices.push(side);
+                    names.push(format!("Invalid: {}", side.map(ChainSide::word).unwrap_or("unset")));
                 }
+                let mut idx = choices.iter().position(|value| *value == side).unwrap_or(0);
+                super::layout::named_by(ui, lab.id, |ui| combo_owned(ui, &format!("c_ov_side_{i}"), &mut idx, &names));
+                side = choices.get(idx).copied().flatten();
                 ui.checkbox(&mut reverse, "Reverse");
             });
             match (existing, side, reverse) {
