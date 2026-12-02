@@ -76,6 +76,7 @@ disagree, this file is correct.
 | Hand work to a second session (another model or session) | `second-session` |
 | Send messages and hold leases between agents with the `coor` broker | `coor` |
 | Drive CamCraft through MCP | `camcraft-mcp` |
+| Declare the capacity of a session or a host before it takes work | `self-assess-compute` |
 
 A rule name in **bold** is a stable name. Skills, agents and code comments
 cite it. Do not rename one without a search for its citations.
@@ -112,22 +113,25 @@ He reviews them later. The work must not interrupt him.
 ### Agent roles
 
 Each role has one job (#2464). The model of each role is set only in its
-file in `.claude/agents/`. Any model can fill a role if its work meets the
-evidence standard of this file (**Review tier**, the gates).
+file in `.claude/agents/`. The worker file has no model: its cost hint is
+in the effort table ("Every issue is weighted by effort"). Any model can
+fill a role if its work meets the evidence standard of this file (**Review
+tier**, the gates). An agent takes work within the capacity that it
+declared (skill `self-assess-compute`).
 
 | Role | Agent file | Does |
 |---|---|---|
 | Main session | - | Keeps the user: reports, questions, maintainer decisions (question dialog). Starts the coordinator. Orchestrates nothing |
 | Coordinator | `coordinator.md` | Merges, picks issues, dispatches, resolves stuck processes, decides by reasoning. One long-running agent |
-| Worker | `issue-worker-max.md`, `-high.md`, `-medium.md` | Each code change. Comes and goes with its issue |
-| Small-fix worker | `issue-worker-low.md` | A quick, small fix that is easy to understand (`effort:low`) |
+| Worker | `issue-worker.md` | Each code change, for each effort label. The dispatch names the effort. Comes and goes with its issue |
 | Context scout | `context-scout.md` | Reads, searches, locates, queries the knowledge graph, writes context packs. Four run at all times |
 | Second session | - | Optional. Takes the tasks of its setup, for example reviews, test runs and log reading ("A second session") |
 
 Cost hint: for Claude models only, the agent file or the dispatcher picks a
-cheaper model for the smaller effort (scouts and `effort:low` the cheapest).
-This saves tokens. It is never a trust rule. Each other model runs as it is,
-and no session is refused or ranked for its model.
+cheaper model for the smaller effort. The scouts have theirs in their agent
+file. The worker has its hint in one place, the "Cost hint" column of the
+effort table. This saves tokens. It is never a trust rule. Each other model
+runs as it is, and no session is refused or ranked for its model.
 
 - **Scouts read, workers write.** The coordinator and the workers do not
   explore the repository. A scout gives them a context pack with exact
@@ -455,12 +459,12 @@ with `gh`. `ROADMAP.md` and `DONE.md` are retired; read them only for history
   label. `P*` decides which issue is next. `effort:*` decides which agent
   works it.
 
-  | Label | The work | Examples |
-  |---|---|---|
-  | `effort:low` | mechanical, one file, no new logic | docs, labels, a test fixture or field fix, a string or layout change |
-  | `effort:medium` | one module or crate, a known pattern | a UI page change, an MCP tool for an existing command, a new machine file |
-  | `effort:high` | several crates, new behaviour with its tests | a new undoable command with its MCP tool, simulation or post logic, a refusal law |
-  | `effort:max` | new algorithms, formats or open design | geometry or toolpath algorithms, collision laws, a file format, research work |
+  | Label | The work | Examples | Cost hint (Claude models only) |
+  |---|---|---|---|
+  | `effort:low` | mechanical, one file, no new logic | docs, labels, a test fixture or field fix, a string or layout change | `sonnet` |
+  | `effort:medium` | one module or crate, a known pattern | a UI page change, an MCP tool for an existing command, a new machine file | `opus` |
+  | `effort:high` | several crates, new behaviour with its tests | a new undoable command with its MCP tool, simulation or post logic, a refusal law | `opus` |
+  | `effort:max` | new algorithms, formats or open design | geometry or toolpath algorithms, collision laws, a file format, research work | `opus` |
 
   - **Set at filing.** The person or agent that files the issue sets the
     label. A human-filed issue gets it at triage. The `classify-effort` skill
@@ -468,11 +472,13 @@ with `gh`. `ROADMAP.md` and `DONE.md` are retired; read them only for history
   - **Safety floor.** Work that can change posted G-code, a collision or
     gouge check, stock simulation or geometry is `effort:high` or more. Each
     `P1` is `effort:high` or more.
-  - **Who works it.** The coordinator ("Agent roles") picks the issue and dispatches it to
-    `.claude/agents/issue-worker-<effort>.md`. The worker runs the
-    `work-issue` skill and never merges. The model for each effort is set
-    only in those agent files. If the model is not available (a 404), run the
-    agent without the `model:` line and say so in the claim comment.
+  - **Who works it.** The coordinator ("Agent roles") picks the issue and
+    dispatches it to `.claude/agents/issue-worker.md`, with the effort label
+    in the prompt. The worker runs the `work-issue` skill and never merges.
+    The dispatcher passes the "Cost hint" of the table as the `model` of
+    the Agent call. The hint is set only in that column. If the model is
+    not available (a 404), or the session runs no Claude model, run the
+    agent without the model and say so in the claim comment.
   - The review of the PR follows the **Review tier** ("Review law").
   - **Escalation, never silent.** A worker stops if its quick gate fails
     two times, or if the work is larger than the label. It comments what it
