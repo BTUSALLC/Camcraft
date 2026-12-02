@@ -23,6 +23,12 @@
   The tip's travel check is left out for it. A section posted fresh
   keeps the tip's travel check: the 3+2 post writes the tip in its
   tilted work plane.
+- A simultaneous section whose work offset is not at the world origin
+  is refused by name (`fixture::off_origin`, from #1973): the pass
+  solves the record's world X, Y and Z, so the solve here cannot be
+  matched to what it posts. The post was already blocked for it by the
+  fixed-steel check; the machine check now says it too, instead of
+  passing it clear.
 - `MachineCheck::check_path_with` takes `Judged { travel, pose }`: what
   the caller judged on the posted motion. `check_path` keeps its
   signature (`travel` is the lathe stroke's flag, `pose` false), so the

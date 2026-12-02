@@ -21,6 +21,10 @@
 //!   refused with the solver's reason and the path move it stops at.
 //!   Otherwise the pose is the solved A and C, judged by the solver
 //!   against their travels; the canonical letters are not judged.
+//! - **Off the world origin.** The pass solves the record's world X, Y
+//!   and Z, so a simultaneous section whose work offset is not at the
+//!   world origin cannot be matched to the posted motion: it is refused
+//!   by name (`fixture::off_origin`), never judged as reachable.
 //! - **The slides.** A simultaneous section posts the solved X, Y and Z
 //!   (program coordinates, as the pass's own travel check reads them),
 //!   so each solved pose is judged against the X, Y and Z travel. A
@@ -63,6 +67,13 @@ pub(crate) fn judge(
             return Judged { travel: false, pose: true };
         }
     };
+    // The pass solves the record's world X, Y and Z; with the work offset
+    // anywhere but the world origin the solve here cannot be matched to
+    // what it posts, so the section is refused by name, never judged.
+    if let Some(why) = crate::fixture::off_origin(posting, wcs) {
+        say(out, format!("{name}: {why}"));
+        return Judged { travel: false, pose: true };
+    }
     let simultaneous = matches!(posting, Posting::Simultaneous { .. });
     let solved = match cm.solve(path, wcs, posting) {
         Ok(solved) => solved,

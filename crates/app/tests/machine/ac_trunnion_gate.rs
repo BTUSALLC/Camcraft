@@ -13,7 +13,7 @@
 //! Gate map (M4.4): covers app::machine (check_ops, trunnion_stroke), app::posting (verification_gate, post_setup).
 
 use camcraft_app::cl::{Move, MoveKind, Toolpath};
-use camcraft_app::commands::{AddTool, CreateOperation, GenerateOperation, History, ImportModel, LoadMachine, SelectPost, SetStock};
+use camcraft_app::commands::{AddTool, CreateOperation, GenerateOperation, History, ImportModel, LoadMachine, SelectPost, SetStock, SetWcsOrigin};
 use camcraft_app::geometry::Point3;
 use camcraft_app::machine::{check_document, Machine};
 use camcraft_app::operation::{Height, OpParams, SrcRef};
@@ -44,12 +44,23 @@ fn trunnion_machine(a: (f64, f64), lin: [Option<(f64, f64)>; 3]) -> Machine {
 /// (so it is fresh), then holding `path` in place of its own; `tag`
 /// names the test's own post script file.
 fn doc(m: Machine, path: Toolpath, tag: &str) -> World {
+    doc_at(m, path, tag, [0.0; 3])
+}
+
+/// [`doc`] with the work offset (and the block and stock with it) at
+/// `wcs`; `path` is in world coordinates.
+fn doc_at(m: Machine, path: Toolpath, tag: &str, wcs: [f64; 3]) -> World {
     let world = camcraft_app::world::new_world();
     let mut h = History::default();
     h.execute(&world, LoadMachine::new(&world, "test".into(), Some(m)).expect("machine"));
     h.execute(&world, SelectPost::new(&world, PostRef::File(pass_script(tag))).expect("post"));
-    h.execute(&world, ImportModel::from_mesh("block", camcraft_app::geometry::cube(Point3::new(-20.0, -20.0, 0.0), Point3::new(20.0, 20.0, 20.0))));
-    let at = Location { pos: Point3::new(0.0, 0.0, 0.0), ..Location::default() };
+    let o = Point3::new(wcs[0], wcs[1], wcs[2]);
+    if wcs != [0.0; 3] {
+        h.execute(&world, SetWcsOrigin::new(&world, Location { pos: o, ..Location::default() }).expect("G54"));
+    }
+    let block = camcraft_app::geometry::cube(Point3::new(o.x - 20.0, o.y - 20.0, o.z), Point3::new(o.x + 20.0, o.y + 20.0, o.z + 20.0));
+    h.execute(&world, ImportModel::from_mesh("block", block));
+    let at = Location { pos: o, ..Location::default() };
     h.execute(&world, SetStock::new(&world, StockShape::Box { dx: 40.0, dy: 40.0, dz: 20.0 }, at).expect("stock"));
     let t = camcraft_app::tools::catalog().into_iter().find(|(n, _)| *n == "BN-0600").map(|(_, t)| t).expect("catalog");
     h.execute(&world, AddTool::new(&world, "BN-0600", t).expect("tool"));
@@ -198,4 +209,36 @@ fn an_indexed_section_is_judged_on_the_solved_a_and_c_too() {
     let c = check_document(&world, &m).expect("checks");
     assert!(c.problems.iter().any(|p| p.contains("axis A travel limit [-10, 10]")), "{:?}", c.problems);
     assert!(!c.problems.iter().any(|p| p.contains("B axis")), "{:?}", c.problems);
+}
+
+#[test]
+fn a_simultaneous_section_off_the_world_origin_is_refused_by_name() {
+    // The lean that passes at the world origin, with the work offset (and
+    // the block, the stock and the path) moved to Y 80. The pass solves
+    // the record's world X, Y and Z, so what it posts cannot be matched
+    // to the solve here: the section is refused by name, and the refusal
+    // blocks the post. It is never judged reachable.
+    let m = trunnion_machine((-120.0, 120.0), [None; 3]);
+    let base = leaning_path(lean(20.0, [1.0, 0.0]));
+    let shifted = |p: Point3| Point3::new(p.x, p.y + 80.0, p.z);
+    let moved = Toolpath::new(
+        base.moves
+            .iter()
+            .map(|mv| {
+                let mut mv = mv.clone();
+                mv.from = shifted(mv.from);
+                mv.to = shifted(mv.to);
+                mv
+            })
+            .collect(),
+    );
+    let world = doc_at(m.clone(), moved, "off_origin", [0.0, 80.0, 0.0]);
+    let c = check_document(&world, &m).expect("checks");
+    assert!(
+        c.problems.iter().any(|p| p.starts_with("FIVE:") && p.contains("not judged") && p.contains("work offset at (0.000, 80.000, 0.000)")),
+        "{:?}",
+        c.problems
+    );
+    let err = post(&world, "off_origin").expect_err("never silently posted");
+    assert!(err.contains("not judged"), "{err}");
 }
