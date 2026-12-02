@@ -324,7 +324,7 @@ pub fn turning_chain_of(
     let m = machine::of_setup(world, op.setup.as_deref()).1?;
     let crate::fixture_chain::ChainRead::Chain(cm) = crate::fixture_chain::chain_of(&m) else { return None };
     let (_, wcs) = crate::posting::wcs_context(world, op.setup.as_deref());
-    let posting = chain_posting(world, op, path, &m, &cm, wcs);
+    let posting = chain_posting(world, op, path, &m, &cm);
     Some(chain_turning(&cm, path, wcs, posting))
 }
 
@@ -338,41 +338,42 @@ fn simultaneous(m: &crate::machine::Machine, op: &crate::schema::Operation, path
 
 /// How the post runs `op` on the chain `cm` (#1973, review of #5105). A
 /// simultaneous section through the non-RTCP pass starts where the
-/// previous section of the program left the machine: the end of the
-/// run of simultaneous sections of the same setup just before it, each
-/// solved from the one before (the pass's own seed). Any other section
-/// before it leaves the rotaries at zero (the pass refuses one that does
-/// not), and so does the start of the program: no seed.
+/// section before it in program order left the machine, as the pass
+/// carries it: the pose a simultaneous section ended at (solved from
+/// its own entry in turn), or the last tip of a section the pass left
+/// alone with the tool upright. After a section that ends tilted the
+/// pass refuses the next one by name, and the program's start has no
+/// entry: none.
 fn chain_posting(
     world: &World,
     op: &crate::schema::Operation,
     path: &crate::cl::Toolpath,
     m: &crate::machine::Machine,
     cm: &crate::fixture_chain::ChainMachine,
-    wcs: [f64; 3],
 ) -> crate::fixture_chain::Posting {
-    use crate::fixture_chain::Posting;
+    use crate::fixture_chain::{Entry, Posting};
     if !simultaneous(m, op, path) {
         return Posting::Indexed;
     }
-    let Ok(ops) = crate::posting::program_ops(world) else { return Posting::Simultaneous { seed: None } };
+    let Ok(ops) = crate::posting::program_ops(world) else { return Posting::Simultaneous { entry: None } };
     let read = |e: &Entity| model::operation_of(world, e).zip(model::toolpath_of(world, e).map(|t| t.path));
     let Some(at) = ops.iter().position(|(_, e)| read(e).is_some_and(|(o, p)| &o == op && &p == path)) else {
-        return Posting::Simultaneous { seed: None };
+        return Posting::Simultaneous { entry: None };
     };
-    // The run of simultaneous sections of this setup just before `op`.
-    let mut run = Vec::new();
-    for (_, e) in ops[..at].iter().rev() {
-        match read(e) {
-            Some((o, p)) if o.setup == op.setup && simultaneous(m, &o, &p) => run.push(p),
-            _ => break,
-        }
+    let mut entry = None;
+    for (_, e) in &ops[..at] {
+        let Some((o, p)) = read(e) else { continue };
+        let Some(last) = p.moves.last() else { continue };
+        let (_, at_wcs) = crate::posting::wcs_context(world, o.setup.as_deref());
+        entry = if simultaneous(m, &o, &p) {
+            cm.track(&p, at_wcs, Posting::Simultaneous { entry }).ok().and_then(|t| t.end).map(Entry::Solved)
+        } else if last.axis.is_none_or(|a| a == [0.0, 0.0, 1.0]) {
+            Some(Entry::Upright([last.to.x - at_wcs[0], last.to.y - at_wcs[1], last.to.z - at_wcs[2]]))
+        } else {
+            None
+        };
     }
-    let mut seed = None;
-    for p in run.iter().rev() {
-        seed = cm.track(p, wcs, Posting::Simultaneous { seed }).ok().and_then(|t| t.end);
-    }
-    Posting::Simultaneous { seed }
+    Posting::Simultaneous { entry }
 }
 
 /// The chain's lines as the fixture laws read them.
@@ -423,7 +424,7 @@ pub fn chain_turning_of(
     wcs: [f64; 3],
 ) -> camcraft_sim::verify::TurningChain {
     let posting = model::operation_of(world, op_entity)
-        .and_then(|op| machine::of_setup(world, op.setup.as_deref()).1.map(|m| chain_posting(world, &op, path, &m, cm, wcs)))
+        .and_then(|op| machine::of_setup(world, op.setup.as_deref()).1.map(|m| chain_posting(world, &op, path, &m, cm)))
         .unwrap_or(crate::fixture_chain::Posting::Indexed);
     chain_turning(cm, path, wcs, posting)
 }

@@ -12,12 +12,13 @@
 //! Gate map (M4.4): covers app::fixture (chain_turning, turning_chain_of), app::fixture_struck (path_hits), camcraft-post kinematics::chain.
 
 use camcraft_app::cl::{Move, MoveKind, Toolpath};
-use camcraft_app::fixture_chain::{chain_of, ChainMachine, ChainRead, Posting};
+use camcraft_app::fixture_chain::{chain_of, ChainMachine, ChainRead, Entry, Posting};
 use camcraft_app::geometry::Point3;
 use camcraft_app::machine::Machine;
 use camcraft_app::tools::ToolGeom;
 use camcraft_app::fixture::FixtureBox;
 use camcraft_app::verify::{TurningChain, Warning, Workholding};
+use flecs_ecs::prelude::*;
 use camcraft_post::kinematics::{forward_part, solve_path_from, MachinePose, PathMove, PathOptions, SolvedMove};
 
 use crate::ac_trunnion_swing::machine;
@@ -100,7 +101,7 @@ fn the_track_turns_c_where_the_post_turns_it_on_the_c_line() {
         Move::new(MoveKind::Rapid, tip, tip, None).with_axis([0.0, 0.0, 1.0]),
         Move::new(MoveKind::Feed, tip, tip, Some(300.0)).with_axis(lean),
     ]);
-    let chain = camcraft_app::fixture::chain_turning(&cm, &path, [0.0; 3], Posting::Simultaneous { seed: None });
+    let chain = camcraft_app::fixture::chain_turning(&cm, &path, [0.0; 3], Posting::Simultaneous { entry: None });
     let solved = posted(&cm, &path, None);
     // The stretches of the lean, joint for joint, are the post's.
     let ours: Vec<[f64; 2]> = chain.track.iter().filter(|s| s.at == 1).flat_map(|s| s.joints.clone()).map(|j| [j[0], j[1]]).collect();
@@ -143,7 +144,7 @@ fn an_inverted_tool_axis_is_judged_where_the_trunnion_puts_it() {
         Move::new(MoveKind::Rapid, p0, p0, None).with_axis(down),
         Move::new(MoveKind::Feed, p0, p1, Some(300.0)).with_axis(down),
     ]);
-    let chain = camcraft_app::fixture::chain_turning(&cm, &path, [0.0; 3], Posting::Simultaneous { seed: None });
+    let chain = camcraft_app::fixture::chain_turning(&cm, &path, [0.0; 3], Posting::Simultaneous { entry: None });
     let solved = posted(&cm, &path, None);
     assert!(solved.iter().all(|s| (s.to.a_deg.abs() - 180.0).abs() < 1e-6), "the post turns A over: {solved:?}");
     assert!(chain.track.iter().any(|s| s.at == 1), "the turned-over feed is tracked");
@@ -167,7 +168,7 @@ fn a_section_after_a_simultaneous_one_starts_from_the_pose_it_left() {
         Move::new(MoveKind::Rapid, tip, tip, None).with_axis([0.0, 0.0, 1.0]),
         Move::new(MoveKind::Feed, tip, tip, Some(300.0)).with_axis(lean),
     ]);
-    let track = cm.track(&path, [0.0; 3], Posting::Simultaneous { seed: Some(seed) }).expect("tracked");
+    let track = cm.track(&path, [0.0; 3], Posting::Simultaneous { entry: Some(Entry::Solved(seed)) }).expect("tracked");
     let post = posted(&cm, &path, Some(seed));
     let first_c = track.stretches.first().map(|s| s.joints[0][1]).expect("a stretch off home");
     assert!((first_c - cm.physical(1, -90.0)).abs() < 1e-9, "the track starts at the seed's C: {first_c}");
@@ -178,4 +179,130 @@ fn a_section_after_a_simultaneous_one_starts_from_the_pose_it_left() {
         .collect();
     assert_eq!(ours, theirs, "the pass's stretches from the seed");
     assert_eq!(track.end, post.last().map(|s| s.to), "the next seed is where the pass ends");
+}
+
+#[test]
+fn a_move_with_no_tool_axis_is_tracked_upright_as_the_pass_posts_it() {
+    // The pass reads a move that states no tool axis as A and C at zero:
+    // the work returns home under the feed, it does not hold the lean.
+    let cm = trunnion(-120.0, 120.0);
+    let lean = [0.0, 0.5, 0.866_025_403_784_438_6];
+    let (p0, p1) = (Point3::new(0.0, 30.0, 20.0), Point3::new(20.0, 30.0, 20.0));
+    let path = Toolpath::new(vec![
+        Move::new(MoveKind::Rapid, p0, p0, None).with_axis(lean),
+        Move::new(MoveKind::Feed, p0, p1, Some(300.0)),
+    ]);
+    let chain = camcraft_app::fixture::chain_turning(&cm, &path, [0.0; 3], Posting::Simultaneous { entry: None });
+    let solved = posted(&cm, &path, None);
+    let end = solved.last().expect("solved").to;
+    assert!(end.a_deg.abs() < 1e-9, "the post ends the feed with A home: {end:?}");
+    let ours: Vec<[[f64; 2]; 2]> = chain.track.iter().filter(|s| s.at == 1).map(|s| [[s.joints[0][0], s.joints[0][1]], [s.joints[1][0], s.joints[1][1]]]).collect();
+    let theirs: Vec<[[f64; 2]; 2]> = solved
+        .iter()
+        .filter(|s| s.source_index == 1)
+        .map(|s| [[cm.physical(0, s.from.a_deg), cm.physical(1, s.from.c_deg)], [cm.physical(0, s.to.a_deg), cm.physical(1, s.to.c_deg)]])
+        .filter(|j| !j.iter().flatten().all(|t| t.sin().abs() <= 1e-12 && t.cos() > 0.0))
+        .collect();
+    assert_eq!(ours, theirs, "the feed's stretches are the pass's");
+    let steel = FixtureBox { min: Point3::new(18.0, 20.5, 98.0), max: Point3::new(22.0, 22.5, 102.0) };
+    assert_eq!(hits(&path, &chain, &[steel]), vec![1], "the holder meets the steel as the work returns home");
+}
+
+/// A document on the test trunnion with two operations in program
+/// order: an upright slot, then a 5-axis contour over a block. Each is
+/// generated (so it is fresh), then holds `paths` in place of its own.
+fn two_ops(cm_travel: (f64, f64), paths: [Toolpath; 2]) -> World {
+    use camcraft_app::commands::{AddTool, CreateOperation, GenerateOperation, History, ImportModel, LoadMachine, SetStock};
+    use camcraft_app::geo2d::Point2;
+    use camcraft_app::machining3d::Entry3D;
+    use camcraft_app::operation::{Height, OpParams, SrcRef};
+    use camcraft_app::schema::Location;
+    use camcraft_app::stock::StockShape;
+    let world = camcraft_app::world::new_world();
+    let mut h = History::default();
+    let mut m: Machine = machine(300.0, Some([0.0, 0.0, -40.0]));
+    for a in m.axes.iter_mut().filter(|a| a.name == "A") {
+        a.travel = Some(cm_travel);
+    }
+    h.execute(&world, LoadMachine::new(&world, "test".into(), Some(m)).expect("machine"));
+    h.execute(&world, ImportModel::from_mesh("block", camcraft_app::geometry::cube(Point3::new(-20.0, -20.0, 0.0), Point3::new(20.0, 20.0, 20.0))));
+    let at = Location { pos: Point3::new(0.0, 0.0, 0.0), ..Location::default() };
+    h.execute(&world, SetStock::new(&world, StockShape::Box { dx: 40.0, dy: 40.0, dz: 20.0 }, at).expect("stock"));
+    for name in ["EM-0600-4FL", "BN-0600"] {
+        let t = camcraft_app::tools::catalog().into_iter().find(|(n, _)| *n == name).map(|(_, t)| t).expect("catalog");
+        h.execute(&world, AddTool::new(&world, name, t).expect("tool"));
+    }
+    let slot = OpParams::Slot {
+        a: Point2::new(-10.0, 0.0),
+        b: Point2::new(10.0, 0.0),
+        width: 6.0,
+        stock_to_leave: 0.0,
+        clearance_z: Height::fixed(35.0),
+        retract_z: Some(Height::fixed(25.0)),
+        top_z: Height::fixed(20.0),
+        bottom_z: Height::fixed(19.5),
+        stepdown: 0.5,
+        stepover: 2.0,
+        feed: 400.0,
+        plunge_feed: 100.0,
+        climb: true,
+        entry: Entry3D::Plunge,
+        helix_radius: 1.0,
+        blend_turns: false,
+        blend_radius: None,
+        links: camcraft_app::links::Links::PLANAR,
+        tilt: None,
+        extend_start: 0.0,
+        extend_end: 0.0,
+        picks: Default::default(),
+    };
+    let five = OpParams::Contour5D {
+        tolerance: 0.25,
+        clearance_z: Height::fixed(45.0),
+        retract_z: None,
+        top_z: Height::fixed(20.0),
+        bottom_z: Height::fixed(10.0),
+        feed: 500.0,
+        plunge_feed: 100.0,
+        climb: true,
+        lead_deg: 15.0,
+        lag_deg: 0.0,
+        max_tilt_deg: 60.0,
+        shank_avoid: false,
+        picks: Default::default(),
+    };
+    let ops = [("UP", "EM-0600-4FL", SrcRef::Stock, slot), ("FIVE", "BN-0600", SrcRef::Entity("block".into()), five)];
+    for ((name, tool, src, params), path) in ops.into_iter().zip(paths) {
+        h.execute(&world, CreateOperation::new(&world, name, tool, src, params).unwrap_or_else(|e| panic!("{name}: {e:?}")));
+        h.execute(&world, GenerateOperation::new(&world, name).unwrap_or_else(|e| panic!("{name}: {e:?}")));
+        let e = camcraft_app::model::find_by_name(&world, name).expect("the op");
+        assert!(camcraft_app::model::toolpath_of(&world, &e).is_some(), "{name} generated");
+        e.entity_view(&world).set(camcraft_app::schema::Toolpath::new(path, Vec::new()));
+    }
+    world
+}
+
+#[test]
+fn a_simultaneous_op_after_an_upright_one_starts_from_its_last_tip() {
+    // The pass starts a simultaneous section where the upright section
+    // before it left the tool: here X-80, so the first rapid to X80
+    // with the lean swings the holder across the platter.
+    let lean = [0.0, 0.5, 0.866_025_403_784_438_6];
+    let (up, start) = (Point3::new(-80.0, 0.0, 100.0), Point3::new(80.0, 0.0, 100.0));
+    let world = two_ops(
+        (-120.0, 120.0),
+        [
+            Toolpath::new(vec![Move::new(MoveKind::Rapid, up, up, None)]),
+            Toolpath::new(vec![Move::new(MoveKind::Rapid, start, start, None).with_axis(lean)]),
+        ],
+    );
+    assert!(camcraft_app::posting::program_ops(&world).is_ok(), "both ops fresh: {:?}", camcraft_app::posting::program_ops(&world).err());
+    let e = camcraft_app::model::find_by_name(&world, "FIVE").expect("the op");
+    let op = camcraft_app::model::operation_of(&world, &e).expect("an op");
+    let path = camcraft_app::model::toolpath_of(&world, &e).expect("a path").path;
+    let chain = camcraft_app::fixture::turning_chain_of(&world, &op, &path).expect("the op rides the chain");
+    let first = chain.track.first().expect("a stretch");
+    assert!((first.tip[0].x - up.x).abs() < 1e-9, "the track starts at the upright section's last tip: {:?}", first.tip);
+    let steel = FixtureBox { min: Point3::new(-2.0, -16.0, 172.0), max: Point3::new(2.0, -14.0, 178.0) };
+    assert_eq!(hits(&path, &chain, &[steel]), vec![0], "the holder meets the steel on the entry swing");
 }

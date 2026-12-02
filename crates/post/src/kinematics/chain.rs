@@ -23,10 +23,12 @@
 //!   named not judged - never read as zero.
 //! - **Which turn** ([`Posting`]). A simultaneous section on a machine
 //!   whose control has no RTCP is posted by the non-RTCP AC trunnion
-//!   pass (`post::trunnion_ik`): its moves, its seed (the pose the
-//!   previous section ended at) and its options, so the track is the
-//!   pass's own solution, C included where the pose stands on the C line
-//!   (the pass keeps the C it holds there, or turns it before A tilts).
+//!   pass (`post::trunnion_ik`): its moves (a move that states no tool
+//!   axis is upright), its entry ([`Entry`]: the pose the previous
+//!   simultaneous section ended at, or the last tip of an upright
+//!   section) and its options, so the track is the pass's own solution,
+//!   C included where the pose stands on the C line (the pass keeps the
+//!   C it holds there, or turns it before A tilts).
 //!   Any other section is solved fresh, as the 3+2 post stands it: a pose
 //!   along the C line leaves C free and reads at C's kinematic zero.
 //! - **Which stretches.** Every solved stretch whose joints move the work
@@ -123,10 +125,23 @@ pub enum Posting {
     /// Solved fresh, a pose on the C line at C's kinematic zero: a 3+2
     /// index, or a section the non-RTCP pass leaves alone.
     Indexed,
-    /// The non-RTCP AC trunnion pass: seeded with the pose the previous
-    /// simultaneous section ended at (none: the machine's home), its
-    /// options, C as it solves it.
-    Simultaneous { seed: Option<MachinePose> },
+    /// The non-RTCP AC trunnion pass: from where the previous section
+    /// left the machine (none: the program's start), its options, C as
+    /// it solves it.
+    Simultaneous { entry: Option<Entry> },
+}
+
+/// Where the machine stands when a simultaneous section starts: the
+/// pass's own start (`post::trunnion_ik`), carried from the section
+/// before it in program order.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Entry {
+    /// The last pose the pass solved: the solver starts from it.
+    Solved(MachinePose),
+    /// The last tool tip (program coordinates) of a section the pass
+    /// left alone, with the tool upright: no seed, and the section's
+    /// first move runs from this tip.
+    Upright([f64; 3]),
 }
 
 fn unit(d: [f64; 3]) -> Option<[f64; 3]> {
@@ -304,11 +319,17 @@ impl ChainMachine {
     pub fn track(&self, path: &Toolpath, wcs: [f64; 3], posting: Posting) -> Result<Track, String> {
         let (moves, owner) = match posting {
             Posting::Indexed => self.path_moves(path, wcs),
-            Posting::Simultaneous { seed } => self.pass_moves(path, wcs, seed)?,
+            Posting::Simultaneous { entry } => self.pass_moves(path, wcs, entry)?,
         };
         let solved = match posting {
             Posting::Indexed => solve_path(&self.cfg, &moves, &PathOptions::default()),
-            Posting::Simultaneous { seed } => solve_path_from(&self.cfg, seed, &moves, &pass_options()),
+            Posting::Simultaneous { entry } => {
+                let seed = match entry {
+                    Some(Entry::Solved(m)) => Some(m),
+                    _ => None,
+                };
+                solve_path_from(&self.cfg, seed, &moves, &pass_options())
+            }
         }
         .map_err(|e| e.to_string())?;
         let indexed = posting == Posting::Indexed;
@@ -357,22 +378,25 @@ impl ChainMachine {
 
     /// The path as the non-RTCP pass builds it (`post::trunnion_ik`): one
     /// straight move from the pose held to each move's end (arcs as their
-    /// chords), from the seed's part pose when there is one, the first
+    /// chords), from the entry's part pose when there is one, the first
     /// move kept to position the machine, a move to the pose held
-    /// dropped, no safe retract.
-    fn pass_moves(&self, path: &Toolpath, wcs: [f64; 3], seed: Option<MachinePose>) -> Result<(Vec<PathMove>, Vec<usize>), String> {
+    /// dropped, no safe retract. A move that states no tool axis is
+    /// upright, as the pass reads it (no rotary words: A and C at zero).
+    fn pass_moves(&self, path: &Toolpath, wcs: [f64; 3], entry: Option<Entry>) -> Result<(Vec<PathMove>, Vec<usize>), String> {
+        const UP: [f64; 3] = [0.0, 0.0, 1.0];
         let rel = |p: Point3| [p.x - wcs[0], p.y - wcs[1], p.z - wcs[2]];
-        let mut held = path.moves.first().and_then(|m| m.axis).unwrap_or([0.0, 0.0, 1.0]);
-        let mut prev: Option<([f64; 3], [f64; 3])> = match seed {
-            Some(m) => {
+        let mut held = path.moves.first().and_then(|m| m.axis).unwrap_or(UP);
+        let mut prev: Option<([f64; 3], [f64; 3])> = match entry {
+            Some(Entry::Solved(m)) => {
                 let p = forward_part(&self.cfg, m).map_err(|e| e.to_string())?;
                 Some((p.tip, p.axis))
             }
+            Some(Entry::Upright(tip)) => Some((tip, UP)),
             None => None,
         };
         let (mut out, mut owner) = (Vec::new(), Vec::new());
         for (i, m) in path.moves.iter().enumerate() {
-            let (a0, a1) = (held, m.axis.unwrap_or(held));
+            let (a0, a1) = (held, m.axis.unwrap_or(UP));
             held = a1;
             let chords = m.segments3(CHORD_MM);
             let n = chords.len().max(1) as f64;

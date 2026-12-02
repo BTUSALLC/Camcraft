@@ -36,13 +36,16 @@
   simultaneous section on a machine whose control states `rtcp: false`
   is posted by the non-RTCP AC trunnion pass (`post::trunnion_ik`): the
   track is built from the pass's moves (one straight move from the pose
-  held, a move to the pose held dropped, no safe retract), solved with
-  the pass's options (`pass_options`: rapids subdivided) from the pass's
-  seed, and keeps C as the pass solves it where the pose is on the C
-  line: the pass holds C there, or turns it before A tilts. The seed is
-  the pose the run of simultaneous sections of the same setup just
-  before it ended at (`fixture::chain_posting`, program order); any
-  other section before it leaves the rotaries at zero. Any other section
+  held, a move to the pose held dropped, no safe retract, a move that
+  states no tool axis upright), solved with the pass's options
+  (`pass_options`: rapids subdivided) from the pass's entry, and keeps C
+  as the pass solves it where the pose is on the C line: the pass holds
+  C there, or turns it before A tilts. The entry (`chain::Entry`,
+  `fixture::chain_posting`) is carried through the program in order as
+  the pass carries it: the pose a simultaneous section ended at (the
+  solver's seed), or the last tip of a section the pass left alone with
+  the tool upright (no seed; the first move runs from that tip). After a
+  section that ends tilted the pass refuses the next one. Any other section
   (a 3+2 index) is solved fresh, and a pose on the C line reads at C's
   kinematic zero, where the 3+2 post (`mach4.cps`) stands an upright
   section.
