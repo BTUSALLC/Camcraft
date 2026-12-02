@@ -25,8 +25,10 @@ use crate::{machine, model};
 /// # Errors
 /// A track that this reading cannot match to the post, by name: a
 /// simultaneous section whose work offset is not at the world origin
-/// ([`off_origin`]), or an op that is not in the program and equals
-/// another one. Its fixed steel is then not judged, never read as clear.
+/// ([`off_origin`]), a simultaneous section posted as pattern copies or
+/// one that starts after them, or an op that is not in the program and
+/// equals another one. Its fixed steel is then not judged, never read as
+/// clear.
 pub fn turning_chain_of(
     world: &World,
     op_entity: &Entity,
@@ -124,12 +126,25 @@ pub(crate) fn chain_posting(
     let Some(at) = at else {
         return Ok(Posting::Simultaneous { entry: None });
     };
+    // A pattern folder posts its members again at each copy (fourth review
+    // of #5105): a copy starts where the copy before it left the machine,
+    // and the section after the folder where the last copy did. The track
+    // follows one section from its own entry, so a simultaneous section
+    // posted as copies, or one whose entry is carried from such a section,
+    // is not judged, by name.
+    let copied = crate::posting::pattern_copied_members(world, &ops);
+    if copied.contains(&ops[at].0) {
+        return Err(COPIED.to_string());
+    }
     let mut entry = None;
-    for (_, e) in &ops[..at] {
+    // Whether `entry` was carried from a section posted as copies.
+    let mut from_copies = false;
+    for (name, e) in &ops[..at] {
         let Some((o, p)) = read(e) else { continue };
         let Some(last) = p.moves.last() else { continue };
         let (_, at_wcs) = crate::posting::wcs_context(world, o.setup.as_deref());
-        entry = if simultaneous(m, &o, &p) {
+        let carried = simultaneous(m, &o, &p);
+        entry = if carried {
             cm.track(&p, at_wcs, Posting::Simultaneous { entry }).ok().and_then(|t| t.end).map(Entry::Solved)
         } else if last.axis.is_none_or(|a| a == [0.0, 0.0, 1.0]) {
             // The pass starts from the stream's last tip, in world
@@ -139,9 +154,18 @@ pub(crate) fn chain_posting(
         } else {
             None
         };
+        from_copies = entry.is_some() && (copied.contains(name) || (carried && from_copies));
+    }
+    if from_copies {
+        return Err(AFTER_COPIES.to_string());
     }
     Ok(Posting::Simultaneous { entry })
 }
+
+/// The refusal of a simultaneous section posted as pattern copies.
+const COPIED: &str = "the trunnion track is not judged: a simultaneous section on a non-RTCP AC trunnion posted as pattern copies - each copy starts where the copy before it left the machine, which the track does not follow";
+/// The refusal of a simultaneous section whose entry is carried from pattern copies.
+const AFTER_COPIES: &str = "the trunnion track is not judged: a simultaneous section on a non-RTCP AC trunnion that starts after pattern copies - the post carries its entry from the last copy, which the track does not follow";
 
 /// The chain's lines as the fixture laws read them.
 #[must_use]

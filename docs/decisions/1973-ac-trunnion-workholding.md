@@ -59,6 +59,14 @@
   record's world X, Y and Z with the part origin at the C centre (plus
   `TrunnionWcsOffset`, which the app does not write); the track solves
   the program's. The two agree only at the world origin.
+- A simultaneous section posted as pattern copies, or one whose entry is
+  carried from such a section, is not judged on the track, by name
+  (`fixture_turning::chain_posting`). Each copy starts where the copy
+  before it left the machine, and the section after the folder where the
+  last copy did; the track follows one section from its own entry. The
+  pattern clause cannot shift a leaning path at all (`copies` refuses a
+  tilted move), so a 5-axis member in a folder is refused by name either
+  way. Judging the posted, joined copies on the track is a follow-up.
 - Every stretch whose joints move the work off its home at either end is
   judged in the machine frame, an inverted (-Z) tool axis among them. A
   stretch with every joint at home at both ends is left to the

@@ -205,6 +205,18 @@ pub(super) fn pattern_problems(world: &World) -> Vec<String> {
     out
 }
 
+/// The posted members of each folder that makes copies past copy 1, by
+/// key: each is posted again at a shift, so the section that follows it
+/// starts from where its last copy left the machine, not from its own end
+/// (fourth review of #5105).
+pub(crate) fn copied_members(world: &World, ops: &[(String, Entity)]) -> HashSet<String> {
+    active(world, ops)
+        .into_iter()
+        .filter(|(_, def, _)| enabled_offsets(def).iter().any(|(_, o)| *o != [0.0; 3]))
+        .flat_map(|(_, _, posted)| posted)
+        .collect()
+}
+
 /// The not-judged line for copies: the stock sim walks each member once,
 /// at copy 1, so the stock and model verdicts say nothing of the others.
 pub(super) fn not_judged(world: &World) -> Option<String> {

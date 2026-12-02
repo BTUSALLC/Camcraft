@@ -8,12 +8,16 @@
 //!   offset sits at the world origin, so a simultaneous section with any
 //!   other origin is named not judged against fixed steel, never read as
 //!   clear.
+//! - A pattern folder posts its members again at each copy: a copy starts
+//!   where the copy before it left the machine, and the section after the
+//!   folder where the last copy did. A simultaneous section posted as
+//!   copies, or one that starts after them, is named not judged.
 //!
 //! Provenance: our own tests over the invented trunnion of
 //! `ac_trunnion_swing` (round numbers, vendor "Camcraft"); rigid motion
 //! about fixed lines.
 //!
-//! Gate map (M4.4): covers app::fixture (turning_chain_of, chain_posting), app::fixture_struck (op_hits_at).
+//! Gate map (M4.4): covers app::fixture (turning_chain_of, chain_posting), app::fixture_struck (op_hits_at), app::posting (pattern_copied_members).
 
 use camcraft_app::cl::{Move, MoveKind, Toolpath};
 use camcraft_app::fixture::FixtureBox;
@@ -135,4 +139,52 @@ fn a_simultaneous_section_off_the_world_origin_is_named_not_judged() {
     assert!(err.contains("not judged") && err.contains("work offset"), "{err}");
     // At the world origin the same section is judged.
     hits([0.0; 3]).expect("judged at the world origin");
+}
+
+#[test]
+fn a_simultaneous_section_posted_as_pattern_copies_is_named_not_judged() {
+    // The probe of the fourth review: FIVE2 in a pattern folder of two
+    // copies 10 mm apart in X, by tool and by part. Copy 2 starts where
+    // copy 1 left the machine, and FIVE3 where copy 2 did, not where the
+    // track of FIVE2 would start them. FIVE1, before the folder, keeps its
+    // track.
+    use camcraft_app::commands::{CreatePatternFolder, History};
+    use camcraft_app::schema::{PatternKind, PatternOrder};
+    let (a, b) = (Point3::new(-80.0, 0.0, 100.0), Point3::new(80.0, 0.0, 100.0));
+    let path = Toolpath::new(vec![
+        Move::new(MoveKind::Rapid, a, a, None).with_axis([0.0, 0.0, 1.0]),
+        Move::new(MoveKind::Feed, a, b, Some(300.0)).with_axis(LEAN),
+    ]);
+    let steel = [FixtureBox { min: Point3::new(200.0, 200.0, 200.0), max: Point3::new(210.0, 210.0, 210.0) }];
+    for mode in [PatternOrder::ByTool, PatternOrder::ByPart] {
+        let world = doc([0.0; 3], vec![path.clone(), path.clone(), path.clone()]);
+        for name in ["FIVE1", "FIVE2", "FIVE3"] {
+            let (e, op, p) = op_of(&world, name);
+            camcraft_app::fixture::turning_chain_of(&world, &e, &op, &p).expect("judged with no folder").expect("rides the chain");
+        }
+        let kind = PatternKind::Linear { dir: [1.0, 0.0, 0.0], count: 2, spacing: 10.0 };
+        let mut h = History::default();
+        h.execute(&world, CreatePatternFolder::new(&world, &kind, mode, &["FIVE2".to_string()]).expect("folder"));
+        let (e1, op1, p1) = op_of(&world, "FIVE1");
+        camcraft_app::fixture::turning_chain_of(&world, &e1, &op1, &p1).expect("FIVE1 is judged").expect("rides the chain");
+        for (name, says) in [("FIVE2", "posted as pattern copies"), ("FIVE3", "starts after pattern copies")] {
+            let (e, op, p) = op_of(&world, name);
+            let err = camcraft_app::fixture::turning_chain_of(&world, &e, &op, &p).expect_err("never judged on its own track");
+            assert!(err.contains("not judged") && err.contains(says), "{mode:?} {name}: {err}");
+            let err = camcraft_app::fixture_struck::op_hits_at(&world, Some(&e), &op, &p, &[], &steel, &[]).expect_err("never clear");
+            assert!(err.contains(says), "{mode:?} {name}: {err}");
+        }
+        // Copy 2 of FIVE2: the pattern clause cannot shift a leaning path
+        // (`copies` refuses it, and the clause names that), and a copy
+        // shifted by hand, as the review's probe made it, is refused too.
+        let (e2, op2, p2) = op_of(&world, "FIVE2");
+        assert!(camcraft_app::cl::transform::copies(&p2, &[[10.0, 0.0, 0.0]], 0.0).is_err(), "a leaning path is not copied");
+        let mut shifted = p2.clone();
+        for m in &mut shifted.moves {
+            m.from.x += 10.0;
+            m.to.x += 10.0;
+        }
+        let err = camcraft_app::fixture_struck::op_hits_at(&world, Some(&e2), &op2, &shifted, &[], &steel, &[]).expect_err("copy 2 is never clear");
+        assert!(err.contains("posted as pattern copies"), "{mode:?} copy 2: {err}");
+    }
 }

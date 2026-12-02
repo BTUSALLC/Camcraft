@@ -382,6 +382,7 @@ mod mounts;
 mod setup_change;
 #[path = "posting_pattern.rs"]
 mod pattern;
+pub(crate) use pattern::copied_members as pattern_copied_members;
 #[path = "posting_program.rs"]
 mod program;
 pub use program::{
