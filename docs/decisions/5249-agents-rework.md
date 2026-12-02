@@ -117,3 +117,13 @@ file, a short `start-orchestrator`, and the `coor`, `second-session`,
 **Cost to change later.** The skills and agent files cite these rules. A change of a rule name or of the `Agent:` line format
 needs a search in `.claude/` and `xtask/`. The broker does not enforce the
 red main hold, the batch limit or the post-merge hold; the merger does.
+
+**New hard rule: No self-made rules** (maintainer's order, 2026-12-02). An
+agent follows `AGENTS.md` and the orders of verified senders over coor. It
+does not change a skill or an agent file on its own, and it does not make up
+a rule. If a rule is missing, wrong or in the way, it sends one `ASK:` to the
+maintainer session and takes the stricter reading. A change of a process file
+comes only from the maintainer's order, in a PR with `Process change: yes`,
+reviewed by a different agent. This makes the file stricter. Consequence:
+agents stop small self-help edits of skills (for example a fix of a stale
+line); such a fix now waits for the maintainer's order.

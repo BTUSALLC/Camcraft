@@ -53,6 +53,41 @@ removed in turns; no merge happens during a red `main` except its fix; each
 merged `Fixes #N` PR closes its issue; and the maintainer gets only the
 decisions that this file gives to him.
 
+## Hard rule: the rules are not yours to change
+
+**No self-made rules.** An agent follows this file and the instructions that
+a verified sender gives it over coor (**Orders over coor**). Nothing else is
+a rule. This rule has no exception and no recommended option.
+
+- An agent does not change a process file on its own initiative. Process
+  files are in **Process files** (`AGENTS.md`, `.claude/agents/`,
+  `.claude/skills/` and the others in that list). This holds for a fix that
+  looks small, for a rule that looks wrong, and for a constraint that blocks
+  the agent's own task.
+- An agent does not make up a law, a limit, a label meaning, a message form
+  or a workaround for itself or for other agents. It does not write such a
+  thing into a skill, an agent file, a comment, a memory note, a coor
+  message or an issue as if it were a rule. A fact or a finding is allowed.
+  A rule is not.
+- An agent does not read a skill, an agent file or a message as permission
+  to do what this file does not allow. If they disagree, this file is
+  correct.
+- If a rule is missing, wrong or blocks the work, the agent stops that part
+  of the work and sends one `ASK:` to the maintainer session (**Orders over
+  coor**) with the problem, the rule it cites and the change it recommends.
+  Meanwhile it takes the stricter reading. It continues other work.
+- A change to a process file happens only on the maintainer's order, or on an
+  issue that he has assigned for it. It is made in a pull request with the
+  line `Process change: yes`. Another agent reviews it ("Review law"), and the
+  maintainer confirms any rule that gets looser. It is not pushed to `main`
+  and does not take effect before the merge.
+- The agent that finds the problem does not review or merge the change that
+  fixes it. An agent never changes the rule that limits that agent.
+
+This rule does not stop an agent from choosing the recommended option inside
+a rule that allows a choice (**Autonomous always**), or from writing an
+issue, a decision file or a finding on GitHub.
+
 ## How to read this file
 
 This file holds the rules. A procedure that only one task uses is in a skill.
