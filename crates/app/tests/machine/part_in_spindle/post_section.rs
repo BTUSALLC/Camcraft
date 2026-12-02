@@ -312,7 +312,7 @@ fn two_part_in_spindle_setups_at_one_word_with_different_zeros_are_refused_by_na
     let lines = gate(&world);
     assert!(shared(&lines), "the gate names the word and the two setups: {lines:?}");
     let why = post(&world, "two-zeros").err().unwrap_or_default();
-    assert!(shared(&[why.clone()]), "the post refuses: {why}");
+    assert!(shared(std::slice::from_ref(&why)), "the post refuses: {why}");
 }
 
 #[test]
