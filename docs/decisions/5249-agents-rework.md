@@ -12,8 +12,9 @@ during a red main, eight merges in two minutes with a breaking PR among them,
 and repeated review rounds on one head. The file did not say who owns a label,
 what a merger must check, or how to tell two agents of one account apart.
 
-**The maintainer's five answers** (relayed by the coordinator session on
-2026-12-02; the main session confirms them on the PR before it merges):
+**The maintainer's five answers** (decided by the maintainer on
+2026-12-02, relayed by the coordinator session; the main session confirms
+them on the PR before it merges):
 
 1. A review of a PR under the safety floor counts on its safety floor
    evidence, from each model. A `P1` PR still needs the maintainer's word.
@@ -28,7 +29,8 @@ what a merger must check, or how to tell two agents of one account apart.
    reading: his answer named `feat` only).
 
 **The maintainer's decisions after the three reviews of PR #5253**
-(2026-12-02, relayed by the main session; they override earlier text):
+(decided by the maintainer on 2026-12-02, relayed by the main session; they
+override earlier text):
 
 - (a) A PR that changes stock simulation, a collision or gouge check, or
   posted G-code needs the maintainer's word to merge, `P1` or not. A `P1` PR
@@ -76,7 +78,7 @@ one `Maintainer:` line that names L1-L9, L14 to L25, U1, U2, U4 and U5):
 | L25 | Only a `BLOCKER` holds a merge; a review with only `SHOULD-FIX` or `NIT` findings is a clean review, and the merger resolves each thread that is not a `BLOCKER` thread before the merge (decision (4p)) | A PR can merge with open `SHOULD-FIX` findings; they are not fixed unless the author or a follow-up issue takes them. |
 
 **The maintainer's decisions after the second review of PR #5253**
-(2026-12-02, relayed by the main session):
+(decided by the maintainer on 2026-12-02, relayed by the main session):
 
 - (f) A safety PR is read from the diff, by the merger: a diff that touches
   `crates/motion`, `crates/pathkernel`, `crates/sim`, `crates/post` or
@@ -89,8 +91,8 @@ one `Maintainer:` line that names L1-L9, L14 to L25, U1, U2, U4 and U5):
   the peer. A second broker does not make a second merger of `main`: the
   merger of `main` is the one that the setup record names.
 
-**The maintainer's orders for fixer round 3** (2026-12-02, relayed by the
-main session):
+**The maintainer's orders for fixer round 3** (decided by the maintainer
+on 2026-12-02, relayed by the main session):
 
 - (i) The safety paths. A PR is a safety PR, and waits for his word, when
   its diff touches `crates/motion`, `crates/pathkernel`, `crates/sim`,
@@ -127,9 +129,10 @@ main session):
 - (l) The `coor` skill uses the ASK line form only: no `ASK: test`, no
   wait for `got it`. Consequence: see L22.
 
-**The maintainer's decisions for fixer round 4** (2026-12-02, relayed by
-the main session, after the third review of PR #5253; the letters have the
-prefix 4 because (j), (k) and (l) are in use above):
+**The maintainer's decisions for fixer round 4** (decided by the
+maintainer on 2026-12-02, relayed by the main session, after the third
+review of PR #5253; the letters have the prefix 4 because (j), (k) and (l)
+are in use above):
 
 - (4j) A PR under the safety floor that does not wait for his word (a
   geometry-only PR, the fix of a red main) gets its **Review audit** from
@@ -210,7 +213,10 @@ is at most one such PR for each run.
 - A review by a different account ends an open change request after 24
   hours (review finding R1 F13). Dropped: it weakens **An open change
   request wins**. U5 is the smaller change.
-
+- U3: a PR under the safety floor that is not a `P1` fix merges on one
+  counted review, without the maintainer's word (review finding R1 U3).
+  Dropped by decision (a): such a PR waits for his word. Thus the table
+  above has no row U3.
 - L10: a quoted maintainer word lifts the red main hold (variant A). Any
   account can write a quote. Dropped.
 - L11: an agent that quotes the maintainer removes `needs-maintainer`

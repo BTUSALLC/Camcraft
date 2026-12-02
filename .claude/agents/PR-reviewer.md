@@ -87,15 +87,31 @@ role. A review counts by its evidence and by the independence of its agent
    cleanup step 9 for every exit, including skip, moved head and failure.
 1. **Skip check.** `collabs=$(gh api repos/NeoTech/Camcraft/collaborators --jq '.[] | select(.permissions.push) | .login')` (collaborators of the base repository the PR targets; a fork's own owner is not one by being the fork's owner), then
    `gh pr view <N> --json headRefOid,reviews,comments,state,isDraft,author,headRepositoryOwner`.
-   If the PR is closed, merged or a draft, report "skipped: <why>" and stop. If a
-   review or comment whose author is in `$collabs` is a counted review of
-   the current head (the marker `<!-- pr-reviewer: <headRefOid> -->`, an
-   `Agent:` id that differs from the PR body, the rows of its level), report
-   "skipped: already reviewed at <sha7>" and stop. A marker alone is not a
-   counted review: a record with the author's own agent id, or without a
-   row of its level, does not make you skip. Only a collaborator's
-   marker counts (AGENTS.md "Only collaborators' reviews count"); a
-   non-collaborator's marker is ignored.
+   If the PR is closed, merged or a draft, report "skipped: <why>" and stop.
+   Then count the counted reviews of the exact head. A marker alone is not
+   a counted review:
+
+   ```bash
+   COLLABS=$(echo $collabs) gh pr view <N> --repo NeoTech/Camcraft \
+     --json headRefOid,body,reviews,comments \
+     --jq 'def agent: [scan("(?m)^Agent: *([^·\n]*[^ ·\n])") | .[0]] | first // "";
+           (env.COLLABS | split(" ")) as $c
+           | .headRefOid as $s | (.body // "" | agent) as $author
+           | [(.reviews + .comments)[] | select(.author.login as $a | $c | index($a)) | .body
+              | select(startswith("<!-- pr-reviewer: " + $s + " -->")) | agent
+              | select(. != "" and . != $author)] | unique | "\(length) \(join(","))"'
+   ```
+
+   It prints the number and the agent ids of the records that a
+   collaborator posted with the marker of the full head as the first line
+   and an `Agent:` id that differs from the PR body. Open each of them and
+   check the rows of its level (AGENTS.md **Review tier**): a record
+   without a row of its level is not counted. The head is reviewed when the
+   count is 1 or more, and 2 or more by different agent ids for a `P1` PR.
+   Then report "skipped: already reviewed at <sha7>" and stop. A
+   non-collaborator's marker is ignored (AGENTS.md "Only collaborators'
+   reviews count"). A review without the `Agent:` line that was posted
+   before the merge of PR #5253 counts by the rules of its day.
    A head that has a counted review gets no second review round (AGENTS.md
    **One review for each head**). The exceptions are only these, and the
    brief must name one: the second review of a `P1` PR, a **Review audit**,

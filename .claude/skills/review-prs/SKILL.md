@@ -61,16 +61,38 @@ Otherwise list open PRs that are ready for review (non-draft) with their head SH
 
 ```bash
 export COLLABS=$(gh api repos/NeoTech/Camcraft/collaborators --jq '.[] | select(.permissions.push) | .login' | tr '\n' ' ')
+export P1=$(gh issue list --repo NeoTech/Camcraft --label P1 --state open --limit 200 --json number --jq '.[].number' | tr '\n' ' ')
 gh pr list --repo NeoTech/Camcraft --state open --limit 100 \
-  --json number,isDraft,author,headRepositoryOwner,headRefOid,reviews,comments \
-  --jq '(env.COLLABS | split(" ")) as $c
+  --json number,isDraft,author,headRefOid,body,closingIssuesReferences,reviews,comments \
+  --jq 'def agent: [scan("(?m)^Agent: *([^·\n]*[^ ·\n])") | .[0]] | first // "";
+        (env.COLLABS | split(" ")) as $c | (env.P1 | split(" ")) as $p1
         | .[] | select(.isDraft|not)
-        | .headRefOid as $s
-        | ([.reviews[] | select(.author.login as $a | $c | index($a)) | .body]
-           + [.comments[] | select(.author.login as $a | $c | index($a)) | .body]) as $marks
-        | select($marks | map(select(contains("<!-- pr-reviewer: " + $s))) | length == 0)
-        | "\(.number) \(.author.login) \($s)"'
+        | .headRefOid as $s | (.body // "" | agent) as $author
+        | ([.closingIssuesReferences[]?.number | tostring]
+           + [.body // "" | scan("(?:Fixes|Refs) #([0-9]+)") | .[0]]) as $iss
+        | (if any($iss[]; . as $i | $p1 | index($i)) then 2 else 1 end) as $need
+        | ([(.reviews + .comments)[] | select(.author.login as $a | $c | index($a)) | .body
+            | select(startswith("<!-- pr-reviewer: " + $s + " -->")) | agent
+            | select(. != "" and . != $author)] | unique | length) as $have
+        | select($have < $need)
+        | "\(.number) \(.author.login) \($s) \($have)/\($need)"'
 ```
+
+The scan tests "a counted review is on this exact head", not "a marker
+exists". A record is counted by the scan only when each of these is true:
+
+- a collaborator posted it;
+- its first line is the marker with the full current head sha;
+- it has an `Agent:` line, and its agent id is not the id of the PR body.
+
+`$need` is the number of counted reviews that AGENTS.md **Review tier**
+requires: two by different agent ids for a `P1` PR, one for each other PR
+(a PR under the safety floor included). The last column is `have/need`.
+The scan does not read the evidence rows of the level, the edit history of
+a record, or a `P1` label that the issue had before. The reviewer reads
+those (`PR-reviewer.md` step 1). A review without the `Agent:` line that
+was posted before the merge of PR #5253 counts by the rules of its day:
+the scan prints its head, and the reviewer skips it.
 
 Only a collaborator's marker counts (AGENTS.md "Only collaborators' reviews
 count", 2026-11-12: "Any collaborator review counts"; it replaced the
@@ -81,25 +103,16 @@ is a PR that needs a review:
   "All PR*s made by owner should be reviewd and tagged"); our own PRs are
   flagged ready by a quick pass (AGENTS.md "Every PR opens as a draft") and
   get their full review here;
-- no review or comment by a collaborator carries the marker for its
-  current head SHA (a new push after our last review means the contributor
-  answered - review again), unless the new commits since that marker are only
+- its current head SHA has fewer counted reviews than it needs (a new push
+  after our last review means the contributor answered - review again),
+  unless the new commits since that marker are only
   clean merges of main: `cargo xtask merge-plan --delta <N> --reviewed <sha>`
   says SAME or MECHANICAL, and the review stands (no dispatch; the label
   stays, and step 2b restores it if it is gone).
 
-Also list each open, ready `P1` PR whose current head has one counted review
-and no second one. It needs its second review (the exception of **One
-review for each head**). The scan above does not print it: read the open
-PRs whose issue has `P1` (AGENTS.md **Review tier** says what a `P1` PR is).
-Also list a head whose only collaborator marker is in a review without the
-`Agent:` line, posted after the merge of PR #5253: that review does not
-count.
-Also list a head whose only markers are in records that are not counted
-reviews: the `Agent:` id is the id of the PR body, or a row of its level is
-missing. The `jq` scan above reads only "a marker exists", so read the
-records of each head that it drops. When in doubt, dispatch: the reviewer
-decides with the full rule (`PR-reviewer.md` step 1).
+A `P1` PR that the scan prints with `1/2` needs its second review (the
+exception of **One review for each head**). When in doubt, dispatch: the
+reviewer decides with the full rule (`PR-reviewer.md` step 1).
 
 **One review for each head** (AGENTS.md). A head that has a counted review
 gets no second review round, from this account or from a different one.

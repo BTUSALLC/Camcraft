@@ -27,8 +27,8 @@ condition of #1424):
 2. List the candidates one time:
    - each open `P1` and `P2` issue
      (`gh issue list --state open --search 'label:P1,P2' --limit 200`);
-   - each open breaking PR that waits for the cut, and each open `feat` PR
-     that the maintainer holds.
+   - each open breaking PR that waits for the cut. A `feat` PR is not a
+     candidate: it merges when it is reviewed (AGENTS.md "When PRs merge").
 3. Ask the maintainer one time, in the question dialog (`AskUserQuestion`):
    each candidate with "in" or "out" recommended and one line of reason.
    Recommend "in" only for an item that has a PR open or a fix that takes
