@@ -203,7 +203,7 @@ reports `CONFLICTING` without the label - add the label to those):
      the review-prs table (step 2b):
      `needs-rework` if the resolution is wrong (remove `merge-ready` in the
      same `gh pr edit` call: the two labels are never on one PR, AGENTS.md
-     "Only collaborators' reviews count", #3382), `conflicts` if main moved
+     "Labels", #3382), `conflicts` if main moved
      again, `needs-maintainer` if the merge brought in a dependency,
      `build.rs`, scripts or `.github` change the reviewer only reads.
    - **NEW CODE** or **Rewritten** (new code commits, or the history was
@@ -213,8 +213,14 @@ reports `CONFLICTING` without the label - add the label to those):
 
 ## 3. Notes
 
-- This skill never merges a PR into main; merging stays with `/merge-ready`
-  or the maintainer.
+- This skill never merges a PR into main; merging stays with the merger of
+  the base branch (AGENTS.md **One merger for each base branch**, the
+  `merge-ready` skill) or, for the merges that he decides, the maintainer.
+- A `conflicts` PR of a different author is fixed here only under AGENTS.md
+  **Take over** (the `takeover` skill).
+- Labels follow AGENTS.md "Labels": remove `conflicts` only when you read
+  `MERGEABLE` in the same step, and never remove `needs-maintainer` or
+  `held-for-merge`. A delta review has the `Agent:` line of its reviewer.
 - Contributors running it from a fork use their own `gh` login; the
   maintainer runs it from the canonical repo.
 - Changing this skill is a process change: the PR body says `Process
