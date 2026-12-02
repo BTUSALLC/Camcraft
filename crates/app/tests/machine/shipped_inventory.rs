@@ -76,6 +76,8 @@ fn every_shipped_machine_mounts_and_speaks_its_declaration() {
         ("Sodick AQ600L", Kind::WireEdm),
         ("AGIECUT Classic 2S (template)", Kind::WireEdm),
         ("G-EDM Wire EDM (template)", Kind::WireEdm),
+        // #1970: the example XYZAC trunnion - A and C tilt and turn the work: a mill.
+        ("AC trunnion 5-axis (Mach4, example)", Kind::Mill),
     ];
     assert_eq!(camcraft_app::posting::shipped_machines().expect("the shipped machines read").len(), expectations.len(), "the pane offers what the tests pin");
     for ((name, text), (want_name, want_kind)) in camcraft_app::posting::shipped_machines().expect("the shipped machines read").iter().zip(expectations) {

@@ -2,6 +2,8 @@
 //! Provenance: RS-274/NGC (NISTIR 6556), ISO 6983, the LinuxCNC G-code reference and the Haas G04 reference (behaviour only).
 //! Gate map: covers camcraft_gcode::{types, lexer, block, block_codes, arc, cycle, cycle_expand, dialect, domain, frame, motion, section, tooling, interp, error}.
 
+// #5091: an indexed A axis.
+mod a_index;
 mod codes_and_dwell;
 mod cycle_bounds;
 mod cycle_rules;

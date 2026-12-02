@@ -1287,6 +1287,8 @@ pub(crate) fn height_planes(state: &State) -> Vec<HeightPlane> {
         // so does the torch between contours (#670).
         | operation::OpParams::Probe { .. }
         | operation::OpParams::PlasmaProfile(_)
+        // #4587: the center punch travels at its clearance plane only.
+        | operation::OpParams::CenterPunch(_)
         // The jet travels at its clearance plane only too (#1883).
         | operation::OpParams::WaterjetProfile(_) | operation::OpParams::LaserProfile(_)
         // The wire never lifts out of the work (#532): no hop plane.
@@ -1466,6 +1468,20 @@ pub(crate) fn height_planes(state: &State) -> Vec<HeightPlane> {
         // The probe draws only its clearance plane (#108): its touches
         // are points, not a window.
         operation::OpParams::Probe { .. } => {}
+        // #4587: the center punch draws its Top - the plane a mark
+        // stands on; nothing goes below it.
+        operation::OpParams::CenterPunch(operation::CenterPunchOp { top_z, .. }) => {
+            if let Some(z) = resolve(*top_z) {
+                out.push(HeightPlane {
+                    z,
+                    src: *top_z,
+                    rgb: overlay(Overlay::Region),
+                    name: "Top",
+                    corner: 2,
+                    skip_rect: stands(z),
+                });
+            }
+        }
         // Parting draws one plane: the parting station itself, the
         // kerf's only promise (M5.2 C). Its Top of Part bound is a
         // sanity gate on the parameter, not geometry - the column the
