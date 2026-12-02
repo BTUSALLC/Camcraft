@@ -76,11 +76,15 @@ fn body(ui: &mut Ui, state: &mut State, target: &str, live_setup: Option<&str>, 
         // test 2026-11-06): say it where the mode is chosen.
         list_row(ui, RichText::new(edge_hint()).weak());
     }
-    if state.op_ui.src_kind == 2 {
+    if state.op_ui.src_kind == 2 && state.op_ui.params.kind().info().takes_wcs_datums() {
         crate::frame_cost::time("ui/properties.op.picks.chips", || chips(ui, state, target, pal));
         // #187: the 3-2-1 alignment reads the picks as datums - a flat
         // face for Z, a straight edge for X, a vertex or bore for the
         // origin. The app builds the frame (or names what to re-pick).
+        // #5270: the kinds whose walk takes no datum picks (the guide
+        // chains of the flow band and the drive-curve contour, the
+        // wire's chains and profiles, the sinker electrode's faces)
+        // render no button at all - it could never leave the dark.
         let aligned = crate::frame_cost::time("ui/properties.op.picks.align_321", || {
             crate::vertex_pick::wcs_321_checked(state)
         });
