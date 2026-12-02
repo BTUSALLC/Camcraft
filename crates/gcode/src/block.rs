@@ -61,6 +61,8 @@ pub struct DecodedBlock {
     pub cycle_cancel: bool,
     /// `Dialect::g80_in_cycle_group` of the parse: `G80` decodes to `cycle_cancel`, not to `group1`.
     pub g80_in_cycle_group: bool,
+    /// `Dialect::g92_1_resets_offsets` of the parse (#5214): `G92.1` is read and changes no state.
+    pub g92_1_resets_offsets: bool,
     pub plane: Option<ArcPlane>,
     pub distance: Option<DistanceMode>,
     pub arc_center: Option<ArcCenterMode>,
@@ -156,6 +158,7 @@ pub fn decode_block(parsed: &ParsedLine, options: &crate::types::ParseOptions) -
         is_percent: parsed.is_percent,
         program_number: parsed.program_number,
         g80_in_cycle_group: options.dialect.g80_in_cycle_group,
+        g92_1_resets_offsets: options.dialect.g92_1_resets_offsets,
         ..DecodedBlock::default()
     };
 

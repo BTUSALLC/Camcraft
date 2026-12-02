@@ -55,6 +55,10 @@ pub struct Dialect {
     /// stops the cycle, and the axis words move in the group 01 mode. False
     /// (RS-274/NGC): `G80` is a group 1 code, and axis words on its block are refused.
     pub g80_in_cycle_group: bool,
+    /// #5214: `G92.1` resets the `G92` offsets to zero (RS-274/NGC, LinuxCNC, grblHAL).
+    /// The reader has no `G92` offset, so the word changes no state. False (FANUC, Haas):
+    /// the word is not that reset on the control, and it is refused by name.
+    pub g92_1_resets_offsets: bool,
 }
 
 impl Default for Dialect {
@@ -78,6 +82,7 @@ impl Dialect {
             chip_break_retract_mm: 1.0,
             initial_position: Point3::ZERO,
             g80_in_cycle_group: false,
+            g92_1_resets_offsets: true,
         }
     }
 
@@ -91,6 +96,7 @@ impl Dialect {
             tap_dwell: true,
             g4_dwell_unit: DwellUnit::Milliseconds,
             g80_in_cycle_group: true,
+            g92_1_resets_offsets: false,
             ..Self::rs274()
         }
     }
@@ -103,6 +109,7 @@ impl Dialect {
             name: "haas".to_string(),
             cycle_dwell_unit: DwellUnit::PointSecondsElseMilliseconds,
             g4_dwell_unit: DwellUnit::PointSecondsElseMilliseconds,
+            g92_1_resets_offsets: false,
             ..Self::rs274()
         }
     }

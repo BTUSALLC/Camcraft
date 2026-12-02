@@ -115,6 +115,20 @@ pub fn apply_g(line: usize, b: &mut DecodedBlock, w: &Word) -> Result<(), GcodeE
             code: name,
             reason: "only G94 feed-per-minute mode is supported".to_string(),
         }),
+        // #5214: `G97` is the spindle speed in RPM, the one mode that this reader has.
+        (97, None) => Ok(()),
+        (96, None) => Err(GcodeError::UnsupportedCode {
+            line,
+            code: name,
+            reason: "constant surface speed (G96) is not supported; S is read as RPM (G97)".to_string(),
+        }),
+        // #5214: `G92.1` resets the `G92` offsets. The reader has none (`G92` is refused below).
+        (92, Some(1)) if b.g92_1_resets_offsets => Ok(()),
+        (92, None | Some(1..=3)) => Err(GcodeError::UnsupportedCode {
+            line,
+            code: name,
+            reason: "a G92 offset is not supported; only G92.1 is read, in a dialect where it resets the G92 offsets".to_string(),
+        }),
         _ => Err(GcodeError::UnsupportedCode {
             line,
             code: name,
