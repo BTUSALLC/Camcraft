@@ -13,6 +13,8 @@
 //! app::commands::align_model, app::mcp::model_align_tools (#4565).
 
 mod common;
+#[path = "mcp/tips.rs"]
+mod tips;
 #[path = "mcp/add_tool_spindle_warning.rs"]
 mod add_tool_spindle_warning;
 #[path = "mcp/background_generate.rs"]
@@ -86,6 +88,9 @@ mod setup_guide;
 // #3568: the Multi-Axis Deburr's Axis4 reads the machine's tilting rotary.
 #[path = "mcp/multiaxis_deburr_rotary.rs"]
 mod multiaxis_deburr_rotary;
+// #3592: a setup's trunnion pivot and work datum.
+#[path = "mcp/setup_trunnion.rs"]
+mod setup_trunnion;
 
 use camcraft_app::mcp::{self, Server};
 

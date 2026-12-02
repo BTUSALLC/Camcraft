@@ -96,6 +96,11 @@ pub struct GenJob {
     /// when no machine is mounted, which checks nothing (the
     /// unstated-limit law).
     pub(super) machine_rotaries: Option<(String, Vec<crate::machine::AxisLimits>)>,
+    /// The mounted machine's stated rotary strokes (#5013), in the
+    /// program letters' own sense: the letter walk behind every
+    /// verify law prefers an in-stroke branch exactly as the post's
+    /// record does. Unstated (no machine): letter travel alone.
+    pub(super) rotary_travel: crate::cl::RotaryTravel,
     pub(super) spindle: Option<(f64, f64)>,
     pub(super) fixtures: Vec<crate::fixture::FixtureBox>,
     /// `fixtures`' names, index for index (#339 slice 5 refusals).
@@ -171,6 +176,9 @@ pub struct GenJob {
     /// #541: a sinker burn's spark gap, read from its setup's machine
     /// condition (`sinker_op::condition_gap`); `None` for every other kind.
     pub(super) sinker_gap: Option<Result<f64, String>>,
+    /// #4587: does the setup's machine state a marking head? `None`
+    /// when no machine is mounted.
+    pub(super) has_marking_head: Option<bool>,
     /// #543: a rough or finish burn's condition undersize (and the rough
     /// a finish follows), `sinker_pass::read_pass`; `None` otherwise.
     pub(super) sinker_pass: Option<Result<super::sinker_pass::PassRead, String>>,
@@ -202,6 +210,8 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
     // and, for Wire Contour, the machine condition pair validated against it.
     let (tool, body, lathe_body, neck) = super::tool_gate::job_tool(world, op)?;
     let wire = super::wire_op::job_wire(world, op)?;
+    // Loaded Left/Right rows cannot fall back to ordinary solid contouring.
+    super::contour_chain_rows::generation_check(world, &op.src, &op.params)?;
     let setup = op.setup.as_deref();
     // #326: an op this slice has not verified in an aligned setup is
     // refused by name here, at the one door every generation passes -
@@ -312,6 +322,7 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
                         OpParams::Contour { .. }
                             | OpParams::PlasmaProfile(_)
                             | OpParams::WaterjetProfile(_) | OpParams::LaserProfile(_)
+                            | OpParams::CenterPunch(_)
                             | OpParams::WireContour(_)
                             | OpParams::Chamfer2D { .. }
                     ) =>
@@ -346,6 +357,7 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
             OpParams::Contour { .. }
                 | OpParams::PlasmaProfile(_)
                 | OpParams::WaterjetProfile(_) | OpParams::LaserProfile(_)
+                | OpParams::CenterPunch(_)
                 | OpParams::WireContour(_)
                 | OpParams::Chamfer2D { .. },
             SrcRef::Selection(items),
@@ -512,6 +524,10 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
         OpParams::SinkerBurn(p) => super::sinker_wear_op::condition_wear(world, setup, p),
         _ => None,
     };
+    let mounted = crate::machine::of_setup(world, setup).1;
+    // #5013: the strokes the letter walk prefers branches under - the
+    // machine's own read, the same the post record and its check make.
+    let rotary_travel = mounted.as_ref().map_or(Default::default(), |m| m.rotary_travel());
     let machine_rotaries = mounted.map(|m| {
         let rot: Vec<_> = m.axes.iter().filter(|a| a.rotary).cloned().collect();
         (m.model, rot)
@@ -552,6 +568,7 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
         is_mill,
         machine_kind,
         machine_rotaries,
+        rotary_travel,
         spindle,
         fixtures,
         fixture_names,
@@ -576,6 +593,7 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
         wire_ruled,
         wire_sketch,
         sinker_gap,
+        has_marking_head: crate::machine::of_setup(world, setup).1.map(|m| m.marking_head.is_some()),
         sinker_pass,
         sinker_wear,
         unit: crate::units::of(world),
