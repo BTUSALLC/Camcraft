@@ -2,7 +2,8 @@
 //! The stock is a box 40 x 20 from Z -5 to Z 0, the tool radius is 2, and
 //! the cut level is Z -1. Each case reads one law and nothing else.
 
-use super::common::law_measure::{EntryKind, EntryStart, LIMIT_TOL_DEG, Spec, angle, is_fallback, is_over, measure};
+use super::common::law_measure::engage::{LIMIT_TOL_DEG, angle, is_over};
+use super::common::law_measure::{EntryKind, EntryStart, Spec, is_fallback, measure};
 use camcraft_motion::cl::{ArcMove, ArcPlane, Move, MoveKind, Toolpath};
 use camcraft_motion::geo2d::{Loop, Point2, Region};
 use camcraft_motion::geometry::Point3;

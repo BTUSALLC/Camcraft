@@ -9,7 +9,7 @@
 //! only the toolpath, the stock, the part and the reach of the tool centre:
 //! they run the same on an old planner and on the new kernel.
 
-mod engage;
+pub mod engage;
 mod entries;
 mod feeds;
 mod lifts;
@@ -19,7 +19,6 @@ mod stock;
 use camcraft_motion::cl::Toolpath;
 use camcraft_motion::geo2d::{Point2, Region};
 
-pub use engage::{LIMIT_TOL_DEG, angle, is_over};
 pub use entries::{Entry, EntryKind, EntryStart};
 pub use notes::is_fallback;
 
