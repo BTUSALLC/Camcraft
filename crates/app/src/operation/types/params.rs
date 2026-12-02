@@ -6,6 +6,7 @@ use crate::geo2d::Point2;
 use crate::links::Links;
 use crate::machining2d::{BoreStrategy, FaceHoles, Lead, PocketStrategy, RestParams, Side};
 use crate::machining3d::Entry3D;
+use crate::multiaxis::RotaryLinkStyle;
 
 use super::height::{Height, RadialHeight};
 use super::sel::{GeoSel, OpType};
@@ -405,6 +406,10 @@ pub enum OpParams {
         feed: f64,
         plunge_feed: f64,
         climb: bool,
+        /// #5084: how pass k reaches pass k + 1 inside a band - the
+        /// retract hop (`Lift`, the default) or the surface-riding
+        /// spiral ramp (`Spiral`).
+        link_style: RotaryLinkStyle,
         lead_deg: f64,
         lag_deg: f64,
         max_tilt_deg: f64,
@@ -711,6 +716,15 @@ pub enum OpParams {
         /// together, and it is what the envelope verdict measures
         /// against.
         tolerance: f64,
+        /// The chord tolerance, mm (#4627): the largest error a fitted
+        /// line or arc may leave against the model - the 2D tolerance's
+        /// grammar. `None` (every older file, and every op at Auto) rides
+        /// the cusp height's own quarter split, byte for byte, as if this
+        /// field had never arrived; a stated value authors the march's
+        /// chord bisection and the ring arcs alone, while the cusp height
+        /// still authors the pass spacing and the verdict budget. See
+        /// [`camcraft_motion::finishing3d::chord_budget`].
+        chord_tolerance: Option<f64>,
         clearance_z: Height,
         /// Hop plane between rings of one level; `None` hops to
         /// clearance, like the pocket family.
@@ -882,6 +896,15 @@ pub enum OpParams {
         /// resolution and the arc-fit chord, and it is what the
         /// envelope verdict measures against.
         tolerance: f64,
+        /// The chord tolerance, mm (#4627): the largest error a fitted
+        /// line or arc may leave against the model - the 2D tolerance's
+        /// grammar. `None` (every older file, and every op at Auto) rides
+        /// the cusp height's own quarter split, byte for byte, as if this
+        /// field had never arrived; a stated value authors the march's
+        /// chord bisection and the ring arcs alone, while the cusp height
+        /// still authors the pass spacing and the verdict budget. See
+        /// [`camcraft_motion::finishing3d::chord_budget`].
+        chord_tolerance: Option<f64>,
         clearance_z: Height,
         /// Hop plane between rings of one level; `None` hops to
         /// clearance, like the pocket family.
@@ -916,6 +939,15 @@ pub enum OpParams {
     /// decision, RECOMMENDED.md).
     Parallel5D {
         tolerance: f64,
+        /// The chord tolerance, mm (#4627): the largest error a fitted
+        /// line or arc may leave against the model - the 2D tolerance's
+        /// grammar. `None` (every older file, and every op at Auto) rides
+        /// the cusp height's own quarter split, byte for byte, as if this
+        /// field had never arrived; a stated value authors the march's
+        /// chord bisection and the ring arcs alone, while the cusp height
+        /// still authors the pass spacing and the verdict budget. See
+        /// [`camcraft_motion::finishing3d::chord_budget`].
+        chord_tolerance: Option<f64>,
         /// Raster line spacing, mm; `None` follows the stepover
         /// cos-law from the tolerance instead.
         stepover: Option<f64>,
@@ -945,6 +977,15 @@ pub enum OpParams {
     /// refuses by name and points at the kind that speaks for it.
     Swarf {
         tolerance: f64,
+        /// The chord tolerance, mm (#4627): the largest error a fitted
+        /// line or arc may leave against the model - the 2D tolerance's
+        /// grammar. `None` (every older file, and every op at Auto) rides
+        /// the cusp height's own quarter split, byte for byte, as if this
+        /// field had never arrived; a stated value authors the march's
+        /// chord bisection and the ring arcs alone, while the cusp height
+        /// still authors the pass spacing and the verdict budget. See
+        /// [`camcraft_motion::finishing3d::chord_budget`].
+        chord_tolerance: Option<f64>,
         /// Spacing ACROSS the ruling, mm; `None` follows the stepover
         /// cos-law from the tolerance instead.
         stepover: Option<f64>,
@@ -968,6 +1009,15 @@ pub enum OpParams {
     /// previous pass, so a wrong pass count cannot hide a gouge.
     AdvancedSwarf {
         tolerance: f64,
+        /// The chord tolerance, mm (#4627): the largest error a fitted
+        /// line or arc may leave against the model - the 2D tolerance's
+        /// grammar. `None` (every older file, and every op at Auto) rides
+        /// the cusp height's own quarter split, byte for byte, as if this
+        /// field had never arrived; a stated value authors the march's
+        /// chord bisection and the ring arcs alone, while the cusp height
+        /// still authors the pass spacing and the verdict budget. See
+        /// [`camcraft_motion::finishing3d::chord_budget`].
+        chord_tolerance: Option<f64>,
         stepover: Option<f64>,
         clearance_z: Height,
         retract_z: Option<Height>,
@@ -1001,6 +1051,15 @@ pub enum OpParams {
     /// silent fall back to the free fit.
     RotaryContour {
         tolerance: f64,
+        /// The chord tolerance, mm (#4627): the largest error a fitted
+        /// line or arc may leave against the model - the 2D tolerance's
+        /// grammar. `None` (every older file, and every op at Auto) rides
+        /// the cusp height's own quarter split, byte for byte, as if this
+        /// field had never arrived; a stated value authors the march's
+        /// chord bisection and the ring arcs alone, while the cusp height
+        /// still authors the pass spacing and the verdict budget. See
+        /// [`camcraft_motion::finishing3d::chord_budget`].
+        chord_tolerance: Option<f64>,
         clearance_z: Height,
         retract_z: Option<Height>,
         top_z: Height,
@@ -1040,6 +1099,15 @@ pub enum OpParams {
     /// Rotary Contour by name.
     RotaryParallel {
         tolerance: f64,
+        /// The chord tolerance, mm (#4627): the largest error a fitted
+        /// line or arc may leave against the model - the 2D tolerance's
+        /// grammar. `None` (every older file, and every op at Auto) rides
+        /// the cusp height's own quarter split, byte for byte, as if this
+        /// field had never arrived; a stated value authors the march's
+        /// chord bisection and the ring arcs alone, while the cusp height
+        /// still authors the pass spacing and the verdict budget. See
+        /// [`camcraft_motion::finishing3d::chord_budget`].
+        chord_tolerance: Option<f64>,
         /// Spacing around the bar, mm; `None` follows the stepover
         /// cos-law from the tolerance instead.
         stepover: Option<f64>,
@@ -1159,6 +1227,15 @@ pub enum OpParams {
     /// like the parallel raster and nothing is ever left uncovered.
     Flow5D {
         tolerance: f64,
+        /// The chord tolerance, mm (#4627): the largest error a fitted
+        /// line or arc may leave against the model - the 2D tolerance's
+        /// grammar. `None` (every older file, and every op at Auto) rides
+        /// the cusp height's own quarter split, byte for byte, as if this
+        /// field had never arrived; a stated value authors the march's
+        /// chord bisection and the ring arcs alone, while the cusp height
+        /// still authors the pass spacing and the verdict budget. See
+        /// [`camcraft_motion::finishing3d::chord_budget`].
+        chord_tolerance: Option<f64>,
         /// Line spacing across the field, mm; `None` follows the
         /// stepover cos-law from the tolerance, the raster's law.
         stepover: Option<f64>,
