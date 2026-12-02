@@ -85,6 +85,14 @@ refusal only under the two speed fields, not under the spindle power field.
 The Machines file editor adds, moves and removes the axes of a machine.
 It also reverses a linear axis and sets the direction of a rotary axis.
 
+For a trunnion or a tilting head, the **Rotaries and limits** group has the
+fields of each rotary: **pivot** and **offset** (three numbers, for example
+`0, 0, -80`), **zero offset** in degrees, and **rollover** (true or false).
+**Offset** is measured from the rotary that carries it, so only a rotary
+that a rotary carries has it. A machine with a rotary also has **Tool-tip
+control (RTCP)**: true when the control keeps the tool tip in place as the
+rotaries turn. An empty field means not stated.
+
 A machine file can state more limits of the control. The post reads them:
 
 - `controller.work_offset_max` is the last preset row of the control. The
