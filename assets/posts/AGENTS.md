@@ -307,6 +307,17 @@ word, spindle words (`S.. M3` vs Heidenhain's own `M3` block), tool-change words
 exists to write at all (DIN families retract to R by documented
 default — inventing a word is the same lying as omitting one).
 
+The `control` option in `haas.cps` defaults to `machine` (#5083).
+The post reads the machine's `controller.haas_control` value and uses
+NGC when the machine omits it. Explicit `ngc` and `classic` selections
+override the machine default. Classic always writes the O word, writes
+no G187 and refuses each positive smoothing tolerance with a counted
+warning that names the operation and the bound. It refuses the coolant
+codes M7 and M73 by name. Its pins and golden are in
+`crates/post/tests/script_dialects/haas_classic_control.rs`; the sources
+and the unconfirmed facts are in
+`docs/decisions/5083-haas-classic-control.md`.
+
 ## The plasma post
 
 `tormach-plasma.cps` (#671, "Tormach PathPilot Plasma") is the one
@@ -335,6 +346,49 @@ rotary, cycle or Z cutting move, a cut outside the stated
 goldens ride under `crates/post/tests/golden/waterjet/`
 (`waterjet_iso_post.rs`); the decision record is
 `docs/decisions/1882-waterjet-post.md`.
+
+## Cut numbers and partial programs (sheet posts)
+
+`tormach-plasma.cps` and `waterjet-iso.cps` number each cut (#4589).
+A cut is one torch or jet span. Its contour note is `(CUT <n> - C<id>
+<ROLE> ...)`: `<n>` counts from 1 through the whole program, so it
+stays unique when a program has more than one operation. The same
+stream always gives the same numbers.
+
+Three declared options post a program again after a failed cut:
+
+- `resumeFrom` (a whole number): the cuts before it write no block.
+- `skipCuts` (numbers and ranges, `2,5-7`): the named cuts write no
+  block.
+- `confirmSkips` (true / false): the user states that each cut in
+  `skipCuts` is cut through.
+
+A partial program keeps the whole preamble of the program and of each
+section (unit, modal state, work offset, tool setup). It says `(PARTIAL
+PROGRAM - ...)` after the title, and each skipped cut keeps its note
+with `- SKIPPED AS ALREADY CUT`. A skipped cut writes no pierce, no
+motion and no rapid to its pierce point. The law is the shared prelude
+helper `crates/post/src/post/cut_resume.rs` (`cutResumeNew`,
+`cutResumeHeader`, `cutResumeNext`, `cutResumeAhead`,
+`cutResumeSection`, `cutResumeEnd`), which another sheet dialect can
+call; the words stay in the post. The refusals, each by name:
+
+- a cut in `skipCuts` whose enclosing contour is still cut, without
+  `confirmSkips` (the plasma record states the parent contour; the
+  waterjet record does not, so a skipped inner contour and a later
+  outer contour of the same operation are refused);
+- a `resumeFrom` or a `skipCuts` number larger than the number of cuts;
+- a malformed `resumeFrom` or `skipCuts`;
+- a program in which each cut is skipped;
+- a Center Punch mark in the Tormach plasma post when `resumeFrom` is
+  greater than 1 or `skipCuts` names a cut. This applies to the torch and
+  the marking head. The post cannot tell if material remains under the
+  mark. Suppress the Center Punch operation to post the partial program,
+  or post the full program.
+
+A restart in the middle of a contour (a new pierce with its own
+lead-in) is not written by these posts. The decision record is
+`docs/decisions/4589-sheet-cut-recovery.md`.
 
 ## The wire EDM posts
 
