@@ -48,7 +48,8 @@ pub(super) fn draw(ui: &mut Ui) {
             ui.separator();
             layout::prop_row(ui, "Version", |ui| ui.label(build_info::VERSION));
             layout::prop_row(ui, "Build time", |ui| ui.label(build_info::BUILT_UTC));
-            layout::prop_row(ui, "Source commit", |ui| ui.label(build_info::SOURCE_SHA));
+            ui.label("Source commit");
+            ui.add(Label::new(build_info::SOURCE_SHA).wrap().selectable(true));
             ui.horizontal_wrapped(|ui| {
                 ui.hyperlink_to(
                     "Third-party notices",

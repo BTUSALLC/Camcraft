@@ -388,4 +388,7 @@ fn layout_window_settings() {
     h.get_by_label("Updates").click();
     h.run_steps(2);
     assert_window_layout(&h, title, &["Check for updates", "Reset to defaults"]);
+    h.get_by_label("About").click();
+    h.run_steps(2);
+    assert_window_layout(&h, title, &["Source commit", crate::build_info::SOURCE_SHA]);
 }
