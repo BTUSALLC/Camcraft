@@ -43,7 +43,8 @@ AGENTS.md is correct.
    GitHub rules and skip the other steps. Never install or build `coor`
    without the maintainer's word.
 3. Start one filtered background monitor (coor skill, section 3) that
-   appends to a log. Start the filtered wait. Restart each one when it ends. Stop the two when the session ends.
+   appends to a log. Start the filtered wait. Restart each one when it
+   ends. Stop the two when the session ends.
 4. Check that `coor who` lists this session.
 5. While this monitor runs, arm no second monitor. This includes the monitor
    step of the `second-session` skill.
