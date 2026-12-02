@@ -38,7 +38,7 @@ fn choice_of(d: Option<WorkDatum>) -> usize {
 /// Three length fields for `value` (mm), one row for each axis so that
 /// they fit a narrow pane; the edited triple when one is committed.
 /// `what` names the triple for the fields' accessible names.
-fn xyz_rows(ui: &mut Ui, u: Unit, setup: &str, what: &str, value: [f64; 3]) -> Option<[f64; 3]> {
+fn xyz_rows(ui: &mut Ui, u: Unit, what: &str, value: [f64; 3]) -> Option<[f64; 3]> {
     let mut out = None;
     for (i, axis) in ["X", "Y", "Z"].into_iter().enumerate() {
         ui.horizontal(|ui| {
@@ -95,7 +95,7 @@ pub(super) fn section(ui: &mut Ui, state: &mut State, ctx: Option<&str>) {
         send(state, on.then(|| file_pivot.unwrap_or([0.0; 3])), datum);
     }
     if let Some(p) = pivot
-        && let Some(next) = xyz_rows(ui, u, name, "Trunnion pivot", p)
+        && let Some(next) = xyz_rows(ui, u, "Trunnion pivot", p)
     {
         send(state, Some(next), datum);
     }
@@ -124,7 +124,7 @@ pub(super) fn section(ui: &mut Ui, state: &mut State, ctx: Option<&str>) {
         send(state, pivot, next);
     }
     if let Some(WorkDatum::Machine(v)) = datum
-        && let Some(next) = xyz_rows(ui, u, name, "Work datum", v)
+        && let Some(next) = xyz_rows(ui, u, "Work datum", v)
     {
         send(state, pivot, Some(WorkDatum::Machine(next)));
     }
