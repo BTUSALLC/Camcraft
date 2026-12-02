@@ -468,9 +468,10 @@ log has no line for a queue slot. Thus use these reads, in this order:
    agent id of that record, the `Agent:` line of the review and the `from`
    id of the reviewer on the channel must be the same id.
 
-If the broker is down, read 3 alone decides. If no read shows the slot or
-the record for that agent id and head, the review is a pre-check: it sets no
-label and permits no merge.
+If the broker is down or shows no holder for that PR and head, read 3 alone
+decides. If the broker shows holders and none is that agent id, or read 3
+shows no record for that agent id and head, the review is a pre-check: it
+sets no label and permits no merge.
 
 ## Reach the maintainer
 

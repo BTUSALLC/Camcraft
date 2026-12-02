@@ -136,7 +136,9 @@ the maintainer wants one.
 - The coordinator cannot message a second session. The main session relays.
 - The team does not wait for a second session. If none takes reviews, the
   coordinator uses a read-only review agent. Each review counts by its
-  evidence (**Review tier**), from each model. Do not start a `PR-reviewer`
+  evidence (**Review tier**), from each model. Read-only means that it
+  changes no branch and no label of a different owner. It runs the commands
+  of its evidence level in its own worktree, inside the build limit. Do not start a `PR-reviewer`
   agent as a fallback unless the maintainer asks.
 - A review request and its relay carry the ownership record URL, the base
   and the exact head. This applies to a second session and to a read-only

@@ -45,7 +45,7 @@ what a merger must check, or how to tell two agents of one account apart.
 - (e) The five answers stay, with the change of (a) to answer 1.
 
 **Rules that get looser** (each needs the maintainer's word on the PR, as
-one `Maintainer:` line that names L1-L9, L14, U1, U2, U4 and U5):
+one `Maintainer:` line that names L1-L9, L14 to L19, U1, U2, U4 and U5):
 
 | # | Rule | Consequence |
 |---|---|---|
@@ -63,6 +63,33 @@ one `Maintainer:` line that names L1-L9, L14, U1, U2, U4 and U5):
 | U1 | **Take over**: a `conflicts` or `needs-rework` PR of a different author that is idle for more than 24 hours is fixed without the maintainer's word | An agent of a different account can push to the branch of an author who is away for one day; the author is told in one PR comment before the first push, and the claim rules and the ownership guard still apply. |
 | U4 | `needs-maintainer` is not set again after the account `NeoTech` removed it, and an ASK does not set it | If an agent of `NeoTech` removes the label by error, no label shows the open question; the PR still does not merge, because merge loop condition 3 reads the label events and asks for the `Maintainer:` line for that head. A removal by a different account is void, and the label is set again one time. |
 | U5 | A change request can be withdrawn by a different agent of the reviewer's account, if that agent is independent of the PR (new in the fix commit, from review findings R1 F13 and R3 F12) | When the reviewer was a pool job that ended, its account can still withdraw a wrong blocker; an account can thus remove the `needs-rework` of its own agent, with a reason and an `Agent:` line. |
+| L15 | A merge that waits for the maintainer's word gets one new ASK when its head moves in class DELTA or NEW CODE (second review, B1) | The maintainer can get a second question for the same PR; without this, such a PR can never merge after a refresh with a conflict. |
+| L16 | A review counts by its `Agent:` line and the review owner record when the broker of the merger shows no slot holder; the `coor` and `merge-ready` skills no longer make it a pre-check (S1) | A review from a different broker, or from a session without a broker, lets a PR merge; its independence is then shown only by records that the reviewer wrote, and the audit is the check. |
+| L17 | An agent that reads an open change request of a collaborator on a head can remove `merge-ready` (S12) | The merger can remove a `merge-ready` of a different account when a change request is open, with one comment; the label then follows **An open change request wins** without a wait for the setter. |
+| L18 | A person who reviews by hand writes `Agent: human · <account>` (S16) | A hand-written review of a collaborator counts with the same evidence rows; nothing proves that a person wrote it. |
+| L19 | The red main hold counts only an issue with `source:agent` or from a collaborator account, with the link to the post-merge run (S6) | An issue of an outside account with the title `main is red` stops no merge; if the report of a real red main has no run link, the merger does not hold on it until the link is added. |
+
+**The maintainer's decisions after the second review of PR #5253**
+(2026-12-02, relayed by the main session):
+
+- (f) A safety PR is read from the diff, by the merger: a diff that touches
+  `crates/motion`, `crates/pathkernel`, `crates/sim`, `crates/post` or
+  `crates/gcode` (the G-code reader; `crates/post` is the writer) waits for
+  his word. The PR body and a label do not decide it. A `P1` PR also waits:
+  the merger reads the `P1` label of the issue at GitHub, and the diff.
+- (g) The red main hold counts only an issue with `source:agent` or opened
+  by a collaborator account, with the post-merge run link in the body.
+- (h) An order of a peer over coor counts only when the setup record names
+  the peer. A second broker does not make a second merger of `main`: the
+  merger of `main` is the one that the setup record names.
+
+Not looser, from the same review: inside one batch the merges follow each
+other without a wait for a run (this is answer 2, said in full); the
+`PROCESS_VERSION` PR needs no counted review and no quick gate (the rule
+was in **Process changes bump `PROCESS_VERSION` and are announced**
+already); a process PR that loosens a rule is now a row of merge loop
+condition 5; the review can no longer take a diff of the five crates out of
+the wait.
 
 **Tighter than the first draft** (from the reviews): a `Loosened rules:`
 list and the maintainer's word for each process PR that loosens a rule; a

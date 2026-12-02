@@ -51,8 +51,8 @@ plans compare those.
 ## 0. Preconditions - stop and say why if any fails
 
 - **No release cut in progress.** An open PR from a `release/*` branch
-  (`gh pr list --state open --search "head:release/"`) means nothing merges
-  to main until the tag (AGENTS.md "A cut goes PR review -> merge to main -> tag").
+  (`gh pr list --state open --search "head:release/"`) means that only the items of the cut list, the fix of a red main and
+  the fix of a red cut gate merge until the tag (AGENTS.md **The cut line**, "A cut goes PR review -> merge to main -> tag").
 - **No cut line set.** When the maintainer has set a cut list (AGENTS.md
   "The cut list", "The cut line"), offer only the PRs on that list. Each
   other PR waits for the tag, `merge-ready` or not. Do not ask to add one.
@@ -128,8 +128,10 @@ without the line, on a PR of the same account, is the author's own and does
 not count. A review from before that rule keeps its count. Record the agent
 identity and a linked review dispatch/result that establishes this
 separation. Where `coor` runs, also check that this agent id held the review
-slot of the PR and head (`coor` skill, "Who held the review slot"). If it
-did not, the review is a pre-check. A marker or an author's
+slot of the PR and head (`coor` skill, "Who held the review slot"). If the
+broker shows holders and none is this agent id, the review is a pre-check.
+If the broker shows no holder, the `Agent:` line and the review owner record
+on the PR decide. A marker or an author's
 unsupported claim of independence is insufficient. If that evidence is
 absent, use the same refusal above. A review from a different collaborator
 still must satisfy the independent-agent rule.
@@ -195,8 +197,8 @@ Drop a PR from the list, with a one-line note to the user, when:
   (AGENTS.md **The label follows the delta class**).
 
 A PR that is **`CONFLICTING`** but otherwise review-clean is NOT dropped: it
-goes to wave 2 (step 2). Swap its label `merge-ready` for `conflicts` only if
-it ends the run unmerged.
+goes to wave 2 (step 2). Add `conflicts` if it ends the run unmerged; remove
+`merge-ready` only if this account set it.
 
 If nothing is left, say "no PRs are merge-ready" and stop.
 
@@ -288,8 +290,9 @@ merge the others without a wait:
 
 | The PR | What the merger does |
 |---|---|
-| changes stock simulation, a collision or gouge check, or posted G-code (`P1` or not; read `gh pr diff <M> --name-only`) | merges only with the maintainer's word for that PR: a `Maintainer: #<PR> · <full head sha> · <decision> · "<his words>" · <UTC date>` line of the account `NeoTech` on the PR, for the exact head. Its review shows the safety floor evidence first. Without the line: one ASK, no merge. The fix of a red main is the one exception (step 0) |
-| is a `P1` PR (`Fixes #N` or `Refs #N` of an issue with `P1`) | the same: it merges only with that `Maintainer:` line. The fix of a red main is the one exception |
+| changes stock simulation, a collision or gouge check, or posted G-code: its diff touches `crates/{motion,pathkernel,sim,post,gcode}/` (`P1` or not; read `gh pr diff <M> --name-only` yourself; the PR body and a label do not decide it) | merges only with the maintainer's word for that PR: a `Maintainer: #<PR> · <full head sha> · <decision> · "<his words>" · <UTC date>` line of the account `NeoTech` on the PR, for the exact head. Its review shows the safety floor evidence first. Without the line: one ASK, no merge. The fix of a red main is the one exception (step 0) |
+| is a `P1` PR (GitHub links it to a `P1` issue, or its body or commits have `Fixes #N` or `Refs #N` of an issue that has `P1` or had it when the PR opened; read the issue and its label events at GitHub) | the same: it merges only with that `Maintainer:` line. The fix of a red main is the one exception |
+| is a process PR with a `Loosened rules:` list, or that the review found to loosen a rule | merges only with the `Maintainer:` line for its head. Without the line: one ASK, no merge |
 | is breaking (title with `!`, a `BREAKING CHANGE:` footer, a project-file version that older builds refuse) | does not merge here. It merges at the minor/major cut, when it is on the cut list (`release-cut` skill). Report it |
 | is an outside PR (its author is not a collaborator) | never merges it. The maintainer approves and merges it by hand. Report it as "reviewed, waits for the maintainer" |
 | changes a file in `.github/` | never merges it: that merge is the maintainer's. One ASK |
@@ -388,16 +391,22 @@ merge, and the report says which one.
    open (step 1). For class MECHANICAL, you have read the diff. Where `coor`
    runs, the agent id of the reviewer held the review slot.
 3. The PR has none of `needs-rework`, `needs-maintainer`, `held-for-merge`
-   and `conflicts`.
+   and `conflicts`. Read the label events too (step 1): a removal of
+   `needs-maintainer` or `held-for-merge` against the "Removed by" column
+   is void.
 4. The author's quick gate is green on the final head, or on a head that
    the final head follows in class SAME or MECHANICAL (the PR body names
    it). A `P1` PR also has its second review, and its targeted heavy step
    where AGENTS.md "Heavy lanes at review" gives it one.
 5. Its kind can merge now (AGENTS.md **When PRs merge**), and it is not one
-   of the maintainer's merges of step 3. A `P1` PR, and a PR that changes
-   stock simulation, a collision or gouge check or posted G-code, has the
-   `Maintainer:` line of the account `NeoTech` for its head, and its safety
-   floor evidence.
+   of the maintainer's merges of step 3. A `P1` PR, and a PR whose diff
+   touches `crates/{motion,pathkernel,sim,post,gcode}/` (stock simulation,
+   a collision or gouge check, posted G-code), has the `Maintainer:` line
+   of the account `NeoTech` for its head, and its safety floor evidence.
+   You read the paths of the diff and the `P1` label of the issue at
+   GitHub. The PR body and a label of the PR do not decide it. The
+   `PROCESS_VERSION` PR of a batch needs no counted review and no quick
+   gate (conditions 2 and 4): you read its one-line diff.
 6. The red main hold, the post-merge hold and the batch size permit it
    (step 0 and "Batches" above). Read the `main is red` issues again now.
 
@@ -484,8 +493,9 @@ active writer or reviewer out of this run. Ownership does not replace the
 counted independent review, `--check` validation, or merge approval.
 
 1. Retarget any stacked child of this PR to `main` first.
-2. Run the queue `check` and read the six conditions. Make sure the PR is ready (`gh pr ready N` if it is a draft that the
-   rules allow to flag; AGENTS.md "Every PR opens as a draft"), then merge
+2. Run the queue `check` and read the six conditions. A PR that is a draft only because of a `conflicts` verdict is flagged
+   ready after its refresh and before you read the conditions (`gh pr ready
+   N`; AGENTS.md "Every PR opens as a draft"). Then merge
    with a **merge commit** (never squash or rebase):
    - our own branch (head repository = the base repository):
      `gh pr merge N --merge --delete-branch`;
@@ -532,7 +542,7 @@ PR counts in the batch of four, and the post-merge hold applies as above:
    `SAME` or `MECHANICAL` -> merge it now (AGENTS.md says which PR comment to
    leave and when the PR is flagged ready again); `DELTA` -> one read-only
    review of the remerge-diff by a different agent, with its `Agent:` line
-   (rebuild and run the touched tests only if logic was merged by hand),
+   and the pinning tests on the new head,
    then merge. The six conditions apply to the new head.
 3. Merge it **before** refreshing the next PR. Two refreshed PRs waiting at
    once is exactly the churn this skill avoids.

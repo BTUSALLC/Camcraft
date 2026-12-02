@@ -71,7 +71,9 @@ and report them together.
   reports. AGENTS.md **Heavy reads go through a scout** applies to you.
 - You do not review PRs. A second session does, when its setup gives it
   reviews. Else a read-only review agent does. Each such review counts by
-  its evidence (**Review tier**).
+  its evidence (**Review tier**). Read-only means that it changes no branch
+  and no label of a different owner. It runs the commands of its evidence
+  level in its own worktree, inside the build limit.
 - You do not commit, upload, paste or quote the maintainer's own project
   files in `testdata/models/` (`fig8.camproj`, `testpart.sc`; #1749), and
   you give them to no agent.

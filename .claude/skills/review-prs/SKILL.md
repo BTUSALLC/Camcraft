@@ -88,14 +88,23 @@ is a PR that needs a review:
   says SAME or MECHANICAL, and the review stands (no dispatch; the label
   stays, and step 2b restores it if it is gone).
 
+Also list each open, ready `P1` PR whose current head has one counted review
+and no second one. It needs its second review (the exception of **One
+review for each head**). The scan above does not print it: read the open
+PRs whose issue has `P1` (AGENTS.md **Review tier** says what a `P1` PR is).
+Also list a head whose only collaborator marker is in a review without the
+`Agent:` line, posted after the merge of PR #5253: that review does not
+count.
+
 **One review for each head** (AGENTS.md). A head that has a counted review
 gets no second review round, from this account or from a different one.
 Read the PR at GitHub before each dispatch. If a counted review is on the
 current head, or on a head that the current head follows in class SAME or
 MECHANICAL, do not dispatch, and release a review slot that you took.
 
-- The exceptions: the second review of a `P1` PR under the safety floor, a
-  **Review audit** of a merge batch, and a review that the maintainer asks
+- The exceptions: the second review of a `P1` PR (**Review tier**), a
+  **Review audit** of a merge batch, a review of a head under the safety
+  floor by a different account, and a review that the maintainer asks
   for. The brief of the reviewer names the exception.
 - A marker without the `Agent:` line, on a PR of the same account, is the
   author's own and is not a counted review. A review from before that rule
@@ -170,19 +179,20 @@ Only a collaborator can set a label.
 
 | Label | Colour | Means | Set by | Removed by |
 |---|---|---|---|---|
-| `merge-ready` | green | a counted clean review is on this head, and the PR is mergeable | the reviewer, in the step that posts the review | the account that set it; a reviewer with an open change request; an agent that finds class DELTA or NEW CODE after the reviewed head |
-| `needs-rework` | red | the review found blockers | the reviewer who posts them | that reviewer, when it withdraws them; the reviewer whose counted clean review is on a later head. Never the author agent |
+| `merge-ready` | green | a counted clean review is on this head, and the PR is mergeable | the reviewer, in the step that posts the review; an agent that finds class SAME or MECHANICAL after a removal for a moved head, with one comment that names the class and the review | the account that set it; a reviewer who posts blockers on that head; an agent that reads an open change request of a collaborator on that head; an agent that finds class DELTA or NEW CODE after the reviewed head |
+| `needs-rework` | red | the review found blockers | the reviewer who posts them | that reviewer, when it withdraws them; an agent of that reviewer's account that is independent of the PR, with the reason and the `Agent:` line; the reviewer whose counted clean review is on a later head. Never the author agent |
 | `conflicts` | orange | does not merge with its base - needs a branch refresh (`git merge origin/main`) | an agent that reads `CONFLICTING` at GitHub in the same step | an agent that reads `MERGEABLE` at GitHub in the same step |
-| `needs-maintainer` | yellow | reviewed, no blockers, but read and not built ("Not built - needs a maintainer look"): a new dependency, or a `build.rs` / scripts / `.github` change waits for the owner's decision | the reviewer, one time for each question | the account `NeoTech` only, with the `Maintainer:` line |
-| `held-for-merge` | - | no agent merges this PR | the maintainer; the account of the PR's author | the account that set it; the maintainer |
+| `needs-maintainer` | yellow | reviewed, no blockers, but read and not built ("Not built - needs a maintainer look"): a new dependency, or a `build.rs` / scripts / `.github` change, or an outside PR that changes a process file, waits for the owner's decision | the reviewer, one time for each question | the account `NeoTech` only, with the `Maintainer:` line. Never an agent that quotes him from a different account |
+| `held-for-merge` | - | no agent merges this PR | the maintainer (through **The maintainer's word**); the account of the PR's author. The comment says why and until when | the account that set it; the maintainer |
 
 **A review never removes `needs-maintainer` or `held-for-merge`**, also not
 a clean review of a later head. The maintainer answers with a `Maintainer:
-"<his words>" · <UTC date>` line from the account `NeoTech` (AGENTS.md **The
+#<PR> · <full head sha> · <decision> · "<his words>" · <UTC date>` line
+from the account `NeoTech` (AGENTS.md **The
 maintainer's word**). When he answered, no agent sets the label again or
 asks again (AGENTS.md **A maintainer answer is final**). Only a new fact
-opens the question again, and the comment names it. A merge of `main` is not
-a new fact.
+opens the question again, and the comment names it. A merge of `main` in class SAME or MECHANICAL is not a new fact. A head of
+class DELTA or NEW CODE is a new fact for a merge that waits for his word.
 
 After posting the review, read `gh pr view <N> --json mergeable,labels`
 (re-read once if it says `UNKNOWN`):
@@ -369,14 +379,14 @@ the exact head. The `PR-reviewer` agent writes them in step 7. Check them
 when its report comes back. A review without a row of its level is a
 pre-check: it sets no label and permits no merge.
 
-| Evidence | Normal | Safety floor (posted G-code, a collision or gouge check, stock simulation, geometry) |
+| Evidence | Normal | Safety floor (posted G-code, a collision or gouge check, stock simulation, geometry; and each `P1` PR) |
 |---|---|---|
 | The marker with the full head, and the `Agent:` line | yes | yes |
 | A table of the commands that ran, each with its result | the pinning tests; the touched test binaries (the quick plan); the light lane; the example catalog suites where a post or a toolpath changed | the same, and the example catalog suites in each case |
 | What the reviewer read | the diff and the code that it judges | the same, and each refusal or check that the diff can reach, by name |
 | A named mutation or probe | not necessary | one or more: the reviewer breaks the changed safety logic, or gives it a bad input, and shows that a named test goes red or that the code refuses. The review names the mutation and removes it |
-| The targeted heavy step | not run | green on the head, for a `P1` PR (step 2e) |
-| A second counted review by a different agent, on the same head | not necessary | for a PR that fixes or touches a `P1` issue |
+| The targeted heavy step | not necessary | green on the head, for a `P1` PR (step 2e) |
+| A second counted review by a different agent, on the same head | not necessary | for a `P1` PR |
 
 - The safety floor level asks for more evidence from each model. No model
   gets a shorter list, and no model is refused.

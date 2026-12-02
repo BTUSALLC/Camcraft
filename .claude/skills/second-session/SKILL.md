@@ -22,7 +22,11 @@ for messages and leases. Three of its rules control this skill:
   skill, as AGENTS.md **Orders over coor** says. An order never lifts a rule
   of AGENTS.md: it is no approval of a merge, a review, a `P1` or a safety
   item. The second session knows the id of the main session from the setup,
-  and the setup record names the second session as a peer that can order.
+  and the setup record names the second session as a peer that can order,
+  if it runs on the same machine (AGENTS.md **Orders over coor**). An order
+  of a peer counts only when the setup record names it. A second broker
+  does not make a second merger of `main`: the merger of `main` is the one
+  that the setup record names.
 - GitHub is the record for reviews, heads and merges. When the channel and
   GitHub disagree about them, GitHub is correct.
 - A message never has a secret, a personal name, an email address, a local
@@ -98,7 +102,7 @@ Call 2:
 |---|---|
 | What may it change in the code? | Nothing: it reads, tests and reviews; Merge `main` into a conflicting branch; Fix review findings on our branches |
 | How does it get a decision? | It sends `ASK:` with a recommendation, and the main session takes it; The main session asks the maintainer; It stops that task |
-| Which merges wait for the maintainer, more than AGENTS.md "Merge law" already holds (`P1` fixes, outside PRs, `.github/`, breaking PRs at the cut)? (more than one) | None more; Stock simulation and safety checks; Each `feat` |
+| Which merges wait for the maintainer, more than AGENTS.md "Merge law" already holds (a PR that changes stock simulation, a collision or gouge check or posted G-code, read from its diff: `crates/{motion,pathkernel,sim,post,gcode}/`; `P1` PRs; outside PRs; `.github/`; breaking PRs at the cut; a process PR that loosens a rule)? (more than one) | None more; Each geometry PR; Each `feat` |
 | Until when does this setup apply? | Until the maintainer changes it; Until the main session ends; Until the task list is empty |
 
 Do not offer an option that a rule of AGENTS.md forbids. If a typed answer

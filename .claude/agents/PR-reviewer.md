@@ -246,6 +246,13 @@ role. A review counts by its evidence and by the independence of its agent
      of that file is a requested change. Exempt: the bump PR itself
      (`chore(process): PROCESS_VERSION <n>`, one line, MECHANICAL, read by the
      merging session, no review needed) and #1488, which introduced the rule.
+   - Loosened rules: for a process PR, make your own list from the diff of
+     each rule of AGENTS.md that it removes or loosens, and of each check
+     of an agent file, a skill or `xtask/` that it makes weaker. Each item
+     must be under `Loosened rules:` in the PR body; a missing item is a
+     requested change. Say in the review that the PR loosens a rule: it
+     then merges only with the maintainer's word (AGENTS.md **Process
+     changes bump `PROCESS_VERSION` and are announced**).
    - Process: body ends `Fixes #N`, has a `Changelog:` line, conventional
      commit subjects; `CHANGELOG.md` edits in the PR conflict with the
      release-time changelog and should be dropped.
@@ -270,7 +277,8 @@ role. A review counts by its evidence and by the independence of its agent
    - third line: `Level: normal` or `Level: safety floor` (AGENTS.md
      **Review tier**). The level is the safety floor when the diff can
      change posted G-code, a collision or gouge check, stock simulation or
-     geometry;
+     geometry; and for each `P1` PR, also when its diff is outside these
+     four domains;
    - one-line verdict: "Ready to merge" / "Needs changes
      before merge" / "Not built - needs a maintainer look" (the last, with
      no blockers, gets the yellow `needs-maintainer` label - see the
@@ -301,13 +309,13 @@ role. A review counts by its evidence and by the independence of its agent
      your level, on the exact head. "Not run" is never a pass for a row of
      the level, and a missing row makes the review a pre-check:
 
-     | Evidence | Normal | Safety floor |
+     | Evidence | Normal | Safety floor (and each `P1` PR) |
      |---|---|---|
      | Commands that ran, each with its result (the table above) | the pinning tests; the touched test binaries (the quick plan); the light lane; the example catalog suites where a post or a toolpath changed | the same, and the example catalog suites in each case |
      | What I read | the diff and the code that it judges | the same, and each refusal or check that the diff can reach, by name |
      | A named mutation or probe | not necessary | one or more: break the changed safety logic, or give it a bad input, in your own worktree; show the named test that goes red, or the refusal. Name the mutation, then remove it (never push it) |
-     | The targeted heavy step | not run | green on the head, for a `P1` PR (step 5) |
-     | A second counted review by a different agent, on the same head | not necessary | for a PR that fixes or touches a `P1` issue: say if your review is the first or the second, and link the other |
+     | The targeted heavy step | not necessary | green on the head, for a `P1` PR (step 5) |
+     | A second counted review by a different agent, on the same head | not necessary | for a `P1` PR: say if your review is the first or the second, and link the other |
 
    - Requested before merge (numbered, each with file:line and the fix).
      The first `needs-rework` comment names the class of each finding and
