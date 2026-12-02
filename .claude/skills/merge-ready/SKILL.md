@@ -290,7 +290,7 @@ merge the others without a wait:
 
 | The PR | What the merger does |
 |---|---|
-| changes stock simulation, a collision or gouge check, or posted G-code: its diff touches `crates/{motion,pathkernel,sim,post,gcode}/` (`P1` or not; read `gh pr diff <M> --name-only` yourself; the PR body and a label do not decide it) | merges only with the maintainer's word for that PR: a `Maintainer: #<PR> · <full head sha> · <decision> · "<his words>" · <UTC date>` line of the account `NeoTech` on the PR, for the exact head. Its review shows the safety floor evidence first. Without the line: one ASK, no merge. The fix of a red main is the one exception (step 0) |
+| is a safety PR (stock simulation, a collision or gouge check, posted G-code): its diff has a hit in one of the two tests of condition 5 in step 4, the paths `crates/motion`, `crates/pathkernel`, `crates/sim`, `crates/post`, `crates/gcode`, `crates/cl`, `assets/posts/`, then the check identifiers in each other crate (`P1` or not; run the two tests yourself; the PR body and a label do not decide it; in doubt it is a safety PR) | merges only with the maintainer's word for that PR: a `Maintainer: #<PR> · <full head sha> · <decision> · "<his words>" · <UTC date>` line of the account `NeoTech` on the PR, for the exact head. Its review shows the safety floor evidence first. Without the line: one ASK, no merge. The fix of a red main is the one exception (step 0) |
 | is a `P1` PR (GitHub links it to a `P1` issue, or its body or commits have `Fixes #N` or `Refs #N` of an issue that has `P1` or had it when the PR opened; read the issue and its label events at GitHub) | the same: it merges only with that `Maintainer:` line. The fix of a red main is the one exception |
 | is a process PR with a `Loosened rules:` list, or that the review found to loosen a rule | merges only with the `Maintainer:` line for its head. Without the line: one ASK, no merge |
 | is breaking (title with `!`, a `BREAKING CHANGE:` footer, a project-file version that older builds refuse) | does not merge here. It merges at the minor/major cut, when it is on the cut list (`release-cut` skill). Report it |
@@ -399,12 +399,24 @@ merge, and the report says which one.
    it). A `P1` PR also has its second review, and its targeted heavy step
    where AGENTS.md "Heavy lanes at review" gives it one.
 5. Its kind can merge now (AGENTS.md **When PRs merge**), and it is not one
-   of the maintainer's merges of step 3. A `P1` PR, and a PR whose diff
-   touches `crates/{motion,pathkernel,sim,post,gcode}/` (stock simulation,
-   a collision or gouge check, posted G-code), has the `Maintainer:` line
-   of the account `NeoTech` for its head, and its safety floor evidence.
-   You read the paths of the diff and the `P1` label of the issue at
-   GitHub. The PR body and a label of the PR do not decide it. The
+   of the maintainer's merges of step 3. A `P1` PR, and a safety PR (stock
+   simulation, a collision or gouge check, posted G-code), has the
+   `Maintainer:` line of the account `NeoTech` for its head, and its safety
+   floor evidence. A PR is a safety PR when one of these two tests has a
+   hit (AGENTS.md **A safety PR is read from the diff**). Run them in this
+   order:
+
+   ```sh
+   # 1. the paths
+   gh pr diff <M> --name-only | grep -E '^(crates/(motion|pathkernel|sim|post|gcode|cl)/|assets/posts/)'
+   # 2. the check identifiers, for each other crate
+   gh pr diff <M> | grep -iE '^(\+|-|@@).*(collision|collid|gouge)'
+   ```
+
+   A hit in a comment, a string or a test counts. If a command fails, or
+   you are in doubt, it is a safety PR. You run the tests and read the
+   `P1` label of the issue at GitHub yourself. The PR body, a label of the
+   PR and the level of a review do not decide it. The
    `PROCESS_VERSION` PR of a batch needs no counted review and no quick
    gate (conditions 2 and 4): you read its one-line diff.
 6. The red main hold, the post-merge hold and the batch size permit it

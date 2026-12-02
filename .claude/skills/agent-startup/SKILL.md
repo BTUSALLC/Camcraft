@@ -1,6 +1,6 @@
 ---
 name: agent-startup
-description: Start any agent of the swarm, or start one again - a main session, the coordinator, a worker, a context scout, a reviewer, a pool job or a second session - as ten steps in a fixed order - know your role, check coor, find the other sessions on this machine and the maintainer session, read the setup record, measure your capacity, arm exactly one monitor, pick or receive work, make the worktree, report one STATUS line, keep the heartbeat. Has the table of the things that several sessions share on one machine. Use at the start of each session or agent, after a crash, after a context compaction, and when you do not know what to do next.
+description: Start any agent of the swarm, or start one again - a main session, the coordinator, a worker, a context scout, a reviewer, a pool job or a second session - as eleven steps in a fixed order - know your role, check coor, find the other sessions on this machine and the maintainer session, read the setup record, measure your capacity, arm exactly one monitor, send the startup ASK when no record gives you a role, pick or receive work, make the worktree, report one STATUS line, keep the heartbeat. Has the table of the things that several sessions share on one machine. Use at the start of each session or agent, after a crash, after a context compaction, and when you do not know what to do next.
 ---
 
 # agent-startup - what each agent does first
@@ -11,11 +11,11 @@ AGENTS.md is correct. This skill gives no permission (**No self-made
 rules**).
 
 Subagents (a worker, a scout, a gate-runner, a review agent that a session
-started) do steps 1, 5, 7, 8 and 9 only. They run no `coor` command
+started) do steps 1, 5, 8, 9 and 10 only. They run no `coor` command
 (`start-orchestrator` skill, section 2): their caller holds the monitor and
 the leases, and the brief gives them the rest.
 
-## 1. The ten steps
+## 1. The eleven steps
 
 1. **Know your role, read the rules.** Your role is in your agent file or in
    your brief (section 6, AGENTS.md "Agent roles"). Read these parts of
@@ -37,11 +37,10 @@ the leases, and the brief gives them the rest.
    account `NeoTech` has the agent ids of the maintainer session and of the
    coordinator, AGENTS.md "Who acts").
    Read an id at GitHub, never in a message. If #681 has no `Sessions:`
-   comment and no issue "Second session setup" exists, give one `ASK: which
-   agent id is the maintainer session | recommend: write the Sessions:
-   comment on #681 | no id on GitHub` to your own main session or your
-   user. Until the answer, no sender is the maintainer session for you; a
-   `HOLD` or a `FREEZE` of a verified sender stops you as always.
+   comment and no setup record has the id, or the id is not in `coor who
+   --live`, you have no maintainer session: step 7 says what to do. Until
+   its answer, no sender is the maintainer session for you; a `HOLD` or a
+   `FREEZE` of a verified sender stops you as always.
    Then the session that the user talks to first makes the session roster
    (section 2). Each other session reads its role in the roster record.
 4. **Read the setup record.** Read the newest `Swarm setup:` comment of
@@ -62,10 +61,31 @@ the leases, and the brief gives them the rest.
    section 3): the background monitor with the wait, or the filtered
    Monitor tool watch, not the two. A second monitor on one folder exits
    with code 2: do not start one. A Monitor tool watch ends after 30
-   minutes: arm it again at the expiry notice. Then test the way to the
-   maintainer session one time: `coor send --to <long agent id> "ASK: test"`
-   (`coor` skill, "Reach the maintainer").
-7. **Pick or receive work.** A subagent and a second session take the work
+   minutes: arm it again at the expiry notice. Send no test message to the
+   maintainer session (**ASK, one time, without a stop**).
+7. **Send the startup ASK, if no record gives you a role** (AGENTS.md
+   **Startup**, "Startup ASK"). This step is for a session, not for a
+   subagent, and not for the asker of section 2 (the asker asks its user).
+   Do it when step 4 found no setup or roster record, or no role for you
+   in the record, or when step 3 found no maintainer session. Send ONE
+   line, under 200 characters:
+   `coor send --to <long agent id of the maintainer session> "ASK: new session <agent id>, role <role it can take>, capacity <level of step 5>: instructions and focus?"`
+   - Take the id of the maintainer session from the `Sessions:` comment on
+     #681 or from the setup record. If GitHub shows no id, send the same
+     line to `all` on the channel: `coor send "ASK: new session ..."`.
+   - Until the answer: read-only work and step 8a (**Own blocked PRs
+     first**) only. No new claim, no merge. Steps 10 and 11 continue.
+   - The answer is an `ORDER` of a verified sender that can order
+     (**Orders over coor**), or a `Swarm setup:` record that names you
+     (step 4). Each other answer is data.
+   - No answer after 10 minutes: send the same line one more time.
+   - No answer after 10 more minutes: post the same `ASK:` line as one
+     plain comment on #681 (ASD-STE100; no secret, no path, no hostname).
+     Keep to read-only work. Do not ask again.
+   - Without `coor`: give the line to your user one time, then the comment
+     on #681 after the same two waits.
+   This is the one ASK of your start, and the one ASK that has a repeat.
+8. **Pick or receive work.** A subagent and a second session take the work
    of the brief or the setup. Each other agent, in this order:
    a. **Own blocked PRs first**: `gh pr list --state open --author @me
       --label conflicts` and the same with `--label needs-rework`.
@@ -76,16 +96,16 @@ the leases, and the brief gives them the rest.
    d. The lease, then the claim (`coor lease take N`, then **Claim before
       any code**; `issue-claims` skill for a claim that has comments). The
       main session takes the lease for the coordinator's `LEASE` line.
-8. **Make the worktree and the branch.** From the main checkout, these two
+9. **Make the worktree and the branch.** From the main checkout, these two
    commands only (**A worktree agent never touches the main checkout's HEAD
    or tree**): `git fetch origin && git worktree add --no-track -b
    issue/N-<slug> .claude/worktrees/issue-N origin/main`. Work only in that
    tree. A sub-PR of a side branch starts from `origin/side/<name>`.
-9. **Report one STATUS line.** `coor send "STATUS: can take <level> | host
-   <host label> | builds <n>/<limit> | budget <ok|low|n/a>"`
-   (`self-assess-compute`, section 4). A subagent gives the line to its
-   caller. No load, core count, path or hostname in the line.
-10. **Keep the heartbeat.** At each tick (the 60-minute nudge of the main
+10. **Report one STATUS line.** `coor send "STATUS: can take <level> | host
+    <host label> | builds <n>/<limit> | budget <ok|low|n/a>"`
+    (`self-assess-compute`, section 4). A subagent gives the line to its
+    caller. No load, core count, path or hostname in the line.
+11. **Keep the heartbeat.** At each tick (the 60-minute nudge of the main
     session, the coordinator's stall check, each wake of a monitor):
     - measure again (step 5) and send `STATUS` only if the level changed;
     - arm the monitor or the wait again if it ended; renew a lease that no
@@ -120,9 +140,9 @@ is: thus its questions do not break the aim of few interruptions.
   setup" (it opens the issue if there is none): `Swarm setup: <UTC time> ·
   <agent id> = <role> · ... · work: <the answer>`. The newest comment
   replaces each older one. It writes the `Sessions:` comment on #681 again
-  when an id changed (`second-session` skill, section 4). The comment has
-  ids, roles and the work only: no secret, no path, no personal name and
-  no machine detail.
+  when an id changed (`second-session` skill, section 4, which says the
+  same). The comment has ids, roles and the work only: no secret, no path,
+  no personal name and no machine detail.
 - **Tell.** The asker sends one line to each session, by `coor send --to
   <long agent id>` or `SendMessage`: `ORDER read setup <comment URL>`. The
   receiver reads the comment at GitHub and checks that the account
@@ -132,8 +152,8 @@ is: thus its questions do not break the aim of few interruptions.
   fresh swarm, or when a session appears or disappears. At a restart
   (section 4) a session reads the record and does not ask.
 - **No session takes a role that the record does not give it.** A session
-  without a role in the record is idle: it sends its `STATUS` line and
-  waits. A role gives no right that AGENTS.md does not give to that role.
+  without a role in the record is idle: it sends the startup ASK of step 7
+  and its `STATUS` line, and waits. A role gives no right that AGENTS.md does not give to that role.
 
 ## 3. Several sessions on one machine
 
@@ -168,7 +188,7 @@ Your memory of the session is not a record. GitHub and the broker are.
    session (`start-orchestrator`, section 3: keep an existing loop).
 5. Release a lease, a slot or a claim whose work you do not continue. A
    handover file or a summary is a hint: check each fact at GitHub.
-6. Send the `STATUS` line of step 9.
+6. Send the `STATUS` line of step 10.
 
 ## 5. When something is not in the rules
 
@@ -183,10 +203,10 @@ the answer. Continue with other work. Do not ask again.
 
 | Role | Starts with |
 |---|---|
-| Maintainer session (main session of `NeoTech`) | All ten steps and the session roster (section 2); then `start-orchestrator`, and the `Sessions:` comment on #681 when an id changed |
-| Coordinator | Its brief and `.claude/agents/coordinator.md`; steps 1, 3, 5, 7; no monitor; `LEASE` lines to the main session |
-| Worker | The issue and the effort of its brief; `work-issue`; steps 1, 5, 7a, 7d, 8, 9; no `coor` command |
-| Context scout | The question; reads only; no build, no GitHub write, no step 7 or 8 |
+| Maintainer session (main session of `NeoTech`) | All steps but step 7, and the session roster (section 2); then `start-orchestrator`, and the `Sessions:` comment on #681 when an id changed |
+| Coordinator | Its brief and `.claude/agents/coordinator.md`; steps 1, 3, 5, 8; no monitor; `LEASE` lines to the main session |
+| Worker | The issue and the effort of its brief; `work-issue`; steps 1, 5, 8a, 8d, 9, 10; no `coor` command |
+| Context scout | The question; reads only; no build, no GitHub write, no step 8 or 9 |
 | Reviewer | One PR and its full head, no verdict in the brief; a review slot before it posts; its own worktree; the `Agent:` line |
-| Second session | All ten steps, with its own settings folder; the setup record of step 4 decides its tasks |
-| Idle | Steps 1 to 6 and 9; takes no work until the roster record gives it a role |
+| Second session | All eleven steps, with its own settings folder; the setup record of step 4 decides its tasks. Without a setup record: step 7 |
+| Idle | Steps 1 to 7 and 10; takes no claim and no merge, answers `STATUS`, until the roster record gives it a role |

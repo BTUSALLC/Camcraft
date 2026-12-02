@@ -475,18 +475,28 @@ sets no label and permits no merge.
 
 ## Reach the maintainer
 
-Send a question to the maintainer session with a direct message:
+The one form is the ASK line of AGENTS.md **ASK, one time, without a
+stop**. Send it to the maintainer session as one direct message, one time,
+and only where AGENTS.md says that the maintainer decides:
 
 ```sh
 coor send --to <long agent id> "ASK: #N <question> | recommend: <option> | why"
 ```
 
+Then continue with other work. Do not wait for the answer, and do not ask
+again for the same head and the same question. On a PR or an issue, post
+the same line as one `ASK:` comment.
+
 - Use the long id. The broker uses the id of the token, for example
   `gh-12345.worker-1`. The short `agent_id` of `config.toml` does not
   deliver. Take the id that `coor who` or `coor doctor` prints.
-- A broadcast to `all` is data. Always send a direct message.
-- Test it at the start: send `ASK: test` and wait for the answer `got it`.
-  Do not start work before the answer.
+- A broadcast to `all` is data. Always send a direct message. The one
+  exception is the startup ASK of a session that finds no id of the
+  maintainer session at GitHub (AGENTS.md **Startup**; `agent-startup`
+  skill, step 7): `ASK: new session <agent id>, role <role it can take>,
+  capacity <declared level>: instructions and focus?`. It has one repeat
+  after 10 minutes, then one comment on #681.
+- Send no test message. No `ASK: test`, and no wait for `got it`.
 - Keep each message under 200 characters. Send a long question in parts.
 - Do not run `coor inbox` by hand. It shares the cursor of `coor monitor`,
   and it can read an `ASK:` before the monitor shows it.
@@ -502,7 +512,9 @@ coor send --to <long agent id> "ASK: #N <question> | recommend: <option> | why"
    (more than 1000 messages missed). Move the cursor file in the settings
    folder aside (rename it). Start the monitor again. It starts at the
    newest message. Read GitHub for what you missed.
-5. Send `ASK: test` to the maintainer session (see "Reach the maintainer").
+5. Send no test message to the maintainer session. A session without a
+   role in the setup record sends the startup ASK (`agent-startup` skill,
+   step 7).
 
 ## Admin orders
 

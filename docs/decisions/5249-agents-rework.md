@@ -45,7 +45,7 @@ what a merger must check, or how to tell two agents of one account apart.
 - (e) The five answers stay, with the change of (a) to answer 1.
 
 **Rules that get looser** (each needs the maintainer's word on the PR, as
-one `Maintainer:` line that names L1-L9, L14 to L19, U1, U2, U4 and U5):
+one `Maintainer:` line that names L1-L9, L14 to L22, U1, U2, U4 and U5):
 
 | # | Rule | Consequence |
 |---|---|---|
@@ -68,6 +68,9 @@ one `Maintainer:` line that names L1-L9, L14 to L19, U1, U2, U4 and U5):
 | L17 | An agent that reads an open change request of a collaborator on a head can remove `merge-ready` (S12) | The merger can remove a `merge-ready` of a different account when a change request is open, with one comment; the label then follows **An open change request wins** without a wait for the setter. |
 | L18 | A person who reviews by hand writes `Agent: human · <account>` (S16) | A hand-written review of a collaborator counts with the same evidence rows; nothing proves that a person wrote it. |
 | L19 | The red main hold counts only an issue with `source:agent` or from a collaborator account, with the link to the post-merge run (S6) | An issue of an outside account with the title `main is red` stops no merge; if the report of a real red main has no run link, the merger does not hold on it until the link is added. |
+| L20 | The startup ASK has one repeat after 10 minutes and then one comment on #681, and it can go to `all` (decision (k)) | A new session can send the maintainer two lines and one issue comment for one question; each other ASK still has no repeat. |
+| L21 | The roster record (`Swarm setup:`) and the agent ids are written to GitHub; the `second-session` skill no longer keeps each setup answer off GitHub (decision (j)) | Each person who can read the repository can see which agent id has which role and what the swarm works on; secrets, paths, personal names and machine details stay out. |
+| L22 | The `coor` skill no longer sends `ASK: test` and no longer waits for `got it` before work (decision (l)) | A broken way to the maintainer session is found only at the first real ASK, not at the start; a session with a role in the record starts work without a wait. |
 
 **The maintainer's decisions after the second review of PR #5253**
 (2026-12-02, relayed by the main session):
@@ -83,13 +86,51 @@ one `Maintainer:` line that names L1-L9, L14 to L19, U1, U2, U4 and U5):
   the peer. A second broker does not make a second merger of `main`: the
   merger of `main` is the one that the setup record names.
 
-Not looser, from the same review: inside one batch the merges follow each
+**The maintainer's orders for fixer round 3** (2026-12-02, relayed by the
+main session):
+
+- (i) The safety paths. A PR is a safety PR, and waits for his word, when
+  its diff touches `crates/motion`, `crates/pathkernel`, `crates/sim`,
+  `crates/post`, `crates/gcode`, and now also `crates/cl` or
+  `assets/posts/`, or a collision or gouge check in each other crate. The
+  merger runs two tests, the paths first: `gh pr diff <M> --name-only |
+  grep -E '^(crates/(motion|pathkernel|sim|post|gcode|cl)/|assets/posts/)'`,
+  then `gh pr diff <M> | grep -iE '^(\+|-|@@).*(collision|collid|gouge)'`.
+  In doubt it is a safety PR. This is stricter than decision (f).
+  Consequence: more PRs wait for the maintainer. The second test also
+  hits a comment, a string, a test name or a UI text with one of the three
+  words (about 115 of 746 source files of `crates/app` and 59 of 794 of
+  `crates/ui` have one), so some PRs that change no check wait too. The
+  words `collision`, `collid` and `gouge` are the fixer's reading of "the
+  check functions named in the safety-floor text"; a check with a name
+  without these words (for example a holder clearance test) is found only
+  by the path test or by the doubt rule.
+- (j) The rule **Startup** and the `agent-startup` skill: each agent runs
+  the eleven start steps; the first session that the user talks to asks
+  the roster questions and records the answers as a `Swarm setup:` comment
+  on the issue "Second session setup". The role table has the rows
+  "Reviewer" and "Idle". Consequence: the maintainer answers one question
+  for each session and one for the overall work at the start of a swarm,
+  and no session takes a role without the record.
+- (k) The startup ASK. A session that finds no setup or roster record, no
+  role for itself, or no maintainer session sends one `coor` line: `ASK:
+  new session <agent id>, role <role it can take>, capacity <declared>:
+  instructions and focus?`, to the maintainer session, or to `all` when
+  GitHub shows no id. Until the answer it does read-only work and its own
+  blocked PRs only. After 10 minutes it repeats the line one time; after
+  the second silence it posts one comment on #681. Consequence: a new
+  session without a role makes no claim and no merge, possibly for hours,
+  until the maintainer or a verified sender answers.
+- (l) The `coor` skill uses the ASK line form only: no `ASK: test`, no
+  wait for `got it`. Consequence: see L22.
+
+Not looser, from the second review: inside one batch the merges follow each
 other without a wait for a run (this is answer 2, said in full); the
 `PROCESS_VERSION` PR needs no counted review and no quick gate (the rule
 was in **Process changes bump `PROCESS_VERSION` and are announced**
 already); a process PR that loosens a rule is now a row of merge loop
-condition 5; the review can no longer take a diff of the five crates out of
-the wait.
+condition 5; the review can no longer take a safety PR (decision (i)) out
+of the wait.
 
 **Tighter than the first draft** (from the reviews): a `Loosened rules:`
 list and the maintainer's word for each process PR that loosens a rule; a
@@ -135,8 +176,9 @@ is at most one such PR for each run.
 a PR branch for the maintainer unless he asks; **Take over** after 24 hours;
 the 90-minute claim on a `P1` or `P2` issue.
 
-**Skills in the same PR.** The branches `issue/5249-skills-s1` and
-`issue/5249-skills-s2` are merged into this PR: one `issue-worker` agent
+**Skills in the same PR.** The branches `issue/5249-skills-s1`,
+`issue/5249-skills-s2` and `issue/5249-startup` (the new `agent-startup`
+skill) are merged into this PR: one `issue-worker` agent
 file, a short `start-orchestrator`, and the `coor`, `second-session`,
 `review-prs`, `merge-ready`, `takeover`, `resolve-conflicts` and
 `self-assess-compute` skills follow the new rules.

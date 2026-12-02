@@ -8,7 +8,7 @@ description: Start the CamCraft agent team from a clean session, as a short chec
 The rules are in AGENTS.md: "Autonomous Work Law", "Agent roles", "Who
 acts", "Issue Law", "Pull Request Law". If this skill and AGENTS.md
 disagree, AGENTS.md is correct. This skill is only the start checklist. Run
-the `agent-startup` skill first (AGENTS.md **Startup**): it has the ten
+the `agent-startup` skill first (AGENTS.md **Startup**): it has the eleven
 start steps of each agent and the session roster. This skill then starts
 the team. The standing orders are rules of AGENTS.md, and the coordinator's
 own steps are in `.claude/agents/coordinator.md`.

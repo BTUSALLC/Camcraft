@@ -278,7 +278,14 @@ role. A review counts by its evidence and by the independence of its agent
      **Review tier**). The level is the safety floor when the diff can
      change posted G-code, a collision or gouge check, stock simulation or
      geometry; and for each `P1` PR, also when its diff is outside these
-     four domains;
+     four domains. A PR with a hit in one of the two tests of AGENTS.md
+     **A safety PR is read from the diff** (the paths
+     `crates/{motion,pathkernel,sim,post,gcode,cl}/` and `assets/posts/`,
+     then `gh pr diff <N> | grep -iE '^(\+|-|@@).*(collision|collid|gouge)'`
+     for a collision or gouge check in each other crate) has the level
+     safety floor, and your review says in one sentence that the PR
+     waits for the maintainer's word. Your review never takes a PR out of
+     that group; in doubt it is a safety PR;
    - one-line verdict: "Ready to merge" / "Needs changes
      before merge" / "Not built - needs a maintainer look" (the last, with
      no blockers, gets the yellow `needs-maintainer` label - see the

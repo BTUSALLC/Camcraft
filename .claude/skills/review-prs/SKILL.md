@@ -374,6 +374,15 @@ lane. The `PR-reviewer` agent does this in steps 4 and 5.
 
 ## 2f. The evidence of the review (AGENTS.md **Review tier**)
 
+A diff that touches `crates/{motion,pathkernel,sim,post,cl,geometry}/src`
+or `assets/posts/`, or that changes a collision or gouge check in a
+different crate, is under the safety floor. A PR with a hit in one of the
+two tests of AGENTS.md **A safety PR is read from the diff** (the paths
+`crates/{motion,pathkernel,sim,post,gcode,cl}/` and `assets/posts/`, then
+the check identifiers `collision`, `collid`, `gouge` in the changed lines)
+also waits for the maintainer's word at the merge. Say so in the report.
+The review does not take a PR out of that group.
+
 A review is a counted review only when it shows each row of its level, on
 the exact head. The `PR-reviewer` agent writes them in step 7. Check them
 when its report comes back. A review without a row of its level is a

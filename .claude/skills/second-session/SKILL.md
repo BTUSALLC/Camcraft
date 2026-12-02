@@ -33,7 +33,8 @@ for messages and leases. Three of its rules control this skill:
   path or a machine detail.
 
 Thus the setup is a short text. The main session sends it to the second
-session and keeps a copy (section 4). No GitHub issue is necessary.
+session and keeps a copy (section 4). The roster record and the agent ids
+are on GitHub (section 4); the other answers need no GitHub issue.
 
 ## 1. Check the channel and find the session
 
@@ -102,7 +103,7 @@ Call 2:
 |---|---|
 | What may it change in the code? | Nothing: it reads, tests and reviews; Merge `main` into a conflicting branch; Fix review findings on our branches |
 | How does it get a decision? | It sends `ASK:` with a recommendation, and the main session takes it; The main session asks the maintainer; It stops that task |
-| Which merges wait for the maintainer, more than AGENTS.md "Merge law" already holds (a PR that changes stock simulation, a collision or gouge check or posted G-code, read from its diff: `crates/{motion,pathkernel,sim,post,gcode}/`; `P1` PRs; outside PRs; `.github/`; breaking PRs at the cut; a process PR that loosens a rule)? (more than one) | None more; Each geometry PR; Each `feat` |
+| Which merges wait for the maintainer, more than AGENTS.md "Merge law" already holds (a safety PR by the two tests of AGENTS.md **A safety PR is read from the diff**: a diff that touches `crates/motion`, `crates/pathkernel`, `crates/sim`, `crates/post`, `crates/gcode`, `crates/cl` or `assets/posts/`, or a collision or gouge check in each other crate; `P1` PRs; outside PRs; `.github/`; breaking PRs at the cut; a process PR that loosens a rule)? (more than one) | None more; Each geometry PR; Each `feat` |
 | Until when does this setup apply? | Until the maintainer changes it; Until the main session ends; Until the task list is empty |
 
 Do not offer an option that a rule of AGENTS.md forbids. If a typed answer
@@ -122,16 +123,25 @@ committed). Use ASD-STE100. It has:
    run". Never write a list of approved numbers without the conditions.
 6. Each merge that waits for the maintainer.
 
-Do not write the answers of the setup to GitHub. A maintainer can ask for a
-GitHub record. Then write it as one comment and give its URL.
+Two records of the setup are written to GitHub, because agents of other
+accounts read them there (AGENTS.md "Who acts", **Startup**):
 
-The agent ids are the exception (AGENTS.md "Who acts"): agents of other
-accounts read them at GitHub. The main session writes one comment on the
-pinned issue #681: `Sessions: maintainer session <agent id> · coordinator
-<agent id> · second session <agent id> · <UTC time>`. If the issue "Second
-session setup" exists, it writes the same line there. The comment has ids
-only: no secret, no path and no machine detail. Write it again when an id
-changes.
+- The agent ids. The main session writes one comment on the pinned issue
+  #681: `Sessions: maintainer session <agent id> · coordinator <agent id> ·
+  second session <agent id> · <UTC time>`. If the issue "Second session
+  setup" exists, it writes the same line there. Write it again when an id
+  changes.
+- The roster record of the `agent-startup` skill (section 2): one comment
+  on the issue "Second session setup", `Swarm setup: <UTC time> · <agent
+  id> = <role> · ... · work: <the answer>`. It has the role of the second
+  session and the overall work. The newest comment replaces each older
+  one.
+
+The two comments have ids, roles and the work only: no secret, no token,
+no path, no personal name and no machine detail. The other answers of the
+setup (the model, the number of tasks, the approvals and their conditions)
+stay in the machine-local file. A maintainer can ask for a GitHub record of
+them. Then write it as one comment and give its URL.
 
 ## 5. Tell the second session
 
