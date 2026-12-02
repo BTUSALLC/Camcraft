@@ -76,6 +76,7 @@ impl ParamsDto {
             OpParams::PlasmaProfile(op) => ParamsDto::PlasmaProfile(PlasmaDto::from_op(op)),
             OpParams::WaterjetProfile(op) => ParamsDto::WaterjetProfile(WaterjetDto::from_op(op)),
             OpParams::LaserProfile(op) => ParamsDto::LaserProfile(LaserDto::from_op(op)),
+            OpParams::CenterPunch(op) => ParamsDto::CenterPunch(CenterPunchDto::from_op(op)),
             OpParams::WireContour(op) => ParamsDto::WireContour(WireContourDto::from_op(op)),
             OpParams::SinkerBurn(op) => ParamsDto::SinkerBurn(SinkerDto::from_op(op)),
             OpParams::SinkerSideBurn(op) => ParamsDto::SinkerSideBurn(SinkerSideDto::from_op(op)),
@@ -1437,6 +1438,7 @@ impl ParamsDto {
                 tilt,
                 extend_start,
                 extend_end,
+                floor_radius,
                 picks,
             } => ParamsDto::Slot {
                 links: links_to_dto(links, &p.default_links()),
@@ -1463,6 +1465,7 @@ impl ParamsDto {
                 tilt: (*tilt).map(Into::into),
                 extend_start: *extend_start,
                 extend_end: *extend_end,
+                floor_radius: *floor_radius,
                 picks: PathPicksDto::from_picks(picks),
             },
             OpParams::Trace {
@@ -1620,6 +1623,7 @@ impl ParamsDto {
             ParamsDto::PlasmaProfile(d) => d.to_params(),
             ParamsDto::WaterjetProfile(d) => d.to_params(),
             ParamsDto::LaserProfile(d) => d.to_params(),
+            ParamsDto::CenterPunch(d) => d.to_params(),
             ParamsDto::WireContour(d) => d.to_params(),
             ParamsDto::SinkerBurn(d) => d.to_params(),
             ParamsDto::SinkerSideBurn(d) => d.to_params(),
@@ -2918,6 +2922,7 @@ impl ParamsDto {
                 tilt,
                 extend_start,
                 extend_end,
+                floor_radius,
                 picks,
             } => OpParams::Slot {
                 links: links_from_dto(links.as_ref(), crate::links::Links::PLANAR),
@@ -2944,6 +2949,7 @@ impl ParamsDto {
                 tilt: (*tilt).map(Into::into),
                 extend_start: *extend_start,
                 extend_end: *extend_end,
+                floor_radius: *floor_radius,
                 picks: legacy_picks(picks, links.as_ref()),
             },
             ParamsDto::Trace {

@@ -59,7 +59,8 @@ pub(crate) fn has_section(kind: OpType, s: usize) -> bool {
         SEC_PASSES => {
             !matches!(
                 kind,
-                OpType::Trace | OpType::Engrave | OpType::Chamfer2D | OpType::Deburr | OpType::Transfer
+                // #4587: a mark has no pass to step.
+                OpType::Trace | OpType::Engrave | OpType::Chamfer2D | OpType::Deburr | OpType::CenterPunch | OpType::Transfer
             )
         }
         SEC_LEADS => matches!(

@@ -366,6 +366,11 @@ pub enum OpType {
     /// contours - the laser cutter's family (see [`crate::laser`]).
     /// Appended: stored kind ids never move.
     LaserProfile,
+    /// Center punch (#4587): a mark at the centre of each picked circle
+    /// in a diameter band, made before the cuts - the plasma table's
+    /// family (see [`crate::center_punch`]). Appended: stored kind ids
+    /// never move.
+    CenterPunch,
     /// Transfer (#4599 b2): the part handed to another work spindle (see [`super::TransferOp`]).
     Transfer,
 }
