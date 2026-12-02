@@ -43,11 +43,9 @@ impl SyncDocumentComponent {
             component,
             geometry: entry.geometry.clone(),
             library_ref: Some(LibraryRef { id: lib_id.to_owned(), content_hash }),
-            // #3646 / #3643: a library copy holds no cutter facts, no
-            // running data and no lathe body; the row keeps its own, as a
-            // hand edit does.
-            milling: row.milling,
-            running: row.running.clone(),
+            milling: entry.milling,
+            running: entry.running.clone(),
+            // #3643: the lathe body belongs to the document.
             lathe_body: row.lathe_body.clone(),
             // #3643: the mesh record holds only while the body it names
             // is the row's body.
