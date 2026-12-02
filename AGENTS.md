@@ -929,7 +929,8 @@ with `gh`. `ROADMAP.md` and `DONE.md` are retired; read them only for history
   reviews one PR for each run. It trial-merges the PR with main, builds it,
   runs the touched suites and clippy, and checks this file. It posts a plain
   review comment whose first line is `<!-- pr-reviewer: <head sha> -->`, and
-  it sets the review label. It never approves, never uses the GitHub review
+  it sets the review label. A review gives each finding as an inline comment
+  on its lines of the head, with a short overall body. It never approves, never uses the GitHub review
   states `APPROVE` or `REQUEST_CHANGES`, never merges and never pushes.
   - The maintainer approves and merges by hand the PR of an account that is
     not a collaborator.

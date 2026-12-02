@@ -196,3 +196,21 @@ comes only from the maintainer's order, in a PR with `Process change: yes`,
 reviewed by a different agent. This makes the file stricter. Consequence:
 agents stop small self-help edits of skills (for example a fix of a stale
 line); such a fix now waits for the maintainer's order.
+
+**Reviews give inline comments on the lines** (maintainer's order,
+2026-12-02: "mark lines and add the comments to the lines specifically, so
+that human reviewers see what the agents found"). A review is one GitHub
+review with the event `COMMENT`: a short overall body (marker, `Agent:`
+line, level, verdict, evidence table) and one inline comment for each
+finding, with a tag `BLOCKER`, `SHOULD-FIX` or `NIT`, the reason, the fix
+and a suggestion block where the fix is a small replacement. At most two
+`checked:` comments mark good things. This is a form rule. It loosens
+nothing: the marker, the evidence of the **Review tier**, the change request
+of **An open change request wins** and the label owners stay as they are.
+Dropped: one long review comment (a human does not see the finding next to
+the code); the GitHub states `APPROVE` and `REQUEST_CHANGES` (the reviewer
+never uses them). Consequence: each inline comment is a review conversation,
+and `main` requires resolved conversations. Thus the reviewer keeps the
+thread of a `BLOCKER` open, and the merger resolves the other threads
+immediately before the merge (`PR-reviewer` step 7d, `merge-ready` step 4).
+The maintainer has still to confirm who resolves the threads.

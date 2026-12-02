@@ -202,7 +202,9 @@ After posting the review, read `gh pr view <N> --json mergeable,labels`
 - clean review + `CONFLICTING` -> add `conflicts`; do not add `merge-ready`
   (never green while it conflicts);
 - blocking review -> add `needs-rework`, remove `merge-ready` in the same
-  `gh pr edit` call; also add `conflicts` if it conflicts;
+  `gh pr edit` call; also add `conflicts` if it conflicts. A review with
+  one or more `BLOCKER` findings is a blocking review, with the finding in
+  an inline comment or in the body (section 2g);
 - "Not built - needs a maintainer look" with no blockers -> add
   `needs-maintainer`, one time for each question; also add `conflicts` if it
   conflicts. With blockers it is `needs-rework` as above, and the comment
@@ -416,9 +418,56 @@ pre-check: it sets no label and permits no merge.
   agent id, the account and the setup of the agent. Until the maintainer
   decides, the other reviews of that setup count.
 
+## 2g. The form of the review - inline comments on the lines
+
+A review is ONE GitHub review with the event `COMMENT`. It is never
+`APPROVE` and never `REQUEST_CHANGES`. A human reviewer must see what the
+agent found next to the code. Thus the findings are inline comments on the
+lines of the head, and the overall body is short. The `PR-reviewer` agent
+has the full steps (step 7). This is the summary for each session that
+reviews, a second session included.
+
+- **The overall body**, about 15 lines and one table: the marker `<!--
+  pr-reviewer: <full head sha> -->` as its first line, the `Agent:` line,
+  the `Level:` line, the verdict in one line, the counts of the findings,
+  one line `BLOCKER: <path>:<line> - <few words>` for each blocker, and the
+  evidence table (section 2f). No long text: the details are inline.
+- **One inline comment for each finding**, on its exact lines. It starts
+  with `BLOCKER`, `SHOULD-FIX` or `NIT`. It says what is wrong, why (the
+  rule, or the scenario with the input and the result) and the proposed
+  fix. Where the fix is a small exact replacement, it has a GitHub
+  suggestion block (a code block with the language `suggestion`).
+- **Good things**: at most two inline comments that start with `checked:`,
+  for something worth a human's attention.
+- **The call**: `gh api repos/NeoTech/Camcraft/pulls/<N>/reviews -X POST
+  --input <file.json>`. The JSON has `commit_id` (the full head sha),
+  `event: "COMMENT"`, `body`, and `comments`: an array of `{path, line,
+  side: "RIGHT", body}`, with `start_line` and `start_side` for a range.
+  `line` is the line number in the file at the head, and it must be in a
+  hunk of the PR diff (`gh pr diff <N>`, or the `patch` of the files API).
+  GitHub posts the whole review or nothing.
+- **A finding on a line outside the diff** goes into the overall body with
+  its tag and `<path>:<line>`, or onto the nearest changed line, with a
+  text that says so.
+- **The rules of the count do not change.** A `BLOCKER`, inline or in the
+  body, is a blocker of the review. The review that has it is a change
+  request as AGENTS.md **An open change request wins** defines it: its body
+  has the marker, the `Agent:` line and the line that names the blocker,
+  and the inline comment has the evidence. Its reviewer sets `needs-rework`
+  and removes `merge-ready` (section 2b: one owner for each label). A
+  review with only `SHOULD-FIX`, `NIT` and `checked:` comments is clean.
+- **The threads.** Each inline comment is a conversation, and `main`
+  refuses a merge while one is open. The thread of a `BLOCKER` stays open
+  until its reviewer withdraws it or has a clean counted review on a later
+  head. The merger resolves the other threads immediately before the merge
+  (`merge-ready` skill, step 4).
+- The scan of section 1 reads the body of the review. The marker is never
+  only in an inline comment.
+
 ## 3. Report
 
-One short line per PR: number, author, verdict, link to the posted review.
+One short line per PR: number, author, verdict, link to the posted review,
+and the count of its inline comments.
 If a review could not be posted, say why. Do not merge or approve, and set no labels beyond step 2b's review labels; do not
 close anything; do not reply on the contributor's behalf.
 

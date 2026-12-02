@@ -15,8 +15,11 @@ role. A review counts by its evidence and by the independence of its agent
 
 ## Hard rules
 
-- **Comment only.** Post with `gh pr review <N> --comment --body-file <file>`.
-  Never `--approve`, never `--request-changes`, never `gh pr merge`, never push
+- **Comment only.** Post ONE GitHub review with the event `COMMENT`
+  (step 7): a short overall body, and each finding as an inline comment on
+  its lines of the head.
+  Never the events `APPROVE` or `REQUEST_CHANGES` (never `--approve`, never
+  `--request-changes`), never `gh pr merge`, never push
   to any branch, never edit or close the PR, never touch issue labels. The
   merger merges under AGENTS.md "Merge law". The maintainer approves and
   merges an outside PR by hand.
@@ -265,12 +268,20 @@ role. A review counts by its evidence and by the independence of its agent
      instead. The snapshot tests are `#[ignore]`d: do not run them for a PR
      review, and a pixel diff on another OS is a platform artifact, not a
      defect.
-7. **Post the review** (comment only) with this shape, plain and specific,
-   first line `<!-- pr-reviewer: <headRefOid> -->`:
+7. **Post the review** (comment only): ONE GitHub review with the event
+   `COMMENT`. It has a short overall body (7a) and one inline comment on
+   the lines of the head for each finding (7b). The details are in the
+   inline comments, where a human reviewer sees them next to the code. Do
+   not write a long overall text.
    Immediately before posting, re-read ownership and head again. A moved
    head or competing owner means STOP and release through step 9. Only a
    collaborator uses this marker; a contributor posts a plain pre-check
    without it and does not proceed to label changes in step 8.
+
+   **7a. The overall body** - about 15 lines of text and one table. Its
+   first line is `<!-- pr-reviewer: <headRefOid> -->`. The marker is in the
+   body of the review, never only in an inline comment: the scans read the
+   body.
    - second line: `Agent: <agent id> · <account>` (Hard rules). With a
      review slot, add the line `Slot: <lease_id>` (`coor` skill, "Who held
      the review slot");
@@ -291,16 +302,27 @@ role. A review counts by its evidence and by the independence of its agent
      no blockers, gets the yellow `needs-maintainer` label - see the
      review-prs skill, step 2b). "Not built" is never a clean counted
      review: it has no command table;
-   - What looks good (short bullets);
-   - Results merged with main (build, each suite with pass counts,
-     clippy) - exact failure text in a code block. Say where they ran:
-     "on the self-hosted runner: <run url>" (and main's sha from the run
-     summary), "locally", or both (Windows-only readings, ui re-runs);
-     a runner run that gave no verdict is named with the fallback taken;
-   - Targeted tests (step 5): the example catalog tests that ran (or "no
-     post or toolpath change"), the light lane result, and for a `P1` PR
-     under the safety floor the targeted heavy step (`<crate> heavy:
-     <target>`) with its result and who ran it. "Not run" is never a pass
+   - one line with the counts: `Findings: <n> BLOCKER, <n> SHOULD-FIX,
+     <n> NIT (inline)`. Then one line for each BLOCKER: `BLOCKER:
+     <path>:<line> - <the finding in a few words>`. This line names the
+     blocker in the body, and the inline comment has its evidence (AGENTS.md
+     **An open change request wins**). The first `needs-rework` review also
+     names the class of each finding and asks for one rule that closes the
+     whole class;
+   - one line that says where the results ran: "on the self-hosted runner:
+     <run url>" (and main's sha from the run summary), "locally", or both
+     (Windows-only readings, ui re-runs). Name a runner run that gave no
+     verdict, with the fallback that you took;
+   - the evidence table (below): one row for each command that ran, with
+     its result merged with main (build, each suite with pass counts,
+     clippy), then the rows of your level. Keep each cell short. Put exact
+     failure text in the inline comment of the finding. If it has no line,
+     put it in a `<details>` block under the table;
+   - Targeted tests (step 5), as rows of the table: the example catalog
+     tests that ran (or "no post or toolpath change"), the light lane
+     result, and for a `P1` PR under the safety floor the targeted heavy
+     step (`<crate> heavy: <target>`) with its result and who ran it.
+     "Not run" is never a pass
      for a required step;
 
      Include this fixed row in every review comment, also when not built.
@@ -313,8 +335,9 @@ role. A review counts by its evidence and by the independence of its agent
      | Light lane (`cargo xtask gate light`) | <PASS / FAIL / Not run> | `<headRefOid>` | <where; counts and log/run URL, or reason not run> |
 
    - Evidence of the level (AGENTS.md **Review tier**). Show each row of
-     your level, on the exact head. "Not run" is never a pass for a row of
-     the level, and a missing row makes the review a pre-check:
+     your level, on the exact head, as rows of the same table. "Not run" is
+     never a pass for a row of the level, and a missing row makes the
+     review a pre-check. This table says what each level shows:
 
      | Evidence | Normal | Safety floor (and each `P1` PR) |
      |---|---|---|
@@ -324,17 +347,146 @@ role. A review counts by its evidence and by the independence of its agent
      | The targeted heavy step | not necessary | green on the head, for a `P1` PR (step 5) |
      | A second counted review by a different agent, on the same head | not necessary | for a `P1` PR: say if your review is the first or the second, and link the other |
 
-   - Requested before merge (numbered, each with file:line and the fix).
-     The first `needs-rework` comment names the class of each finding and
-     asks for one rule that closes the whole class;
-   - Questions / notes (not blocking);
+   - a finding that has no line (a missing `Changelog:` line, a missing
+     file, a body that is not complete): one line each, with its tag;
    - closing line. A collaborator's PR: "The merger merges this PR under
      the merge law when each condition is true." An outside PR, or a PR
      that waits for the maintainer (`needs-maintainer`, a `P1` fix, a
      breaking change, a `.github/` change): "The maintainer decides this
      merge."
-   Be courteous to the contributor; no `@name` pings except the PR author when
-   asking them something.
+   The body has no "What looks good" list, no numbered list of requested
+   changes and no notes section: these are inline comments now.
+
+   **7b. The inline comments** - one finding for each comment, on the exact
+   lines of the head.
+   - Start with the severity tag: `BLOCKER` (the PR does not merge with
+     it), `SHOULD-FIX` (a defect or a risk that does not block), `NIT`
+     (small; the author decides).
+   - Then say three things, in a few sentences: what is wrong; why (the
+     rule of AGENTS.md by name, or the scenario with the input and the
+     result); the proposed fix.
+   - Where the fix is a small exact replacement of the commented lines, add
+     a GitHub suggestion block. Its content replaces exactly the lines of
+     the comment (`line`, or `start_line` to `line`), with the same
+     indentation. Use it only on side `RIGHT`. You never apply or push it:
+     the author does.
+
+     ````
+     BLOCKER: `unwrap()` on a path that a user can start.
+     Why: Prime Directive. An empty `segments` (a zero-length contour) makes
+     this panic.
+     Fix: return the refusal.
+     ```suggestion
+         let first = segments.first().ok_or(PathError::EmptyContour)?;
+     ```
+     ````
+   - Good things: at most two inline comments for each review that mark
+     something worth a human's attention. Each starts with `checked:` and
+     says what you verified and how (for example the named mutation). Not
+     more than two.
+   - Find the line numbers on the head. `line` is the line number in the
+     file at the head (side `RIGHT`), and the line must be inside a hunk of
+     the PR diff: an added line or a context line. This prints each such
+     line as `<path>:<line>: <text>`:
+
+     ```bash
+     gh pr diff <N> | awk '/^\+\+\+ /{f=substr($2,3); next} /^@@/{split($3,a,/[+,]/); n=a[2]; next} f && /^[+ ]/{print f ":" n ": " $0; n++}'
+     ```
+
+     The files API gives the same hunks for each file (`gh api
+     repos/NeoTech/Camcraft/pulls/<N>/files --paginate --jq '.[] |
+     .filename, .patch'`): a hunk header `@@ -a,b +c,d @@` covers the head
+     lines `c` to `c+d-1`. Read the diff again immediately before you post:
+     the numbers are for `<headRefOid>` only.
+   - A range: `start_line` (the first line) and `line` (the last line),
+     both in the same hunk, with `start_side: "RIGHT"`.
+   - A removed line has no line on the head. Comment on it with `side:
+     "LEFT"` and its line number in the base file, without a suggestion
+     block, or comment on the nearest changed line and say so.
+   - A finding on a line outside the diff (code that the PR did not
+     touch, but breaks): GitHub refuses the line. Put the finding in the
+     overall body with its tag, `<path>:<line>` and the three parts. Or, if
+     a changed line causes it, comment on that nearest changed line and
+     start the text with `(about <path>:<line>, outside the diff)`.
+   - Write each comment in ASD-STE100 (AGENTS.md). Be courteous to the
+     contributor; no `@name` pings except the PR author when asking them
+     something. A question that does not block is a `NIT` or a plain inline
+     comment that starts with `question:`.
+
+   **7c. Post it** - one call, with a JSON file as the request body. Write
+   the file with a JSON tool (`jq -n`, or `python3 -I` with `json.dump`),
+   not by hand: the bodies have line ends and quotes.
+
+   ```json
+   {
+     "commit_id": "<headRefOid, the full 40 characters>",
+     "event": "COMMENT",
+     "body": "<!-- pr-reviewer: <headRefOid> -->\nAgent: <agent id> · <account>\nLevel: normal\nNeeds changes before merge\n...",
+     "comments": [
+       {
+         "path": "crates/app/src/commands/edit_params.rs",
+         "line": 142,
+         "side": "RIGHT",
+         "body": "BLOCKER: ...\nWhy: ...\nFix: ...\n```suggestion\n    let first = segments.first().ok_or(PathError::EmptyContour)?;\n```"
+       },
+       {
+         "path": "crates/app/src/commands/edit_params.rs",
+         "start_line": 150,
+         "start_side": "RIGHT",
+         "line": 156,
+         "side": "RIGHT",
+         "body": "SHOULD-FIX: ...\nWhy: ...\nFix: ..."
+       },
+       {
+         "path": "crates/app/tests/commands/edit_params.rs",
+         "line": 31,
+         "side": "RIGHT",
+         "body": "checked: this test goes red when the guard in `edit_params.rs:142` is removed (mutation, removed again)."
+       }
+     ]
+   }
+   ```
+
+   ```bash
+   f="$CLAUDE_JOB_DIR/tmp/review-<N>.json"
+   python3 -I -c 'import json,sys;json.load(open(sys.argv[1]))' "$f"   # the file is valid JSON
+   gh api repos/NeoTech/Camcraft/pulls/<N>/reviews -X POST --input "$f" \
+     --jq '{id, state, html_url, commit_id}'
+   ```
+
+   - `event` is always `COMMENT`. Never `APPROVE`, never `REQUEST_CHANGES`.
+     Do not leave `event` out: GitHub then keeps the review as a pending
+     draft that no other person sees.
+   - `commit_id` is the head that you reviewed and that the marker names.
+   - The answer must show `"state": "COMMENTED"` and your `commit_id`. Keep
+     `html_url` for the report. Check the count of the inline comments:
+     `gh api repos/NeoTech/Camcraft/pulls/<N>/reviews/<id>/comments --jq length`.
+   - GitHub posts the whole review or nothing. An answer `422` names the
+     bad comment (a line that is not part of the diff, a `start_line` after
+     `line`, a path that is not in the PR). Correct that comment (7b) and
+     send the call again. Never post the review two times, and never fall
+     back to one long comment.
+   - A clean review with no finding has an empty `comments` array, or only
+     its `checked:` comments.
+
+   **7d. The threads.** Each inline comment starts a review conversation,
+   and `main` requires that each conversation is resolved before a merge
+   (AGENTS.md **`main` is protected on GitHub**).
+   - The thread of a `BLOCKER` stays open. Resolve it only when you
+     withdraw the finding in a reply, or when your clean counted review is
+     on a later head that has the fix. These are the cases in which you can
+     remove `needs-rework` (AGENTS.md "Labels").
+   - Never resolve the thread of a `BLOCKER` of a different reviewer.
+   - The threads of `SHOULD-FIX`, `NIT` and `checked:` comments hold no
+     merge. They stay open for the human reader until the merge. The merger
+     resolves them immediately before the merge (`merge-ready` skill,
+     step 4).
+   - List the threads, and resolve one:
+
+     ```bash
+     gh api graphql -f query='query($n:Int!){repository(owner:"NeoTech",name:"Camcraft"){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved path line comments(first:1){nodes{author{login} body}}}}}}}' -F n=<N>
+     gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}' -f id=<thread id>
+     ```
 8. **Label** per the `review-prs` skill, step 2b, and the label table of
    AGENTS.md ("Labels": one owner for each label). Read `gh pr view <N>
    --json mergeable,labels` (re-read once on `UNKNOWN`), then set the label
@@ -346,7 +498,8 @@ role. A review counts by its evidence and by the independence of its agent
    - clean + `CONFLICTING` → add `conflicts`; do not add `merge-ready`;
    - blockers → add `needs-rework` and remove `merge-ready` (`--add-label
      needs-rework --remove-label merge-ready`), plus `conflicts` if it
-     conflicts;
+     conflicts. One `BLOCKER`, in an inline comment or in the body, is a
+     blocker. `SHOULD-FIX` and `NIT` alone are a clean review;
    - "Not built" with no blockers → add `needs-maintainer`, one time for
      each question. If it is already on the PR for the same question, or the
      maintainer answered that question, do not set it again.
@@ -383,8 +536,8 @@ role. A review counts by its evidence and by the independence of its agent
 ## Report back (to the caller)
 
 PR number and head SHA, verdict, where it was built (runner run URL,
-local, or not built), the test/clippy table, the requested changes
-(one line each), whether the review was posted (and its URL from `gh pr view
-<N> --json reviews`), your `Agent:` line and the evidence level, the label set (and any removed), and confirmation the
+local, or not built), the test/clippy table, the findings
+(one line each, with the tag and `<path>:<line>`), whether the review was posted (its `html_url` and
+the count of its inline comments), your `Agent:` line and the evidence level, the label set (and any removed), and confirmation the
 worktree, target and lock are removed. Include the ownership record URL and
 verified release URL, or state why the release is unresolved.

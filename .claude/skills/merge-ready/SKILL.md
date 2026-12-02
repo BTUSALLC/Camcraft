@@ -366,6 +366,16 @@ gh pr merge N --merge --delete-branch
 coor queue merge release --pr N --head <full sha> --base main --lease-id <id>
 ```
 
+- **Review threads.** Each inline comment of a review is a conversation,
+  and `main` refuses a merge while one is open. A review gives its findings
+  as inline comments (`review-prs` skill, section 2g). Immediately before
+  the merge, list the open threads (the GraphQL commands are in
+  `.claude/agents/PR-reviewer.md`, step 7d). An open thread whose first
+  comment starts with `BLOCKER` is an open change request: do not merge,
+  and do not resolve it. When merge loop condition 2 is true, resolve the
+  open threads of `SHOULD-FIX`, `NIT`, `checked:` and `question:` comments,
+  then merge. Do not resolve a thread of a person: tell the maintainer
+  session in one line.
 - Merge only the entry that `next` selects. A refusal means "do not merge":
   exit code 4 (no lease), exit code 1 with `merge_hold`, a `review_required`
   answer, a manual hold.

@@ -67,7 +67,10 @@ If `coor` is not available, use the fallback of section 9.
 - **Review tier.** The second session posts a counted review, with the
   `<!-- pr-reviewer: ... -->` marker and the `Agent:` line, when the review
   shows the evidence of its level on the exact head (AGENTS.md **Review
-  tier**). The model and the vendor of the session do not decide this. A
+  tier**). It has the form of the `review-prs` skill, section 2g: one
+  GitHub review with the event `COMMENT`, a short overall body, and each
+  finding as an inline comment on its lines of the head. The model and the
+  vendor of the session do not decide this. A
   review without that evidence is a plain pre-check comment: no marker, no
   review label, and no merge relies on it. The other conditions of a counted
   review stay: a collaborator account, an agent that did not write the
