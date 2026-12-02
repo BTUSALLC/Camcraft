@@ -59,8 +59,6 @@ use super::shell::{Tab, build_dock, headless, shell_layout};
 use super::viewcube;
 use super::{theme, world};
 
-
-
 mod gpu_meshes;
 mod source_size;
 
