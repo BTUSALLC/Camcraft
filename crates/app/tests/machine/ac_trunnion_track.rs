@@ -269,6 +269,7 @@ fn two_ops(cm_travel: (f64, f64), paths: [Toolpath; 2]) -> World {
         lag_deg: 0.0,
         max_tilt_deg: 60.0,
         shank_avoid: false,
+        chord_tolerance: None,
         picks: Default::default(),
     };
     let ops = [("UP", "EM-0600-4FL", SrcRef::Stock, slot), ("FIVE", "BN-0600", SrcRef::Entity("block".into()), five)];

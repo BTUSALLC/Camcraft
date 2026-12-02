@@ -66,7 +66,14 @@ reverse-spindle thread section by name (fanuc-lathe.cps and tormach-lathe.cps se
 script voices a `PARAM LiveTool` section - C-axis live-tool work, the
 stream's X Y Z the part-frame tip and C the stated spindle angle - and
 without it the engine refuses such a section by name (only
-fanuc-lathe.cps sets it); `coolantModes = true` says the script reads `PARAM
+fanuc-lathe.cps sets it); `partInSpindle = true` (#4486) says the script
+writes a `PARAM PartInSpindle` section - the mill spindle holds the stock
+and the section's tool stands on the table: the stock's `G43 H<PartInSpindle>`,
+the station's `WorkOffset`, the spindle word of `PARAM TableStationSpindle`
+(`M3` / `M4`), no tool change, and X as a radius (the engine lays the
+section onto the XZ meridian and mirrors a `+X` station before the script
+reads it, `crates/post/src/post/table_station.rs`) - and without it the
+engine refuses such a section by name (only tormach.cps sets it); `coolantModes = true` says the script reads `PARAM
 Coolant` (#150) - without it the engine refuses a section asking Off,
 Mist or Through tool by name, since the script would post its own
 flood. Every shipped post sets it. `afterModes = true` says the script
@@ -328,6 +335,44 @@ rotary, cycle or Z cutting move, a cut outside the stated
 goldens ride under `crates/post/tests/golden/waterjet/`
 (`waterjet_iso_post.rs`); the decision record is
 `docs/decisions/1882-waterjet-post.md`.
+
+## Cut numbers and partial programs (sheet posts)
+
+`tormach-plasma.cps` and `waterjet-iso.cps` number each cut (#4589).
+A cut is one torch or jet span. Its contour note is `(CUT <n> - C<id>
+<ROLE> ...)`: `<n>` counts from 1 through the whole program, so it
+stays unique when a program has more than one operation. The same
+stream always gives the same numbers.
+
+Three declared options post a program again after a failed cut:
+
+- `resumeFrom` (a whole number): the cuts before it write no block.
+- `skipCuts` (numbers and ranges, `2,5-7`): the named cuts write no
+  block.
+- `confirmSkips` (true / false): the user states that each cut in
+  `skipCuts` is cut through.
+
+A partial program keeps the whole preamble of the program and of each
+section (unit, modal state, work offset, tool setup). It says `(PARTIAL
+PROGRAM - ...)` after the title, and each skipped cut keeps its note
+with `- SKIPPED AS ALREADY CUT`. A skipped cut writes no pierce, no
+motion and no rapid to its pierce point. The law is the shared prelude
+helper `crates/post/src/post/cut_resume.rs` (`cutResumeNew`,
+`cutResumeHeader`, `cutResumeNext`, `cutResumeAhead`,
+`cutResumeSection`, `cutResumeEnd`), which another sheet dialect can
+call; the words stay in the post. The refusals, each by name:
+
+- a cut in `skipCuts` whose enclosing contour is still cut, without
+  `confirmSkips` (the plasma record states the parent contour; the
+  waterjet record does not, so a skipped inner contour and a later
+  outer contour of the same operation are refused);
+- a `resumeFrom` or a `skipCuts` number larger than the number of cuts;
+- a malformed `resumeFrom` or `skipCuts`;
+- a program in which each cut is skipped.
+
+A restart in the middle of a contour (a new pierce with its own
+lead-in) is not written by these posts. The decision record is
+`docs/decisions/4589-sheet-cut-recovery.md`.
 
 ## The wire EDM posts
 
