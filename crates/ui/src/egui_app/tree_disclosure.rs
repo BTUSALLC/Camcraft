@@ -29,7 +29,7 @@ pub(super) fn pick(
     .intersect(rect);
     let response = ui.interact(
         target,
-        ui.id().with(("tree-disclosure", index)),
+        ui.scope_id().with(("tree-disclosure", index)),
         egui::Sense::click(),
     );
     if response.clicked() {
@@ -38,7 +38,7 @@ pub(super) fn pick(
     let verb = if expanded { "Collapse" } else { "Expand" };
     response.widget_info(|| {
         egui::WidgetInfo::labeled(
-            egui::WidgetType::Button,
+            egui::Role::Button,
             true,
             format!("{verb} model group {}", row.label),
         )
