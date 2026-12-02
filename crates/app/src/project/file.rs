@@ -261,26 +261,26 @@ const _: () = assert!(
     "v86 is the part-in-spindle sub-format of #3406: the merged v88 ladder must stand above it"
 );
 
-/// v88 (#4599), conditional: a setup states the work spindle it runs on
+/// v89 (#4599), conditional: a setup states the work spindle it runs on
 /// (`spindle`; absent is the first work spindle, what every older file
 /// ran on), or the file holds a Transfer operation (`transfer`, with its
 /// optional part-off cut `part_off`). Older readers must refuse these
 /// files rather than drop the key and post a sub-spindle setup on the
 /// main spindle, or drop the hand-off between the setups. Files without
 /// these keys keep the version they would write without them
-/// (`PROJECT_VERSION`). A v88 file is the `PROJECT_VERSION` shape plus
+/// (`PROJECT_VERSION`). A v89 file is the `PROJECT_VERSION` shape plus
 /// these keys (and, when it holds one, the part-in-spindle mode), so this
 /// build reads it as that version (`apply.rs`), and an older reader
 /// refuses it. The step was v87 until #3490 made v87 the unconditional
-/// ladder rung.
-pub const SUB_SPINDLE_PROJECT_VERSION: u32 = 88;
+/// ladder rung, then v88 until #4627 made v88 the unconditional rung.
+pub const SUB_SPINDLE_PROJECT_VERSION: u32 = 89;
 const _: () = assert!(
     PART_IN_SPINDLE_PROJECT_VERSION < SUB_SPINDLE_PROJECT_VERSION,
-    "v88 is the sub-spindle step of #4599: step it past the part-in-spindle step, or fold the sub-spindle keys into the unconditional ladder"
+    "v89 is the sub-spindle step of #4599: step it past the part-in-spindle step, or fold the sub-spindle keys into the unconditional ladder"
 );
 const _: () = assert!(
     PROJECT_VERSION < SUB_SPINDLE_PROJECT_VERSION,
-    "v88 is the sub-spindle step of #4599: step it past PROJECT_VERSION, or fold the sub-spindle keys into the unconditional ladder"
+    "v89 is the sub-spindle step of #4599: step it past PROJECT_VERSION, or fold the sub-spindle keys into the unconditional ladder"
 );
 
 /// v79 (#3368), a conditional step of the release it shipped in: only
