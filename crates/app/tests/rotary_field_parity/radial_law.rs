@@ -81,10 +81,11 @@ impl RadialLaw {
             let (mut lo, mut hi) = ([0; 3], [0; 3]);
             for dimension in 0..3 {
                 // The flute ends at FLUTE along its axis. Its radius
-                // projects onto each dimension perpendicular to that axis.
+                // projects by the norm of the other two axis components.
+                // This keeps the projection when `direction` rounds to ±1.
                 let direction = axis[dimension];
                 let end = FLUTE * direction;
-                let radius = R * (1.0 - direction * direction).max(0.0).sqrt();
+                let radius = R * axis[(dimension + 1) % 3].hypot(axis[(dimension + 2) % 3]);
                 lo[dimension] = grid_cell(center[dimension] + (-R).min(end.min(0.0) - radius) - padding);
                 hi[dimension] = grid_cell(center[dimension] + R.max(end.max(0.0) + radius) + padding);
             }
@@ -227,4 +228,15 @@ fn indexed_law_cut_matches_the_linear_scan() {
     // finite clearance or leave the result at infinity.
     assert_eq!(law.cut(Point3::new(R + 5.0, 0.0, 1.0 + R)), (2.0, true));
     assert_eq!(law.cut(Point3::new(64.0, 64.0, 64.0)), (f64::INFINITY, false));
+
+    // The first flute's padded bound crosses a grid plane only with its projection.
+    // The second sample can return at the clearance bound without a linear scan.
+    let near_axis_samples = vec![
+        (Point3::new(1.09999999, 0.0, 0.0), [1.0, -1e-8, 0.0]),
+        (Point3::new(17.5, 2.9, 0.0), [1.0, 0.0, 0.0]),
+    ];
+    let p = Point3::new(14.0, 2.9, 0.0);
+    let expected = law_cut(&near_axis_samples, p);
+    assert!(expected.0 < GRID_CLEARANCE);
+    assert_eq!(RadialLaw::from_samples(near_axis_samples).cut(p), expected);
 }
