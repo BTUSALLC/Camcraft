@@ -116,7 +116,13 @@ path in the label. Check this path when two scripts have similar names.
   turned frame (3+1): WCS Y0 Z0 must lie on the A centerline. The lift is
   G53, never G28, which would cancel the tool length offset. The **Use
   rotary brake codes** option writes M11 before the turn and M10 after it.
-  An A that changes inside an operation is refused (no G93 output yet).
+  An A that changes inside an operation (a wrapped or Rotary Parallel
+  path) is written in G93 inverse time, as on Tormach: each move's time
+  is the longer of the tip's path at the feed and the turn at the A
+  rate the machine file states. A rapid that turns A is a G93 G1 at the
+  machine's linear feed, never a G0. F stays at or under 45000. G94
+  comes back before any other motion. With the brake option, M11 comes
+  before the first G93 move and M10 after the G94.
 - **Siemens 840D:** the opening block states G94. The tool call selects
   the first cutting edge, for example `T12 D1 M6`. Each G53 retract, the
   program end included, is `G0 G53 Z.. D0`.
