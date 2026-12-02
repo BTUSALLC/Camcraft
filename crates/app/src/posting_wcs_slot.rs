@@ -9,7 +9,8 @@
 //!   height measured from the work offset reads the same WCS (#329), so
 //!   an operation cannot disagree with its setup by construction.
 //! - **One program, one register per word.** A single NC file in which
-//!   two setups post the same word with different placements would run
+//!   two setups post the same word with different placements or resolved
+//!   trunnion work-datum shifts would run
 //!   the second setup in the first one's zero - the controller holds one
 //!   `G54`. The one-file post refuses it by name; per-operation files
 //!   are exempt (each file is one setup's, and its offset is set for it).
@@ -79,8 +80,8 @@ pub(super) fn shared_word_problems(world: &World) -> Vec<String> {
 /// `None` is the whole program.
 #[must_use]
 pub(super) fn shared_word_problems_in(world: &World, only: Option<&[String]>) -> Vec<String> {
-    // (slot, setup, placement), first use in program order.
-    let mut seen: Vec<(usize, String, Location)> = Vec::new();
+    // (slot, setup, placement, datum shift), first use in program order.
+    let mut seen: Vec<(usize, String, Location, [f64; 3])> = Vec::new();
     let mut out: Vec<String> = Vec::new();
     for (_, e) in crate::setup::operation_order(world) {
         let Some(op) = model::operation_of(world, &e) else {
@@ -101,8 +102,17 @@ pub(super) fn shared_word_problems_in(world: &World, only: Option<&[String]>) ->
             continue;
         }
         let here = placement(world, setup);
-        match seen.iter().find(|(s, n, _)| *s == slot && *n != name) {
-            Some((_, first, there)) if !same_zero(there, &here) => {
+        let shift = match crate::setup_trunnion::datum_shift(world, setup) {
+            Ok(shift) => shift,
+            Err(why) => {
+                if !out.contains(&why) {
+                    out.push(why);
+                }
+                continue;
+            }
+        };
+        match seen.iter().find(|(s, n, _, _)| *s == slot && *n != name) {
+            Some((_, first, there, _)) if !same_zero(there, &here) => {
                 let line = format!(
                     "setups {first} and {name} both post at {} from different placements \
                      ({first}: X{:.3} Y{:.3} Z{:.3}, {name}: X{:.3} Y{:.3} Z{:.3}) - one program \
@@ -121,10 +131,24 @@ pub(super) fn shared_word_problems_in(world: &World, only: Option<&[String]>) ->
                     out.push(line);
                 }
             }
+            Some((_, first, _, there))
+                if !(0..3).all(|i| (there[i] - shift[i]).abs() <= SAME_MM) =>
+            {
+                let line = format!(
+                    "setups {first} and {name} both post at {} from different trunnion work datums - \
+                     one program holds one {} register; pick another work offset for {name} \
+                     on the Setups page, or post one file per operation",
+                    word(world, setup, slot),
+                    word(world, setup, slot)
+                );
+                if !out.contains(&line) {
+                    out.push(line);
+                }
+            }
             _ => {}
         }
-        if !seen.iter().any(|(s, n, _)| *s == slot && *n == name) {
-            seen.push((slot, name, here));
+        if !seen.iter().any(|(s, n, _, _)| *s == slot && *n == name) {
+            seen.push((slot, name, here, shift));
         }
     }
     out
