@@ -377,17 +377,41 @@ fn a_transfer_alone_still_steps_the_file_to_v89() {
 }
 
 #[test]
-fn the_posted_program_hands_the_part_over_at_the_transfer() {
+fn a_transfer_without_a_cut_after_a_part_operation_is_refused_by_name() {
+    // Second review of #4600, finding 4: the Part operation frees the piece before the receiving
+    // spindle grips it. Refused at the door, and in the gate when the Part is moved ahead.
     let (world, mut h) = two_stage_world();
     create(&world, &mut h, "P1", part_params());
+    let err = refusal(&world, transfer());
+    assert!(err.contains("T1: the Part operation 'P1' ahead of it in setup 'Main' cuts the piece free"), "{err}");
+    let (world, mut h) = two_stage_world();
+    create(&world, &mut h, "T1", OpParams::Transfer(transfer()));
+    create(&world, &mut h, "P1", part_params());
+    h.execute(&world, camcraft_app::commands::ReorderOperation::new(&world, "P1", "T1", false).expect("P1 ahead"));
+    for n in ["P1", "T1"] {
+        h.execute(&world, GenerateOperation::new(&world, n).expect("regenerate"));
+    }
+    let problems = camcraft_app::machine::check_document(&world, &sub_lathe()).expect("checks").problems;
+    assert!(problems.iter().any(|p| p.starts_with("T1:") && p.contains("'P1' ahead of it")), "{problems:?}");
+}
+
+#[test]
+fn the_posted_program_hands_the_part_over_at_the_transfer() {
+    // Second review of #4600 (by design): no Part operation ahead of a transfer with no cut (it
+    // is refused, see the test below). The hand-off and the release stand at the section's end,
+    // and the release opens the giving chuck (`open_from`), which still holds the part.
+    let (world, mut h) = two_stage_world();
     create(&world, &mut h, "T1", OpParams::Transfer(transfer()));
     let records = camcraft_app::posting::stream_records(&world).expect("posts");
     let at: Vec<usize> = records.iter().enumerate().filter(|(_, r)| matches!(r, Record::Transfer { .. })).map(|(i, _)| i).collect();
     assert_eq!(at.len(), 1, "one hand-off");
     // main is the 2nd work spindle the machine lists, sub the 3rd.
     assert!(matches!(records[at[0]], Record::Transfer { from: 2, to: 3, .. }), "{:?}", records[at[0]]);
-    let last_cut = records.iter().rposition(|r| matches!(r, Record::Move(_))).expect("the parting moves");
-    assert!(at[0] > last_cut, "the hand-off comes after the part-off");
+    assert!(
+        matches!(records[at[0] + 1], Record::Release(r) if r.from == 2 && r.to == 3 && r.open_from),
+        "the release opens the giving chuck: {:?}",
+        records[at[0] + 1]
+    );
     // The posted text says it too, in the post's own words. Part d changed this check by design:
     // a hand-off is never a comment (decision 4.6), so the words are the machine file's, and
     // `transfer_post` checks them. This machine states none, and its sub-spindle axis Z2 is no

@@ -135,22 +135,16 @@ struct Cut {
     width: f64,
 }
 
-/// The transfer's own cut, else the last Part operation of setup `from` ahead of it.
-fn the_cut(world: &World, from: &str, (name, entity, t): (&str, Entity, &TransferOp), ahead: &[ProgramOp]) -> Result<Cut, String> {
+/// The transfer's own cut. A Part operation ahead of a transfer is not read as its cut (second
+/// review of #4600): it frees the piece before the receiving spindle grips it.
+fn the_cut(world: &World, from: &str, (name, entity, t): (&str, Entity, &TransferOp)) -> Result<Cut, String> {
     let (op, e, kerf) = match &t.part_off {
         Some(c) => (name.to_owned(), entity, c.kerf),
-        None => ahead
-            .iter()
-            .rev()
-            .find_map(|(n, e, o)| match &o.params {
-                OpParams::Part { kerf, .. } => Some((n.clone(), *e, *kerf)),
-                _ => None,
-            })
-            .ok_or_else(|| {
-                format!(
-                    "{name}: the transfer states no part-off cut, and no Part operation of setup '{from}' cuts the piece off before it - the piece is still joined to the bar"
-                )
-            })?,
+        None => {
+            return Err(format!(
+                "{name}: the transfer states no part-off cut, so setup '{from}' hands over no piece cut off the bar - give the transfer its own part-off cut (part_off)"
+            ));
+        }
     };
     let path = model::toolpath_of(world, &e)
         .ok_or_else(|| format!("{name}: the part-off cut '{op}' has no toolpath yet - generate it"))?
@@ -211,7 +205,7 @@ fn build(world: &World, from: &str, to: &str, tr: (&str, Entity, &TransferOp), a
     if let Some(why) = crate::operation::transfer::grip_problem(name, t) {
         return Err(why);
     }
-    let cut = the_cut(world, from, tr, ahead)?;
+    let cut = the_cut(world, from, tr)?;
     if cut.kept != crate::turning::PartKept::CutOff {
         return Err(format!(
             "{name}: the part-off cut '{}' keeps the piece in the main chuck - a transfer hands over the piece cut off the free end",

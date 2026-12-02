@@ -120,6 +120,9 @@ pub fn problems(world: &World, name: &str, op_setup: Option<&str>, params: &OpPa
             ));
         }
     }
+    if t.part_off.is_none() && let Some(from_name) = from.as_deref() {
+        out.extend(part_ahead(world, name, from_name));
+    }
     let Some(machine) = machine else {
         out.push(format!("{name}: a transfer needs a machine with two work spindles; its setup has no machine mounted"));
         number_problems(name, t, &mut out);
@@ -164,6 +167,24 @@ pub fn problems(world: &World, name: &str, op_setup: Option<&str>, params: &OpPa
     // #4599 b3: the owned part-off cut meets the Part operation's rules.
     out.extend(super::transfer_cut::problems(name, t));
     out
+}
+
+/// A transfer with no part-off cut of its own grips a part the giving chuck still holds (second
+/// review of #4600): a Part operation of the same setup ahead of it has already cut the piece
+/// free, so the receiving spindle would close on nothing. Refused by name; the transfer's own
+/// part-off cut (`part_off`) grips before it cuts.
+fn part_ahead(world: &World, name: &str, setup: &str) -> Option<String> {
+    let order = crate::setup::operation_order(world);
+    let at = order.iter().position(|(n, _)| n == name).unwrap_or(order.len());
+    order[..at].iter().rev().find_map(|(n, e)| {
+        let op = crate::model::operation_of(world, e).filter(|o| !o.suppressed)?;
+        let here = crate::setup::effective(world, op.setup.as_deref()).as_deref() == Some(setup);
+        (here && matches!(op.params, OpParams::Part { .. })).then(|| {
+            format!(
+                "{name}: the Part operation '{n}' ahead of it in setup '{setup}' cuts the piece free before the receiving spindle grips it - it would close on nothing: give the transfer its own part-off cut (part_off) in place of '{n}'"
+            )
+        })
+    })
 }
 
 /// The command door (`CreateOperation`, `PasteOperation`, `EditOperationParams`,

@@ -44,6 +44,10 @@ fn worded_lathe() -> Machine {
 fn worded_lathe_with(z_sense: ZSense) -> Machine {
     let mut m = sub_lathe();
     m.axes = vec![AxisLimits { name: "B".to_owned(), travel: Some((0.0, 600.0)), ..AxisLimits::default() }];
+    // The main chuck's own open word: a transfer with no part-off cut opens it before the withdraw.
+    if let Some(main) = m.work_spindles.iter_mut().find(|w| w.id == "main") {
+        main.transfer = Some(TransferCodes { unclamp: Some("M612".to_owned()), ..TransferCodes::default() });
+    }
     if let Some(sub) = m.work_spindles.iter_mut().find(|w| w.id == "sub") {
         *sub = WorkSpindle {
             z_axis: Some("B".to_owned()),
@@ -67,7 +71,7 @@ fn the_stream_carries_the_transfer_numbers_and_the_release_after_the_cut() {
     let records = camcraft_app::posting::stream_records(&world).expect("posts");
     let want = HandOff { sync_rpm: 800.0, phase_deg: Some(90.0), pickoff_z: 120.0, grip: 20.0, seat_check: true };
     let hand = records.iter().position(|r| *r == Record::Transfer { from: 2, to: 3, hand: Some(want) }).expect("the hand-off");
-    let rel = ReleaseRec { from: 2, to: 3, withdraw_z: 450.0, sever_check: false, unload: true };
+    let rel = ReleaseRec { from: 2, to: 3, withdraw_z: 450.0, sever_check: false, unload: true, open_from: false };
     let release = records.iter().position(|r| *r == Record::Release(rel)).expect("the release");
     // Second review of #4600 (by design): the grip stands after the blade's approach, before the
     // cut's first feed move; the release right after its last one, before the blade's retract.
@@ -94,8 +98,10 @@ fn a_setup_that_states_no_spindle_names_none() {
 
 #[test]
 fn the_lathe_post_writes_the_hand_off_in_the_machine_words() {
+    // Second review of #4600 (by design): no Part operation ahead (it would free the piece before
+    // the grip). The transfer has no cut, so the giving chuck still holds the part: its own open
+    // word (M612) comes after the clamp and the seat check, before the withdraw.
     let (world, mut h) = two_stage_world();
-    create(&world, &mut h, "P1", part_params());
     create(&world, &mut h, "T1", OpParams::Transfer(transfer()));
     h.execute(&world, LoadMachine::new(&world, "sub.mch".into(), Some(worded_lathe())).expect("machine"));
     let path = std::env::temp_dir().join(format!("camcraft-4599-d-{}.nc", std::process::id()));
@@ -112,6 +118,7 @@ fn the_lathe_post_writes_the_hand_off_in_the_machine_words() {
         "G53 B120.",
         "M711",
         "M721",
+        "M612",
         "G53 B450.",
         "M702",
         "M731",
@@ -123,6 +130,25 @@ fn the_lathe_post_writes_the_hand_off_in_the_machine_words() {
     }
     assert!(tail.rfind("M712").is_some_and(|i| i > at(tail, "M731")), "the unload opens the chuck last: {text}");
     assert!(!text.contains("(PART TRANSFER 2->3)"), "a transfer is never a comment: {text}");
+}
+
+#[test]
+fn a_transfer_without_a_cut_is_refused_when_the_giving_chuck_states_no_open_word() {
+    // Second review of #4600: without its open word the giving chuck stays closed, and the
+    // withdraw would pull the part against it. The post refuses by name.
+    let (world, mut h) = two_stage_world();
+    create(&world, &mut h, "T1", OpParams::Transfer(transfer()));
+    let mut m = worded_lathe();
+    for w in &mut m.work_spindles {
+        if w.id == "main" {
+            w.transfer = None;
+        }
+    }
+    h.execute(&world, LoadMachine::new(&world, "sub.mch".into(), Some(m)).expect("machine"));
+    let path = std::env::temp_dir().join(format!("camcraft-4599-open-{}.nc", std::process::id()));
+    let err = camcraft_app::posting::post_setup(&world, &path).expect_err("refused");
+    let _ = std::fs::remove_file(&path);
+    assert!(err.contains("part transfer 2->3") && err.contains("unclamp") && err.contains("'main'"), "{err}");
 }
 
 /// End to end (issue #4599, "Done means"): the part-c document - the transfer with its cut, then a

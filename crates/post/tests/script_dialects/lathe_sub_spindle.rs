@@ -60,7 +60,7 @@ fn hand(phase: Option<f64>, seat: bool) -> HandOff {
 }
 
 fn release(sever: bool, unload: bool) -> ReleaseRec {
-    ReleaseRec { from: 1, to: 2, withdraw_z: 254.0, sever_check: sever, unload }
+    ReleaseRec { from: 1, to: 2, withdraw_z: 254.0, sever_check: sever, unload, open_from: false }
 }
 
 /// The transfer section of stage 1: the hand-off, a part-off plunge, the release.
@@ -241,4 +241,34 @@ fn a_z_letter_this_post_cannot_write_is_refused_by_name() {
         assert!(out.warnings.iter().any(|w| w.contains(&format!("'{letter}'")) && w.contains("z_axis")), "{letter}: {:?}", out.warnings);
         assert!(!out.program.contains("G53"), "{}", out.program);
     }
+}
+
+/// The sub lathe with the main spindle's own words `main_codes`.
+fn sub_lathe_with_main(main_codes: Option<TransferCodes>, sub: WorkSpindle) -> Value {
+    camcraft_post::post::machine::mirror(&Machine {
+        model: "TestBench sub lathe".into(),
+        kind: Some("lathe".into()),
+        spindle_max: Some(4000.0),
+        work_spindles: vec![WorkSpindle { id: "main".into(), transfer: main_codes, ..WorkSpindle::default() }, sub],
+        ..Default::default()
+    })
+}
+
+#[test]
+fn an_open_release_opens_the_giving_chuck_before_the_withdraw() {
+    // Second review of #4600: a transfer with no part-off cut hands over a part the giving chuck
+    // still holds. `OPEN 1` opens it, in the giving spindle's own stated word, before the withdraw.
+    let open = ReleaseRec { open_from: true, ..release(false, false) };
+    let text = cnc::serialize(&[Record::Release(open)]);
+    assert!(text.contains("PART RELEASE 1 2 WITHDRAW 254000 OPEN 1\n"), "{text}");
+    assert_eq!(cnc::parse(&text).expect("parses"), vec![Record::Release(open)]);
+    let main = TransferCodes { unclamp: Some("M612".into()), ..TransferCodes::default() };
+    let out = post(&sub_lathe_with_main(Some(main), sub(ZSense::Post, Some(codes()))), &stream(hand(None, false), open), &Value::Null);
+    let p = &out.program;
+    assert!(out.warnings.is_empty(), "{:?}\n{p}", out.warnings);
+    assert!(at(p, "M711") < at(p, "M612") && at(p, "M612") < at(p, "G53 B254."), "clamp, open the giver, withdraw:\n{p}");
+    // Without the giving spindle's open word the withdraw would pull against a closed chuck.
+    let out = post(&sub_lathe(sub(ZSense::Post, Some(codes()))), &stream(hand(None, false), open), &Value::Null);
+    assert!(out.warnings.iter().any(|w| w.contains("unclamp") && w.contains("'main'")), "{:?}", out.warnings);
+    assert!(!out.program.contains("G53 B254."), "no withdraw against a closed chuck: {}", out.program);
 }

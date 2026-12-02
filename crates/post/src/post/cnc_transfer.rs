@@ -6,7 +6,9 @@
 //! `PART TRANSFER <from> <to>` stays the legacy line: no hand-off words, the script's comment
 //! default. A Transfer operation writes the words of steps 1 to 4 after the stations:
 //! `SYNC <rpm> [PHASE <deg>] PICKOFF <µm> GRIP <µm> [SEAT 1]`. After its cut (step 5) it writes
-//! the record of steps 6 to 8: `PART RELEASE <from> <to> WITHDRAW <µm> [SEVER 1] [UNLOAD 1]`.
+//! the record of steps 6 to 8: `PART RELEASE <from> <to> WITHDRAW <µm> [SEVER 1] [UNLOAD 1] [OPEN 1]`.
+//! `OPEN 1` (a transfer with no part-off cut, a part held whole in the giving chuck): the giving
+//! spindle's chuck opens before the withdraw.
 //! Lengths are µm integers (the lattice law); the speed and the angle are 6-decimal reals. A
 //! hand-off line that misses a word, repeats one, or carries an unknown one is refused by name.
 
@@ -41,6 +43,9 @@ pub struct ReleaseRec {
     pub sever_check: bool,
     /// The piece goes to the part catcher after the withdraw.
     pub unload: bool,
+    /// The giving spindle's chuck opens before the withdraw: a transfer with no part-off cut
+    /// hands over a part that the giving chuck still holds (second review of #4600).
+    pub open_from: bool,
 }
 
 /// µm-integer text, the stream's length law.
@@ -84,12 +89,13 @@ impl ReleaseRec {
     #[must_use]
     pub fn line(&self) -> String {
         format!(
-            "PART RELEASE {} {} WITHDRAW {}{}{}\n",
+            "PART RELEASE {} {} WITHDRAW {}{}{}{}\n",
             self.from,
             self.to,
             q(self.withdraw_z),
             flag(self.sever_check, "SEVER"),
-            flag(self.unload, "UNLOAD")
+            flag(self.unload, "UNLOAD"),
+            flag(self.open_from, "OPEN")
         )
     }
 
@@ -101,6 +107,7 @@ impl ReleaseRec {
         p.insert("WithdrawZ".into(), json!(self.withdraw_z));
         p.insert("SeverCheck".into(), json!(self.sever_check));
         p.insert("Unload".into(), json!(self.unload));
+        p.insert("OpenFrom".into(), json!(self.open_from));
     }
 
     /// The trace pane's name for the record.
@@ -178,12 +185,13 @@ pub fn parse_release<'a>(mut it: impl Iterator<Item = &'a str>) -> Result<Releas
     };
     let from = station("FROM")?;
     let to = station("TO")?;
-    let seen = words(it, &["WITHDRAW", "SEVER", "UNLOAD"], WHAT)?;
+    let seen = words(it, &["WITHDRAW", "SEVER", "UNLOAD", "OPEN"], WHAT)?;
     Ok(ReleaseRec {
         from,
         to,
         withdraw_z: need(&seen, "WITHDRAW", WHAT)? / 1000.0,
         sever_check: flag_of(&seen, "SEVER", WHAT)?,
         unload: flag_of(&seen, "UNLOAD", WHAT)?,
+        open_from: flag_of(&seen, "OPEN", WHAT)?,
     })
 }

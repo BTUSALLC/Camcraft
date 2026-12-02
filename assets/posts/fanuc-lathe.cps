@@ -889,6 +889,16 @@ function onPartRelease() {
   var c = transferWords(ws, keys, what);
   if (!c) return;
   if (p.SeverCheck === true) block([c.torqueSkip]);
+  // A transfer with no part-off cut (second review of #4600): the giving chuck still holds the
+  // part, so it opens before the withdraw, in the giving spindle's own stated word.
+  if (p.OpenFrom === true) {
+    var list = (typeof machine !== "undefined" && machine.workSpindles) || [];
+    var giver = list[Number(p.From) - 1];
+    if (!giver) { refuse(what + ": the machine lists no work spindle " + p.From + " - the giving spindle is unknown"); return; }
+    var g = transferWords(giver, ["unclamp"], what);
+    if (!g) return;
+    block([g.unclamp]);
+  }
   block(["G53", ws.zAxis + fu(p.WithdrawZ)]);
   block([c.syncOff]);
   if (p.Unload === true) { block([c.catcher]); block([c.unclamp]); }

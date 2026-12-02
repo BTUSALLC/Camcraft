@@ -59,7 +59,8 @@ pub(super) fn insert(world: &World, name: &str, setup: Option<&str>, params: &Op
         seat_check: t.seat_check,
     };
     records.insert(at, Record::Transfer { from, to, hand: Some(hand) });
-    let release = ReleaseRec { from, to, withdraw_z: t.withdraw_z, sever_check: t.sever_check, unload: t.unload };
+    let release =
+        ReleaseRec { from, to, withdraw_z: t.withdraw_z, sever_check: t.sever_check, unload: t.unload, open_from: !cut };
     let end = match last_feed(records) {
         Some(i) if cut && i > at => i + 1,
         _ => section_end(records),
