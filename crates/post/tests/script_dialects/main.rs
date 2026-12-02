@@ -24,6 +24,7 @@ mod first_traverse_clearance_fanuc_family;
 mod grbl_dialect;
 mod grbl_family_same_tool;
 mod grbl_reverse_spindle;
+mod haas_classic_control;
 mod haas_feed_decimal_point;
 mod heidenhain_arc_centre;
 mod heidenhain_block_form;

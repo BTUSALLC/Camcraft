@@ -93,8 +93,12 @@ that a rotary carries has it. A machine with a rotary also has **Tool-tip
 control (RTCP)**: true when the control keeps the tool tip in place as the
 rotaries turn. An empty field means not stated.
 
-A machine file can state more limits of the control. The post reads them:
+The post reads these control and tooling settings from the machine file.
 
+- `controller.haas_control` selects `classic` or `ngc` for the Haas post
+  when **Control generation** is set to **From machine**. The Haas VF-7
+  Classic template selects `classic`. If the field is absent, the post
+  uses NGC.
 - `controller.work_offset_max` is the last preset row of the control. The
   post refuses a higher work offset and names the setup.
 - `tooling.marking_head` states the marking head of a plasma, waterjet or

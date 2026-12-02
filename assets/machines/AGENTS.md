@@ -354,6 +354,11 @@ unstated capability into existence.
   strings. An absent list means unknown; `[]` means none installed.
   The file states facts only. Each post decides which documented
   releases and operations it serves.
+- `controller.haas_control` (#5083, optional string) states the Haas
+  control generation as `classic` or `ngc`. With **From machine**
+  selected, the Haas post uses the stated generation or falls back to
+  NGC when the field is absent. The Haas VF-7 Classic template states
+  `classic`.
 - `tooling.tool_change` (#3181, optional string) is `manual`,
   `manual-retract-top`, or `changer`. The middle value requires the
   physical upper change position before manual tool release. A post
@@ -426,6 +431,8 @@ ceiling), `spindleMax` rpm, `coolants[]`, `rotaries[]
 - `controllerIdentity`, when stated, has `model`, `nc_software` and an
   optional `installed_options` list. An absent list means unknown. An empty
   list means the installation has no options.
+- `haasControl`, when stated, is `classic` or `ngc`. The Haas post reads
+  this value in **From machine** mode.
 - `heidenhainDialect`, when the machine states a controller identity, is
   the result of the HEIDENHAIN dialect resolver (#4095,
   `camcraft_post::post::heidenhain_dialect`): the profile name and its
