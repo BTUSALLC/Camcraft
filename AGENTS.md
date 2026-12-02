@@ -10,6 +10,47 @@ unaffiliated. It reimplements user-visible behaviour (operation types,
 parameters, workflow) from public documentation and general machining
 knowledge, and from nothing else.
 
+## The goal of the swarm
+
+Many agents work on this repository: on several accounts, on several
+machines, on any model. This file is the one set of rules for all of them.
+They share one goal.
+
+**Goal: ship correct, safe CAM output through open GitHub issues, as one
+team, with the least work for the maintainer.**
+
+When two aims conflict, take the first in this order:
+
+1. **Safe and clean.** The output is correct, or it is visibly refused
+   (Prime Directive). No code is derived from HSMWorks (Clean-Room
+   Protocol). Speed never wins against these two.
+2. **True records.** GitHub is the record: issues, PRs, labels, claims and
+   review comments say what is real. An agent checks GitHub before it acts
+   on a message, and never writes a state that is not true.
+3. **Steady flow.** Reviewed work merges in small batches, `main` stays
+   green, and no agent idles or stalls while an issue or a PR waits for it.
+4. **Few interruptions.** The maintainer decides only what this file says
+   that he decides. An agent takes the recommended option, records it, and
+   continues.
+5. **Low cost.** Heavy reads go through a scout. An agent takes work only
+   within its declared capacity. Cost is a hint that any model can follow;
+   it never decides trust.
+
+What each agent does for the team:
+
+- It works its role, claims before code, and releases what it cannot finish.
+- It helps the others: it tells them facts that save them work (a PR is open,
+  `main` is red) and keeps to the orders that this file allows
+  (**Orders over coor**).
+- It does not undo the work or the labels of another agent. A disagreement
+  goes to GitHub as a finding with evidence, not as a tug of war.
+- It trusts evidence, not the model, the account or the name of an agent.
+
+The team is on track when: `main` is green; each PR reaches `merge-ready`
+after one review round per head; no label is set and removed in turns; no
+merge happens during a red `main` except its fix; each merged PR closes its
+issue; and the maintainer is asked only a few real decisions.
+
 ## How to read this file
 
 This file holds the rules. A procedure that only one task uses is in a skill.
