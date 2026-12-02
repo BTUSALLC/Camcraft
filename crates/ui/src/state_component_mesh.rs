@@ -8,7 +8,7 @@
 //! Provenance: our own view state over our own component command; no
 //! HSMWorks material involved.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use camcraft_app::commands::{ComponentMeshFile, MeshJudge, SetComponentMesh};
 use camcraft_app::frame::Frame;
@@ -17,7 +17,7 @@ use camcraft_app::schema::DocumentComponent;
 use super::{CommandKind, ErrorScope, State};
 
 /// The files a component body is read from, lower case.
-pub const MESH_BODY_EXTENSIONS: &[&str] = &["step", "stp", "stl", "obj"];
+const MESH_BODY_EXTENSIONS: &[&str] = &["step", "stp", "stl", "obj"];
 
 /// One stored frame as typed: its name and its origin, Z and X axes in
 /// the file's coordinates (mm).
@@ -82,6 +82,15 @@ impl MeshDraft {
     }
 }
 
+/// What "Body from file…" asks of the document: one `SetComponentMesh`.
+#[derive(Debug)]
+pub struct MeshJob {
+    pub id: String,
+    pub path: PathBuf,
+    pub frames: Vec<(String, Frame)>,
+    pub judge: MeshJudge,
+}
+
 /// A STEP file (by its extension): it places itself by its own frames.
 fn is_step(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("step") || e.eq_ignore_ascii_case("stp"))
@@ -122,19 +131,21 @@ impl State {
         };
         let frames = if is_step(path) { Ok(Vec::new()) } else { d.frames() };
         match frames {
-            Ok(frames) => self.pending.push_back(CommandKind::SetComponentMesh {
+            Ok(frames) => self.pending.push_back(CommandKind::SetComponentMesh(Box::new(MeshJob {
                 id: d.id,
                 path: path.to_path_buf(),
                 frames,
                 judge: d.judge,
-            }),
+            }))),
             Err(e) => self.refuse(ErrorScope::Tool, format!("mesh body not set: {e}")),
         }
     }
 
     /// The handler: one `SetComponentMesh`, or the refusal by name.
-    pub(crate) fn run_set_component_mesh(&mut self, id: &str, path: &Path, frames: Vec<(String, Frame)>, judge: MeshJudge) {
-        let out = ComponentMeshFile::read(path).and_then(|file| {
+    pub(crate) fn run_set_component_mesh(&mut self, job: MeshJob) {
+        let MeshJob { id, path, frames, judge } = job;
+        let id = id.as_str();
+        let out = ComponentMeshFile::read(&path).and_then(|file| {
             let cmd = SetComponentMesh::new(&self.world, id, &file, frames, judge).map_err(|e| e.to_string())?;
             Ok((file.source, cmd))
         });
