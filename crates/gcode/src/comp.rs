@@ -17,6 +17,7 @@ use crate::block::{DecodedBlock, Group1G, NonModalG, StopOrEnd};
 use crate::comp_offset::{expand, side_code, Element};
 use crate::domain::check_len;
 use crate::interp::Interpreter;
+use crate::offset_data::offset_of_p;
 use crate::types::{GcodeError, MotionMode};
 
 /// The cutter radii that compensation (`G41`/`G42`) reads, in millimetres.
@@ -153,11 +154,37 @@ impl<'a> Interpreter<'a> {
         if let Some(what) = what {
             return Err(refuse(line, format!("{what} while cutter compensation ({code}) is active: {after}")));
         }
+        if self.comp_holds_moves() {
+            self.held_span_guard(b, code, after)?;
+        }
         if self.comp_holds_moves() && !self.current.state_matches(&self.modal) {
             return Err(refuse(
                 line,
                 format!("a spindle, coolant, length offset or work offset change while cutter compensation ({code}) is active: {after}"),
             ));
+        }
+        Ok(())
+    }
+
+    /// While compensation holds moves, the moves of the span are not laid down yet: anything recorded against the
+    /// current section or move count would land too early (#4733 review). Refuse a frame change inside a held span
+    /// (a `G10 L2` that writes the active work offset) and a passive M code, as a dwell and a stop are refused. The
+    /// cancelling block lays the span down before its M codes are recorded, so its passive M codes are kept.
+    fn held_span_guard(&self, b: &DecodedBlock, code: &str, after: &str) -> Result<(), GcodeError> {
+        let line = b.line;
+        let active = self.modal.work_offset;
+        let writes_active = b.non_modal == Some(NonModalG::OffsetData)
+            && b.l == Some(2)
+            && b.p.and_then(|p| offset_of_p(line, p).ok()) == Some(active)
+            && (b.x.is_some() || b.y.is_some() || b.z.is_some());
+        if writes_active {
+            return Err(refuse(
+                line,
+                format!("a G10 L2 of the active work offset ({active:?}) while cutter compensation ({code}) is active moves the frame of the held moves: {after}"),
+            ));
+        }
+        if let Some(m) = b.passive_m.first().filter(|_| !b.comp_off) {
+            return Err(refuse(line, format!("a passive M code (M{m}) while cutter compensation ({code}) is active: {after}")));
         }
         Ok(())
     }

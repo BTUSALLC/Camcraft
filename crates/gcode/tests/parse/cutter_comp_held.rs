@@ -1,0 +1,64 @@
+//! Cutter radius compensation (#2223, review of #4733): while compensation holds moves (the moves after the engage are
+//! laid down only when the next one is known), anything the parser records against the current section or the
+//! current move count would be recorded too early. A frame change inside a held span - a `G10 L2` of the active
+//! work offset - and a passive M code inside a held span are refused by line, as a dwell and a stop already are.
+//! Provenance: G10 L2 and G40/G41/G42 from RS-274/NGC (NISTIR 6556 §3.5.5, §3.5.16) and the public FANUC milling
+//! operator manual. The contours are invented round numbers.
+
+use camcraft_gcode::ParseOptions;
+
+use crate::cutter_comp::with_d;
+use crate::parse_in_time;
+
+/// A frame change inside a held span: the G10 on line 6 moves G54 while G41 holds the moves of lines 5 and 7.
+const G10_ACTIVE: &str =
+    "G21 G90 G17 G54\nG10 L2 P1 X0. Y0. Z0.\nG0 X0. Y-5. Z0.\nG1 G41 X0. Y0. D1 F300\nX10.\nG10 L2 P1 X20.\nG1 X0.\nG1 Y10.\nG40 G1 X-5.\nM30";
+
+fn refused_on(nc: &str, opts: &ParseOptions, line: usize, words: &[&str]) {
+    let err = match parse_in_time(nc, opts) {
+        Ok(p) => panic!("expected a refusal on line {line}, got {} sections", p.sections.len()),
+        Err(e) => e,
+    };
+    assert_eq!(err.line(), line, "wrong line: {err}");
+    let msg = err.to_string();
+    for w in words {
+        assert!(msg.contains(w), "'{msg}' does not name '{w}'");
+    }
+}
+
+#[test]
+fn a_frame_change_inside_a_held_span_is_refused_on_its_g10_line() {
+    refused_on(G10_ACTIVE, &with_d(&[(1, 1.0)]), 6, &["G10 L2", "G54", "compensation", "G40"]);
+}
+
+#[test]
+fn a_g10_of_another_offset_inside_a_held_span_is_read() {
+    let nc = G10_ACTIVE.replace("G10 L2 P1 X20.", "G10 L2 P2 X20.");
+    let p = parse_in_time(&nc, &with_d(&[(1, 1.0)])).unwrap_or_else(|e| panic!("G55 is not the frame of the span: {e}"));
+    assert_eq!(p.sections.len(), 1, "no frame change: one section");
+}
+
+#[test]
+fn the_same_g10_without_compensation_starts_a_new_section() {
+    let nc = G10_ACTIVE.replace(" G41", "").replace(" D1", "").replace("G40 ", "");
+    let p = parse_in_time(&nc, &ParseOptions::default()).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(p.sections.len(), 2, "the G10 of the active offset starts a section");
+}
+
+fn passive(code: u16) -> ParseOptions {
+    ParseOptions { passive_m: vec![code], ..with_d(&[(1, 1.0)]) }
+}
+
+#[test]
+fn a_passive_m_code_inside_a_held_span_is_refused() {
+    let nc = "G21 G90 G17\nG0 X0. Y-5. Z0.\nG1 G41 X0. Y0. D1 F300\nG1 X10. M170\nG1 Y10.\nG40 G1 X-5.\nM30";
+    refused_on(nc, &passive(170), 4, &["M170", "compensation", "G40"]);
+}
+
+#[test]
+fn a_passive_m_code_outside_the_held_span_keeps_its_move() {
+    let nc = "G21 G90 G17\nG0 X0. Y-5. Z0. M170\nG1 G41 X0. Y0. D1 F300\nG1 X10.\nG1 Y10.\nG40 G1 X-5. M170\nM30";
+    let p = parse_in_time(nc, &passive(170)).unwrap_or_else(|e| panic!("{e}"));
+    let lines: Vec<usize> = p.passive_m.iter().map(|e| e.line).collect();
+    assert_eq!(lines, vec![2, 6], "both M170 events are kept: {:?}", p.passive_m);
+}
