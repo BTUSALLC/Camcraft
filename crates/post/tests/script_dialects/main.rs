@@ -27,6 +27,7 @@ mod grbl_reverse_spindle;
 mod haas_feed_decimal_point;
 mod heidenhain_arc_centre;
 mod heidenhain_block_form;
+mod heidenhain_helix;
 mod lathe_live_feed_cap;
 mod lathe_post_refusals;
 mod linuxcnc_post;
