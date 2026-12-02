@@ -44,16 +44,17 @@ pub fn linked_models_at(
     world: &World,
     path: &Path,
     project: Option<&Path>,
-) -> Vec<(String, ModelSource)> {
-    crate::model::model_entities(world)
-        .into_iter()
-        .filter_map(|(name, entity)| {
-            let source = of(world, &entity)?;
-            let as_text = source.path.as_str() == path.to_string_lossy();
-            (as_text || resolve(&source.path, project) == path)
-                .then_some((name, source))
-        })
-        .collect()
+) -> std::io::Result<Vec<(String, ModelSource)>> {
+    let opened = std::path::absolute(path)?;
+    let mut links = Vec::new();
+    for (name, entity) in crate::model::model_entities(world) {
+        let Some(source) = of(world, &entity) else { continue };
+        let linked = std::path::absolute(resolve(&source.path, project))?;
+        if linked == opened {
+            links.push((name, source));
+        }
+    }
+    Ok(links)
 }
 
 /// Link (`Some`) or unlink (`None`) `entity`.

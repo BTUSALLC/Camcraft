@@ -3,7 +3,8 @@
 //! Provenance: CamCraft's own UI tests over the app's group commands.
 
 use crate::state::{
-    CommandKind, ModelGroupAction, ModelGroupPicker, State, TreeMenuTarget, UiTarget,
+    CommandKind, LayoutRequest, ModelGroupAction, ModelGroupPicker, Panel, State,
+    TreeMenuTarget, UiTarget,
 };
 use camcraft_app::commands::{CreateModelGroup, ImportModel, TagFixture};
 use camcraft_app::geometry::{Mesh, Point3, Triangle};
@@ -328,6 +329,36 @@ fn paste_operation_names_skip_group_and_operation_labels() {
     shell.state.paste_operation();
     shell.state.drain_actions();
     assert!(model::find_by_name(&shell.state.world, "Contour1 Copy 3").is_some());
+}
+
+#[test]
+fn duplicate_model_reopens_a_closed_properties_panel() {
+    let mut harness = shell_harness();
+    crate::egui_app::layout::apply(
+        &mut harness.state_mut().dock,
+        LayoutRequest::Toggle(Panel::Properties),
+    );
+    harness.run_steps(2);
+    assert!(
+        harness.state().dock.find_tab(&Tab::Properties).is_none(),
+        "Properties starts closed"
+    );
+
+    harness
+        .state_mut()
+        .state
+        .pending
+        .push_back(CommandKind::DuplicateModel("Block".to_string()));
+    harness.run_steps(3);
+
+    assert!(
+        harness.state().dock.find_tab(&Tab::Properties).is_some(),
+        "duplicating a model opens Properties"
+    );
+    assert!(matches!(
+        harness.state().state.pane_target(),
+        UiTarget::Model(name) if name == "Block (2)"
+    ));
 }
 
 #[test]

@@ -26,7 +26,12 @@ impl LinkedModelUpdate {
         path: &Path,
         project: Option<&Path>,
     ) -> Result<Option<Self>, CommandError> {
-        let links = crate::model_source::linked_models_at(world, path, project);
+        let links = crate::model_source::linked_models_at(world, path, project).map_err(|error| {
+            CommandError::Invalid(format!(
+                "cannot resolve linked model path {}: {error}",
+                path.display()
+            ))
+        })?;
         if links.is_empty() {
             return Ok(None);
         }
@@ -43,20 +48,40 @@ impl LinkedModelUpdate {
         let mut names = Vec::with_capacity(links.len());
         let mut summaries = Vec::with_capacity(links.len());
         let mut picks = Vec::new();
-        let mut commands: Vec<Box<dyn Command>> = Vec::with_capacity(links.len());
+        let mut updates: Vec<UpdateModel> = Vec::with_capacity(links.len());
         for (name, link) in links {
             let source = ModelSource {
                 path: link.path,
                 sha256: digest.clone(),
             };
-            let update = update(world, &name, import, source)?;
+            let update = match update(world, &name, import, source) {
+                Ok(update) => update,
+                Err(error) => {
+                    for staged in updates.iter().rev() {
+                        staged.invert(world);
+                    }
+                    return Err(error);
+                }
+            };
             summaries.push(update.summary());
             if let Some(report) = update.follow_report().to_json() {
                 picks.push((name.clone(), report));
             }
             names.push(name);
-            commands.push(Box::new(update));
+            // A later command must snapshot this command's operation changes:
+            // one operation can pick faces on several linked models.
+            update.apply(world);
+            updates.push(update);
         }
+        // Keep the constructed commands; remove every temporary write before
+        // this planner returns, with no history entry and no visible state.
+        for staged in updates.iter().rev() {
+            staged.invert(world);
+        }
+        let commands = updates
+            .into_iter()
+            .map(|update| Box::new(update) as Box<dyn Command>)
+            .collect();
         Ok(Some(Self {
             names,
             summaries,

@@ -3,6 +3,7 @@
 
 use camcraft_app::commands::{CommandError, ImportFixture, ImportModel, UpdateModel};
 use camcraft_app::model;
+use camcraft_app::schema::ModelSource;
 
 use super::{ErrorScope, State, timed_import_status};
 
@@ -24,20 +25,30 @@ impl State {
                     format!(" - {}", command.notes.join("; "))
                 };
                 if let Some(binding) = self.import_as_fixture.take() {
-                    if let Some((linked, link)) = file.as_deref().and_then(|path| {
-                        camcraft_app::model_source::linked_models_at(
+                    let target = match file.as_deref() {
+                        Some(path) => fixture_link_target(
                             &self.world,
                             path,
                             self.project_path.as_deref(),
-                        )
-                        .into_iter()
-                        .next()
-                    }) {
-                        if linked != command.name {
-                            command = command.renamed(&linked);
+                        ),
+                        None => Ok(None),
+                    };
+                    match target {
+                        Ok(Some((linked, link))) => {
+                            if linked != command.name {
+                                command = command.renamed(&linked);
+                            }
+                            if let Some(source) = command.source.as_mut() {
+                                source.path = link.path;
+                            }
                         }
-                        if let Some(source) = command.source.as_mut() {
-                            source.path = link.path;
+                        Ok(None) => {}
+                        Err(error) => {
+                            self.refuse(
+                                ErrorScope::Setup,
+                                format!("fixture not imported: {error}"),
+                            );
+                            return;
                         }
                     }
                     self.finish_fixture_import(command, binding, file.as_deref(), secs, &changed);
@@ -52,6 +63,7 @@ impl State {
                             return;
                         }
                     }
+
                 }
                 self.finish_single_import(command, file.as_deref(), secs, &changed);
             }
@@ -63,11 +75,13 @@ impl State {
                     self.ask_step_units(path, as_fixture);
                 }
             }
+
             Err(error) => {
                 self.import_as_fixture = None;
                 self.status = format!("import refused: {error}");
             }
         }
+
     }
 
     fn finish_fixture_import(
@@ -158,6 +172,38 @@ impl State {
         }) {
             let said = camcraft_app::mesh_open::summary(&self.world, &entity, chord);
             self.status = format!("{} - {said}", self.status);
+        }
+    }
+}
+
+fn fixture_link_target(
+    world: &flecs_ecs::prelude::World,
+    path: &std::path::Path,
+    project: Option<&std::path::Path>,
+) -> Result<Option<(String, ModelSource)>, String> {
+    let mut links = camcraft_app::model_source::linked_models_at(world, path, project)
+        .map_err(|error| format!("cannot resolve {}: {error}", path.display()))?;
+    let fixtures: Vec<_> = links
+        .iter()
+        .filter(|(name, _)| {
+            model::find_by_name(world, name)
+                .is_some_and(|entity| model::is_fixture(world, &entity))
+        })
+        .cloned()
+        .collect();
+    match fixtures.as_slice() {
+        [fixture] => Ok(Some(fixture.clone())),
+        [] if links.len() == 1 => Ok(links.pop()),
+        [] if links.is_empty() => Ok(None),
+        _ => {
+            let names = links
+                .iter()
+                .map(|(name, _)| name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ");
+            Err(format!(
+                "the imported file is linked to several models ({names}); select one unambiguous fixture"
+            ))
         }
     }
 }

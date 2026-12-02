@@ -132,7 +132,9 @@ impl Command for DuplicateModel {
             return;
         }
         let entity = model::spawn(world, &self.name);
-        model::set_transform(world, &entity, self.location);
+        // This is a stored pose being restored, not a new user input.
+        // Re-normalizing a valid quaternion can change its stored bits.
+        entity.entity_view(world).set(self.location);
         if let Some(facets) = &self.facets {
             model::set_facets(world, &entity, Arc::clone(facets));
         }

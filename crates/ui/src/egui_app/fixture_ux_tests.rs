@@ -151,6 +151,7 @@ fn duplicate_model_menu_selects_a_visible_ungrouped_copy_and_undo_removes_it() {
         .expect("group"),
     );
     state.hidden_models.push("Part".to_string());
+    state.hidden_models.push("Part (2)".to_string());
     let target = TreeMenuTarget::Model {
         name: "Part".into(),
         row: 2,
@@ -173,6 +174,10 @@ fn duplicate_model_menu_selects_a_visible_ungrouped_copy_and_undo_removes_it() {
     assert!(
         !state.model_hidden_in_view("Part (2)"),
         "the copy starts visible"
+    );
+    assert!(
+        !state.hidden_models.contains(&"Part (2)".to_string()),
+        "the allocated name drops stale visibility"
     );
     assert!(
         camcraft_app::model_group::group_of_model(&state.world, "Part (2)").is_none(),

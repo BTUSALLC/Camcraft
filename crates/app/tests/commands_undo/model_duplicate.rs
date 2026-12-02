@@ -129,6 +129,30 @@ fn duplicate_copies_complete_model_state_and_shares_facets_for_one_undo_step() {
 }
 
 #[test]
+fn duplicate_preserves_the_stored_rotation_components_exactly() {
+    let (world, mut history) = source_world();
+    let source = entity(&world, "Part");
+    model::set_transform(
+        &world,
+        &source,
+        Location {
+            pos: Point3::new(1.25, -3.5, 7.75),
+            rot: quat_from_yaw(0.019),
+        },
+    );
+    let stored = model::transform_of(&world, &source).expect("stored pose");
+    history.execute(
+        &world,
+        DuplicateModel::new(&world, "Part", None).expect("duplicate"),
+    );
+    assert_eq!(
+        model::transform_of(&world, &entity(&world, "Part (2)")),
+        Some(stored),
+        "the copy restores the stored quaternion without a second normalization"
+    );
+}
+
+#[test]
 fn duplicate_names_continue_from_the_numeric_stem_and_accept_free_explicit_names() {
     let world = new_world();
     let mut history = History::default();

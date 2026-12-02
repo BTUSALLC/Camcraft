@@ -3,7 +3,7 @@
 
 use super::{Dir, INTERVAL, linked_job, tick};
 use crate::state::CommandKind;
-use camcraft_app::commands::{MoveModel, SetModelSource};
+use camcraft_app::commands::{MoveModel, SetModelSource, TagFixture};
 use camcraft_app::geometry::{Point3, quat_from_yaw};
 use camcraft_app::model;
 use camcraft_app::schema::Location;
@@ -84,4 +84,53 @@ fn manual_import_updates_every_linked_model_but_not_an_unlinked_copy() {
     assert_eq!(revision(&state, "part"), 1);
     assert_eq!(revision(&state, "part (2)"), 1);
     assert_eq!(revision(&state, "part (3)"), 1);
+}
+
+#[test]
+fn a_fixture_reimport_selects_the_only_linked_fixture_before_history() {
+    let dir = Dir::new("duplicate-fixture-target");
+    let mut state = linked_job(&dir.part());
+    state.run(CommandKind::DuplicateModel("part".to_string()));
+    state.history.execute(
+        &state.world,
+        TagFixture::new(&state.world, "part (2)", None).expect("tag fixture copy"),
+    );
+    dir.write(10.0, 10.0, 9.0);
+    state.import_as_fixture = Some(None);
+    state.run(CommandKind::ImportFile(dir.part()));
+    state.settle();
+
+    assert_eq!(revision(&state, "part"), 1, "{}", state.status);
+    assert_eq!(revision(&state, "part (2)"), 2, "{}", state.status);
+    let fixture = model::find_by_name(&state.world, "part (2)").expect("fixture copy");
+    assert!(model::is_fixture(&state.world, &fixture));
+    assert!(state.status.contains("updated part (2)"), "{}", state.status);
+}
+
+#[test]
+fn a_fixture_reimport_refuses_ambiguous_linked_fixtures_without_writes() {
+    let dir = Dir::new("duplicate-fixture-ambiguous");
+    let mut state = linked_job(&dir.part());
+    for expected in ["part (2)", "part (3)"] {
+        state.run(CommandKind::DuplicateModel("part".to_string()));
+        state.history.execute(
+            &state.world,
+            TagFixture::new(&state.world, expected, None).expect("tag fixture copy"),
+        );
+    }
+    let history_before = state.history.done_len();
+    dir.write(10.0, 10.0, 9.0);
+    state.import_as_fixture = Some(None);
+    state.run(CommandKind::ImportFile(dir.part()));
+    state.settle();
+
+    assert_eq!(state.history.done_len(), history_before);
+    assert_eq!(revision(&state, "part"), 1);
+    assert_eq!(revision(&state, "part (2)"), 1);
+    assert_eq!(revision(&state, "part (3)"), 1);
+    assert!(
+        state.status.contains("several models") && state.status.contains("unambiguous fixture"),
+        "{}",
+        state.status
+    );
 }

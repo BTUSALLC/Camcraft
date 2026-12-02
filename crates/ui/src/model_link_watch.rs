@@ -78,11 +78,23 @@ pub(crate) fn check(state: &mut State, now: Instant) {
                 if digest == sha256 || state.link_watch.acted.get(&name) == Some(&digest) {
                     continue;
                 }
-                for (linked_name, _) in camcraft_app::model_source::linked_models_at(
+                let linked = match camcraft_app::model_source::linked_models_at(
                     &state.world,
                     &path,
                     project.as_deref(),
                 ) {
+                    Ok(linked) => linked,
+                    Err(error) => {
+                        if state.link_watch.said.insert(name.clone()) {
+                            state.refuse_drop(format!(
+                                "{name} kept as it is: cannot resolve its linked path {} ({error})",
+                                path.display()
+                            ));
+                        }
+                        continue;
+                    }
+                };
+                for (linked_name, _) in linked {
                     state
                         .link_watch
                         .acted

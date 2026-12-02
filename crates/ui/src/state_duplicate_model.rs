@@ -4,7 +4,7 @@
 
 use camcraft_app::commands::{DuplicateModel, History, SelectEntity};
 
-use super::{State, UiTarget};
+use super::{LayoutRequest, Panel, State, UiTarget};
 
 impl State {
     pub(crate) fn run_duplicate_model(&mut self, source: &str) {
@@ -17,7 +17,9 @@ impl State {
                     SelectEntity::new(&self.world, Some(&copy)),
                 );
                 self.selection_version = self.selection_version.wrapping_add(1);
-                self.ui_target = UiTarget::Model(copy.clone());
+                self.hidden_models.retain(|name| name != &copy);
+                crate::actions::target(self, UiTarget::Model(copy.clone()));
+                self.layout_request = Some(LayoutRequest::Show(Panel::Properties));
                 self.doc_version += 1;
                 self.status = format!("duplicated model {source} as {copy}");
             }

@@ -23,7 +23,8 @@ pub(super) fn land(
 ) -> Result<Landed, String> {
     let automatic_name = import.name.clone();
     let name = given_name.unwrap_or(&automatic_name).to_string();
-    let links = crate::model_source::linked_models_at(&env.world, path, env.doc_path.as_deref());
+    let links = crate::model_source::linked_models_at(&env.world, path, env.doc_path.as_deref())
+        .map_err(|error| format!("cannot resolve linked model path {}: {error}", path.display()))?;
     let requested_linked_name =
         given_name.is_some_and(|requested| links.iter().any(|(linked, _)| linked == requested));
     let linked = if given_name.is_none() || requested_linked_name {
