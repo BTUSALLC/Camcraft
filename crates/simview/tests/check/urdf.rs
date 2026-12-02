@@ -113,6 +113,17 @@ fn check_refuses_a_missing_or_bad_urdf_or_mesh_with_exit_1() {
     }
 }
 
+/// Review of #5123 (carried from #5092): a spindle mesh scaled past `MAX_DIM` loaded and
+/// reached the check as a non-finite pose. It is refused at load by the link's name, exit 1.
+#[test]
+fn check_refuses_a_urdf_body_scaled_past_its_range_with_exit_1() {
+    let scaled = Mill::with("scaled", &mch(URDF_BLOCK), &URDF.replace("filename=\"spindle.stl\"", "filename=\"spindle.stl\" scale=\"1 1 1e306\""));
+    let (code, out) = run(&scaled, "urdf-scaled.nc", "", STOCK, &[]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("machine model: URDF link spindle: the body reaches"), "{out}");
+    assert!(!out.contains("NOT JUDGED") && !out.contains("PASS") && !out.contains("panicked"), "{out}");
+}
+
 #[test]
 fn check_keeps_the_generated_model_for_a_mch_without_urdf() {
     // The same machine with no urdf block: the URDF and mesh files are
