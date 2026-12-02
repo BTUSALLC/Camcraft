@@ -231,7 +231,7 @@ fn render_all_catalog_screenshots() {
             state.pending.push_back(CommandKind::Select(operation));
             state.drain_actions();
             let paths = interact::toolpath_overlay(&state);
-            let bytes = render_png(&gpu.device, &gpu.queue, &parts, &paths.lines, &paths.arrows, &state.cam)
+            let bytes = render_png(&gpu.device, &gpu.queue, &parts, &paths.lines.flat(), &paths.arrows, &state.cam)
                 .unwrap_or_else(|| panic!("readback failed for {}/{}: {shot}", case.family, case.name));
             let dest = dir.join(format!("{shot}.png"));
             fs::write(&dest, bytes).unwrap_or_else(|e| panic!("write {}: {e}", dest.display()));

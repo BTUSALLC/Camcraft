@@ -858,7 +858,7 @@ fn docs_images_snapshot_match_the_rendered_steps() {
         if n > 0 {
             assert!(!paths.lines.is_empty(), "step {n} draws at least one toolpath");
         }
-        let Some(frame) = render_docs_frame(device, queue, &parts, &paths.lines, &paths.arrows, &cam) else {
+        let Some(frame) = render_docs_frame(device, queue, &parts, &paths.lines.flat(), &paths.arrows, &cam) else {
             eprintln!("docs images: readback failed - skipping");
             return;
         };

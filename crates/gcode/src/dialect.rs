@@ -43,10 +43,18 @@ pub struct Dialect {
     pub default_arc_center: ArcCenterMode,
     pub default_unit: Option<Unit>,
     pub cycle_dwell_unit: DwellUnit,
+    /// #5072: `G84` states a bottom dwell `P` (the FANUC tapping cycle,
+    /// `G84 X_ Y_ Z_ R_ P_ F_ K_`). False (RS-274/NGC): `P` on `G84` is refused.
+    pub tap_dwell: bool,
     pub g4_dwell_unit: DwellUnit,
     pub arc_radius_tolerance_mm: f64,
     pub chip_break_retract_mm: f64,
     pub initial_position: Point3,
+    /// `G80` is in the canned-cycle group, not in group 01 (the FANUC G-code table,
+    /// group 09). A `G80` block can then have axis words and a group 01 code: it
+    /// stops the cycle, and the axis words move in the group 01 mode. False
+    /// (RS-274/NGC): `G80` is a group 1 code, and axis words on its block are refused.
+    pub g80_in_cycle_group: bool,
 }
 
 impl Default for Dialect {
@@ -64,20 +72,25 @@ impl Dialect {
             default_arc_center: ArcCenterMode::Incremental,
             default_unit: None,
             cycle_dwell_unit: DwellUnit::Seconds,
+            tap_dwell: false,
             g4_dwell_unit: DwellUnit::Seconds,
             arc_radius_tolerance_mm: 0.02,
             chip_break_retract_mm: 1.0,
             initial_position: Point3::ZERO,
+            g80_in_cycle_group: false,
         }
     }
 
-    /// Fanuc 3-axis milling profile (`G91.1`, `P` in milliseconds).
+    /// Fanuc 3-axis milling profile (`G91.1`, `P` in milliseconds, `G80` in the
+    /// canned-cycle group).
     #[must_use]
     pub fn fanuc() -> Self {
         Self {
             name: "fanuc".to_string(),
             cycle_dwell_unit: DwellUnit::Milliseconds,
+            tap_dwell: true,
             g4_dwell_unit: DwellUnit::Milliseconds,
+            g80_in_cycle_group: true,
             ..Self::rs274()
         }
     }

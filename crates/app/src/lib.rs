@@ -115,6 +115,8 @@ pub mod raster;
 // #877: the theme and colour-vision mode, kept per user (not per project).
 pub mod prefs;
 mod prefs_setups;
+// #3812: the external MCP servers of prefs.json.
+mod prefs_mcp;
 // #2428: startup update check against GitHub Releases (native only for HTTP).
 pub mod update_check;
 pub mod recent;
@@ -128,6 +130,8 @@ pub mod schema;
 pub mod script;
 // #1862: DXF profiles placed on a setup's stock, and the virtual model reference.
 pub use camcraft_geometry::sketch_data;
+// #4581: layer moves and part splits of a sketch.
+pub use camcraft_geometry::sketch_edit;
 // #3194: shapes stated by their dimensions, compiled to sketch outlines.
 pub use camcraft_geometry::sketch_recipe;
 // #1863: the DXF primitives a sketch's data holds, for the viewport's drawing.

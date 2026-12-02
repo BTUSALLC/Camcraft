@@ -145,7 +145,7 @@ impl WebShell {
         let scene_digest = scene.digest();
         view.set_document(&rs.device, &rs.queue, &scene.parts);
         view.set_shade(&rs.device, &rs.queue, &scene.shade);
-        view.set_overlay(&rs.device, &rs.queue, &scene.overlay);
+        view.set_overlay(&rs.device, &rs.queue, &scene.overlay.flat());
         view.set_arrows(&rs.device, &rs.queue, &scene.arrows);
         let view_tex =
             rs.renderer
