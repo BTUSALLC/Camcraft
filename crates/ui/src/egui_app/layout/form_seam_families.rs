@@ -42,6 +42,7 @@ pub(super) const FAMILIES: &[Family<'_>] = &[
         max_raw: 0,
         sources: &[
             ("mill2d_page.rs", include_str!("../mill2d_page.rs")),
+            ("mill2d_pocket_page.rs", include_str!("../mill2d_pocket_page.rs")),
             ("mill2d_more_page.rs", include_str!("../mill2d_more_page.rs")),
             ("trochoid_page.rs", include_str!("../trochoid_page.rs")),
             ("vcarve_page.rs", include_str!("../vcarve_page.rs")),
