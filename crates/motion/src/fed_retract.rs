@@ -150,6 +150,18 @@ mod tests {
         assert_eq!(b.moves()[0].to, Point3::new(3.0, 4.0, 5.0));
     }
 
+    /// A tool already above the switch height rapids straight up; the
+    /// `hz > cur.z` guard keeps it from feeding back down to `hz`.
+    #[test]
+    fn start_above_switch_height_rapids_up_without_feed() {
+        let mut b = PathBuilder::new(Point3::new(3.0, 4.0, 3.0));
+        lift_up(&mut b, 5.0, 1.0, Some(2540.0));
+        assert_eq!(b.moves().len(), 1);
+        assert_eq!(b.moves()[0].kind, MoveKind::Rapid);
+        assert_eq!(b.moves()[0].to, Point3::new(3.0, 4.0, 5.0));
+        assert!(b.moves().iter().all(|m| m.kind != MoveKind::Feed));
+    }
+
     #[test]
     fn zero_plunge_height_uses_hop_z_as_switch_height() {
         let a = Approach { plunge_height: 0.0, retract_feed: Some(2540.0), ..Approach::DEFAULT };
