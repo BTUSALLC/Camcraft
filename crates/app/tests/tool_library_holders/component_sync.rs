@@ -18,6 +18,7 @@ use camcraft_app::operation::OpStatus;
 use camcraft_app::project;
 use camcraft_app::schema::{DocumentComponent, InsertRunning};
 use camcraft_app::tool_assembly::{component, components};
+use camcraft_tools::component::ToolComponent;
 use camcraft_tools::milling_cutter::MillingBody;
 use flecs_ecs::prelude::World;
 use serde_json::{Value, json};
@@ -102,6 +103,43 @@ fn an_old_library_entry_keeps_its_hash_and_omits_the_optional_keys() {
     let row = &file["components"][0];
     assert!(row.get("milling").is_none() && row.get("running").is_none());
     assert_eq!(lib::parse(&text).expect("reload legacy library"), entries);
+}
+
+#[test]
+fn legacy_library_sync_keeps_document_milling_and_running_data() {
+    let (w, mut h) = multi_seat::shop();
+    for (id, has_milling) in [("face-50", true), ("insert-scmt12", false)] {
+        let original = component(&w, id).expect("document row");
+        assert_eq!((original.milling.is_some(), original.running.is_some()), (has_milling, !has_milling));
+        let legacy = [LibraryComponent::new(original.component.clone(), original.geometry.clone())];
+        let link = SyncDocumentComponent::new(&w, id, &legacy).expect("link to legacy entry");
+        assert!(link.updated_tools().is_empty());
+        h.execute(&w, link);
+
+        let held = component(&w, id).expect("linked row");
+        assert_eq!((held.milling, &held.running), (original.milling, &original.running));
+        assert_eq!(sync_status(&held, &legacy), SyncStatus::UpToDate);
+        let Err(e) = SyncDocumentComponent::new(&w, id, &legacy) else { panic!("a second sync") };
+        assert!(e.to_string().contains("already up to date"), "{e}");
+
+        let mut newer = legacy;
+        newer[0].component =
+            ToolComponent::new(id, "Updated name", held.component.kind().clone()).expect("renamed component");
+        let hash = newer[0].content_hash();
+        assert_eq!(sync_status(&held, &newer), SyncStatus::UpdateAvailable { library_hash: hash.clone() });
+        let before = multi_seat::snapshot(&w);
+        h.execute(&w, SyncDocumentComponent::new(&w, id, &newer).expect("sync renamed entry"));
+        let after = multi_seat::snapshot(&w);
+        let synced = component(&w, id).expect("synced row");
+        assert_eq!(synced.component, newer[0].component);
+        assert_eq!((synced.milling, &synced.running), (original.milling, &original.running));
+        assert_eq!(synced.library_ref.as_ref().map(|link| &link.content_hash), Some(&hash));
+        assert_eq!(sync_status(&synced, &newer), SyncStatus::UpToDate);
+        assert!(h.undo(&w));
+        assert_eq!(multi_seat::snapshot(&w), before);
+        assert!(h.redo(&w));
+        assert_eq!(multi_seat::snapshot(&w), after);
+    }
 }
 
 #[test]

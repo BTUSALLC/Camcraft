@@ -262,10 +262,10 @@ pub fn with_builtins(user: Vec<LibraryComponent>) -> Vec<LibraryComponent> {
 pub enum SyncStatus {
     /// The row has no library link.
     NotLinked,
-    /// The library copy has the content of the document copy.
+    /// The document copy matches the content stated by the library copy.
     UpToDate,
-    /// The library copy differs from the document copy (a newer library
-    /// copy, or a document edit). `library_hash` is the library copy's.
+    /// The stated library content differs from the document copy (a
+    /// newer library copy, or a document edit). `library_hash` is the library copy's.
     UpdateAvailable { library_hash: String },
     /// The library holds no component with the linked id.
     MissingFromLibrary,
@@ -281,7 +281,13 @@ pub fn sync_status(row: &DocumentComponent, library: &[LibraryComponent]) -> Syn
         return SyncStatus::MissingFromLibrary;
     };
     let library_hash = entry.content_hash();
-    if library_hash == content_hash_with_facts(&row.component, &row.geometry, row.milling.as_ref(), row.running.as_ref()) {
+    let document_hash = content_hash_with_facts(
+        &row.component,
+        &row.geometry,
+        entry.milling.as_ref().and(row.milling.as_ref()),
+        entry.running.as_ref().and(row.running.as_ref()),
+    );
+    if library_hash == document_hash {
         SyncStatus::UpToDate
     } else {
         SyncStatus::UpdateAvailable { library_hash }

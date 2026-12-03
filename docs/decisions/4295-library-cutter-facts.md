@@ -4,11 +4,14 @@ Keep `camcraft-components/1` and use the same optional `milling` and
 `running` keys as the project file. Existing libraries read without a
 migration, and the shared row checks apply to both formats.
 
-Hash the same content for a library entry and its document copy. Keep
-the original hash input for entries with neither optional field, so
-their saved links retain the same hash. Extend the hash input when an
-entry carries cutter facts or running data. Sync takes both fields
-from the library, including an absent value.
+Sync applies the core row and each optional value that the library
+states. An omitted field leaves the document value in place, so syncing
+a legacy entry cannot erase document cutter facts or running data.
+Status compares the core row and only the optional fields that the
+library states. A legacy link is up to date when the core row matches,
+even if the document has its own facts. Sync records the library
+entry's hash. Entries with neither optional field keep the original
+hash input, so their saved links retain the same hash.
 
 A format version increase would require another reader path for
 existing files. Making the keys mandatory would require rewriting
