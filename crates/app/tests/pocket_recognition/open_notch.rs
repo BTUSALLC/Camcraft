@@ -3,8 +3,10 @@
 //! 10 block from its +Y edge, and has its floor at Z 3.5. A 3 mm end
 //! mill fits with 0.25 mm on each side, so 2D Pocket and 3D Pocket on
 //! the recognised floor cut it: the tool enters past the open edge and
-//! the floor is cleared up to the round end, with no gouge. A notch
-//! narrower than the tool is still refused by name.
+//! the floor is cleared up to the round end, with no gouge. The centre
+//! passes the open edge by half a radius at most (#5185's open-edge law,
+//! for 3D on its picked faces too). A notch narrower than the tool is
+//! never entered.
 //!
 //! Provenance: our own fixture (`pocket_support::open_notch_block`); no
 //! vendor material consulted.
@@ -74,8 +76,15 @@ fn an_open_notch_wider_than_the_tool_is_cut_by_2d_and_3d_pocket() {
         let feeds: Vec<_> = moves.iter().filter(|m| m.kind != MoveKind::Rapid).collect();
         let floor: Vec<_> = feeds.iter().filter(|m| (m.to.z - FLOOR).abs() < 1e-6).collect();
         assert!(!floor.is_empty(), "{kind:?}: a pass on the floor");
-        // The centre keeps 0.25 mm off each side wall ...
-        assert!(feeds.iter().all(|m| m.to.x.abs() <= 0.25 + 1e-3), "{kind:?}: off the side walls");
+        // The centre keeps 0.25 mm off each side wall inside the notch.
+        // Past the mouth (Y 10) the nearest material is the end of a side
+        // wall, (+-1.75, 10): the centre keeps the radius off it, and it
+        // passes the mouth by half the radius at most (the #5185 open-edge
+        // law of 2D Pocket).
+        for m in feeds.iter().filter(|m| m.to.z < 10.0 - 1e-6) {
+            let ok = if m.to.y <= 10.0 { m.to.x.abs() <= 0.25 + 1e-3 } else { (1.75 - m.to.x.abs()).max(0.0).hypot(m.to.y - 10.0) >= 1.5 - 1e-3 && m.to.y <= 10.75 + 1e-2 };
+            assert!(ok, "{kind:?}: off the side walls: {m:?}");
+        }
         // ... and off the round end (centre Y 9.05, radius 1.75 - 1.5).
         let end = |m: &&&camcraft_app::cl::Move| m.to.x.hypot(m.to.y - 9.05);
         assert!(floor.iter().all(|m| m.to.y >= 9.05 || end(m) <= 0.25 + 1e-3), "{kind:?}: off the round end");
@@ -87,14 +96,29 @@ fn an_open_notch_wider_than_the_tool_is_cut_by_2d_and_3d_pocket() {
         assert!(lo <= 8.85, "{kind:?}: reaches the round end: {lo}");
         // 3D stops `OPEN_SLACK` (0.01 mm) inside an open edge (#1749).
         assert!(hi >= 10.0 - 0.011, "{kind:?}: reaches the open edge: {hi}");
+        // 2D: the centre passes the open edge (#5185).
+        assert!(kind != OpType::Pocket || hi >= 10.0, "{kind:?}: passes the open edge: {hi}");
     }
 }
 
+/// A 2.8 mm notch: the 3 mm tool never enters it. Past the mouth the
+/// open-edge law (#5185) leaves the centre a little room in the air, so
+/// the op cuts the mouth from outside: the centre stays past Y 10 and a
+/// radius off the ends of the side walls, (+-1.4, 10). The rest of the
+/// notch is left as rest material.
 #[test]
-fn an_open_notch_narrower_than_the_tool_is_still_refused_by_name() {
+fn an_open_notch_narrower_than_the_tool_is_never_entered() {
     let (world, p) = notch_world(2.8);
-    let e = cut(&world, &notch_op(&world, &p, OpType::Pocket)).expect_err("2D: the 3 mm tool does not fit");
-    assert!(e.contains("narrower than the tool"), "{e}");
-    let e = cut(&world, &notch_op(&world, &p, OpType::Pocket3D)).expect_err("3D: the 3 mm tool does not fit");
-    assert!(e.contains("too narrow for the 3 mm tool"), "{e}");
+    for kind in [OpType::Pocket, OpType::Pocket3D] {
+        let (moves, warnings) = cut(&world, &notch_op(&world, &p, kind)).unwrap_or_else(|e| panic!("{kind:?}: the mouth is cut from the air: {e}"));
+        let bad: Vec<_> = warnings
+            .iter()
+            .filter(|w| matches!(w, Warning::Gouge { .. } | Warning::ShankHit { part: true, .. } | Warning::SweepHit { part: true, .. } | Warning::RapidInPart { .. }))
+            .collect();
+        assert!(bad.is_empty(), "{kind:?}: {bad:?}");
+        for m in moves.iter().filter(|m| m.kind != MoveKind::Rapid && m.to.z < 10.0 - 1e-6) {
+            let clear = (1.4 - m.to.x.abs()).max(0.0).hypot(m.to.y - 10.0);
+            assert!(m.to.y > 10.0 && clear >= 1.5 - 1e-3 && m.to.y <= 10.75 + 1e-2, "{kind:?}: the centre stays out of the notch: {m:?}");
+        }
+    }
 }

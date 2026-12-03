@@ -553,7 +553,6 @@ pub(super) fn selection_region(
     items: &[GeoSel],
     params: &OpParams,
     area: &AreaControls,
-    tool_d: Option<f64>,
 ) -> Result<Region, GenError> {
     let (loops, _) = selection_geometry(world, setup, items, params)?;
     if loops.is_empty() {
@@ -568,16 +567,7 @@ pub(super) fn selection_region(
     // around the part, not a refusal).
     let past_edge = matches!(area.containment, Some(Containment::On | Containment::Outside));
     let region = match pocket_ladder(world, setup, items, params)? {
-        Some((part, planes)) if !past_edge => {
-            // #5181: a floor's open edges are air - the centre may reach them.
-            let reach = tool_d.map_or(0.0, |d| d * 0.5 + super::generate::stock_to_leave_of(params).max(0.0));
-            let floor = planes.last().copied().unwrap_or(f64::NAN);
-            let loops = match super::open_pick::grow_open_edges(&loops, &part, floor, reach)? {
-                Some(grown) => grown.loops().to_vec(),
-                None => loops,
-            };
-            super::pocket_memo::pocket_region_memo(loops, &part, &planes, crate::units::of(world))?
-        }
+        Some((part, planes)) if !past_edge => super::pocket_memo::pocket_region_memo(loops, &part, &planes, crate::units::of(world))?,
         _ => Region::new(loops)?,
     };
     // The area controls run after this, at the seam's call sites (the

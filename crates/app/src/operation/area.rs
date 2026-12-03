@@ -270,7 +270,7 @@ pub(super) fn around_part(part: &[Triangle], stock: &[Triangle], planes: &[f64],
 /// steps so a part solid down to the plane keeps its region byte for
 /// byte; the shadow is united only when it reaches past the section by
 /// more than tessellation noise.
-pub(super) fn standing_inside(enclosed: &Region, part: &[Triangle], z: f64) -> Result<Region, GenError> {
+fn standing_inside(enclosed: &Region, part: &[Triangle], z: f64) -> Result<Region, GenError> {
     let at = slice::material_above(part, z).map_err(from_slice)?;
     let inside = enclosed.intersect(&at)?;
     let hang = slice::shadow_above(part, z).map_err(from_slice)?;

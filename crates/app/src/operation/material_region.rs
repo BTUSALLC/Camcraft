@@ -150,9 +150,7 @@ fn region_turn_core(
                 | OpParams::RotaryFlow { .. }
         )
     {
-        // #5181: the open edges grow by the op's own tool, as in generation.
-        let tool_d = model::find_by_name(world, &op.tool).and_then(|e| model::tool_of(world, &e)).map(|t| t.diameter);
-        return controlled(selection_region(world, op.setup.as_deref(), items, &op.params, &op.area, tool_d).ok()).map(|(r, t)| (r, t, None));
+        return controlled(selection_region(world, op.setup.as_deref(), items, &op.params, &op.area).ok()).map(|(r, t)| (r, t, None));
     }
     // A whole part under the pocket family: the stock around it, drawn
     // as generation cuts it (issue #12) - local under a tilt.

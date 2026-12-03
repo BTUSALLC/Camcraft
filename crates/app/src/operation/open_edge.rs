@@ -32,7 +32,9 @@
 //! A region with no open edge is returned as it is, byte for byte. The
 //! law stands down where the operation's Boundary settings are edited
 //! (they say where the tool goes), for an open-edge band (#1735, its
-//! lane law), and for every source but picks on a part.
+//! lane law), and for every source but picks on a part. #5181: a 3D
+//! Pocket kept to its picked faces (#5184) takes the same law
+//! (`past_open_picks`).
 
 use super::boundary::connected_to;
 use super::*;
@@ -98,6 +100,34 @@ fn grown(world: &World, op: &Operation, tool_r: f64, region: &Region) -> Result<
         blocked = blocked.union(&standing(&others, &planes)?)?;
     }
     grow_past_open(region, &blocked, reach)
+}
+
+/// #5181: the same law for a 3D Pocket kept to its picked faces (#5184).
+/// `region` (the silhouette cut down to the picks' footprint) grows past
+/// its open edges, read against the part material of `facets` and of
+/// the setup's other parts (`neighbours`) standing above `floor`, the
+/// lowest Z of the picks. The per-level erosion then lets the centre
+/// pass an open edge by half a radius, as on a 2D pick; a footprint with
+/// no open edge or no wall is returned as it is. The level law still
+/// sections the model at every plane, so the growth only adds air.
+pub(super) fn past_open_picks(
+    region: Region,
+    facets: &[Triangle],
+    neighbours: &[Triangle],
+    floor: f64,
+    tool_r: f64,
+    leave: f64,
+) -> Result<Region, GenError> {
+    let reach = (1.0 + OPEN_PASS_PER_R) * tool_r + leave.max(0.0);
+    if !(tool_r.is_finite() && tool_r > 0.0 && reach.is_finite() && floor.is_finite()) {
+        // The generator refuses the tool or the leave by name.
+        return Ok(region);
+    }
+    let mut blocked = standing(facets, &[floor])?;
+    if !neighbours.is_empty() {
+        blocked = blocked.union(&standing(neighbours, &[floor])?)?;
+    }
+    Ok(grow_past_open(&region, &blocked, reach)?.unwrap_or(region))
 }
 
 /// All the part material of `facets` standing above each of `planes`.

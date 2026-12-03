@@ -1,50 +1,46 @@
 ## #5181 - An open notch is cut past its open edge, 2D and 3D Pocket
 
-**What was decided.**
+**What was decided.** (Rework of PR #5293 on the order of the maintainer
+session, coor seq 9457, 2026-12-03: "rework #5293 to main's open-edge law
+(#5296: centre passes the open end by half the radius)".)
 
-- 2D Pocket (and its roughing twins) on a picked part floor: each edge of
-  the picked area where the part stands nowhere at or above the lowest
-  cutting plane is an open edge. The area grows a strip past each open edge.
-  The strip is the tool radius plus the stock to leave deep. The pocket
-  region law then removes the part material from the strip again, so the
-  strip adds only air. The new module is `operation/open_pick.rs`.
-- An open edge must also have part material under the floor on the area's
-  side. Thus an area that already reaches out into the stock (the #1762
-  open band, closed by the stock outline) does not grow, and the band
-  keeps the tool between its walls.
-- The growth applies only when the pick has one or more walls. The top face
-  of a part has no wall, so it stays as picked.
-- 3D Pocket with a selection source: its region is already the silhouette
-  of the picked part (`region_core`), as for a whole-model source. The
-  #1749 open-side law (`open_side::open_footprint`) now applies to a
-  selection source too. Before, it applied only to a whole-model source.
-- The width check is unchanged. It now reads the grown area, so a notch
-  wider than the tool fits, and a notch narrower than the tool is still
-  refused by name.
+- 2D Pocket: this PR adds no law of its own. The open-edge law of #5185
+  (`operation/open_edge.rs`, PR #5296) already grows a picked 2D floor past
+  its open edges by 1.5 r plus the stock to leave, so the centre passes an
+  open edge by half a radius. That law cuts the 3.5 mm notch of the issue
+  with the 3 mm tool. The first version of this PR had a second law
+  (`operation/open_pick.rs`, a strip of r plus the leave on each open edge).
+  It is removed: the two laws together grew the mouth twice, and the centre
+  then passed the open edge by more than a radius.
+- 3D Pocket with picked faces: #5184 (PR #5289) keeps the region to the
+  footprint of the picked faces. For the notch floor that footprint ends at
+  the mouth, so the per-level erosion shut the mouth and the op was refused.
+  The same #5185 law now grows that footprint past its open edges
+  (`open_edge::past_open_picks`). The blocked area is the part material, and
+  the material of the setup's other parts, standing above the lowest Z of
+  the picks. The law stands down where the Boundary settings are edited and
+  on a tilted frame, as the 2D law does.
+- A notch narrower than the tool is never entered. The law gives the centre
+  a little room in the air past the mouth, so 2D and 3D cut the mouth from
+  outside and leave the rest of the notch. Before #5185 the 2D op refused.
+  The test pins the new result: no gouge, and the centre stays past the
+  mouth and a radius off the ends of the side walls.
 
-**Why.** The mouth of a notch cut into the part's side is air. When the
-picked area ends at the mouth, the tool radius inset closes it like a wall.
-A 3.5 mm notch with an R1.75 end and a 3 mm tool then has no centre area,
-and the op is refused, although the tool fits.
+**Why.** One open-edge law for 2D and 3D picks gives one result for the
+same notch. The maintainer named the #5185 law as the law of record. The
+3D growth adds only air: the level law still sections the model at every
+plane.
 
 **What was dropped.**
 
-- Reuse of the recognizer's wall flags (`recognize::walls`). The recognizer
-  reads the model in its own world placement, and the selection walk reads
-  it in the setup frame. A probe of the part material in the selection's
-  own frame has no such mismatch.
-- Growth of the whole picked area by the tool radius, with the part
-  material taken out again. That changes the region of every closed pocket
-  by a boolean round trip, so the goldens move by noise. The probe grows
-  only the open edges, and a closed pocket keeps its exact region.
-- A fixed strip length without the tool. The centre must reach the open
-  edge, so the strip needs the tool radius. The preview reads the op's own
-  tool for the same reason.
-- A separate 3D law for a picked floor. The 3D Pocket region of a selection
-  is the part silhouette, not the picked floor, so the existing #1749 law is
-  the correct one.
+- The `open_pick.rs` strip law of the first version (see above).
+- The first version's change of `open_side::open_footprint` to also read a
+  selection source. After #5184 a picked 3D Pocket never reaches that law
+  (`source_built` is false), so the change had no effect.
+- A refusal by name of a notch narrower than the tool. The #5185 law cuts
+  what the tool can reach from the air past the mouth; a refusal would need
+  a second rule on top of that law.
 
-**Cost to change later.** The probe constants (`PROBE`, `PROBE_DZ`,
-`OPEN_FILL`) are in `open_pick.rs`. The 2D strip length is in
-`selection::selection_region`. The 3D change is one source match in
-`open_side::open_footprint`.
+**Cost to change later.** The pass is `OPEN_PASS_PER_R` in
+`open_edge.rs`, for 2D and 3D. The 3D call is one match in the 3D Pocket
+arm of `generate.rs`; the floor Z comes from `finish_picks::Limit`.

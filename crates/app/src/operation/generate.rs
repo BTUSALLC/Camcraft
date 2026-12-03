@@ -1419,6 +1419,14 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 Some(fp) => (super::finish_picks::keep_region(region, fp)?, false),
                 None => (region, source_built),
             };
+            // #5181: the picked floor's open edges are air, as on a 2D
+            // pick (#5185): the centre passes them by half a radius.
+            let region = match picked_faces.open_floor {
+                Some(floor) if frame.is_none() => {
+                    super::open_edge::past_open_picks(region, &m_gen.facets, &neighbour_parts, floor, d * 0.5, *stock_to_leave)?
+                }
+                _ => region,
+            };
             // #1749: the silhouette's outside is air, so on a whole model
             // the centre rides up to the silhouette edge - an open-sided
             // notch is cleared past its open edge, never left as a ridge
