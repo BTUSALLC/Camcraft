@@ -7,3 +7,5 @@
 **Dropped.** A free post file picker (the setup page has it). A moving window that fits each page.
 
 **Cost to change.** Small: one draft field and one UI row.
+
+Chosen: `SetupGuideDraft::prepare` refuses by name a post that is not in the registry (existing `post::validate`) or that does not serve the setup's machine (`posting::post_serves`, the rule of the picker). The machine is the draft's own choice, else the document's. Why: the UI list alone is not a gate (Prime Directive: validate early). Dropped: a second copy of the serving rule in the UI.
