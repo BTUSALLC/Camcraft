@@ -29,8 +29,9 @@ pub(crate) fn paint(ui: &egui::Ui, furn: &Furniture, state: &State, font: &egui:
         None => furn.legend_text.clone(),
     };
     let at = egui::pos2(r.center().x - g.size().x * 0.5, r.max.y - g.size().y);
-    ui.painter()
-        .galley_with_override_text_color(at, g, super::ground_ink::cube().hint);
+    // The ink is chosen against the viewport ground, not the panels.
+    let ink = super::ground_ink::hint_ink(&super::theme::current());
+    ui.painter().galley_with_override_text_color(at, g, ink);
     // Hover only, like the pill's buttons: the viewport keeps its pointer.
     let resp = ui.interact(r, ui.scope_id().with("viewport_hint_line"), egui::Sense::hover());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, HINT_LABEL));
