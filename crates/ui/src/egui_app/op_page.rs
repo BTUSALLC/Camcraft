@@ -120,6 +120,13 @@ pub(super) fn operation_page(ui: &mut Ui, state: &mut State, name: &str, pal: &T
         if tab != SEC_LEADS {
             start_exit_pick::disarm(state);
         }
+        if tab == SEC_GEO
+            && let Some(note) = live
+                .as_ref()
+                .and_then(|op| crate::height_memo::pocket_fit::advice(&state.world, &target, op))
+        {
+            super::layout::consequence(ui, &note);
+        }
         if let Some(role) = state.op_ui.start_exit_pick.filter(|_| start_exit_pick::collecting(state)) {
             list_row(ui, 
                 RichText::new(format!("Picking {} - click on the part or stock in the viewport", role.label()))
@@ -280,7 +287,7 @@ fn needs_review_banner(ui: &mut Ui, state: &mut State, target: &str) {
 }
 
 /// The fixed bottom bar, with the one refusal line above it.
-fn actions(ui: &mut Ui, state: &mut State, target: &str, live: Option<&Operation>, exists: bool, pal: &Tokens) {
+fn actions(ui: &mut Ui, state: &mut State, target: &str, live: Option<&Operation>, exists: bool, _pal: &Tokens) {
     let unchanged = live.is_some_and(|o| o.params == state.op_ui.params && o.area == state.op_ui.area);
     // Apply never reads as a dead button: the hint says why it is dark,
     // or which edited field the door will refuse (crate::feedback).
@@ -361,7 +368,7 @@ fn actions(ui: &mut Ui, state: &mut State, target: &str, live: Option<&Operation
         },
     ];
     let visible = if inspect.is_some() { &bar[..] } else { &bar[..5] };
-    let bar_inks = BarInks { accent: pal.accent, on_accent: super::contrast::on_fill(pal.accent), danger: inks.error };
+    let bar_inks = BarInks { danger: inks.error };
     match action_bar(ui, visible, &bar_inks) {
         Some(0) => {
             start_exit_pick::disarm(state);
