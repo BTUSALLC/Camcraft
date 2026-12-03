@@ -80,6 +80,18 @@ fn the_registry_offers_the_laser_post_for_a_laser_cutter_only() {
 }
 
 #[test]
+fn a_mill_offered_over_the_laser_post_says_the_post_serves_a_laser() {
+    // #5380 review: the offer named "mill" as what the laser post serves.
+    let world = camcraft_app::world::new_world();
+    let mut h = History::default();
+    h.execute(&world, LoadMachine::builtin(&world, "VMC 3-axis").expect("a mill mounts"));
+    h.execute(&world, SelectPost::new(&world, PostRef::Named(POST.into())).expect("select the laser post"));
+    let offer = posting::post_offer(&world).expect("a laser post on a mill is offered the mill default");
+    assert_eq!(offer.why, posting::OfferWhy::Kind("laser"));
+    assert_eq!(offer.post, posting::default_post_for(Kind::Mill));
+}
+
+#[test]
 fn the_kerf_stands_on_the_waste_side_of_each_contour() {
     // The plate is 40x40 with a 10x10 hole, the kerf 0.2 mm: the hole is
     // cut 0.1 mm inside its edge (in the slug), the outline 0.1 mm outside.
