@@ -215,7 +215,9 @@ fn pick_row(ui: &mut Ui, role: StartExitRole, help: &str) {
     let armed: Option<StartExitRole> = ui.ctx().data(|d| d.get_temp(armed_id())).flatten();
     let is_armed = armed == Some(role);
     let label = if is_armed { "Stop picking" } else if role == StartExitRole::Start { "Pick start" } else { "Pick exit" };
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+    // One row high: `with_layout` alone would take the whole space below.
+    let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+    ui.allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), |ui| {
         if pick_button(ui, is_armed, label).on_hover_text(help).clicked() {
             ui.ctx().data_mut(|d| d.insert_temp(act_id(), Some(StartExitAct::Toggle(role))));
             ui.ctx().request_repaint();
