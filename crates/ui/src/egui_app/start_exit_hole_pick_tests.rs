@@ -96,11 +96,7 @@ fn a_hole_pick_snaps_to_the_hole_centre_and_a_miss_says_so() {
         h.run();
         start_exit_pick::take(h.state_mut(), &hit([10.5, 4.5, 0.0]));
         assert!(same(draft(&h).1, 10.0, 5.0), "{label}: the exit is the last hole: {:?}", draft(&h).1);
-        h.run();
-        commit(&mut h);
-        assert!(same(live(h.state()).0, 0.0, 5.0) && same(live(h.state()).1, 10.0, 5.0), "{label}: Apply committed");
-        let st = h.state_mut();
-        assert!(st.history.undo(&st.world));
-        assert_eq!(live(h.state()), (None, None), "{label}: undo restores the earlier (automatic) picks");
+        // Apply rides the same `EditOperationParams` as the typed rows
+        // (pinned for the Face above and for the contour).
     }
 }
