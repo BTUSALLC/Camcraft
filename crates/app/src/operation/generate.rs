@@ -1435,8 +1435,17 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             // Adaptive, off the shell (whose rings the method never
             // replaces). Its loops are not planned from the air.
             let troch = matches!(strategy, PocketStrategy::Adaptive) && !*shell && *method == machining2d::AdaptiveMethod::Trochoidal;
-            let air = matches!(strategy, PocketStrategy::Adaptive) && !*shell && !*rest_rough && !troch;
-            let region = super::open_side::open_footprint(region, source_built, frame.is_some(), &src, &neighbour_parts, stock_region.as_ref(), d * 0.5, air)?;
+            // A tool that is not centre-cutting (an indexable face mill)
+            // on rings started Outside takes the same band: each level's
+            // start ring runs in the air past the stock edge and the level
+            // is entered there, never by a plunge or ramp into the stock.
+            let rings_air = matches!(strategy, PocketStrategy::OffsetRings | PocketStrategy::Waterline)
+                && *pass_start == machining2d::PassStart::Outside
+                && !tool.center_cutting
+                && !*shell
+                && !*rest_rough;
+            let air = (matches!(strategy, PocketStrategy::Adaptive) && !*shell && !*rest_rough && !troch) || rings_air;
+            let region = super::open_side::open_footprint(region, source_built, frame.is_some(), &src, &neighbour_parts, stock_region.as_ref(), d * 0.5, air, *stock_to_leave)?;
             let air_stock = if air && source_built && matches!(src, SrcRef::Entity(_)) { stock_region.as_ref() } else { None };
             // #4739: each level's fit is judged by the tip the verify trusts.
             // #4976: and by its flute length, where the tip's arc ends.
@@ -1464,7 +1473,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             // #1950: steel in the air band refuses the op by name.
             if let Some(st) = air_stock {
                 let named: Vec<_> = fixture_names.iter().map(String::as_str).zip(fixtures.iter()).collect();
-                super::open_side::air_band_refusal(&region, st, &named, pp.bottom_z)?;
+                super::open_side::air_band_refusal(&region, st, &named, pp.bottom_z, *stock_to_leave, rings_air)?;
             }
             // Re-machining (M3.1 D): what the program ahead of this
             // pocket left standing bounds the coarse run, so it cuts
@@ -2460,7 +2469,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 frame.as_ref(),
             )?;
             // #1950: Multi-Axis Rough keeps the old band (an open choice).
-            let region = super::open_side::open_footprint(region, source_built, frame.is_some(), &src, &neighbour_parts, stock_region.as_ref(), d * 0.5, false)?;
+            let region = super::open_side::open_footprint(region, source_built, frame.is_some(), &src, &neighbour_parts, stock_region.as_ref(), d * 0.5, false, 0.0)?;
             let pp = Pocket3DParams {
                 links: lk,
                 tool_diameter: d,
@@ -3324,6 +3333,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     drilling::axial_doors(&material.facets, holes, d, hl.bottom, drilling::THROUGH_CLEAR)?;
                 }
                 let run = break_through.unwrap_or(drilling::THROUGH_CLEAR);
+                // The tap cycle: stated, or Auto with a tap (`auto_kind`).
+                let taps = matches!(cycle, drilling::CycleChoice::Tap | drilling::CycleChoice::FloatingTap)
+                    || (*cycle == drilling::CycleChoice::Auto && tool.kind == crate::tools::ToolKind::Tap);
                 let tip_run = if hl.bottom.is_none() && holes.iter().any(|h| h.through) {
                     drilling::through_tip_run(&tool, *cycle, run, tip_from)?
                 } else {
@@ -3383,6 +3395,13 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                             Some(dex) => reach(Some(super::drill_prior::PriorRead { dex, revolved: lathe_axial }))?,
                             None => return Err(raw),
                         }
+                    }
+                    // #5180: a tap cuts only the thread form - each hole
+                    // must be drilled ahead in the stock the program
+                    // ahead leaves, or the tap is refused by name.
+                    if taps {
+                        let stock = stock_facets.as_deref().or(matches!(src, SrcRef::Stock).then_some(&material.facets[..]));
+                        super::tap_entry::judge(holes, &t, &tool, stock, &mut verify_prior, lathe_axial)?;
                     }
                     Ok(t)
                 })?
