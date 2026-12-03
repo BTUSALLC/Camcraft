@@ -54,11 +54,13 @@ pub(super) fn quick_actions(ui: &mut Ui, state: &mut State, bar: Rect, slots: &[
             Some(t) => Button::image(Image::new(t).fit_to_exact_size(Vec2::splat(16.0)).tint(ink)).frame(false),
             None => Button::new(RichText::new(q.short).color(ink)).frame(false),
         };
-        let resp = ui
-            .add_enabled_ui(live, |ui| ui.put(rect, button))
-            .inner
-            .on_hover_text(&hover)
-            .on_disabled_hover_text(&hover);
+        // A child at the slot: the button allocates nothing in the bar's
+        // own ui, so the panel keeps its exact height.
+        let mut slot = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+        if !live {
+            slot.disable();
+        }
+        let resp = slot.put(rect, button).on_hover_text(&hover).on_disabled_hover_text(&hover);
         ui.ctx().accesskit_node_builder(resp.id, |b| b.set_label(q.name));
         if resp.clicked() {
             run_direct(q.cmd, state);
