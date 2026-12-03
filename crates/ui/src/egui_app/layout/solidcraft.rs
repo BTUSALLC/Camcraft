@@ -164,12 +164,18 @@ mod tests {
     #[test]
     fn a_theme_file_s_colours_reach_the_kit_controls_as_they_draw() {
         use crate::egui_app::theme::{self, Tokens};
-        use egui::Color32;
 
+        // A theme file's colours: the classic table's, which SolidCraft's
+        // own dark palette does not have.
+        let classic = Tokens::CLASSIC_DARK;
+        let sc = solidcraft_theme::Tokens::dark();
+        assert_ne!(classic.field_bg, sc.control_fill);
+        assert_ne!(classic.text, sc.text);
+        assert_ne!(classic.border, sc.border);
         let mut file = Tokens::DARK;
-        file.field_bg = Color32::from_rgb(0x10, 0x10, 0x10);
-        file.text = Color32::from_rgb(0xE8, 0xE0, 0xD0);
-        file.border = Color32::from_rgb(0x70, 0x40, 0x40);
+        file.field_bg = classic.field_bg;
+        file.text = classic.text;
+        file.border = classic.border;
         let mut h = Harness::builder().build_ui_state(
             move |ui, seen: &mut Vec<solidcraft_theme::Tokens>| {
                 seen.clear();
