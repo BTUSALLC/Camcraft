@@ -74,6 +74,7 @@ pub mod order;
 pub mod store;
 // #647: a lathe's slides judged on the posted meridian radius.
 mod lathe_stroke;
+mod trunnion_index;
 mod trunnion_stroke;
 // #1567: the envelope the viewport draws.
 mod work_envelope;

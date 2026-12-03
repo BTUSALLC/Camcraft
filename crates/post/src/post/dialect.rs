@@ -135,6 +135,19 @@ pub fn runs_trunnion_pass(cps: &str) -> Result<bool, PostError> {
     super::trunnion_ik::declared(&mut Script::load(cps)?)
 }
 
+/// Whether the script posts each indexed (3+2) section of a non-RTCP AC
+/// trunnion at the A and C of `kinematics::indexed_angles` (#5312): it
+/// declares `trunnionIndexedAngles = true`. The machine check then judges
+/// those sections on that pose, not on the stream's canonical letters.
+/// `mach4.cps` declares it, pinned by `script_rotary/mach4_indexed.rs`.
+///
+/// # Errors
+/// A script that does not load is a clean refusal, as everywhere.
+pub fn posts_indexed_angles(cps: &str) -> Result<bool, PostError> {
+    let v = Script::load(cps)?.eval_src("typeof trunnionIndexedAngles !== \"undefined\" && trunnionIndexedAngles === true")?;
+    Ok(v.as_boolean() == Some(true))
+}
+
 /// Whether the script's manifest declares `axisInversion = true` - it is
 /// verified on the mirrored stream, which a flipped WCS axis also needs
 /// (#374, #1649).

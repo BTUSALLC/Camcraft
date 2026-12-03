@@ -21,10 +21,12 @@
   stream untouched and writes the canonical letters (B 20 on a machine
   with no B). Reading only the first two conditions passed such a
   program clear.
-- An indexed (3+2) section keeps the canonical judgment. Its letters are
-  the script's: `mach4.cps` solves A and C itself, another script may
-  write the canonical ones, and no manifest flag says which. Judging the
-  solver's A and C would pass a canonical B the machine lacks.
+- An indexed (3+2) section keeps the canonical judgment, unless its
+  script declares `trunnionIndexedAngles = true` (#5312, `mach4.cps`):
+  then the section is judged on the A and C that the script indexes to
+  (`app::machine::trunnion_index`). Another script may write the
+  canonical letters, so without the flag, judging the solver's A and C
+  would pass a canonical B the machine lacks.
 - A path the solver refuses (an A outside its travel at every turn of C,
   an axis the cradle cannot reach) is refused with the solver's reason
   and the path move it stops at, when the solver names one.
@@ -79,9 +81,7 @@ fixed by the shared predicate of #1973's `chain_posting`.
 **Not done.** A controller-RTCP AC machine still reads the canonical
 letters (out of this issue's scope). No shipped post opts into the pass
 yet, so the posting test uses its own script. A 3+2 section posted by a
-script that solves A and C itself (`mach4.cps`) is still judged on the
-canonical letters: judging it on the solved pose needs a manifest flag
-that says the script posts the solver's A and C (or #3591's single
-solver). Pattern copies (`posting_pattern`) still call `check_path`
-with the canonical letters, the stricter side. `slides` repeats
-`trunnion_ik::within_travel`'s test; a shared function is a follow-up.
+script that solves A and C itself is judged on that pose since #5312,
+when the script declares `trunnionIndexedAngles` (`mach4.cps` does).
+Pattern copies (`posting_pattern`) still call `check_path`
+with the canonical letters, the stricter side.

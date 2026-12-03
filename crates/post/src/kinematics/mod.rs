@@ -6,6 +6,7 @@
 //! simulated and posted `X/Y/Z/A/C` coordinates agree identically.
 
 pub mod chain;
+mod indexed;
 mod math;
 mod path;
 mod solve;
@@ -17,6 +18,7 @@ mod types;
 pub use crate::post::g93::{
     solve_g93_solved_moves, AxisSpeedLimits, G93Decision, G93Error, G93Options, G93Timing,
 };
+pub use indexed::indexed_angles;
 pub use math::{forward_machine, forward_part, validate_trunnion};
 pub use path::{solve_path, solve_path_from, solve_toolpath};
 pub use solve::{analytical_branches, AcSolver};

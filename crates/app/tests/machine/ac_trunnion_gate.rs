@@ -205,19 +205,6 @@ fn a_pivot_swing_past_a_linear_stroke_is_refused_where_the_tip_alone_fits() {
 }
 
 #[test]
-fn an_indexed_section_keeps_the_canonical_judgment() {
-    // A 3+2 slot tilted 30 degrees toward +X (the canonical B 30). Its
-    // letters are the script's: one script solves A and C itself, another
-    // writes the canonical B 30, and no manifest says which (review of
-    // #5219). So the gate judges the canonical letters, as before: the
-    // machine has no B, and the section is named.
-    let m = trunnion_machine((-120.0, 120.0), [None; 3]);
-    let world = crate::ac_trunnion_ops::doc(m.clone(), Some((0.0, 30.0)));
-    let c = check_document(&world, &m).expect("checks");
-    assert!(c.problems.iter().any(|p| p.contains("B axis")), "{:?}", c.problems);
-}
-
-#[test]
 fn a_lean_whose_post_does_not_run_the_pass_is_refused_and_blocks_the_post() {
     // The review's probe: the lean that passes with a post that runs the
     // pass, posted by the same script without the declaration. That

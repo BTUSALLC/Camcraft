@@ -66,6 +66,8 @@ mod ac_trunnion_ops;
 mod ac_trunnion_track;
 #[path = "machine/ac_trunnion_gate.rs"]
 mod ac_trunnion_gate;
+#[path = "machine/ac_trunnion_index.rs"]
+mod ac_trunnion_index;
 #[path = "machine/ac_trunnion_entry.rs"]
 mod ac_trunnion_entry;
 // #1973 with a setup's trunnion mount (#5007).

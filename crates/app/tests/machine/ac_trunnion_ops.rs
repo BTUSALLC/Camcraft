@@ -40,6 +40,12 @@ fn ok<T, E: std::fmt::Debug>(r: Result<T, E>, what: &str) -> T {
 /// The 40 x 40 x 20 block on the platter, one slot over it tilted to
 /// `tilt` (A, B degrees; None upright).
 pub(crate) fn doc(m: Machine, tilt: Option<(f64, f64)>) -> World {
+    doc_clear(m, tilt, 35.0)
+}
+
+/// [`doc`] with the slot's clearance height `clear` (its retract 10 mm
+/// under it).
+pub(crate) fn doc_clear(m: Machine, tilt: Option<(f64, f64)>, clear: f64) -> World {
     let world = camcraft_app::world::new_world();
     let mut h = History::default();
     h.execute(&world, ok(LoadMachine::new(&world, "test".into(), Some(m)), "machine"));
@@ -59,8 +65,8 @@ pub(crate) fn doc(m: Machine, tilt: Option<(f64, f64)>) -> World {
         width: 6.0,
         floor_radius: 0.0,
         stock_to_leave: 0.0,
-        clearance_z: Height::fixed(35.0),
-        retract_z: Some(Height::fixed(25.0)),
+        clearance_z: Height::fixed(clear),
+        retract_z: Some(Height::fixed(clear - 10.0)),
         top_z: Height::fixed(20.0),
         bottom_z: Height::fixed(19.5),
         stepdown: 0.5,

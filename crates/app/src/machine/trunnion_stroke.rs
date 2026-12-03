@@ -18,9 +18,10 @@
 //!   as the pass solves it, from where the section before it left the
 //!   machine. A simultaneous section whose post does not run the pass is
 //!   refused by name: its script writes its own rotary words. An indexed
-//!   (3+2) section keeps the canonical judgment: its script decides its
-//!   letters (one solves A and C itself, another writes the canonical
-//!   ones), and no manifest says which.
+//!   (3+2) section is judged on the pose its script indexes to when the
+//!   script declares `trunnionIndexedAngles` (`trunnion_index`, #5312);
+//!   with any other script it keeps the canonical judgment: that script
+//!   decides its letters, and nothing says which.
 //! - **The rotaries.** A section the solver cannot run (an A outside its
 //!   travel at every turn of C, an axis the cradle cannot reach) is
 //!   refused with the solver's reason and the path move it stops at.
@@ -74,11 +75,12 @@ pub(crate) fn judge(
         }
     };
     // An indexed (3+2) section's letters are the script's own: one script
-    // solves A and C itself, another writes the canonical letters, and no
-    // manifest says which (review of #5219). It keeps the canonical
-    // judgment, as before.
+    // solves A and C itself, another writes the canonical letters (review
+    // of #5219). A script that declares `trunnionIndexedAngles` indexes by
+    // the shared rule, and its section is judged on that pose
+    // (`trunnion_index`, #5312); any other keeps the canonical judgment.
     if !matches!(posting, Posting::Simultaneous { .. }) {
-        return Judged::default();
+        return super::trunnion_index::judge(out, world, name, entity, op, path, machine, &mut cm, wcs).unwrap_or_default();
     }
     // The setup's mount (#5007) as the pass reads it: the posted X, Y and Z
     // are the machine's less the work datum, so the slides are judged on
