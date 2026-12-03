@@ -111,3 +111,71 @@ fn a_click_in_the_visible_view_picks_as_before() {
     assert_eq!(h.state().state.status, "selected slab", "the centre ray hits the slab");
     assert!(slab_selected(&h), "the click in the view selects the slab");
 }
+
+/// The colour of one pixel of a rendered frame (1 pt = 1 px here).
+fn px(img: &egui::ColorImage, x: f32, y: f32) -> egui::Color32 {
+    img.pixels[(y as usize) * img.width() + x as usize]
+}
+
+/// #5354 (mockup check): the 6 pt gap between a card and the view, and the
+/// viewport's own margin beside it, show the ground and nothing else at
+/// rest: no separator bar, no card-coloured strip, no edge line. The
+/// harness ground is one flat colour: the margin equals it, and the gap
+/// is it or darker (the side card's soft shadow), never lighter.
+#[test]
+fn the_separator_draws_nothing_in_the_gap_at_rest() {
+    let _gpu = crate::headless_gpu::gpu_guard();
+    let _g = snapshot_guard();
+    let mut h = shell_harness();
+    h.run_steps(4);
+    let cards = h.state().dock.rects();
+    let card = |t: Tab| cards.iter().find(|c| c.tab == t).expect("pane").clone();
+    let (left, view) = (card(Tab::Browser), card(Tab::Viewport));
+    let gap = view.card.min.x - left.card.max.x;
+    assert!((gap - super::super::workspace::CARD_GAP).abs() < 1.0, "the gap is the card gap: {gap}");
+    let img = h.render().expect("render");
+    let img = egui::ColorImage::from_rgba_unmultiplied(
+        [img.width() as usize, img.height() as usize],
+        img.as_raw(),
+    );
+    let ground = egui::Color32::from_rgb(24, 26, 31);
+    let y = view.body.center().y;
+    // From the left card's edge to the view's image: gap, then the margin.
+    let (from, to) = (left.card.max.x + 1.0, h.state().state.viewport_rect.0[0] - 1.0);
+    assert!(to - from > gap, "the span holds the gap and the viewport's margin");
+    let mut x = from;
+    while x < to {
+        let c = px(&img, x.floor(), y.floor());
+        if x < view.card.min.x {
+            // The gap: the card's soft shadow may darken it, a separator
+            // bar would lighten it.
+            let dark = c.r() <= ground.r() && c.g() <= ground.g() && c.b() <= ground.b();
+            assert!(dark, "pixel x={x} y={y} is lighter than the ground: {c:?}");
+        } else {
+            assert_eq!(c, ground, "pixel x={x} y={y} of the viewport's margin is not the ground");
+        }
+        x += 1.0;
+    }
+}
+
+/// The separator is still the resize hit area, and it draws while the
+/// pointer is over it, so a resize stays visible.
+#[test]
+fn the_separator_draws_on_hover() {
+    let _gpu = crate::headless_gpu::gpu_guard();
+    let _g = snapshot_guard();
+    let mut h = shell_harness();
+    h.run_steps(4);
+    let cards = h.state().dock.rects();
+    let left = cards.iter().find(|c| c.tab == Tab::Browser).expect("Browser").card;
+    let y = left.center().y;
+    let at = egui::pos2(left.max.x + super::super::workspace::CARD_GAP / 2.0, y);
+    h.hover_at(at);
+    h.run_steps(3);
+    let img = h.render().expect("render");
+    let img = egui::ColorImage::from_rgba_unmultiplied(
+        [img.width() as usize, img.height() as usize],
+        img.as_raw(),
+    );
+    assert_ne!(px(&img, at.x.floor(), at.y.floor()), egui::Color32::from_rgb(24, 26, 31), "the hovered separator draws");
+}

@@ -29,6 +29,13 @@ under the cards.
   `State::ground_rect` (`view_lens::target_points`). The lens is used only
   for a target whose aspect is that of the ground (2 % slack); a target made
   for the view alone keeps the plain projection.
+- The gap is the resize hit area and draws nothing at rest (the separator's
+  idle colour is clear); it draws in the hover and drag colours, so a resize
+  stays visible. The viewport pane has no body fill and no body edge of its
+  own (`Viewer::tab_style_override` and `clear_background`, only for the
+  viewport tab): its 4 pt body margin shows the ground. Without this, the
+  margin was a card-coloured strip with an edge line, and read as a separator
+  bar beside the gap (mockup check, revD). The pane's tab bar is unchanged.
 
 **Why.** The issue asks that a pick in the visible view picks the same
 entity as before, and that the orbit centre and the fit stay on the visible

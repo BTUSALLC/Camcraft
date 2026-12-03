@@ -11,7 +11,7 @@
 //! and epaint's `Shadow`; no HSMWorks material involved.
 
 use egui::{Color32, CornerRadius, Rect, Stroke};
-use egui_dock::{DockArea, DockState, Style as DockStyle, TabViewer};
+use egui_dock::{DockArea, DockState, Style as DockStyle, TabStyle, TabViewer};
 
 use super::{dock, PaneBody};
 use crate::egui_app::shell::Tab;
@@ -98,6 +98,23 @@ impl<B: PaneBody + ?Sized> TabViewer for Viewer<'_, B> {
     /// surface always has a root to reopen panels against.
     fn allowed_in_windows(&self, tab: &mut Self::Tab) -> bool {
         dock::closeable(tab)
+    }
+
+    /// The viewport's body is the ground showing through (#5354): it has no
+    /// fill and no edge of its own, so no card-coloured strip or line sits
+    /// between the gap and the view. The gap and the strip are the same
+    /// ground, picture and grid unbroken.
+    fn tab_style_override(&self, tab: &Self::Tab, global: &TabStyle) -> Option<TabStyle> {
+        matches!(tab, Tab::Viewport).then(|| {
+            let mut s = global.clone();
+            s.tab_body.stroke = Stroke::NONE;
+            s.tab_body.bg_fill = Color32::TRANSPARENT;
+            s
+        })
+    }
+
+    fn clear_background(&self, tab: &Self::Tab) -> bool {
+        !matches!(tab, Tab::Viewport)
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Self::Tab) {
