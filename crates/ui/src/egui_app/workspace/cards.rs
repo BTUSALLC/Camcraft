@@ -9,14 +9,16 @@
 //! Provenance: our own code, specced from the egui_dock 0.22 `Style` docs
 //! and epaint's `Shadow`; no HSMWorks material involved.
 
-use egui::{Color32, CornerRadius, Margin, Rect, Stroke};
+use egui::{Color32, CornerRadius, Rect, Stroke};
 use egui_dock::{DockArea, DockState, Style as DockStyle, TabViewer};
 
 use super::{dock, PaneBody};
 use crate::egui_app::shell::Tab;
 use crate::egui_app::theme::Tokens;
 
-/// The gap between two cards, and between a card and the window edge.
+/// The gap between two cards. The gap to the window edge, the ribbon and
+/// the status strip is the central panel's own margin (8 pt), so the cards
+/// take no height and no outer width from the panes.
 pub(crate) const CARD_GAP: f32 = 6.0;
 /// The shadow under a side card: its blur width and how far it drops.
 const SHADOW_BLUR: u8 = 10;
@@ -28,9 +30,7 @@ const SHADOW_DROP: i8 = 2;
 pub(super) fn card_style(base: &egui::Style, pal: &Tokens) -> DockStyle {
     let mut s = DockStyle::from_egui(base);
     let r = pal.radius_window;
-    // The padding is whole points; the gap is a small whole number.
-    let pad = CARD_GAP as i8;
-    s.dock_area_padding = Some(Margin::same(pad));
+    s.dock_area_padding = None;
     s.main_surface_border_stroke = Stroke::NONE;
     s.main_surface_border_rounding = CornerRadius::ZERO;
     s.separator.width = CARD_GAP;
@@ -110,8 +110,8 @@ impl<B: PaneBody + ?Sized> TabViewer for Viewer<'_, B> {
 /// sit under the cards and never lag a resize.
 pub(super) fn show<B: PaneBody + ?Sized>(ui: &mut egui::Ui, dock: &mut DockState<Tab>, pal: &Tokens, body: &mut B) {
     let style = card_style(ui.style().as_ref(), pal);
-    let ground = ui.available_rect_before_wrap();
-    ui.painter().rect_filled(ground, CornerRadius::ZERO, pal.viewport);
+    // The ground fills the whole central panel, its margin included.
+    ui.painter().rect_filled(ui.clip_rect(), CornerRadius::ZERO, pal.viewport);
     let slot = ui.painter().add(egui::Shape::Noop);
     DockArea::new(&mut *dock)
         .style(style)
@@ -142,7 +142,7 @@ mod tests {
     fn the_card_style_rounds_the_cards_and_opens_the_gaps() {
         let pal = Tokens::DARK;
         let s = card_style(&egui::Style::default(), &pal);
-        assert_eq!(s.dock_area_padding, Some(Margin::same(CARD_GAP as i8)), "a gap at the window edge");
+        assert_eq!(s.dock_area_padding, None, "the panel's margin is the gap at the edge");
         assert!((s.separator.width - CARD_GAP).abs() < f32::EPSILON, "a gap between the cards");
         assert_eq!(s.separator.color_idle, Color32::TRANSPARENT, "the ground shows in the gap");
         assert_eq!(s.main_surface_border_stroke, Stroke::NONE, "no frame round the whole area");

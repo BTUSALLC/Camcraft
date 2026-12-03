@@ -14,10 +14,13 @@ use super::fold;
 use crate::egui_app::shell::Tab;
 
 /// The browser's share of the window, left (shell.rs's DockLayout ratio).
-pub(super) const BROWSER_FRAC: f32 = 0.17;
+/// #5228: 0.172, not 0.17: the card gap takes half of its 6 pt from the
+/// browser, and the share gives those points back at 1280 pt.
+pub(super) const BROWSER_FRAC: f32 = 0.172;
 /// The viewport's share of what the browser leaves; the properties pane
-/// takes the rest at the right.
-const VIEWPORT_FRAC: f32 = 0.735;
+/// takes the rest at the right. #5228: 0.732, not 0.735, for the same
+/// reason - the Properties pages keep their width.
+const VIEWPORT_FRAC: f32 = 0.732;
 /// The share the rest of the dock keeps when the properties pane is
 /// reopened alone at the far right - 22% of the window for the pane,
 /// the default layout's width for it.
