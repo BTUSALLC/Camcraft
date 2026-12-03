@@ -61,6 +61,7 @@ pub(crate) struct Workspace {
 
 impl Workspace {
     /// The default three panes: Browser | Viewport | Properties.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn default_layout() -> Self {
         Self { dock: dock::build_dock() }
     }
@@ -149,12 +150,14 @@ impl Workspace {
 
     /// The whole arrangement as one JSON value for a saved setup (#2339),
     /// with the fold state and each folded pane's open width (#4483).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn save(&self, folds: &[(Tab, f32, f32)]) -> Result<serde_json::Value, String> {
         setups::encode_folded(&self.dock, folds)
     }
 
     /// Read a saved arrangement back. A shape this build does not know, or
     /// one that breaks the permanence law, is refused by name.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn load(value: &serde_json::Value) -> Result<Self, String> {
         setups::decode(value).map(|dock| Self { dock })
     }
