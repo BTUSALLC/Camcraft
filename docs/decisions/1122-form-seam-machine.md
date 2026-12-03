@@ -5,16 +5,19 @@
   library and file editors: `machine_page.rs`, `machines_pane.rs`,
   `machine_grid.rs`, `machine_editor.rs`, `machine_file_editor.rs`,
   `machine_axis_chain.rs`, `machine_edm.rs` and `machine_edm_editor.rs`.
-  The guard holds it at 0 raw calls (145 on `main`).
-- Four new seam helpers, each a thin wrapper that draws what the raw call
+  The guard holds it at 0 raw calls.
+- Three new seam helpers, each a thin wrapper that draws what the raw call
   drew:
   - `layout::text_field`: a configured `TextEdit` outside a property row;
-  - `layout::drag_field`: a configured `DragValue` outside a property row;
   - `layout::button_sized`: a button at a fixed size;
   - `layout::button_enabled_fill`: `button_enabled` with an optional fill
     (the accent of "New blank" once a kind is picked).
-- `text_field` and `drag_field` do not join the pane's Tab / Enter ring
-  and take no name from a row. The machine editors lay their own grids and
+- A number field outside a row is the seam's numeric field
+  (`fields::numeric::add`, #5038), which `main` already uses on these
+  pages. An earlier draft of this slice had a raw `drag_field` helper; it
+  was dropped when #5038 merged.
+- `text_field` does not join the pane's Tab / Enter ring and takes no
+  name from a row. The machine editors lay their own grids and
   name each field (`fields::named`, `labelled_by`), so the slice keeps that
   behaviour exactly. A later change can move them to `drag_row` and the
   ring on purpose.
