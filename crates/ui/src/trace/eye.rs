@@ -21,17 +21,14 @@
 //!   its cut layer in place (and still drops the cached frame) - only
 //!   the patched brick runs when the patch's chain covers the resident
 //!   frame (M13.1), the whole layer on any doubt.
-//! - **The CPU march never blocks the frame (M13.1 leftover).** With no
-//!   GPU scene the march runs on `cpu_eye`'s worker; `prepare` asks for
-//!   the picture and returns at once. While the first picture is
-//!   pending the slot draws what it drew before (`Ok(false)`: the sheet
-//!   or the machined mesh); after that the last finished picture is
-//!   blitted exactly as it was marched (its own camera and `mvp`) until
-//!   the next one lands - a playback frame of the same session keeps
-//!   the picture, never a sheet flicker between two marches. A turn
-//!   change is the exception (#5221): the last picture was marched at
-//!   the old angle, so it stands down and the scene's own turned stock
-//!   mesh draws until the march for the new angle lands.
+//! - **The CPU march never blocks the frame (M13.1 leftover).** With
+//!   no GPU scene the march runs on `cpu_eye`'s worker; `prepare`
+//!   returns at once. Its policy lives in `eye/pending.rs`: a finished
+//!   picture stands, and a turn change stands down (#5221).
+//! - **A turn is validated once, at this API boundary (#5221
+//!   review).** A degenerate turn - a non-finite angle or origin, or a
+//!   direction that is not unit - never reaches the march or the
+//!   shader: it falls back to the plain picture, said once.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -40,12 +37,13 @@ use egui_wgpu::wgpu;
 use wgpu::util::DeviceExt;
 
 use camcraft_app::stock_sim::preview::{pack_cut, pack_field, pack_target};
-use camcraft_app::stock_sim::{Preview, PreviewCamera};
+use camcraft_app::stock_sim::PreviewCamera;
 use camcraft_app::stock_view::{CutLayer, FieldView};
 use camcraft_app::geometry::Point3;
 
 use super::composite::{Composite, FrameGeom};
-use super::cpu_eye::{CpuEye, CpuJob};
+use self::pending::same_session;
+use super::cpu_eye::CpuEye;
 use super::eye_geom::{cam_bits, ortho_word, TAN_HALF_FOV};
 pub use super::eye_geom::{encode, fit, preview_camera};
 pub use super::turn::Turn;
@@ -54,6 +52,7 @@ use super::TracePass;
 use crate::viewport::Camera;
 
 mod layer_state;
+mod pending;
 
 /// GPU trace budget per frame: past it the trace runs at an integer
 /// fraction of the viewport (a 4K panel traces at half resolution).
@@ -107,6 +106,9 @@ pub struct StockEye {
     verdict: [[f32; 3]; 4],
     /// The CPU march's worker, started on the first CPU frame.
     cpu: Option<CpuEye>,
+    /// A degenerate turn was refused and its diagnostic said (once,
+    /// not per frame). #5221 review.
+    turn_said: bool,
 }
 
 impl StockEye {
@@ -130,7 +132,7 @@ impl StockEye {
             }
         };
         let verdict = Self::verdict_of(&crate::egui_app::colorvision::Semantic::OFF);
-        Ok(StockEye { trace, composite, source: None, gpu_scene: false, frame: None, refused: None, verdict, cpu: None })
+        Ok(StockEye { trace, composite, source: None, gpu_scene: false, frame: None, refused: None, verdict, cpu: None, turn_said: false })
     }
 
     /// Wait up to `timeout` for the CPU worker to finish a picture;
@@ -175,16 +177,15 @@ impl StockEye {
         self.gpu_scene = false;
         self.frame = None;
         self.refused = None;
+        self.turn_said = false;
     }
 
     /// Ready a traced frame of `fv` for this camera and extent,
     /// recording any GPU march into `encoder`. `turn` is the playhead's
-    /// work turn (#5221): the march sees the lattice through its
-    /// inverse and the composite maps the hit back, so the traced stock
-    /// turns with the work exactly as the scene's part and the posed
-    /// tool do. `Ok(true)`: `draw` will paint it this frame. `Ok(false)`:
-    /// keep the sheet (no field, or a refusal already said). `Err`: a
-    /// NEW refusal, said once.
+    /// work turn (#5221), carried by `trace/turn.rs`. `Ok(true)`:
+    /// `draw` will paint it this frame. `Ok(false)`: keep the sheet
+    /// (no field, or a refusal already said). `Err`: a NEW refusal,
+    /// said once.
     #[allow(clippy::too_many_arguments)] // device, queue, encoder + the frame's own four
     pub fn prepare(
         &mut self,
@@ -223,11 +224,21 @@ impl StockEye {
         let pcam = preview_camera(cam).ok_or("the camera basis is degenerate")?;
         // #5221: the work turn rides the key through the carried
         // camera's own bits - a turned playhead is a new frame, a still
-        // one re-marches nothing.
-        let (pcam, turn) = match turn {
-            Some(t) => (lattice_camera(pcam, t), Some(t)),
-            None => (pcam, None),
+        // one re-marches nothing. A degenerate turn is refused here
+        // (#5221 review): the plain picture stands in, said once.
+        let turn = match turn {
+            Some(t) if !t.is_valid() => {
+                if !self.turn_said {
+                    self.turn_said = true;
+                    diag_warn!(
+                        "stock eye: the work turn is degenerate (a non-finite angle or origin, or a direction that is not unit) - the plain picture stands in"
+                    );
+                }
+                None
+            }
+            other => other,
         };
+        let pcam = turn.map_or(pcam, |t| lattice_camera(pcam, t));
         let key = Key { cam: cam_bits(&pcam), view };
         if self.refused == Some(key) {
             return Ok(false);
@@ -239,13 +250,9 @@ impl StockEye {
             match self.march(device, queue, encoder, fv, &pcam, key, mvp, turn) {
                 Ok(Some(f)) => self.frame = Some(f),
                 Ok(None) => {
-                    // A CPU picture is pending. A moved camera keeps the
-                    // last picture up (M13.1); a TURNED playhead must
-                    // not (#5221 review): the old picture shows the
-                    // stock at the old angle over the current part and
-                    // tool, so `Ok(false)` - the scene draws its own
-                    // turned stock mesh at the playhead's current angle
-                    // until the march for this angle lands.
+                    // A CPU picture is pending. A moved camera keeps
+                    // the last picture up (M13.1); a TURNED playhead
+                    // must not (#5221 review) - `eye/pending.rs`.
                     if self.frame.as_ref().is_some_and(|f| f.turn != turn) {
                         return Ok(false);
                     }
@@ -304,9 +311,8 @@ impl StockEye {
     }
 
     /// Put `fv`'s lattices on the GPU; false (and a log line) when the
-    /// pass is absent or refuses them - the CPU marches instead. A view
-    /// packed off-thread (playback) is sent as packed; any other is
-    /// packed here.
+    /// pass is absent or refuses them - the CPU marches instead. A
+    /// playback view is sent as packed; any other is packed here.
     fn upload(&mut self, device: &wgpu::Device, fv: &FieldView) -> bool {
         let Some(trace) = self.trace.as_mut() else { return false };
         if let Some(p) = &fv.packed {
@@ -338,8 +344,7 @@ impl StockEye {
 
     /// March `fv` for `key`: `Ok(None)` when the CPU worker has the
     /// frame in hand and nothing is finished yet. `turn` is the work
-    /// turn the frame is shown under (#5221), stored with the frame
-    /// for the composite's hit mapping.
+    /// turn the frame is shown under (#5221).
     #[allow(clippy::too_many_arguments)] // device, queue, encoder + the frame's own four
     fn march(
         &mut self,
@@ -379,50 +384,6 @@ impl StockEye {
             mvp: *mvp,
             turn,
         }))
-    }
-
-    /// The worker's picture for `key`, with the view it marched: `fv`
-    /// itself, or an older view of the same playback session (the
-    /// newest is asked for, and the finished one stands meanwhile -
-    /// a march slower than the transport still lands every picture it
-    /// finishes). Asked for when not already in flight; `Ok(None)`
-    /// while pending. A picture for a moved camera is thrown away.
-    fn cpu_picture(
-        &mut self,
-        fv: &Arc<FieldView>,
-        pcam: &PreviewCamera,
-        key: Key,
-        (w, h): (u32, u32),
-    ) -> Result<Option<(Preview, Arc<FieldView>)>, String> {
-        if self.cpu.is_none() {
-            self.cpu = Some(CpuEye::spawn()?);
-        }
-        let cpu = self.cpu.as_ref().ok_or("the CPU eye has no worker")?;
-        let shows = |f: &Arc<FieldView>| Arc::ptr_eq(f, fv) || same_session(f, fv);
-        if let Some(p) = cpu.take() {
-            if p.key == Key::NONE {
-                return Err(p.frame.err().unwrap_or_else(|| "cpu eye: the worker is lost".into()));
-            }
-            if p.key == key && let Some(src) = p.fv.filter(shows) {
-                let pv = p.frame?;
-                if !cpu.in_flight(key, fv) && !Arc::ptr_eq(&src, fv) {
-                    cpu.request(CpuJob { fv: Arc::clone(fv), cam: *pcam, w, h, key });
-                }
-                return Ok(Some((pv, src)));
-            }
-        }
-        if !cpu.in_flight(key, fv) {
-            cpu.request(CpuJob { fv: Arc::clone(fv), cam: *pcam, w, h, key });
-        }
-        Ok(None)
-    }
-}
-
-/// Two views of one playback session: the same packed base.
-fn same_session(a: &FieldView, b: &FieldView) -> bool {
-    match (&a.packed, &b.packed) {
-        (Some(x), Some(y)) => Arc::ptr_eq(&x.base, &y.base),
-        _ => false,
     }
 }
 

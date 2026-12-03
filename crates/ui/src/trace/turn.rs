@@ -49,6 +49,16 @@ impl Turn {
     pub(super) fn rotate_only(&self, v: [f64; 3]) -> [f64; 3] {
         turn_point([0.0; 3], self.dir, v, -self.angle)
     }
+
+    /// The turn is safe to march and to hand to the shader (#5221
+    /// review): a finite origin and angle, and a unit direction - the
+    /// composite normalizes `dir`, and a degenerate one gives NaN for
+    /// the hit and for its depth.
+    pub(super) fn is_valid(&self) -> bool {
+        let finite = |v: &[f64; 3]| v.iter().all(|c| c.is_finite());
+        let n = self.dir[0] * self.dir[0] + self.dir[1] * self.dir[1] + self.dir[2] * self.dir[2];
+        finite(&self.origin) && self.angle.is_finite() && finite(&self.dir) && (n - 1.0).abs() < 1e-6
+    }
 }
 
 /// The preview camera carried into the lattice's own frame: the eye
@@ -120,5 +130,25 @@ mod tests {
         assert!(near([carried.eye.x, carried.eye.y, carried.eye.z], [0.0, 10.0, 0.0]), "the eye turns about the line through the origin: {:?}", carried.eye);
         assert!(near([carried.fwd.x, carried.fwd.y, carried.fwd.z], [0.0, -1.0, 0.0]), "fwd turns the same way: {:?}", carried.fwd);
         assert!(near([carried.up.x, carried.up.y, carried.up.z], [0.0, 0.0, -1.0]), "up turns the same way: {:?}", carried.up);
+    }
+
+    /// #5221 review (the guard at the eye's API boundary): a NaN or
+    /// infinite angle, a NaN origin, a zero direction or a direction
+    /// that is not unit is refused - the shader normalizes `dir`, and
+    /// a degenerate one gives NaN for the hit and for its depth.
+    #[test]
+    fn a_degenerate_turn_is_not_valid() {
+        let good = Turn { origin: [0.0, 10.0, 0.0], dir: [1.0, 0.0, 0.0], angle: 1.25 };
+        assert!(good.is_valid(), "a well-formed turn passes");
+        for t in [
+            Turn { angle: f64::NAN, ..good },
+            Turn { angle: f64::INFINITY, ..good },
+            Turn { origin: [f64::NAN, 0.0, 0.0], ..good },
+            Turn { dir: [0.0; 3], ..good },
+            Turn { dir: [f64::NAN, 0.0, 1.0], ..good },
+            Turn { dir: [2.0, 0.0, 0.0], ..good },
+        ] {
+            assert!(!t.is_valid(), "a degenerate turn is refused: {t:?}");
+        }
     }
 }
