@@ -1,0 +1,239 @@
+//! The application bar (#5232, revD slice 6): SolidCraft's kit bar
+//! (`solidcraft_ui_kit::app_bar`) with the CamCraft mark and name, Home,
+//! the File menu, the quick actions Save, Undo and Redo, the other menus,
+//! one document tab, the Donate link, Feedback, Help and Settings.
+//!
+//! The bar only draws and reports clicks. Each click goes to the path that
+//! it used before: the menus and the quick actions run `run_direct` (the
+//! keyboard's path into `crate::actions`), Home and Settings toggle their
+//! view state, and Donate and Help open a browser tab. The bar adds no
+//! state change of its own (AGENTS.md "Everything Is a Command").
+//!
+//! Provenance: our own host code over SolidCraft's public kit API (used
+//! with the maintainers' permission, decision 655); no vendor material.
+
+use egui::{Color32, Id, Pos2, Rect, Ui, Vec2, pos2};
+use solidcraft_ui_kit::app_bar::{self, AppBar, BarAction, BarButton, Handles, Pill, Report};
+
+use crate::egui_app::icons::IconSet;
+use crate::egui_app::theme::{self, Tokens};
+use crate::egui_app::{browser_open, donate, home, settings_drop};
+use crate::state::State;
+
+use super::app_bar_doc::{doc_tab, quick_actions, QUICK};
+use super::menu_bar::{menu_body, menus};
+use super::run::run_direct;
+use super::table::Menu;
+
+/// The app's name beside its mark.
+pub(in crate::egui_app) const NAME: &str = "CamCraft";
+/// The kit's Feedback button: its AccessKit name and its hover text.
+pub(in crate::egui_app) const FEEDBACK: &str = "Feedback";
+const FEEDBACK_TIP: &str = "Report an issue or request a feature";
+/// The Help button: its AccessKit name and hover text.
+pub(in crate::egui_app) const HELP: &str = "Help";
+/// Help opens the user guide in the repository (#5232 decision).
+pub(in crate::egui_app) const HELP_URL: &str = "https://github.com/NeoTech/Camcraft/tree/main/docs/user-guide";
+/// The × of the Donate pill.
+pub(in crate::egui_app) const HIDE_DONATE: &str = "Hide Donate";
+/// The File button's AccessKit name: the other menus say "menu" too.
+pub(in crate::egui_app) const FILE_MENU: &str = "File menu";
+
+const DONATE_ID: &str = "donate";
+
+/// Where the kit publishes the bar's parts in its widget registry.
+const HANDLES: Handles<'static> = Handles {
+    home: &[],
+    home_rect: &[],
+    file: &[],
+    file_rect: &[],
+    button: &[],
+    separator: "camcraft:appbar:separator:",
+    search: "camcraft:appbar:search",
+    report: "camcraft:appbar:report",
+    pill: "camcraft:appbar:pill:",
+    settings: "camcraft:appbar:settings",
+    version: "camcraft:appbar:version",
+};
+
+/// The menus after the kit's File button, in bar order.
+fn other_menus() -> Vec<Menu> {
+    Menu::ALL.iter().copied().filter(|m| *m != Menu::File).collect()
+}
+
+const fn button<'a>(id: &'a str, icon: &'a str, tip: &'a str) -> BarButton<'a> {
+    BarButton { id, icon, tip, enabled: true, narrow: false, wide_only: false }
+}
+
+/// The application bar over the ribbon.
+pub fn app_bar(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&IconSet>) {
+    crate::egui_app::layout::ensure_kit_icons();
+    donate::poll(ui.ctx(), state);
+    poll_help(ui.ctx(), state);
+    let rect = Rect::from_min_size(ui.cursor().min, ui.available_size());
+    let skin = theme::app_bar(pal);
+    ui.painter().rect_filled(rect, 0.0, skin.fill);
+    let logo = logo_texture(ui.ctx());
+    let accent = pal.accent;
+    let mark = move |p: &egui::Painter, at: Pos2| paint_mark(p, at, logo.as_ref(), accent);
+    let mut pills = Vec::new();
+    if !donate_hidden(ui.ctx()) {
+        pills.push(Pill {
+            id: DONATE_ID,
+            icon: "heart",
+            label: donate::DONATE,
+            labelled: true,
+            tip: donate::TIP,
+            hide_tip: "Hide the Donate link until the next start",
+            name: donate::DONATE,
+            hide_name: HIDE_DONATE,
+            fill: pal.accent,
+            ink: Color32::WHITE,
+        });
+    }
+    let file_id = file_popup_id(ui);
+    let quick_ids: Vec<&str> = QUICK.iter().map(|q| q.id).collect();
+    let data = AppBar {
+        items: None,
+        quick_ids: &quick_ids,
+        mark: &mark,
+        name: NAME,
+        leading: None,
+        home: button("home", "home", home::HOME),
+        file: "File",
+        file_open: egui::Popup::is_id_open(ui.ctx(), file_id),
+        actions: Vec::new(),
+        quick: QUICK.len(),
+        help: button("help", "help", HELP),
+        settings: button("settings", "settings", settings_drop::TIP),
+        report: Report { label: FEEDBACK, tip: FEEDBACK_TIP, icon_only: true },
+        pills,
+        search: false,
+        search_shortcut: None,
+        assistant: false,
+        version: None,
+        handles: HANDLES,
+    };
+    let out = app_bar::show(ui, &data, rect, rect);
+    name_kit_widgets(ui);
+    quick_actions(ui, state, rect, &out.quick_slots, icons, skin.text);
+    let area = Rect::from_min_max(pos2(out.tabs_start, rect.top()), pos2(out.controls_left, rect.bottom()));
+    if area.width() > 0.0 {
+        let mut row = ui.new_child(
+            egui::UiBuilder::new().max_rect(area).layout(egui::Layout::left_to_right(egui::Align::Center)),
+        );
+        row.set_clip_rect(area.intersect(ui.clip_rect()));
+        menus(&mut row, state, pal, &other_menus());
+        row.add_space(pal.item_spacing_x);
+        doc_tab(&mut row, state, pal);
+    }
+    let mut toggle_file = false;
+    for action in out.actions {
+        match action {
+            BarAction::Home => home::toggle(state),
+            BarAction::File { .. } => toggle_file = true,
+            BarAction::Button { id } if id == "settings" => settings_drop::toggle(state),
+            BarAction::Help { .. } => {
+                browser_open::open(ui, state.browser_build, "help-browser", help_result_id(), HELP_URL);
+            }
+            BarAction::Report => state.report_open = !state.report_open,
+            BarAction::Pill { id } if id == DONATE_ID => donate::open(ui, state),
+            BarAction::HidePill { id } if id == DONATE_ID => hide_donate(ui.ctx()),
+            // A quick action that the kit listed in its overflow menu.
+            BarAction::App { id } => {
+                if let Some(q) = id.strip_prefix("quick:").and_then(|id| QUICK.iter().find(|q| q.id == id)) {
+                    run_direct(q.cmd, state);
+                }
+            }
+            _ => {}
+        }
+    }
+    file_menu(ui, state, out.file, toggle_file);
+}
+
+/// The kit names its File button "File" and gives its gear no name; the
+/// shell's tests and screen readers find them as "File menu" and
+/// "Settings". The ids are the kit's own (`ui.scope_id()` salts).
+fn name_kit_widgets(ui: &Ui) {
+    let ctx = ui.ctx();
+    ctx.accesskit_node_builder(ui.scope_id().with(("ab", "file")), |b| b.set_label(FILE_MENU));
+    ctx.accesskit_node_builder(ui.scope_id().with("sc_prefs_button"), |b| {
+        b.set_role(egui::accesskit::Role::Button);
+        b.set_label(settings_drop::SETTINGS);
+    });
+}
+
+fn file_popup_id(ui: &Ui) -> Id {
+    ui.id().with("camcraft-file-menu")
+}
+
+/// The File menu under the kit's File button: the same rows, and the same
+/// `run_direct` path, as the other menus.
+fn file_menu(ui: &Ui, state: &mut State, anchor: Rect, toggle: bool) {
+    let machine = camcraft_app::machine::kind_of(&state.world);
+    let set = toggle.then_some(egui::SetOpenCommand::Toggle);
+    egui::Popup::new(file_popup_id(ui), ui.ctx().clone(), anchor, ui.layer_id())
+        .kind(egui::PopupKind::Menu)
+        .style(egui::containers::menu::menu_style)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
+        .open_memory(set)
+        .show(|ui| menu_body(ui, state, Menu::File, machine));
+}
+
+fn donate_hidden_id() -> Id {
+    Id::new("camcraft-app-bar-donate-hidden")
+}
+
+/// The pill's × hides it until the next start: view state, no setting.
+fn donate_hidden(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(donate_hidden_id())).unwrap_or(false)
+}
+
+fn hide_donate(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.insert_temp(donate_hidden_id(), true));
+}
+
+fn help_result_id() -> Id {
+    Id::new("camcraft-help-browser-result")
+}
+
+/// The browser worker's answer for Help, as Donate reports its own.
+fn poll_help(ctx: &egui::Context, state: &mut State) {
+    if let Some(Err(error)) = browser_open::take_result(ctx, help_result_id()) {
+        state.status = format!("Help: Could not open the browser: {error}. Open {HELP_URL}");
+        diag_warn!("{}", state.status);
+    }
+}
+
+/// The logotype as a texture, decoded one time for each context. `None`
+/// (and one log line) when it does not decode: the mark is then a disc.
+fn logo_texture(ctx: &egui::Context) -> Option<egui::TextureHandle> {
+    let id = Id::new("camcraft-app-bar-logo");
+    if let Some(t) = ctx.data(|d| d.get_temp::<Option<egui::TextureHandle>>(id)) {
+        return t;
+    }
+    let texture = match crate::egui_app::app_icon::decode() {
+        Ok((rgba, w, h)) => {
+            let image = egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &rgba);
+            Some(ctx.load_texture("camcraft-app-bar-logo", image, egui::TextureOptions::LINEAR))
+        }
+        Err(e) => {
+            diag_warn!("application bar mark: {e}");
+            None
+        }
+    };
+    ctx.data_mut(|d| d.insert_temp(id, texture.clone()));
+    texture
+}
+
+fn paint_mark(p: &egui::Painter, at: Pos2, logo: Option<&egui::TextureHandle>, accent: Color32) {
+    match logo {
+        Some(t) => {
+            let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+            p.image(t.id(), Rect::from_center_size(at, Vec2::splat(20.0)), uv, Color32::WHITE);
+        }
+        None => {
+            p.circle_filled(at, 8.0, accent);
+        }
+    }
+}

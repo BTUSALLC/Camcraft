@@ -61,10 +61,8 @@ icon_table! {
     OpenModel => "folder-open", "icon-open-model";
     OpenProject => "file-import", "icon-open-project";
     Save => "device-floppy", "icon-save";
-    /// The project's donation link: Tabler's heart outline (MIT).
-    Donate => "heart", "icon-donate";
-    /// The start page (#2384): Tabler's home outline (MIT).
-    Home => "home", "icon-home";
+    // #5232: Donate and Home moved to the application bar, which draws
+    // the kit's glyphs (`layout/kit_icons.rs`); their PNG slots are gone.
     // The CamCraft actions and tree rows (#661 slice 2): original SVG
     // masters too - `act-*` for the actions, `tree-*` for the browser's
     // setup rows.

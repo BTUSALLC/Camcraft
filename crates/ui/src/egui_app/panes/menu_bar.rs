@@ -1,8 +1,9 @@
-//! The in-app menu bar (#4484): File, Edit, Setup, Operation, Inspect and
-//! View, read from the same command table as the ribbon; our own design
-//! notes (desktop menu-bar convention), no third-party text.
+//! The in-app menus (#4484): File, Edit, Setup, Operation, Inspect and
+//! View, read from the same command table as the ribbon. Since #5232 they
+//! sit in the kit's application bar (`app_bar.rs`). Our own design notes
+//! (desktop menu-bar convention), no third-party text.
 
-use egui::{Color32, Rect, Ui};
+use egui::{Color32, Ui};
 
 use camcraft_app::machine::Kind;
 use camcraft_app::operation;
@@ -16,25 +17,20 @@ use super::gates::{disabled_reason, enabled};
 use super::run::run_direct;
 use super::table::{self, Menu};
 
-/// The menu bar's height: one control row and its margin, from the theme,
-/// in whole points so the ribbon under it keeps its pixel grid.
+/// The height of the application bar that holds the menus (#5232): the
+/// kit's bar height, in whole points so the ribbon under it keeps its
+/// pixel grid. The theme does not change it.
 #[must_use]
-pub fn menu_bar_h(t: &Tokens) -> f32 {
-    (t.control_height + 4.0).max(t.font_row * 1.3 + 6.0).round()
+pub fn menu_bar_h(_t: &Tokens) -> f32 {
+    solidcraft_ui_kit::app_bar::HEIGHT.round()
 }
 
-/// The menu bar over the ribbon. Each row runs `run_direct`, the
-/// keyboard's path into `crate::actions`, so the menu adds no state
-/// change of its own (AGENTS.md "Everything Is a Command").
-pub fn menu_bar(ui: &mut Ui, state: &mut State, pal: &Tokens) {
-    let rect = Rect::from_min_size(ui.cursor().min, ui.available_size());
-    // #655: SolidCraft's application bar - a dark band in both themes,
-    // its titles in the bar's own ink, a quiet hover and open fill. The
-    // menus that open from it keep the window's theme.
+/// The style of the bar's menu titles: SolidCraft's application bar ink
+/// (#655), with a quiet hover and open fill. The menus that open from it
+/// keep the window's theme.
+pub(super) fn bar_style(pal: &Tokens) -> impl Fn(&mut egui::Style) + Send + Sync + 'static {
     let bar = theme::app_bar(pal);
-    ui.painter().rect_filled(rect, 0.0, bar.fill);
-    let machine = camcraft_app::machine::kind_of(&state.world);
-    let style = move |s: &mut egui::Style| {
+    move |s: &mut egui::Style| {
         egui::containers::menu::menu_style(s);
         let w = &mut s.visuals.widgets;
         s.visuals.override_text_color = Some(bar.text);
@@ -43,10 +39,17 @@ pub fn menu_bar(ui: &mut Ui, state: &mut State, pal: &Tokens) {
             state.fg_stroke.color = bar.text;
             state.bg_stroke = egui::Stroke::NONE;
         }
-    };
-    egui::MenuBar::new().style(style).ui(ui, |ui| {
-        ui.add_space(pal.item_spacing_x);
-        for m in Menu::ALL {
+    }
+}
+
+/// The menu titles in `list`, in one row of the application bar. Each
+/// row runs `run_direct`, the keyboard's path into `crate::actions`, so
+/// the menu adds no state change of its own (AGENTS.md "Everything Is a
+/// Command").
+pub(super) fn menus(ui: &mut Ui, state: &mut State, pal: &Tokens, list: &[Menu]) {
+    let machine = camcraft_app::machine::kind_of(&state.world);
+    egui::MenuBar::new().style(bar_style(pal)).ui(ui, |ui| {
+        for &m in list {
             let r = ui.menu_button(m.title(), |ui| menu_body(ui, state, m, machine));
             // The bar's titles share words with other buttons (the browser's
             // View door, the Setup page): the AccessKit name says "menu".
@@ -58,7 +61,7 @@ pub fn menu_bar(ui: &mut Ui, state: &mut State, pal: &Tokens) {
 
 /// One open menu: the Operation menu's section submenus first, then the
 /// table's rows for the menu, in table order.
-fn menu_body(ui: &mut Ui, state: &mut State, m: Menu, machine: Kind) {
+pub(super) fn menu_body(ui: &mut Ui, state: &mut State, m: Menu, machine: Kind) {
     if m == Menu::Operation {
         for (s, kinds) in sections(machine) {
             let r = ui.menu_button(s.label(), |ui| {

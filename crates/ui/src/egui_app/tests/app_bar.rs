@@ -1,0 +1,131 @@
+//! #5232 (revD slice 6): the application bar. It draws with the kit's bar,
+//! names the document in one tab and the menus by their AccessKit names,
+//! and its quick actions run the same commands as the ribbon cells. Its
+//! named layout test is `layout_window_app_bar`.
+//! Gate map: covers ui::egui_app::panes, ui::egui_app::shell.
+//! Provenance: our own tests over our own bar; no vendor material.
+
+use egui::accesskit::Role;
+use egui_kittest::kittest::NodeT;
+
+use super::*;
+
+type H = Harness<'static, ShellUi>;
+
+fn create_setup(h: &mut H) {
+    h.state_mut().state.pending.push_back(CommandKind::CreateSetup { name: None, datum_from: None });
+    h.run();
+}
+
+/// The bar shows the app's name, the document's name in its one tab, each
+/// menu by its "<title> menu" name, and its own buttons.
+#[test]
+fn the_app_bar_names_the_document_and_the_menus() {
+    let mut h = shell_harness();
+    h.run_steps(3);
+    let name = panes::document_name(&h.state().state);
+    assert_eq!(name, "Untitled", "a new document has no file");
+    let tab = h.get_by_role_and_label(Role::Tab, &name);
+    assert!(tab.accesskit_node().is_selected().unwrap_or(false), "the one tab is the shown document");
+    for m in panes::Menu::ALL {
+        let menu = h.get_by_role_and_label(Role::Button, &format!("{} menu", m.title()));
+        assert!(!menu.accesskit_node().is_disabled(), "{} menu is enabled", m.title());
+    }
+    assert_eq!(panes::FILE_MENU, "File menu");
+    for b in [super::super::home::HOME, super::super::settings_drop::SETTINGS, panes::HELP, panes::FEEDBACK, "Donate", panes::HIDE_DONATE] {
+        assert!(h.query_by_role_and_label(Role::Button, b).is_some(), "the app bar has no {b:?} button");
+    }
+    assert!(panes::HELP_URL.starts_with("https://"), "Help opens a secure link");
+    let painted = super::structural::painted(&h);
+    assert!(painted.iter().any(|(t, _)| t == panes::NAME), "the bar paints the app's name");
+    // An edit marks the document as changed in its tab.
+    create_setup(&mut h);
+    let dirty = panes::document_name(&h.state().state);
+    assert_eq!(dirty, "*Untitled");
+    assert!(h.query_by_role_and_label(Role::Tab, &dirty).is_some(), "the tab shows the unsaved mark");
+}
+
+/// The kit's File button opens the File menu with the table's rows.
+#[test]
+fn the_kit_file_button_opens_the_file_menu() {
+    let mut h = shell_harness();
+    h.run();
+    assert!(h.query_by_role_and_label(Role::Button, "Quit").is_none(), "the File menu starts closed");
+    h.get_by_role_and_label(Role::Button, panes::FILE_MENU).click();
+    h.run_steps(2);
+    assert!(h.query_by_role_and_label(Role::Button, "Quit").is_some(), "the File menu is open with its Quit row");
+}
+
+/// Each quick action follows its ribbon cell's enabled rule, and a click
+/// runs the same command: Quick Undo takes back what the ribbon's Undo
+/// takes back.
+#[test]
+fn a_quick_action_runs_the_same_command_as_the_ribbon() {
+    let mut h = shell_harness();
+    h.run_steps(3);
+    let names: Vec<&str> = panes::QUICK.iter().map(|q| q.name).collect();
+    assert_eq!(names, ["Quick Save", "Quick Undo", "Quick Redo"]);
+    for q in &panes::QUICK {
+        let live = panes::enabled(q.cmd, &h.state().state);
+        let node = h.get_by_role_and_label(Role::Button, q.name);
+        assert_eq!(node.accesskit_node().is_disabled(), !live, "{} follows the ribbon's enabled rule", q.name);
+    }
+    let mut ribbon = shell_harness();
+    ribbon.run_steps(3);
+    for x in [&mut h, &mut ribbon] {
+        create_setup(x);
+        assert!(x.state().state.history.can_undo(), "the setup is one undoable command");
+    }
+    h.get_by_role_and_label(Role::Button, "Quick Undo").click();
+    h.run();
+    ribbon.get_by_role_and_label(Role::Button, "Undo").click();
+    ribbon.run();
+    let quick = &h.state().state;
+    assert!(!quick.history.can_undo() && quick.history.can_redo(), "Quick Undo took the setup back");
+    assert_eq!(
+        quick.history.done_entry_ids(),
+        ribbon.state().state.history.done_entry_ids(),
+        "Quick Undo and the ribbon's Undo leave the same history"
+    );
+}
+
+/// #1953: the bar's coarse layout at the smallest supported window. The
+/// start zone runs Home, File, the quick actions, the other menus and the
+/// document tab, left to right; Donate, Settings, Help and Feedback sit in
+/// the right half; all are inside the bar, above the ribbon.
+#[test]
+fn layout_window_app_bar() {
+    let mut h = shell_harness();
+    h.set_size(egui::Vec2::new(1366.0, 768.0));
+    h.run_steps(3);
+    let bar_bottom = 8.0 + panes::menu_bar_h(&theme::current()) + 1.0;
+    let width = h.ctx.content_rect().width();
+    let name = panes::document_name(&h.state().state);
+    let rect = |h: &H, role: Role, label: &str| h.get_by_role_and_label(role, label).rect();
+    let mut start = vec![rect(&h, Role::Button, super::super::home::HOME), rect(&h, Role::Button, panes::FILE_MENU)];
+    for q in &panes::QUICK {
+        start.push(rect(&h, Role::Button, q.name));
+    }
+    for m in panes::Menu::ALL.iter().filter(|m| **m != panes::Menu::File) {
+        start.push(rect(&h, Role::Button, &format!("{} menu", m.title())));
+    }
+    start.push(rect(&h, Role::Tab, &name));
+    for pair in start.windows(2) {
+        assert!(pair[0].right() <= pair[1].left() + 1.0, "start zone out of order: {:?} then {:?}", pair[0], pair[1]);
+    }
+    let tab = start[start.len() - 1];
+    for b in ["Donate", super::super::settings_drop::SETTINGS, panes::HELP, panes::FEEDBACK] {
+        let r = rect(&h, Role::Button, b);
+        assert!(r.left() > width * 0.5, "{b} {r:?} sits in the right half");
+        assert!(r.left() >= tab.right(), "{b} {r:?} sits right of the document tab {tab:?}");
+        start.push(r);
+    }
+    for r in &start {
+        assert!(r.top() >= 0.0 && r.bottom() <= bar_bottom, "{r:?} leaves the bar");
+        assert!(r.right() <= width, "{r:?} leaves the window");
+    }
+    for cell in ["New", "Save", "Undo", "Simulate"] {
+        let r = rect(&h, Role::Button, cell);
+        assert!(r.top() >= bar_bottom - 1.0, "ribbon cell {cell} {r:?} must sit under the bar");
+    }
+}

@@ -32,6 +32,7 @@ pub(crate) use controls::*;
 pub(crate) use form::*;
 pub(crate) use status::*;
 pub(crate) use row_name::*;
+pub(crate) use kit_icons::ensure_installed as ensure_kit_icons;
 pub(crate) use scroll_gutter::keep_scroll_gutter;
 pub(crate) use solidcraft::{kit_bevel, kit_button, kit_checkbox, kit_dropdown, kit_number_field_preserving, kit_primary, solidcraft_check_row};
 #[cfg(test)]

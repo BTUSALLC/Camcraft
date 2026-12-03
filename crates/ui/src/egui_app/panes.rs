@@ -29,6 +29,8 @@ use egui::Ui;
 
 use crate::state::State;
 
+mod app_bar;
+mod app_bar_doc;
 mod cmd;
 mod gates;
 mod menu_bar;
@@ -40,13 +42,18 @@ mod section_drop;
 mod status_bar;
 mod table;
 
-pub use menu_bar::{menu_bar, menu_bar_h};
+pub use app_bar::app_bar;
+pub use menu_bar::menu_bar_h;
 pub use ribbon_strip::ribbon;
 pub use status_bar::status;
 pub(super) use cmd::Cmd;
 pub(super) use ribbon_layout::{Cell, GAP as RIBBON_GAP};
 #[cfg(test)]
 pub(super) use cmd::{GENERATE_NAME, label_of, ribbon_plan, text_of, tip_of};
+#[cfg(test)]
+pub(super) use app_bar::{FEEDBACK, FILE_MENU, HELP, HELP_URL, HIDE_DONATE, NAME};
+#[cfg(test)]
+pub(super) use app_bar_doc::{QUICK, document_name};
 #[cfg(test)]
 pub(super) use menu_bar::{menu_cmds, ribbon_cmds};
 #[cfg(test)]

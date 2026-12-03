@@ -244,7 +244,8 @@ fn file_menu_text_and_generate_in_ribbon_and_menu() {
 
 /// #1953: the menu bar's coarse layout. The six menus sit in one row at
 /// the top of the window, in bar order, and the ribbon (its workspace tabs
-/// and its cells) starts below them.
+/// and its cells) starts below them. Since #5232 the row is in the kit's
+/// application bar (`app_bar::layout_window_app_bar` has the whole bar).
 #[test]
 fn layout_window_menu_bar() {
     let mut h = shell_harness();
@@ -259,7 +260,9 @@ fn layout_window_menu_bar() {
         assert!(r.top() >= 0.0 && r.bottom() <= 8.0 + bar_h + 1.0, "{} menu {r:?} leaves the bar", m.title());
         assert!(r.left() > last_x, "{} menu is out of bar order", m.title());
         if let Some(y) = row {
-            assert!((r.top() - y).abs() < 1.0, "{} menu leaves the row", m.title());
+            // #5232: File is the kit's button and the others are egui's menu
+            // titles; the two kinds centre on the bar with their own heights.
+            assert!((r.top() - y).abs() < 6.0, "{} menu leaves the row", m.title());
         }
         row = Some(r.top());
         last_x = r.left();
