@@ -9,15 +9,16 @@
 //!
 //! The label turns, tilts and foreshortens with its face like print on
 //! a real cube. A face that points away draws no label, and a label
-//! whose drawn box is thinner than `MIN_LABEL_PX` anywhere is not drawn:
-//! nobody reads a two-pixel smear.
+//! that draws smaller than a `MIN_LABEL_PX`-tall copy of itself, in
+//! height or in width, is not drawn: nobody reads a two-pixel smear.
 
 use super::{FACES, point_screen, Hud};
 use crate::viewport::Camera;
 
-/// Smallest drawn height (either altitude of the label's projected box,
-/// in screen points) at which a label still draws.
-pub(crate) const MIN_LABEL_PX: f32 = 4.0;
+/// Smallest drawn height of a label, in screen points. A label also
+/// needs the width of a copy of itself at this height: a face turned
+/// edge-on squeezes its letters before it flattens them.
+pub(crate) const MIN_LABEL_PX: f32 = 5.0;
 
 /// Widest label, in cube units (a face spans 2): a long word shrinks to
 /// fit the face instead of running off it.
@@ -40,8 +41,9 @@ const READ: [([f64; 3], [f64; 3]); 6] = [
 /// The screen images of face `face`'s label box - half-width `hw` and
 /// half-height `hh` in cube units, centred on the face - in the order
 /// top-left, top-right, bottom-right, bottom-left of the print. None
-/// for a face that points away or is out of range, and for a box whose
-/// drawn height is under `MIN_LABEL_PX`.
+/// for a face that points away or is out of range, and for a box that
+/// draws under `MIN_LABEL_PX` tall or under that height's share of its
+/// width.
 #[must_use]
 pub(crate) fn label_quad(
     cam: &Camera,
@@ -67,20 +69,33 @@ pub(crate) fn label_quad(
         )
     };
     let q = [at(-hw, hh), at(hw, hh), at(hw, -hh), at(-hw, -hh)];
-    (drawn_height(&q) >= MIN_LABEL_PX).then_some(q)
+    let aspect = if hh > 0.0 { (hw / hh) as f32 } else { 0.0 };
+    let readable = drawn_height(&q) >= MIN_LABEL_PX && drawn_width(&q) >= MIN_LABEL_PX * aspect;
+    readable.then_some(q)
 }
 
-/// The smaller altitude of the parallelogram `q` spans: how thin the
-/// label draws at its thinnest. Zero for a degenerate box.
+/// The drawn height of the print: the parallelogram's altitude across
+/// its reading direction (top edge `q[0]..q[1]`). Zero for a degenerate box.
 #[must_use]
 pub(crate) fn drawn_height(q: &[egui::Pos2; 4]) -> f32 {
-    let (a, b) = (q[1] - q[0], q[3] - q[0]);
+    altitude(q[1] - q[0], q[3] - q[0])
+}
+
+/// The drawn width of the print: the altitude across its up (left edge
+/// `q[0]..q[3]`). Zero for a degenerate box.
+#[must_use]
+pub(crate) fn drawn_width(q: &[egui::Pos2; 4]) -> f32 {
+    altitude(q[3] - q[0], q[1] - q[0])
+}
+
+/// The altitude of the parallelogram on `a` and `b`, measured across `a`.
+fn altitude(a: egui::Vec2, b: egui::Vec2) -> f32 {
     let area = (a.x * b.y - a.y * b.x).abs();
-    let longest = a.length().max(b.length());
-    if longest <= f32::EPSILON || !area.is_finite() {
+    let base = a.length();
+    if base <= f32::EPSILON || !area.is_finite() {
         return 0.0;
     }
-    area / longest
+    area / base
 }
 
 /// The galley's glyphs carried onto `quad` (top-left, top-right,

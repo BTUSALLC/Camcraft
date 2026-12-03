@@ -5,11 +5,12 @@
 //! than the minimum draws none.
 //! Provenance: our own tests over our own cube geometry.
 
-use super::{MIN_LABEL_PX, drawn_height, label_mesh, label_quad};
+use super::{MIN_LABEL_PX, drawn_height, drawn_width, label_mesh, label_quad};
 use crate::egui_app::viewcube::Hud;
 use crate::viewport::Camera;
 
 const TOP: usize = 0;
+const RIGHT: usize = 2;
 const BACK: usize = 4;
 const FRONT: usize = 5;
 /// A label box of the size a five-letter word prints at, in cube units.
@@ -89,6 +90,24 @@ fn an_edge_on_face_draws_its_label_edge_on_or_not_at_all() {
     // Tilted less, the label falls under the minimum and is not drawn.
     let grazing = front.oriented(front.yaw, 0.05);
     assert!(label_quad(&grazing, &h, TOP, HW, HH).is_none(), "under {MIN_LABEL_PX} px");
+}
+
+#[test]
+fn a_label_squeezed_by_its_face_turning_away_is_not_drawn_though_tall() {
+    // From the front, turned a little to the right: RIGHT shows at full
+    // height but its letters are squeezed to a sliver - not drawn.
+    let h = hud();
+    let front = facing([0.0, -1.0, 0.0]);
+    let face_on = quad(&facing([1.0, 0.0, 0.0]), RIGHT);
+    let width = drawn_width(&face_on);
+    let squeezed = front.oriented(front.yaw + 0.15, 0.0);
+    assert!(label_quad(&squeezed, &h, RIGHT, HW, HH).is_none(), "a sliver of RIGHT prints nothing");
+    // Turned further, the same label draws at a share of its width.
+    let turned = front.oriented(front.yaw + 0.7, 0.0);
+    let q = quad(&turned, RIGHT);
+    let want = width * 0.7_f32.sin();
+    assert!(close(drawn_width(&q), want, 0.05 * width), "drawn {:.2}, want {want:.2}", drawn_width(&q));
+    assert!(close(drawn_height(&q), drawn_height(&face_on), 1e-2), "full height");
 }
 
 #[test]
