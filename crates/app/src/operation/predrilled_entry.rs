@@ -31,6 +31,11 @@ use crate::stock_sim::{Columns, Dexel};
 /// side: the hole's diameter must be at least the tool's plus twice this.
 pub const CLEARANCE: f64 = 0.1;
 
+/// A round-floor slot (#4741) is cut in centre-line rows that each dive
+/// on their own: pre-drilled entry is not read there yet (#1449).
+pub(super) const ROUND_FLOOR_NOTE: &str =
+    "entry: pre-drilled entry is not read on a round-floor slot yet - each row keeps the asked entry";
+
 /// Two hole centres closer than this (mm) are one hole.
 const SAME_HOLE: f64 = 1e-3;
 
@@ -72,13 +77,13 @@ pub(super) fn proved_holes(drills: &[DrillAhead], tool_r: f64, prior: Option<&De
     let mut notes = Vec::new();
     if holes.is_empty() {
         notes.push(
-            "entry: pre-drilled entry is on, but no drilling operation ahead of this pocket in its setup has made a hole - the asked entry stands"
+            "entry: pre-drilled entry is on, but no drilling operation ahead of this operation in its setup has made a hole - the asked entry stands"
                 .to_string(),
         );
         return (Vec::new(), notes);
     }
     if posed {
-        notes.push("entry: pre-drilled holes are not read on a 3+2 posed pocket yet - the asked entry stands".to_string());
+        notes.push("entry: pre-drilled holes are not read on a 3+2 posed operation yet - the asked entry stands".to_string());
         return (Vec::new(), notes);
     }
     let need = tool_r + CLEARANCE;

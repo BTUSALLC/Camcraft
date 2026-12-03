@@ -300,7 +300,7 @@ fn the_flag_is_an_undoable_edit_and_refused_off_the_pocket() {
         .err()
         .map(|e| e.to_string())
         .unwrap_or_default();
-    assert!(err.contains("pre-drilled entry is read by the 2D Pocket only"), "{err}");
+    assert!(err.contains("pre-drilled entry is read by the 2D Pocket and the Slot only"), "{err}");
 }
 
 fn kind_of(variant: &str) -> usize {
