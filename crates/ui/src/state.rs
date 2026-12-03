@@ -70,6 +70,8 @@ mod tool_library_dialog;
 #[path = "state_tool_rename.rs"]
 mod tool_rename;
 pub use tool_rename::RenameDraft;
+#[path = "state_tool_drafts.rs"]
+mod tool_drafts;
 pub use tool_library_dialog::{
     EditorFace, HoldersView, LibraryPage, PreviewMode, ToolCategory, ToolEditorTab, ToolLibraryView, ToolSource,
 };

@@ -142,6 +142,8 @@ mod tool_library_editor;
 mod tool_library_frame;
 // #4370: the tool editor's Name field and RenameTool.
 mod tool_library_rename;
+// #4506: Duplicate guards the holder, body and stack drafts.
+mod tool_library_drafts_4506;
 // #3894: the 3D and side preview of the tool library window's editor.
 mod tool_library_preview;
 // #3895: the holder, gauge length and stick-out in the tool library window.
