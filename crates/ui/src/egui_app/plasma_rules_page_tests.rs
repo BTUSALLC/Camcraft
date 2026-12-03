@@ -97,6 +97,9 @@ fn an_action_point_is_added_applied_and_removed_by_the_page() {
     let mut h = page(opened(super::op_tabs::SEC_PASSES));
     h.run();
     press(&mut h, "Add action point");
+    press(&mut h, "Remove action point 1");
+    assert!(h.query_by_label("Action point 1 X").is_none(), "the remove button drops the row");
+    press(&mut h, "Add action point");
     for label in ["Action point 1 X", "Action point 1 Y", "Action point 1 length", "Action point 1 feed", "Action point 1 THC lock", "Action point 1 signal"] {
         assert!(h.query_by_label(label).is_some(), "the point shows {label:?}");
     }
@@ -106,6 +109,4 @@ fn an_action_point_is_added_applied_and_removed_by_the_page() {
     assert_eq!(rules(h.state()).actions, vec![want], "Apply committed the point: {}", h.state().status);
     undo(&mut h);
     assert!(rules(h.state()).actions.is_empty(), "undo removes the point");
-    press(&mut h, "Remove action point 1");
-    assert!(h.query_by_label("Action point 1 X").is_none(), "the remove button drops the row");
 }
