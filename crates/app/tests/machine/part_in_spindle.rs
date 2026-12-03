@@ -328,3 +328,6 @@ mod post_section;
 
 #[path = "part_in_spindle/shared_register.rs"]
 mod shared_register;
+
+#[path = "part_in_spindle/station_words.rs"]
+mod station_words;
