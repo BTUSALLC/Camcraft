@@ -90,6 +90,9 @@ mod holder_search;
 pub(crate) use holder_search::{HolderHits, HolderItem, holder_hits};
 #[cfg(test)]
 pub(crate) use holder_search::holder_searches;
+#[path = "state_component_mesh.rs"]
+mod component_mesh_ui;
+pub use component_mesh_ui::{MeshDraft, MeshFrameDraft, MeshJob};
 #[path = "state_component_views.rs"]
 mod component_views;
 pub use component_views::{
@@ -169,12 +172,15 @@ pub use tool_cutter_ui::ToolCutterUi;
 mod recent_ui;
 #[path = "state_read_only.rs"]
 mod read_only_ui;
+#[path = "state_save.rs"]
+mod save_ui;
 #[path = "state_wcs.rs"]
 mod wcs_ui;
 #[path = "state_view.rs"]
 mod view_prefs_ui;
 #[path = "state_prefs.rs"]
 mod prefs_ui;
+pub use prefs_ui::theme_label;
 #[path = "state_setups.rs"]
 mod setups_ui;
 #[path = "state_step_budget.rs"]
@@ -336,6 +342,13 @@ pub enum CommandKind {
         setup: String,
         value: Option<f64>,
     },
+    /// #3592: a setup states (or clears) where its trunnion A pivot stands
+    /// and the point its work offset is set on (`SetSetupTrunnion`).
+    SetupTrunnion {
+        setup: String,
+        pivot: Option<[f64; 3]>,
+        datum: Option<camcraft_app::setup_trunnion::WorkDatum>,
+    },
     /// #1031: state (`Some`) or clear a setup's workholding maximum rpm
     /// (`SetSetupWorkholdingRpm`).
     SetSetupWorkholdingRpm { setup: String, max_rpm: Option<f64> },
@@ -482,6 +495,8 @@ pub enum CommandKind {
     /// #3898: a component action of the tool library window (the
     /// component table, a tool's component stack, the user library file).
     Component(ComponentAction),
+    /// #3643: the component editor's "Body from file…" - one `SetComponentMesh`.
+    SetComponentMesh(Box<MeshJob>),
     /// The document's workpiece material (M13.2); `None` states none.
     SetWorkMaterial(Option<camcraft_app::tools::WorkMaterial>),
     /// The op page's "Apply suggestion" (M13.2): feed + spindle speed
@@ -1989,13 +2004,7 @@ pub struct State {
     /// not undoable, not saved; the ribbon's draw retires it when a
     /// machine or document change takes the section away.
     pub ribbon_more: Option<camcraft_app::operation::Section>,
-    /// The machine door's open flag (the ribbon law): same law as
-    /// `ribbon_more` - a frame fact, not a document fact, retired by
-    /// any choice or outside press; at most one dropdown is open at a
-    /// time, so the two toggles close each other.
-    pub ribbon_mode_open: bool,
-    /// The View door's open flag: the same dropdown law as
-    /// `ribbon_mode_open` (one door open at a time, a frame fact).
+    /// The View door's open flag. At most one ribbon dropdown is open.
     pub ribbon_view_open: bool,
     /// The Theme door's open flag (#441): the same dropdown law as
     /// `ribbon_view_open` - a frame fact, one door open at a time.
@@ -2003,6 +2012,10 @@ pub struct State {
     /// #2384: the start page is up, opened over this `doc_version`; a
     /// changed document closes it (`egui_app::home::is_open`). View state.
     pub home_page: Option<u64>,
+    /// #3030: manual Help window, ephemeral and never saved in a project.
+    pub tips_open: bool,
+    /// #3030: per-user start-page tip preference.
+    pub show_start_tip: bool,
     /// The open recent-files drop-down (#662) under the Open (projects)
     /// or Model (models) button - the same door law, one open at a time.
     pub ribbon_recent_open: Option<camcraft_app::recent::RecentKind>,
@@ -2529,12 +2542,13 @@ impl State {
             field_mode: None,
             stock_mesh: camcraft_app::stock_export::MeshCache::default(),
             ribbon_more: None,
-            ribbon_mode_open: false,
             ribbon_view_open: false,
             ribbon_theme_open: false,
             settings_open: false,
             settings_section: crate::egui_app::settings_window::Section::Appearance,
             home_page: None,
+            tips_open: false,
+            show_start_tip: true,
             ribbon_recent_open: None,
             recent: camcraft_app::recent::RecentFiles::default(),
             recent_store: None,
@@ -3728,6 +3742,7 @@ impl State {
             CommandKind::SetupOwnPost { setup, own } => self.own_post(&setup, own),
             CommandKind::SetupOwnPostOptions { setup, own } => self.own_post_options(&setup, own),
             CommandKind::SetupNoseToAxis { setup, value } => self.set_setup_nose(&setup, value),
+            CommandKind::SetupTrunnion { setup, pivot, datum } => self.set_setup_trunnion(&setup, pivot, datum),
             CommandKind::SetSetupWorkholdingRpm { setup, max_rpm } => self.set_workholding_rpm(&setup, max_rpm),
             CommandKind::SetSheetJob { setup, job } => self.set_sheet_job(&setup, job),
             CommandKind::FaceToSize(spec) => self.face_to_size(&spec),
@@ -3841,6 +3856,7 @@ impl State {
                 self.run_set_tool_holder(&name, &entry, gauge, projection)
             }
             CommandKind::Component(action) => self.run_component(action),
+            CommandKind::SetComponentMesh(job) => self.run_set_component_mesh(*job),
             CommandKind::ChangeTool { name, tool } => {
                 match ChangeTool::new(&self.world, &name, tool) {
                     Ok(command) => {
@@ -4609,7 +4625,9 @@ impl State {
                     Some((linked, link)) => {
                         let mut command = if linked == command.name { command } else { command.renamed(&linked) };
                         if let Some(source) = command.source.as_mut() {
-                            source.path = link;
+                            // #3691: the folder the text is read against rides too.
+                            source.path = link.path;
+                            source.base = link.base;
                         }
                         command
                     }
@@ -4928,29 +4946,6 @@ impl State {
         self.frame_all();
     }
 
-    pub(crate) fn save_project_path(&mut self, path: PathBuf) {
-        if self.refuse_read_only_save(&path) {
-            return;
-        }
-        // #3608: when the file on disk changed after the open or the last
-        // save, the save waits for the Overwrite prompt; nothing is written.
-        if !self.may_save_over(&path) {
-            return;
-        }
-        match project::save(&self.world, &path) {
-            Ok(()) => {
-                // What is on disk now matches the history position (#107).
-                self.history.mark_clean();
-                self.save_guard.stamp = camcraft_app::project::DiskStamp::of(&path);
-                self.status = format!("saved {}", path.display());
-                self.note_recent(camcraft_app::recent::RecentKind::Project, &path);
-                self.project_path = Some(path);
-                self.project_read_only = false;
-            }
-            Err(err) => self.status = format!("save failed: {err}"),
-        }
-    }
-
     #[must_use]
     pub fn window_title(&self) -> String {
         let filename = self.project_path.as_ref().and_then(|path| path.file_name());
@@ -5169,19 +5164,6 @@ fn pick_post_file() -> Option<PathBuf> {
     crate::file_dialog::FileDialog::new()
         .add_filter("Post Script", &["cps"])
         .pick_file()
-}
-
-/// What the status line calls the document's theme: built-ins by name,
-/// a file by path - the `post_label` law, one truth for what the screen
-/// wears. (The switcher's row labels may read richer for a discovered
-/// file; the reference is the law, the label is furniture.)
-#[must_use]
-pub fn theme_label(world: &World) -> String {
-    match theme_of(world) {
-        ThemeRef::Dark => "Dark".to_owned(),
-        ThemeRef::Named(name) => titled(&name),
-        ThemeRef::File(path) => path,
-    }
 }
 
 fn titled(s: &str) -> String {

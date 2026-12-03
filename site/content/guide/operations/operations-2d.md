@@ -22,6 +22,7 @@ with a tool.
 
 Every kind checks its tool. Face, Contour, Pocket, Adaptive, Offset, Slot,
 Trochoidal slot, Circular and Bore cut with a flat end mill or bull-nose;
+a Slot with a **Floor radius** (a round-bottom slot) cuts with a ball end mill;
 Trace and Engrave take any mill or a taper tool; V-Carve takes a chamfer
 mill (V-bit) only; Slot Undercut takes a
 T-slot, keyseat, dovetail or lollipop cutter only. A wrong tool is refused by
@@ -386,9 +387,12 @@ Each missed corner is named once, even across several levels. The
 material remains at that corner. Inspect the path and change the tool,
 boundary or relief choice as needed; regenerate and verify before posting.
 
-**Common refusals:** "pocket is narrower than the tool"; "stepover leaves
-bands the tool cannot reach"; a pick that "projects to a line from above
-and bounds no area".
+**Common refusals:** "pocket is narrower than the tool" (for a stock-source
+band around a part, the refusal names the stock band, tool diameter, stock
+to leave per wall and, on a rectangular band, the minimum side width, and
+suggests a smaller tool, a wider stock margin or a 2D Contour); "stepover
+leaves bands the tool cannot reach"; a pick that "projects to a line from
+above and bounds no area".
 
 Pocket, 2D Adaptive and 2D Offset can also use two open part edges as the
 walls of a band. The stock outline closes its ends. Both walls must be
@@ -594,6 +598,43 @@ file keeps the value. Agents set it as
 `add_operation`. A negative value is refused by name: "the approach
 distance outside the stock must be zero or a positive length in mm".
 
+**In-plane ring links and named lifts:** for Waterline and Offset rings
+passes around a part (on 2D Offset, 2D Pocket and 2D Adaptive ring
+fallback) with **Pass starts at** set to **Inside**, **Outside** or
+**Auto**, rings stay at depth and link in the cut plane. CamCraft proves
+either a straight feed chord through air or already-cut material, or a
+walk along the edge of the area within **Max stay-down distance** that
+does not cut the full tool width. The tool lifts only when no in-plane
+link can be proved: it lifts to the clearance height when **Between
+passes** is **Clearance plane**, or to the retract plane otherwise. Lifts
+are grouped by reason and plane. Each group adds one note that names the plane,
+lift count, first lift position and the reason (leaving the clear area, hitting a Do not touch fixture,
+crossing a planned cut, cutting uncut stock at full tool width, exceeding
+the maximum stay-down distance, or no certified area). Closed pockets,
+Zigzag rows and Adaptive spirals keep their own links.
+
+**Arc entry in air:** on ring passes around a part with **Pass starts at**
+set to **Inside** or **Outside** (or **Auto** once resolved), choosing
+**Entry > Type = Arc** gives an **Arc** entry that plunges in air outside
+the stock box by tool radius plus **Approach distance**, feeds down to cut
+depth, and moves in the cut plane onto the first ring with a tangent G17
+arc. **Arc radius** defaults to the tool diameter (`Auto`) and **Arc
+sweep** defaults to 90 degrees (`Auto`, up to 90 degrees); if the nominal
+radius does not fit, CamCraft tries up to four successive halvings and
+adds a note when it uses a smaller radius. The nominal radius and these
+four smaller radii give at most five trials. On 2D Offset,
+switching **Pass starts at** from Auto to Inside or Outside while Entry is
+still the default Helix switches Entry to **Arc** automatically (an
+explicit Helix, Ramp or Plunge stays and raises an advisory warning
+recommending Arc). When no air entry fits on **Outside** with **Arc**,
+generation refuses by name (`entry refused: no air room for an Outside
+entry...`) instead of falling back to a helix or ramp; on a re-entry after
+a lift onto material, it tries an air lead first, then plunging onto the
+floor already cut at that depth, and refuses by name if neither fits. On
+**Inside** with **Arc**, when no air entry fits, CamCraft uses a named
+Helix or Ramp stand-in (advisory warning `entry_stand_in`) or refuses by
+name if neither fits.
+
 **Do not touch** (Geometry tab, **Boundaries**): pick faces or edge chains
 to protect from every cut, plunge, ramp, helix, keep-down and rapid link
 across the full tool assembly (flutes, shank and holder). **Clearance**
@@ -630,6 +671,7 @@ typed in or seeded from suitable picked slot geometry;
 | Geometry | A X, A Y / B X, B Y | (-20, 0) / (20, 0) |
 | Geometry | Slot width | 4 |
 | Geometry | Extend past A / Extend past B | 0 / 0 |
+| Geometry | Floor radius | 0 (flat floor) |
 | Passes | Stepover / Stock to leave | 3 / 0 |
 | Passes | Pass starts at | Auto (fixed) |
 | Heights | Stepdown | 5 |
@@ -657,6 +699,28 @@ the committed edit is the undoable parameter change.
 
 **Common refusals:** "slot is narrower than the tool"; "slot width must be
 positive".
+
+**Floor radius** makes a round-bottom slot (a radius groove), cut with a
+ball end mill. Zero is a flat floor. Bottom Z is the lowest point of the
+round floor: the ball tip reaches it on the centreline, and the ball
+centre is one ball radius above it. A floor radius equal to the ball
+radius gives one pass along the centreline at each depth. A larger floor
+radius gives rows no more than the **Stepover** apart. One row is always
+on the centreline, and the rows on the two sides mirror it. Each row is
+cut to the depth where the ball touches the floor, and the tool lifts to
+the clearance height between rows. A smaller stepover leaves lower cusps
+on the floor. **Stock to leave** stays on the walls and on the round
+floor, measured normal to the floor.
+
+At the two ends, each row runs at its full depth to the round end wall.
+The round cross-section therefore continues to the end wall: the end of
+the floor is not a revolved (spherical) shape. Use a 3D operation if the
+part needs a spherical end.
+
+Refused by name: a ball end mill on a flat floor (the floor corners stay
+uncut), a flat end mill or bull-nose on a round floor, a floor radius
+smaller than the ball radius, a floor radius smaller than half the slot
+width, and a slot too shallow for its round floor.
 
 **Extend past A** and **Extend past B** run the pass beyond each end,
 along the slot's length. Values must be finite and non-negative.

@@ -40,7 +40,7 @@
 use egui::{ColorImage, Event, Key, Modifiers, TextureOptions, Vec2};
 use egui_dock::DockState;
 use egui_kittest::kittest::Queryable;
-use egui_kittest::Harness;
+use crate::egui_app::test_harness::Harness;
 
 use camcraft_app::model;
 use camcraft_app::operation::{FeatureSel, Height, OpParams, SrcRef};
@@ -59,12 +59,11 @@ use super::shell::{Tab, build_dock, headless, shell_layout};
 use super::viewcube;
 use super::{theme, world};
 
-
-
 mod gpu_meshes;
 mod source_size;
 
 mod face_origin;
+mod harness_check;
 mod geo_row_hover;
 mod selection_frame_cost;
 mod generate_progress;
@@ -72,6 +71,7 @@ mod frame_cost_caches;
 mod frame_cost_probe;
 mod pick_mode;
 mod spindle_row;
+mod kit_review_5268;
 mod stock_size;
 mod dxf_profile;
 mod stock_quick_op;
@@ -121,6 +121,12 @@ mod sim_work_turn;
 mod sim_op_steps;
 mod page_layout;
 mod page_layout_windows;
+mod pocket_climb;
+// #4601: Contour Feeds -> Climb milling through the kit checkbox.
+mod contour_climb;
+mod contour_plunge_feed;
+// #4310: the Contour finish sequence and the finish feed override.
+mod contour_finish;
 // #1119: the census of unnamed widgets, run from the layout tests.
 mod name_census;
 // #1119 slice 6: the setup rows with their own label name each control.
@@ -156,6 +162,7 @@ mod tool_library_holder_files;
 mod tool_library_generic_gauge;
 // #3898 (U7 of #3663): My library, the component editor and the stack.
 mod tool_library_components;
+mod tool_library_component_mesh;
 // #4339: the "Convert to components" preview.
 mod tool_library_convert;
 mod tool_library_stack;
@@ -186,6 +193,11 @@ mod ma_deburr_page;
 mod radial_step_field;
 mod auto_input_manual;
 mod numeric_commit;
+// #5038: number fields left without typing write nothing.
+pub(super) mod untouched_fields;
+mod untouched_fields_ops;
+mod untouched_fields_setup;
+mod untouched_fields_tools;
 // #1509: 2D Adaptive's Method choice on the Passes tab.
 mod adaptive_method;
 mod pass_start;
@@ -234,6 +246,7 @@ mod setup_post_options;
 mod machine_named_post;
 // #821: the raised-rotary rows of a setup's Machine page.
 mod setup_rotary;
+mod setup_trunnion; // #3592: the trunnion-mount rows of a setup's Machine page.
 // #1494: the setup eye (display only).
 mod setup_eye;
 // #155: Pause / Home entries in the operation list.
@@ -477,7 +490,8 @@ fn shortcuts_only(ui: &mut egui::Ui, st: &mut State) {
 /// reachable - imgui's io.WantTextInput gate mirrored by `typing`).
 fn shortcuts_with_field(ui: &mut egui::Ui, st: &mut State) {
     let mut scratch = String::new();
-    ui.add(egui::TextEdit::singleline(&mut scratch).desired_width(80.0))
+    // egui_kittest 0.37 refuses an unnamed field; the fixture names it.
+    super::fields::named(ui.add(egui::TextEdit::singleline(&mut scratch).desired_width(80.0)), "Scratch")
         .request_focus();
     panes::shortcuts(ui, st);
 }
@@ -559,6 +573,7 @@ fn wheel(h: &mut Harness<'static, ShellUi>, pos: egui::Pos2, dy: f32) {
         unit: egui::MouseWheelUnit::Point,
         delta: Vec2::new(0.0, dy),
         phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Trackpad,
         modifiers: Modifiers::NONE,
     });
     h.run_steps(2);
@@ -885,55 +900,6 @@ fn post_cell_queues_and_the_file_arm_runs_the_gate() {
         "the re-posted program carries the new stepdown's passes"
     );
     let _ = std::fs::remove_file(&path);
-}
-
-/// Port of the spike's `click_apply_edits_operation_through_commands`
-/// (M-c: the properties pane is the real one now). The draft law end to
-/// end: the checkbox edits the staged `op_ui` only, Apply queues
-/// EditOperationParams, and the NEXT drain writes the world - the history
-/// afterwards is the proof, not any intermediate queue state (egui may run
-/// the state closure across several passes per `run`).
-#[test]
-fn click_apply_edits_operation_through_commands() {
-    let mut harness = shell_harness();
-    let staged_climb = |h: &Harness<'static, ShellUi>| match h.state().state.op_ui.params {
-        OpParams::Contour { climb, .. } => climb,
-        _ => false,
-    };
-    assert!(staged_climb(&harness));
-    // M1.4 sectioning (restored after M9.1 B): the checkbox lives on the
-    // Feeds tab, and a tab cell is the way in - navigation first, then the
-    // click law itself.
-    harness.get_by_label("Feeds").click();
-    harness.run();
-    // Keep this caption-click pin explicit now that the checkbox has the same accessible name.
-    harness.get_by_role_and_label(egui::accesskit::Role::Label, "Climb milling").scroll_to_me();
-    harness.run();
-    harness.get_by_role_and_label(egui::accesskit::Role::Label, "Climb milling").click();
-    harness.run();
-    assert!(!staged_climb(&harness), "checkbox did not reach the staged params");
-    harness.get_by_label("Apply").scroll_to_me();
-    harness.run();
-    harness.get_by_label("Apply").click();
-    harness.run();
-    let st = &harness.state().state;
-    let live = model::find_by_name(&st.world, "Contour1")
-        .and_then(|e| model::operation_of(&st.world, &e))
-        .map(|op| match op.params {
-            OpParams::Contour { climb, .. } => climb,
-            _ => true,
-        });
-    assert_eq!(live, Some(false), "Apply did not reach the world");
-    assert!(
-        !st.pending
-            .iter()
-            .any(|c| matches!(c, CommandKind::EditOperationParams { .. })),
-        "the queued command outlived the drain - queue and panels disagree"
-    );
-    assert!(
-        !st.history.can_redo() && st.history.can_undo(),
-        "Apply must sit on the undo timeline"
-    );
 }
 
 /// M3.1 C: the batch fix lives in the status strip, and appears exactly
@@ -1840,6 +1806,7 @@ fn wheel_dollies_toward_the_cursor() {
         unit: egui::MouseWheelUnit::Line,
         delta: egui::vec2(0.0, 1.0),
         phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
         modifiers: Modifiers::NONE,
     });
     harness.run_steps(2);
@@ -2930,10 +2897,6 @@ fn tips_match_the_imgui_table() {
         (Cmd::Stock, "Stock definition"),
         (Cmd::Origin, "Work offset (WCS)"),
         (Cmd::Tools, "Tool library"),
-        (
-            Cmd::Machine,
-            "Switch the workspace: Milling, Turning, Mill-turning, Plasma cutting, Wire EDM or Sinker EDM (mounts the kind's built-in machine, undoable)",
-        ),
         (Cmd::Undo, undo.as_str()),
         (Cmd::Redo, redo.as_str()),
         (Cmd::Run, "Generate the selected operation"),

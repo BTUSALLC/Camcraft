@@ -57,6 +57,7 @@ mod contour_avoid_open;
 mod contour_avoid_piece;
 mod contour_avoid_whole;
 mod contour_region;
+mod contour_finish;
 mod contour_auto;
 mod contour_bore;
 mod contour_chain;
@@ -69,6 +70,7 @@ mod contour_entry;
 mod contour_link;
 mod contour_params;
 mod contour_peck;
+mod contour_run_pick;
 mod contour_run_side;
 mod contour_run_stock;
 mod contour_start;
@@ -144,6 +146,7 @@ mod slot_ends;
 mod slot_lap;
 mod slot_picks;
 mod slot_room;
+mod slot_round;
 mod slot_turns;
 mod undercut;
 mod unreached;
@@ -191,6 +194,10 @@ pub use contour_avoid::{contour_avoid, contour_on_bodies_avoid, contour_on_part_
 pub use contour_avoid_open::{contour_along_chain_avoid, contour_open_run_avoid, contour_open_run_sided_avoid};
 pub use contour_avoid_whole::contour_whole_bodies_with_avoid;
 pub use contour_whole::{contour_whole_bodies, contour_whole_bodies_with};
+pub use contour_finish::{
+    BandKind, ContourFinish, MAX_CONTOUR_SPRING_PASSES, MAX_FINISH_PASSES, PickedPart, RadialBand, contour_finish_bands, contour_finish_each,
+    finish_feed_refusal, finish_schedule,
+};
 pub use contour_auto::{auto_side, AutoSide, AUTO_BAND, AUTO_PROBE_DZ};
 pub use contour_chain::contour_along_chain;
 pub use contour_chain_room::{
@@ -250,6 +257,7 @@ pub use slot_ends::extended_ends as slot_extended_ends;
 pub use slot_picks::picked_ends as slot_picked_ends;
 pub use slot_picks::trochoidal_slot_starts_at_a;
 pub use slot_room::{SlotBound, SlotFit, FIT_TOL as SLOT_FIT_TOL};
+pub use slot_round::{round_floor_refusal, slot_round, FLOOR_TOL as SLOT_FLOOR_TOL};
 pub use undercut::{undercut, undercut_band, undercut_station, undercut_with_entry_neck, UndercutParams, MAX_BULGE as UNDERCUT_MAX_BULGE};
 pub use vcarve::{v_carve, VCarveParams};
 pub use unreached::{unreached_corner_note, unreached_corners, unreached_note, unreached_pieces};

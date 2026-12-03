@@ -116,9 +116,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
             side,
             lead,
             tolerance,
-            tab_count,
-            tab_width,
-            tab_height,
+            tab_count, tab_width, tab_height,
             entry,
             helix_radius,
             blend_turns, blend_radius,
@@ -126,6 +124,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
             tilt,
             chain_overrides,
             picks,
+            finish, finish_feed,
         } => {
             if tab == SEC_GEO {
                 let mut s_idx = match side {
@@ -181,6 +180,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
                 // is legal; the status line names every corner left
                 // sharp and the corner rest the rounding leaves.
                 super::kind_editors::arc_turn_rows(ui, u, "Arc turns at corners", blend_turns, blend_radius);
+                super::contour_finish_rows::passes_rows(ui, u, finish); // #4310
             }
             if tab == SEC_LEADS {
                 let mut l_idx = match lead {
@@ -226,7 +226,8 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
             if tab == SEC_FEEDS {
                 prop_row(ui, "Feed", |ui| num_feed(ui, u, feed));
                 prop_row(ui, "Plunge feed", |ui| num_feed(ui, u, plunge_feed));
-                check_row(ui, "Climb milling", climb);
+                super::layout::solidcraft_check_row(ui, "Climb milling", climb);
+                super::contour_finish_rows::feed_rows(ui, u, *feed, finish_feed); // #4310
             }
         }
         OpParams::Pocket {
@@ -324,7 +325,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
             if tab == SEC_FEEDS {
                 prop_row(ui, "Feed", |ui| num_feed(ui, u, feed));
                 prop_row(ui, "Plunge feed", |ui| num_feed(ui, u, plunge_feed));
-                check_row(ui, "Climb milling", climb);
+                super::layout::solidcraft_check_row(ui, "Climb milling", climb);
             }
         }
         // The roughing twins (M2.4 A): the pocket's pane with the
