@@ -82,6 +82,21 @@ impl SetupGuideDraft {
         if let Some(post) = &self.post {
             let post = crate::posting::aliases::current_ref(post.clone());
             crate::commands::post::validate(&post)?;
+            // The post must serve the machine this setup will mount: its own
+            // choice, else the document's (the same rule as the picker, #5393).
+            if let crate::schema::PostRef::Named(post_name) = &post {
+                let machine = match &create.def.machine {
+                    Some(def) => def.machine.clone(),
+                    None => crate::setup_mount::document_machine(world).1,
+                };
+                let kind = crate::machine::kind(machine.as_ref());
+                if !crate::posting::post_serves(post_name, kind) {
+                    return Err(CommandError::Invalid(format!(
+                        "post {post_name} does not serve a {} machine",
+                        kind.word()
+                    )));
+                }
+            }
             create.def.post = Some(post);
         }
 
