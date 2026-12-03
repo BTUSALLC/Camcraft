@@ -8,16 +8,19 @@ dialect resolver knows, and the resolver flags decide the words:
   writes `Q395=+0` after `Q211` (depth to the tool tip, the same meaning
   as the `q211` level, which has no Q395; iTNC 530 cycle manual for
   60642x-04; HEIDENHAIN Cycle Programming 670388-24, printed p74). Each other level is refused by name.
-- Cycle 32 follows `g62Mode` and `g62TMaxUm`: NC 340422 writes
-  `32.2 HSC-MODE` without option 2 (the resolver flag `g62Mode` is
-  `yes` for it); `itnc-49x` and `itnc-60642x-04` need
-  option 2 in the machine file for HSC-MODE and refuse a rough ask without
-  it; T above 10 mm is refused on 340422 and 34049x-01..-04.
-  Source: for 340422 the User's Manual 375 738-24 (printed p451-453)
-  shows `CYCL DEF 32.2 HSC-MODE` in the cycle 32 example, but it heads
-  the whole cycle "software option 2". No page of that manual says that
-  340422 takes HSC-MODE without option 2. That part rests on the
-  resolver flag and is unconfirmed by a manual page. For `itnc-49x` and
+- Cycle 32 follows `g62Mode` and `g62TMaxUm`: `itnc-340422`, `itnc-49x`
+  and `itnc-60642x-04` need option 2 in the machine file for
+  `32.2 HSC-MODE`. Without it, a finish ask writes T only and a rough ask
+  is refused by name. T above 10 mm is refused on 340422 and
+  34049x-01..-04.
+  Source: for 340422 the User's Manual 375 738-24 lists the finish/rough
+  and rotary-axis parameters of cycle 32 under software option 2
+  (printed p6), heads cycle 32 "software option 2" (printed p451) and
+  shows `CYCL DEF 32.0 TOLERANCE`, `32.1 T` and `32.2 HSC-MODE TA` in its
+  example (printed p453). The 34049x-01 manual 533 190-20 has the same
+  heading (printed p449), and `itnc-49x` already reads it as
+  `option2`. Thus the resolver flag `g62Mode` of `itnc-340422` changes
+  from `yes` (inherited from 340420) to `option2`. For `itnc-49x` and
   `itnc-60642x-04`: 533 190-22 section 8.10, p509-511.
 - Refused by name: NC 340420 (cycle 247 sets a datum value there, so
   `dialectCheck` refuses it), each release that the dialect table does not
@@ -34,10 +37,16 @@ these items, so a fixed release check only refuses correct programs.
 
 **Dropped.** Refuse 60642x-04 until a machine owner confirms it: dropped,
 because the manual states the Q395 list and `Q395=+0` keeps the depth
-meaning. A per-release golden for each release: dropped; one sweep test
-pins byte-identical output for 34049x-01..-08 and 60642x-01..-03 against
-the Picomax (34049x-03), and only the two releases with other words get
-a golden (`itnc_340422_smoothing.nc`, `itnc_60642x_04_cycles.nc`).
+meaning. HSC-MODE on 340422 without option 2 (the old `yes` flag):
+dropped, because no page of 375 738-24 shows it and the post would
+write an unconfirmed word. Refuse every cycle 32 on 340422 without
+option 2: dropped, because p6 puts only the finish/rough and
+rotary-axis parameters in option 2, the same evidence on which
+`itnc-49x` posts T only. A per-release golden for each release: dropped;
+one sweep test pins byte-identical output for 340422-01, 34049x-01..-08
+and 60642x-01..-03 against the Picomax (34049x-03). `itnc_340422_smoothing.nc`
+is the 340422 smoothing with option 2 (the same bytes as the Picomax
+with option 2), and `itnc_60642x_04_cycles.nc` pins the Q395 words.
 
 **Cost to change later.** Low: a new flag value adds one branch in the
 post and one golden. The missing-identity refusal text still names

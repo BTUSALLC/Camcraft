@@ -675,7 +675,7 @@ function onComment(text) {
 // cycle is DEF active. A cycle 32 with T only gets HSC-MODE and TA 0 from
 // the control. The resolver's g62Mode says if the control takes HSC-MODE
 // ("option2": only with software option 2 in installed_options, which the
-// manual states for the 340 49x software), and g62TMaxUm is the largest T
+// manual states for 340 422 and the 340 49x software), and g62TMaxUm is the largest T
 // on the 1 um grid (0: no cycle 32). T 0 is the machine builder's
 // tolerance, so a T that rounds to 0 is refused. This post moves no
 // rotary axis, so it writes TA0. A rough ask where HSC-MODE cannot be
@@ -683,9 +683,9 @@ function onComment(text) {
 // resets the cycle (the manual: redefine it and answer the tolerance with
 // NO ENT, which leaves "CYCL DEF 32.1" with no T), so that no tolerance
 // goes into the next operation. docs/decisions/4095-itnc530-releases.md.
-// For NC 340 422 the manual 375 738-24 (printed p451-453) shows "32.2
-// HSC-MODE" but heads the whole cycle "software option 2"; "yes" in the
-// resolver for that release rests on the flag, not on a manual page.
+// For NC 340 422 the manual 375 738-24 puts the finish/rough parameter of
+// cycle 32 in software option 2 (printed p6, p451) and shows the same
+// 32.0/32.1/32.2 HSC-MODE TA words (p453), so its g62Mode is "option2".
 var smoothActive = false;
 function smoothRefuse(why) {
   refuse("smoothing " + why + " - refused, not posted");

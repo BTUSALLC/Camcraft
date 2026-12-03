@@ -71,7 +71,7 @@ fn the_itnc_releases_with_the_picomax_flags_post_the_same_program() {
     let releases = (1..=8)
         .map(|r| format!("340490-{r:02}"))
         .chain((1..=3).map(|r| format!("606420-{r:02}")))
-        .chain(["340494-02", "340492-06", "606425-03 SP2"].map(String::from));
+        .chain(["340422-01", "340494-02", "340492-06", "606425-03 SP2"].map(String::from));
     for nc in releases {
         for (stream, want) in streams.iter().zip(&want) {
             let got =
@@ -113,26 +113,42 @@ fn release_60642x_04_writes_q395_in_cycle_200_golden() {
     assert!(!old.contains("Q395"), "{old}");
 }
 
-/// 340422 (profile itnc-340422) has HSC-MODE without option 2: a finish
-/// ask writes 32.2 HSC-MODE:0 and a rough ask HSC-MODE:1.
+/// An iTNC 530 identity with `installed_options`.
+fn itnc_with_options(nc: &str, options: &[&str]) -> String {
+    let mut machine: Value = serde_json::from_str(&itnc(nc)).unwrap();
+    machine["controller"]["identity"]["installed_options"] = serde_json::json!(options);
+    machine.to_string()
+}
+
+/// 340422 (profile itnc-340422) takes HSC-MODE only with software option 2,
+/// as 34049x does (375 738-24, printed p6, p451; the words: p453). With
+/// option 2 a finish ask writes 32.2 HSC-MODE:0 and a rough ask HSC-MODE:1,
+/// byte for byte as the Picomax with option 2. Without option 2 a finish
+/// ask writes T only (the release sweep above) and a rough ask is refused
+/// (`each_release_smoothing_limit_is_refused_by_name`).
 #[test]
-fn release_340422_writes_hsc_mode_without_option_2_golden() {
+fn release_340422_writes_hsc_mode_only_with_option_2_golden() {
     let stream = format!("{}{STREAM}", smoothing("0.02", "finish"));
-    let nc = post(&itnc("340422-01"), &stream, &Value::Null).expect("340422 posts a finish ask");
+    let mch = itnc_with_options("340422-01", &["2"]);
+    let nc = post(&mch, &stream, &Value::Null).expect("340422 with option 2 posts a finish ask");
     recorded::compare(SCRIPT, "itnc_340422_smoothing", "nc", &nc);
     assert!(
         nc.lines()
             .any(|l| l.ends_with(" CYCL DEF 32.2 HSC-MODE:0 TA0")),
         "{nc}"
     );
-    let rough = post(&itnc("340422-01"), &smoothing("0.1", "rough"), &Value::Null)
-        .expect("340422 posts a rough ask");
+    let picomax = itnc_with_options("340490-03", &["2"]);
+    assert_eq!(nc, post(&picomax, &stream, &Value::Null).unwrap());
+    let rough = post(&mch, &smoothing("0.1", "rough"), &Value::Null)
+        .expect("340422 with option 2 posts a rough ask");
     assert!(
         rough
             .lines()
             .any(|l| l.ends_with(" CYCL DEF 32.2 HSC-MODE:1 TA0")),
         "{rough}"
     );
+    let plain = post(&itnc("340422-01"), &stream, &Value::Null).expect("340422 posts T only");
+    assert!(!plain.contains("HSC-MODE"), "{plain}");
 }
 
 /// The cycle 32 limits of the flags: no rough ask without option 2 on
@@ -143,6 +159,7 @@ fn each_release_smoothing_limit_is_refused_by_name() {
         ("340490-01", smoothing("0.1", "rough"), "smoothing mode rough: controller profile itnc-49x takes CYCL DEF 32.2 HSC-MODE only with software option 2"),
         ("340490-08", smoothing("0.1", "rough"), "smoothing mode rough: controller profile itnc-49x takes CYCL DEF 32.2 HSC-MODE only with software option 2"),
         ("606420-04", smoothing("0.1", "rough"), "smoothing mode rough: controller profile itnc-60642x-04 takes CYCL DEF 32.2 HSC-MODE only with software option 2"),
+        ("340422-01", smoothing("0.1", "rough"), "smoothing mode rough: controller profile itnc-340422 takes CYCL DEF 32.2 HSC-MODE only with software option 2"),
         ("340422-01", smoothing("10.001", "finish"), "smoothing tolerance T10.001 mm is above the largest T of controller profile itnc-340422 (10 mm)"),
         ("340490-01", smoothing("10.001", "finish"), "smoothing tolerance T10.001 mm is above the largest T of controller profile itnc-49x (10 mm)"),
         ("340494-04", smoothing("10.001", "finish"), "smoothing tolerance T10.001 mm is above the largest T of controller profile itnc-49x (10 mm)"),
