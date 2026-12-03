@@ -24,6 +24,14 @@ opens the same link through `browser_open`. Feedback opens the existing
 Report an issue window. Help opens the user guide folder on GitHub. The bar
 adds no command.
 
+The bar keeps the height of the menu bar before it (one control row,
+never less than the kit's 26-point items), not the kit's 34-point title
+bar. With 34 points the Machine page buttons did not fit at 720 px.
+
+The kit paints the name and the pill label in its semibold face. A context
+without that face (a bare test harness) gets the mark and an unlabelled
+pill, not a panic.
+
 Home, Donate and Settings left the ribbon's top band. The update notice
 keeps the band's right end.
 
