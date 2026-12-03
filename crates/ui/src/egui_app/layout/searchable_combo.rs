@@ -4,7 +4,7 @@
 //! Provenance: our own widget over egui's `ComboBox` and `TextEdit`; the
 //! kit has no searchable dropdown.
 
-use egui::{Id, Key, Response, TextEdit, Ui};
+use egui::{Key, Response, TextEdit, Ui};
 
 /// One entry of a searchable list.
 pub(crate) struct SearchItem {
@@ -41,8 +41,8 @@ pub(crate) fn matching(items: &[SearchItem], filter: &str) -> Vec<usize> {
 /// the response (`name_by_row` / `named`, #1119).
 pub(crate) fn searchable_combo(ui: &mut Ui, id: &str, shown: &str, width: f32, items: &[SearchItem]) -> (Response, Option<usize>) {
     let mut pick = None;
-    let state_id = Id::new(("searchable_combo", id));
-    let r = super::kit_scope(ui, |ui| {
+    let state_id = ui.make_persistent_id(("searchable_combo", id));
+    let r = super::solidcraft::kit_scope(ui, |ui| {
         egui::ComboBox::from_id_salt(id).width(width).truncate().selected_text(shown).show_ui(ui, |ui| {
             let pass = ui.ctx().cumulative_pass_nr();
             let mut st: Open = ui.data_mut(|d| d.get_temp(state_id)).unwrap_or_default();
