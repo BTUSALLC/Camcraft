@@ -24,6 +24,11 @@
   fold, resize, reset and the saved setups are the dock's, unchanged. The
   separators stay draggable in the gaps (transparent at rest, the hover
   and drag colours of the egui style when used).
+- **Default pane shares.** The default shares are 0.172 (Browser) and
+  0.732 (viewport of the rest), not 0.17 and 0.735. The wider card gap
+  takes about 3 pt from each side pane. The new shares keep the
+  Properties pages at their old width. A first, narrower version broke
+  11 page tests.
 - **Fold width.** A folded side pane is held at the chip width plus half
   the card gap, so the folded pane is exactly one chip wide with the
   wider separator (before: half a point less than the chip).
