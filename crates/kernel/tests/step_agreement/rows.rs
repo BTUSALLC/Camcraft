@@ -164,6 +164,16 @@ pub const ROWS: &[Row] = &[
         import: "agree",
         mesh: "off: volume",
     },
+    // #5175 (review of PR #5177): the made-up cylinder whose rim lies
+    // 0.009 mm inside its wall. `step_edge_gap` pins its tolerance law; the
+    // other edge_gap files stay in that bench alone.
+    Row {
+        file: "edge_gap/rim_0p009_inside_wall.step",
+        mm_per_unit: 1.0,
+        truck: Truck::NotRecorded,
+        import: "no truck reading; unit agrees",
+        mesh: "watertight, within tolerance",
+    },
     // #4045 (review of PR #4065): the EDM test parts that the Sodick LN2W
     // goldens are cut from (our own parts; testdata/models/edm/).
     Row {
@@ -227,6 +237,15 @@ pub const ROWS: &[Row] = &[
             0.005,
         ),
         import: "disagree: volume, area",
+        mesh: "watertight, within tolerance",
+    },
+    // #2578: the STEP export of the SolidCraft 0.48.1 release fixture
+    // (filleted_block.sc), pinned against its .sc in solidcraft_import.
+    Row {
+        file: "filleted_block.step",
+        mm_per_unit: 1.0,
+        truck: Truck::NotRecorded,
+        import: "no truck reading; unit agrees",
         mesh: "watertight, within tolerance",
     },
     Row {

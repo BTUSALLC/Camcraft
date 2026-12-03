@@ -75,6 +75,9 @@ clamped to the range.
 | `tool_note` | Notes and labels in the tool and holder previews |
 | `tool_dim` | Dimension lines of the holder and side views |
 | `thumb_flute` | Cutting part of a tool library thumbnail |
+| `tool_model_flute` | Cutting part (flutes) of the 3D tool preview, shaded by the light |
+| `tool_model_shank` | Shank of the 3D tool preview, shaded by the light |
+| `tool_model_holder` | Holder of the 3D tool preview, shaded by the light |
 | `bad_ink` | A refused value or a cutter that cannot work: text and outline |
 | `warn_ink` | A warning of the tool assembly |
 | `mount_axis` | Spindle axis of the tool body page, and the lathe along arrow |
@@ -94,6 +97,11 @@ these colours stay apart for that eye. A theme file with such a key is
 refused with "unknown token".
 
 ## Geometry (`geometry`, in points)
+
+To make the whole UI larger or smaller, do not change these sizes. Use
+**Settings > Appearance > UI scale** (75 % to 250 %), or Ctrl+Plus,
+Ctrl+Minus and Ctrl+0. The UI scale changes text, icons and spacing
+together, and the app keeps it for the next start.
 
 | Setting | What it changes | Range |
 |---|---|---|

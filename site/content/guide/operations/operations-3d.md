@@ -144,6 +144,32 @@ A rest operation (3D Pocket, Multi-Axis Rough, rest 2D Pocket or 2D
 Adaptive) simulates the operations ahead in its background job. The GUI
 and MCP calls stay responsive while the operation is staged.
 
+When a pass restarts inside a level after a hop over Retract Z or Clearance Z
+(for example, on the far side of an island), CamCraft checks whether an earlier
+straight cutting move at or below that depth already passed over the restart
+point to prove the full tool disc clear (arcs do not prove full-disc
+clearance). If the full disc is not proved clear and **Entry** is not
+**Plunge**, CamCraft tries these descents in order without crossing an earlier
+move or plunging into solid: the operation's own **Entry** (**Helix**, **Ramp**
+or **Arc**) from the cut plane above; a zig-zag ramp along the pass (note
+`entry: a pass start inside the level has no room for the entry - ramp along the pass instead`);
+or a straight plunge (note
+`entry: a pass start inside the level has no room for the entry or a ramp - plunged there`).
+When **Entry** is **Plunge** with a centre-cutting tool, or when the full disc
+is proved clear, the restart plunges without a note.
+
+If the tool has **Centre cutting (may plunge into solid)** turned off, a pass
+restart inside a level also checks whether earlier cutting moves at or below
+that depth cleared the tool's core (within half the tool radius, or a quarter
+of the tool diameter, of the restart axis). When the core is still in solid,
+CamCraft tries a **Helix** or a zig-zag ramp along the first cut and refuses
+the operation by name if neither fits
+(`entry refused: the tool is not centre-cutting - a pass start inside the level, and no helix or ramp fits onto Z <z>`).
+When earlier cuts cleared the core, CamCraft still tries a clean **Helix** or
+**Ramp** first; if neither fits, it does not refuse the operation and plunges
+over the cleared core with the note
+`entry: a pass start inside the level has no room for a helix or ramp - the tool is not centre-cutting, plunged over its cleared core`.
+
 ![CamCraft 3D pocket roughing waterline levels clearing stock above a curved dome surface](../../../images/guide/op-3d-pocket-roughing.png)
 
 ## 3D Finish
@@ -178,8 +204,8 @@ Protected items stay highlighted while the operation is selected.
 | Heights | Top Z / Bottom Z | model top / model bottom: the first ring's plane and the last level's |
 | Heights | Hop below clearance (Retract Z) | off |
 | Passes | Pattern | Parallel |
-| Passes | Tolerance | 0.05 |
-| Passes | Stepover | Auto: from tolerance and tool by the scallop law |
+| Passes | Cusp height | 0.05 |
+| Passes | Stepover | Auto: from cusp height and tool by the scallop law |
 | Passes | Minimum step | Auto |
 | Passes | Ramp between lines / Ramp ring entries | off / off |
 | Passes | Ramp angle (when ramping) | 45° |
@@ -202,8 +228,15 @@ the Jump link. Straight therefore does not guarantee a continuous feed
 across every gap. This choice applies to the raster runs; geodesic rings
 keep their hops. Older projects keep Jump.
 
+With **Hop below clearance (Retract Z)** on, a link between two rings at
+the same level travels at the retract height. CamCraft checks that link
+against the model with the swept ball. If the link would touch the model,
+it travels at the clearance height instead. Only the height of that link
+changes. A link that clears the model keeps the retract height. The
+descent to the next ring is checked from the height that the link uses.
+
 There is no stepdown: the levels drop by 2 x sqrt(tool radius x
-tolerance), so the cusp under the ball stays within the tolerance.
+Cusp height), so the cusp under the ball stays within the Cusp height.
 
 ![CamCraft 3D parallel finishing passes flowing smoothly over a spherical dome with a ball-nose cutter](../../../images/guide/op-3d-finish-parallel.png)
 
@@ -349,7 +382,7 @@ A STEP model imported coarser than the importer promises is marked as
 reduced fidelity. 3D Pocket and 3D Finish are still checked against it,
 with their tolerances tightened by how much coarser it is: stricter, never
 looser. When the excess uses up a whole tolerance (for 3D Finish, its own
-Tolerance), the post refuses the operation: "model '...' was imported too
+Cusp height), the post refuses the operation: "model '...' was imported too
 coarsely to verify; re-import with a larger STEP facet budget". Deburr's
 checks do not read the excess yet, so it is refused on any reduced-
 fidelity model: "... this kind of operation cannot be verified against it;

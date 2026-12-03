@@ -54,6 +54,7 @@ fn fparams(pattern: FinishPattern) -> Finish3DParams {
         stepover: None,
         tool_diameter: 6.0,
         tolerance: 0.1,
+        chord_tolerance: None,
         clearance_z: 25.0,
         retract_z: None,
         top_z: 10.0,
@@ -257,6 +258,7 @@ fn holes() -> Vec<Hole> {
 fn cycle(t: &Tool, cycle: CycleChoice) -> Result<Toolpath, GenError> {
     let hs = holes();
     drill(&CycleParams {
+        material_top: &[],
         through_clear: camcraft_motion::drilling::THROUGH_CLEAR,
         break_through_from: Default::default(),
         clearance_z: 25.0,

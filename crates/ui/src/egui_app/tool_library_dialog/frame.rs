@@ -9,9 +9,9 @@
 //! Provenance: our own dialog frame after the #3663 mock-ups and the egui
 //! panel docs; no HSMWorks material involved.
 
-use egui::{Align, Button, Layout, RichText, Ui, WidgetInfo, WidgetType};
+use egui::{Align, Button, Layout, RichText, Ui, WidgetInfo, Role};
 
-use super::super::{colorvision, contrast, error_text, theme};
+use super::super::{colorvision, error_text};
 use crate::state::{ErrorScope, LibraryPage, State, ToolSource};
 use camcraft_app::tools::ToolKind;
 
@@ -36,9 +36,12 @@ pub(crate) const HINT_USER_HOLDER: &str = "Apply updates each tool that uses the
 /// The `frame_cost` names of the header and the footer (crates/ui/AGENTS.md "Frame cost").
 pub(crate) const HEADER_SPAN: &str = "ui/tool_library.header";
 pub(crate) const FOOTER_SPAN: &str = "ui/tool_library.footer";
-/// Why Duplicate is not offered yet (#4340).
-pub(crate) const NO_DUPLICATE: &str =
-    "a copy must keep the holder and the component stack of the tool; until it can, add a tool with New tool…";
+/// What the tool editor's Duplicate does (#4340).
+pub(crate) const DUPLICATE_TOOL_HINT: &str =
+    "a new tool, copied from this tool as it is applied, with its holder and component stack (one undo step)";
+/// Why the tool editor's Duplicate is disabled: the draft has unapplied
+/// edits, which the copy would not carry (#4340).
+pub(crate) const DUPLICATE_DIRTY: &str = "the draft has unapplied changes: Apply or Cancel them first";
 
 /// What the window shows; the header and the footer follow it.
 #[derive(Clone, Debug, PartialEq)]
@@ -71,7 +74,8 @@ pub(crate) enum Ask {
     Close,
     Cancel,
     Apply,
-    /// #4338: copy the open user holder as a new user holder.
+    /// #4338: copy the open user holder as a new user holder; #4340: copy
+    /// the open tool as a new tool.
     Duplicate,
 }
 
@@ -137,7 +141,7 @@ pub(crate) fn header(ui: &mut Ui, state: &State, face: &Face) -> Option<Ask> {
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let r = ui.add(Button::new("×").frame(false));
-            r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, CLOSE_WINDOW));
+            r.widget_info(|| WidgetInfo::labeled(Role::Button, true, CLOSE_WINDOW));
             if r.on_hover_text("close the tool library; an unapplied draft is dropped").clicked() {
                 ask = Some(Ask::Close);
             }
@@ -192,7 +196,14 @@ pub(crate) fn footer(ui: &mut Ui, state: &State, face: &Face, draft: &Draft) -> 
                 if ui.button(CANCEL).on_hover_text("drop the unapplied draft and go back to the list").clicked() {
                     ask = Some(Ask::Cancel);
                 }
-                let _ = ui.add_enabled(false, Button::new(DUPLICATE)).on_disabled_hover_text(NO_DUPLICATE);
+                if ui
+                    .add_enabled(!state.library_draft_changed(), Button::new(DUPLICATE))
+                    .on_hover_text(DUPLICATE_TOOL_HINT)
+                    .on_disabled_hover_text(DUPLICATE_DIRTY)
+                    .clicked()
+                {
+                    ask = Some(Ask::Duplicate);
+                }
             }
             Face::Component(_) => {
                 if primary(ui, super::component_edit::APPLY, component_changed)
@@ -250,13 +261,12 @@ fn title(ui: &Ui, text: &str) -> RichText {
 
 /// The primary button: filled with the theme's accent while enabled.
 fn primary(ui: &mut Ui, label: &str, enabled: bool) -> egui::Response {
-    let btn = if enabled {
-        let accent = theme::current().accent;
-        Button::new(RichText::new(label).strong().color(contrast::on_fill(accent))).fill(accent)
+    // #655: the SolidCraft kit's primary button while enabled.
+    if enabled {
+        super::super::layout::kit_primary(ui, true, label)
     } else {
-        Button::new(label)
-    };
-    ui.add_enabled(enabled, btn)
+        super::super::layout::kit_button(ui, false, false, label)
+    }
 }
 
 /// Why the tool editor's draft cannot be applied (a torch that states a

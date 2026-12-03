@@ -90,8 +90,8 @@ pub(super) fn operation_page(ui: &mut Ui, state: &mut State, name: &str, pal: &T
         let mut new_label = None;
         let mut cancel_rename = false;
         if let Some((key, draft)) = state.rename_draft.as_mut() && key == &target {
-            list_row(ui, "Name");
-            let response = ui.text_edit_singleline(draft);
+            let name = list_row(ui, "Name");
+            let response = ui.text_edit_singleline(draft).labelled_by(name.id);
             ui.horizontal(|ui| {
                 if button(ui, "Apply name").clicked()
                     || (response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
@@ -119,6 +119,13 @@ pub(super) fn operation_page(ui: &mut Ui, state: &mut State, name: &str, pal: &T
         let tab = super::op_tabs::tab_bar(ui, kind, &mut state.op_tab, pal);
         if tab != SEC_LEADS {
             start_exit_pick::disarm(state);
+        }
+        if tab == SEC_GEO
+            && let Some(note) = live
+                .as_ref()
+                .and_then(|op| crate::height_memo::pocket_fit::advice(&state.world, &target, op))
+        {
+            super::layout::consequence(ui, &note);
         }
         if let Some(role) = state.op_ui.start_exit_pick.filter(|_| start_exit_pick::collecting(state)) {
             list_row(ui, 
@@ -280,7 +287,7 @@ fn needs_review_banner(ui: &mut Ui, state: &mut State, target: &str) {
 }
 
 /// The fixed bottom bar, with the one refusal line above it.
-fn actions(ui: &mut Ui, state: &mut State, target: &str, live: Option<&Operation>, exists: bool, pal: &Tokens) {
+fn actions(ui: &mut Ui, state: &mut State, target: &str, live: Option<&Operation>, exists: bool, _pal: &Tokens) {
     let unchanged = live.is_some_and(|o| o.params == state.op_ui.params && o.area == state.op_ui.area);
     // Apply never reads as a dead button: the hint says why it is dark,
     // or which edited field the door will refuse (crate::feedback).
@@ -327,7 +334,7 @@ fn actions(ui: &mut Ui, state: &mut State, target: &str, live: Option<&Operation
         Action {
             label: "Apply",
             kind: ActionKind::Secondary,
-            enabled: !unchanged,
+            enabled: !unchanged || super::fields::numeric::editing(ui),
             hint: apply_hint.as_deref().or(Some(commit_hint.as_str())),
             why_not: apply_hint.as_deref(),
         },
@@ -361,7 +368,7 @@ fn actions(ui: &mut Ui, state: &mut State, target: &str, live: Option<&Operation
         },
     ];
     let visible = if inspect.is_some() { &bar[..] } else { &bar[..5] };
-    let bar_inks = BarInks { accent: pal.accent, on_accent: super::contrast::on_fill(pal.accent), danger: inks.error };
+    let bar_inks = BarInks { danger: inks.error };
     match action_bar(ui, visible, &bar_inks) {
         Some(0) => {
             start_exit_pick::disarm(state);

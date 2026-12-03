@@ -12,9 +12,16 @@
 //! here: one layout module for the dock and the pages alike.
 
 mod controls;
+/// #4483: side panes fold to title chips; the fold law and its chips.
+pub(crate) mod fold;
+mod fold_state;
+pub(crate) mod guide;
 mod row_name;
 mod form;
 mod scroll_gutter;
+mod solidcraft;
+// #655: the two icons that the kit paints inside its controls.
+mod kit_icons;
 /// #2339: the saved panel arrangements - the dock's JSON, the start load.
 pub(crate) mod setups;
 // #2516: Tab, Shift+Tab and Enter over the pane's value fields.
@@ -26,6 +33,8 @@ pub(crate) use form::*;
 pub(crate) use status::*;
 pub(crate) use row_name::*;
 pub(crate) use scroll_gutter::keep_scroll_gutter;
+pub(crate) use kit_icons::ensure_installed as ensure_kit_icons;
+pub(crate) use solidcraft::{kit_bevel, kit_button, kit_checkbox, kit_dropdown, kit_frame_start, kit_number_field_preserving, kit_primary, solidcraft_check_row};
 #[cfg(test)]
 mod banner_tests;
 #[cfg(test)]
@@ -149,6 +158,11 @@ fn show(dock: &mut DockState<Tab>, tab: Tab) {
     {
         leaf.active = path.tab;
         leaf.collapsed = false;
+        // #4483: the parents' fold counts follow the flag; the fold law
+        // puts a side pane's open share back on the next frame.
+        if path.surface == SurfaceIndex::main() {
+            fold::fix_counts(dock.main_surface_mut(), path.node);
+        }
     }
 }
 
@@ -180,6 +194,11 @@ pub(crate) fn apply(dock: &mut DockState<Tab>, req: LayoutRequest) {
 /// lays out this same frame).
 pub(crate) fn settle(state: &mut State, dock: &mut DockState<Tab>) {
     if let Some(req) = state.layout_request.take() {
+        // #4483: the default layout folds nothing, so no stored share
+        // may outlive it.
+        if req == LayoutRequest::Reset {
+            state.pane_folds.clear();
+        }
         apply(dock, req);
     }
     // #2339: the Panel setups window files one ask; the dock is read or
@@ -227,9 +246,7 @@ fn row_label(r: ViewRow) -> &'static str {
     }
 }
 
-/// The door's rows, pure geometry in the strip's global frame (the
-/// machine door's law): hung under the button, pulled left so the last
-/// cell's list never runs off the strip's right edge.
+/// The View dropdown rows sit under the button and fit within the strip.
 pub(super) fn view_rows(
     button: Rect,
     strip: Rect,
