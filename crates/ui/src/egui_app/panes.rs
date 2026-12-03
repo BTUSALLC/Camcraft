@@ -38,11 +38,14 @@ mod ribbon_strip;
 mod run;
 mod section_drop;
 mod status_bar;
+mod status_chips;
 mod table;
 
 pub use menu_bar::{menu_bar, menu_bar_h};
 pub use ribbon_strip::ribbon;
 pub use status_bar::status;
+#[cfg(test)]
+pub(crate) use status_chips::texts as status_chip_texts;
 pub(super) use cmd::Cmd;
 pub(super) use ribbon_layout::{Cell, GAP as RIBBON_GAP};
 #[cfg(test)]

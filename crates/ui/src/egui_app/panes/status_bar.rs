@@ -38,10 +38,6 @@ pub fn status(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&IconS
                 && operation::status_of(&state.world, e) == operation::OpStatus::Stale
         })
         .count();
-    let ops_n = model::named_entities(&state.world)
-        .into_iter()
-        .filter(|(_, e)| model::is_operation(&state.world, e))
-        .count();
     // #192: a refusal on the status line must not read like any other
     // status - error ink, bold, a "!" marker, on an error-tinted band.
     let alert = crate::egui_app::status_alert::is_alert(state);
@@ -73,6 +69,8 @@ pub fn status(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&IconS
             if crate::egui_app::report::button(ui, icons).clicked() {
                 state.report_open = !state.report_open;
             }
+            // #5233: units, work offset and post, left of the doors.
+            super::status_chips::show(ui, state, pal);
             // #183: the live MCP server says it is listening.
             if let Some(note) = crate::mcp_host::badge(state) {
                 ui.label(RichText::new(note).color(pal.text_dim).small());
@@ -82,11 +80,6 @@ pub fn status(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&IconS
                 if button.clicked() {
                     state.pending.push_back(CommandKind::RegenerateAll);
                 }
-            }
-            // #2262: placed before the status line, which fills what is
-            // left; behind it the label ran past the line onto the door.
-            if ops_n > 0 {
-                ui.label(RichText::new(crate::egui_app::browser_tree::count(ops_n, "Operation")).color(pal.text_dim).small());
             }
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.add(Label::new(line).selectable(true).truncate())

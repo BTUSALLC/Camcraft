@@ -35,8 +35,8 @@ mod break_through;
 #[path = "structural/donate.rs"]
 mod donate;
 
-#[path = "structural/ops_count.rs"]
-mod ops_count;
+#[path = "structural/status_chips.rs"]
+mod status_chips;
 
 /// Every painted text of the last frame with its top-left, in paint order.
 pub(super) fn painted(h: &Harness<'static, ShellUi>) -> Vec<(String, egui::Pos2)> {
