@@ -12,7 +12,8 @@ use crate::insert_codes::Hand;
 use crate::insert_iso1832::InsertSpec;
 use crate::insert_seat::{Clamping, HolderDesignation, HolderStyle, InsertSeatSpec};
 use crate::lathe_assembly::{
-    BodyBox, LatheAssemblyError, LatheBody, LatheNode, LatheStation, ResolvedLathe, resolve_lathe,
+    BodyBox, LatheAssemblyError, LatheBody, LatheNode, LatheShank, LatheStation, ResolvedLathe, resolve_lathe,
+    shank_of,
 };
 use crate::lathe_holder::{LatheBodyError, LatheClearance, LathePlacement};
 use crate::spun::SpunPoint;
@@ -240,12 +241,15 @@ fn bar_in_sleeve(z_rot_deg: f64) -> Vec<LatheNode> {
 #[test]
 fn a_boring_bar_in_a_sleeve_is_judged_as_one_body() {
     let nodes = bar_in_sleeve(0.0);
-    // A VDI root says nothing of OD or ID: the orientation is stated.
-    assert!(matches!(
-        refused(&nodes, LatheStation::AXIAL_SHANK, None),
-        LatheAssemblyError::NeedOrientation { ref name, .. } if name == "VDI40 sleeve"
-    ));
+    // #3643: a VDI sleeve with a round bore along its axis holds a boring
+    // bar: the station is axial and the orientation derives as the bar's
+    // own (3, a right-hand bar), the same as when it is stated.
+    let plain: Vec<AssemblyNode> = nodes.iter().map(|n| n.node.clone()).collect();
+    assert_eq!(shank_of(&plain), Ok(LatheShank { station: LatheStation::AXIAL_SHANK, outside: false }));
+    let derived = ok(&nodes, LatheStation::AXIAL_SHANK, None);
+    assert_eq!((derived.params.orientation, derived.params.stated), (3, false));
     let r = ok(&nodes, LatheStation::AXIAL_SHANK, Some(3));
+    assert_eq!((derived.placement, &derived.clearance), (r.placement, &r.clearance));
     // The bar's MCS sits 60 mm down the sleeve; orientation 3 puts the
     // nose centre 0.8 mm in from the CRP and 0.8 mm away from the chuck.
     assert!(near(r.placement.tip, [16.2, 0.0, -260.2]), "{:?}", r.placement.tip);
@@ -260,6 +264,36 @@ fn a_boring_bar_in_a_sleeve_is_judged_as_one_body() {
     assert!(matches!(
         refused(&bar_in_sleeve(180.0), LatheStation::AXIAL_SHANK, Some(3)),
         LatheAssemblyError::BodyPastEdge { ref name, axis: 'X', .. } if name == "S25 bar"
+    ));
+}
+
+/// #3643: a sleeve bore across the sleeve or pointing back, and a VDI
+/// block (a rectangular pocket: radial or axial is not stated), give no
+/// derived station; each is refused by name.
+#[test]
+fn a_sleeve_bore_off_its_axis_and_a_vdi_block_are_refused_by_name() {
+    let frame = |z: [f64; 3], x: [f64; 3]| Frame::new([0.0, 0.0, -60.0], z, x).unwrap_or_else(|e| panic!("{e}"));
+    for f in [frame([1.0, 0.0, 0.0], [0.0, 0.0, 1.0]), frame([0.0, 0.0, -1.0], [1.0, 0.0, 0.0])] {
+        let mut nodes = bar_in_sleeve(0.0);
+        nodes[0].node.geometry =
+            ComponentGeometry::new(vec![("CSW".into(), f)], None, None).unwrap_or_else(|e| panic!("{e}"));
+        let e = refused(&nodes, LatheStation::AXIAL_SHANK, None);
+        assert!(
+            matches!(e, LatheAssemblyError::OffAxisBore { ref name, ref port } if name == "VDI40 sleeve" && port == "CSW"),
+            "{e}"
+        );
+        assert!(e.to_string().contains("VDI40 sleeve") && e.to_string().contains("'CSW'"), "{e}");
+    }
+    let mut nodes = bar_in_sleeve(0.0);
+    let block = ComponentKind::AdaptiveItem {
+        mcs: ConnectionCode::Vdi { d: 40 },
+        csw: ConnectionCode::RectShank { h: 25, b: 25 },
+    };
+    nodes[0].node.component = made("VDI40 block", block);
+    let plain: Vec<AssemblyNode> = nodes.iter().map(|n| n.node.clone()).collect();
+    assert!(matches!(
+        shank_of(&plain),
+        Err(LatheAssemblyError::NeedOrientation { ref name, .. }) if name == "VDI40 block"
     ));
 }
 

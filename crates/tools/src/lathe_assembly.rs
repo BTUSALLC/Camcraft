@@ -24,7 +24,8 @@
 //! An assembly is resolved whole or refused by name: every refusal of
 //! the spindle chain (fits, frames, ports, cycles), a cutting item that
 //! is no insert, an insert with no nose radius, an orientation off 1-8
-//! or one that cannot be derived, a revolved body (a lathe body is a box
+//! or one that cannot be derived (a VDI block; a sleeve bore that does
+//! not run along the sleeve's axis), a revolved body (a lathe body is a box
 //! or a mesh), a holder body that reaches past the insert's cutting
 //! lines within one insert of the nose (a wrong hand, orientation or
 //! seat frame), and every refusal of the clearance bands - on the bodies of
@@ -292,22 +293,66 @@ fn seat_of(nodes: &[AssemblyNode], cut: usize) -> Option<crate::insert_seat::Ins
     parent.seat(&port).copied()
 }
 
-/// The orientation from the root's shank (a rectangular shank is an OD
-/// holder, a round one a boring bar), the seat's hand (right cuts
-/// toward the chuck) and the insert (a round one is neutral).
-fn derive(nodes: &[AssemblyNode], hand: Hand, shape: InsertShape) -> Result<u8, LatheAssemblyError> {
-    let root = nodes
-        .iter()
-        .find(|n| n.mount.is_none())
-        .ok_or(LatheAssemblyError::Assembly(crate::tool_assembly::AssemblyError::NoRoot))?;
-    let outside = match root.component.mcs() {
-        Some(ConnectionCode::RectShank { .. }) => true,
-        Some(ConnectionCode::Cylindrical { .. } | ConnectionCode::Weldon { .. }) => false,
+/// Where a turning stack sits on the lathe and which side it cuts: the
+/// station of its root frame, and whether it is an OD holder (else a
+/// boring bar).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LatheShank {
+    pub station: LatheStation,
+    pub outside: bool,
+}
+
+/// How far (cosine) a sleeve's bore may lean off the sleeve's axis:
+/// float dust only.
+const AXIS_TOL: f64 = 1e-9;
+
+/// The shank of the stack `nodes`, read from its root: a rectangular
+/// shank is an OD holder across the spindle, a round or Weldon shank a
+/// boring bar along it, and a VDI sleeve with a round or Weldon bore
+/// holds a boring bar along the spindle - when each port that a child
+/// sits on runs along the sleeve's own +Z. Refused by name: no root, any
+/// other root coupling (a VDI block states nothing of radial or axial),
+/// and a sleeve bore that leans off the sleeve's axis or points back.
+pub fn shank_of(nodes: &[AssemblyNode]) -> Result<LatheShank, LatheAssemblyError> {
+    let Some((at, root)) = nodes.iter().enumerate().find(|(_, n)| n.mount.is_none()) else {
+        return Err(LatheAssemblyError::Assembly(crate::tool_assembly::AssemblyError::NoRoot));
+    };
+    let name = || root.component.name().to_owned();
+    let bar = LatheShank { station: LatheStation::AXIAL_SHANK, outside: false };
+    if let ComponentKind::AdaptiveItem {
+        mcs: ConnectionCode::Vdi { .. },
+        csw: ConnectionCode::Cylindrical { .. } | ConnectionCode::Weldon { .. },
+    } = root.component.kind()
+    {
+        let ports = root.geometry.ports();
+        for m in nodes.iter().filter_map(|n| n.mount.as_ref()).filter(|m| m.parent == at) {
+            let port = match &m.port {
+                Some(p) => p.clone(),
+                None => root.component.ports().first().map(|p| (*p).to_owned()).unwrap_or_default(),
+            };
+            // A port with no frame is the spindle chain's refusal.
+            let Some((_, f)) = ports.iter().find(|(p, _)| *p == port) else { continue };
+            if f.z()[2] < 1.0 - AXIS_TOL {
+                return Err(LatheAssemblyError::OffAxisBore { name: name(), port });
+            }
+        }
+        return Ok(bar);
+    }
+    match root.component.mcs() {
+        Some(ConnectionCode::RectShank { .. }) => Ok(LatheShank { station: LatheStation::RADIAL_SHANK, outside: true }),
+        Some(ConnectionCode::Cylindrical { .. } | ConnectionCode::Weldon { .. }) => Ok(bar),
         other => {
             let coupling = other.map_or_else(|| "none".to_owned(), ToString::to_string);
-            return Err(LatheAssemblyError::NeedOrientation { name: root.component.name().to_owned(), coupling });
+            Err(LatheAssemblyError::NeedOrientation { name: name(), coupling })
         }
-    };
+    }
+}
+
+/// The orientation from the stack's shank ([`shank_of`]), the seat's
+/// hand (right cuts toward the chuck) and the insert (a round one is
+/// neutral).
+fn derive(nodes: &[AssemblyNode], hand: Hand, shape: InsertShape) -> Result<u8, LatheAssemblyError> {
+    let outside = shank_of(nodes)?.outside;
     let hand = if shape == InsertShape::R { Hand::N } else { hand };
     Ok(match (outside, hand) {
         (true, Hand::R) => 2,

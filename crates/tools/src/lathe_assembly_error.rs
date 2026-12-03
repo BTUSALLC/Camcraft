@@ -26,6 +26,12 @@ pub enum LatheAssemblyError {
         name: String,
         coupling: String,
     },
+    /// A VDI sleeve whose bore `port` does not run along the sleeve's
+    /// own +Z: the bar's station is not stated.
+    OffAxisBore {
+        name: String,
+        port: String,
+    },
     Station(LatheBodyError),
     SpunBody {
         name: String,
@@ -57,6 +63,11 @@ impl core::fmt::Display for LatheAssemblyError {
             Self::NeedOrientation { name, coupling } => write!(
                 f,
                 "the orientation of '{name}' cannot be derived from its coupling {coupling} - state the orientation (1 to 8)"
+            ),
+            Self::OffAxisBore { name, port } => write!(
+                f,
+                "the bore '{port}' of the sleeve '{name}' does not run along the sleeve's axis - a boring-bar sleeve \
+                 holds its bar along the spindle, and no other lathe station is stated yet"
             ),
             Self::Station(e) => write!(f, "the lathe station is refused: {e}"),
             Self::SpunBody { name } => write!(
