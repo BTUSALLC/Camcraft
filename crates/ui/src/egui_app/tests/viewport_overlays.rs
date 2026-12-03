@@ -9,7 +9,7 @@
 //! ui::egui_app::viewport_layout, ui::egui_app::heights_key.
 
 use egui::accesskit::Role;
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 
 use super::structural::painted;
 use super::*;
