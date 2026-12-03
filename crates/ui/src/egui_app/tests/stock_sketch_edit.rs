@@ -43,6 +43,10 @@ fn layers(h: &Harness<'static, ShellUi>, name: &str) -> Vec<String> {
     sketch::find(&h.state().state.world, name).map(|(_, s)| s.data.layers().to_vec()).unwrap_or_default()
 }
 
+fn chains_on(h: &Harness<'static, ShellUi>, layer: &str) -> usize {
+    sketch::find(&h.state().state.world, "plate").map_or(0, |(_, s)| s.data.chains().by_layer(layer).len())
+}
+
 #[test]
 fn the_move_chains_action_moves_the_ticked_chain_to_a_layer() {
     let mut h = page(&[("OUTLINE", 0.0), ("HOLES", 30.0)]);
@@ -55,10 +59,11 @@ fn the_move_chains_action_moves_the_ticked_chain_to_a_layer() {
     h.run();
     h.get_by_label("Move chains to layer").click();
     h.run();
-    assert_eq!(layers(&h, "plate"), vec!["OUTLINE".to_owned(), "SLOTS".to_owned()], "the ticked chain left HOLES");
+    assert_eq!(chains_on(&h, "SLOTS"), 1, "the ticked chain is on SLOTS");
+    assert_eq!(chains_on(&h, "HOLES"), 0, "the ticked chain left HOLES");
     h.state_mut().state.pending.push_back(CommandKind::Undo);
     h.run();
-    assert_eq!(layers(&h, "plate"), vec!["HOLES".to_owned(), "OUTLINE".to_owned()], "undo restores the layers");
+    assert_eq!((chains_on(&h, "HOLES"), chains_on(&h, "SLOTS")), (1, 0), "undo restores the chain");
 }
 
 #[test]
