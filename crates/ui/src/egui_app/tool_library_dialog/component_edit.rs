@@ -22,7 +22,11 @@ use camcraft_app::insert_iso1832::InsertSpec;
 use camcraft_app::schema::DocumentComponent;
 use camcraft_app::tool_assembly as ta;
 
+use crate::egui_app::fields::numeric::{Field, add};
 use crate::state::{ComponentAction, ComponentDraft, ErrorScope, State, draft_of, gauge_of, holder_entry};
+
+/// #3643: the mesh body group (Body from file…).
+pub(crate) mod mesh;
 
 /// The way back to the page the editor was opened from: since #4334 the
 /// frame's header button.
@@ -123,7 +127,8 @@ pub(super) fn draw(ui: &mut Ui, state: &mut State) {
         }
         if let Some(g) = d.gauge.as_mut() {
             let l = ui.label(GAUGE);
-            ui.add(egui::DragValue::new(g).speed(0.5).range(1.0..=1000.0)).labelled_by(l.id)
+            // #5038: the seam's commit policy - focus without typing writes nothing.
+            add(ui, g, 1.0..=1000.0, Field::new(0.5)).labelled_by(l.id)
                 .on_hover_text("from the gauge line to the nose face; the outline is the built-in holder's at this length");
             ui.end_row();
         }
@@ -149,6 +154,7 @@ pub(super) fn draw(ui: &mut Ui, state: &mut State) {
             users.join(", ")
         ));
     }
+    mesh::draw(ui, state, &row);
     ui.separator();
     // #4334: Apply component stands in the frame's footer.
     ui.horizontal_wrapped(|ui| {
