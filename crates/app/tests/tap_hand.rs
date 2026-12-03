@@ -80,8 +80,11 @@ fn job_on_machine(hand: Option<&str>, cycle: CycleChoice, lathe: bool) -> (World
     } else {
         h.execute(&world, LoadMachine::builtin(&world, "VMC 3-axis").expect("machine"));
     }
-    h.execute(&world, SetStock::new(&world, StockShape::Cylinder { diameter: 40.0, height: 10.0 }, Location::default()).expect("stock"));
+    // #5180 (by design): the stock is the puck, its hole included, so the
+    // tap has the hole to enter with nothing drilled ahead (a solid
+    // cylinder over the hole refuses the tap at generate).
     h.execute(&world, ImportModel::from_mesh("puck", puck()));
+    h.execute(&world, SetStock::new(&world, StockShape::FromModel { source: "puck".into() }, Location::default()).expect("stock"));
     h.execute(&world, AddTool::new(&world, "Tap", tap(hand)).expect("add tap"));
     let params = OpParams::Drill {
         break_through: None,

@@ -1481,7 +1481,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             // #1950: steel in the air band refuses the op by name.
             if let Some(st) = air_stock {
                 let named: Vec<_> = fixture_names.iter().map(String::as_str).zip(fixtures.iter()).collect();
-                super::open_side::air_band_refusal(&region, st, &named, pp.bottom_z)?;
+                super::open_side::air_band_refusal(&region, st, &named, pp.bottom_z, *stock_to_leave, rings_air)?;
             }
             // Re-machining (M3.1 D): what the program ahead of this
             // pocket left standing bounds the coarse run, so it cuts
@@ -2927,8 +2927,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         // not a boundary line). A V-bit cuts wider than the kerf's claim;
         // that tooling question is M10.1's.
         // #1869: a sketch pick rides its own analytic strokes.
-        OpParams::Trace { stepdown, feed, plunge_feed, climb, .. }
-        | OpParams::Engrave { stepdown, feed, plunge_feed, climb, .. } => {
+        OpParams::Trace { stepdown, feed, plunge_feed, climb, picks, .. }
+        | OpParams::Engrave { stepdown, feed, plunge_feed, climb, picks, .. } => {
             let trace = TraceParams {
                 clearance_z: hl.clearance,
                 retract_z: hl.retract,
@@ -2941,6 +2941,13 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 stock_top: lk.approach.stock_top,
             };
             if let Some(strokes) = &sketch_mark {
+                // #3325: a pick re-seats a closed loop; a sketch stroke is
+                // not one, so the pick is refused by name, never dropped.
+                if matches!(&params, OpParams::Trace { .. }) && !picks.is_empty() {
+                    return Err(GenError::Invalid(
+                        "Trace: a start or exit point is not taken on a sketch pick yet - its strokes are cut in their drawn order; clear the point on this operation".into(),
+                    ));
+                }
                 // #1869 with #3349: the strokes are not loops, so no
                 // keep-out is planned into them. A "Do not touch" spec
                 // judges them after fixture routing (`protect_path`).
@@ -2951,6 +2958,11 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 // Trace keeps its line; `protect_path` judges it below.
                 let path = match (&avoid_spec, &params) {
                     (Some(spec), OpParams::Engrave { .. }) => machining2d::trace_avoid(&region, &trace, spec)?,
+                    // #3325: the loop cut first and the loop cut last, each
+                    // seated at its pick; a pick may sit 1.5 tool diameters
+                    // from the line (the contour's reach law). No pick is
+                    // `trace` itself.
+                    (_, OpParams::Trace { .. }) => machining2d::trace_picked(&region, &trace, picks, d * 1.5)?,
                     _ => machining2d::trace(&region, &trace)?,
                 };
                 (region, path)
@@ -3324,6 +3336,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     drilling::axial_doors(&material.facets, holes, d, hl.bottom, drilling::THROUGH_CLEAR)?;
                 }
                 let run = break_through.unwrap_or(drilling::THROUGH_CLEAR);
+                // The tap cycle: stated, or Auto with a tap (`auto_kind`).
+                let taps = matches!(cycle, drilling::CycleChoice::Tap | drilling::CycleChoice::FloatingTap)
+                    || (*cycle == drilling::CycleChoice::Auto && tool.kind == crate::tools::ToolKind::Tap);
                 let tip_run = if hl.bottom.is_none() && holes.iter().any(|h| h.through) {
                     drilling::through_tip_run(&tool, *cycle, run, tip_from)?
                 } else {
@@ -3383,6 +3398,13 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                             Some(dex) => reach(Some(super::drill_prior::PriorRead { dex, revolved: lathe_axial }))?,
                             None => return Err(raw),
                         }
+                    }
+                    // #5180: a tap cuts only the thread form - each hole
+                    // must be drilled ahead in the stock the program
+                    // ahead leaves, or the tap is refused by name.
+                    if taps {
+                        let stock = stock_facets.as_deref().or(matches!(src, SrcRef::Stock).then_some(&material.facets[..]));
+                        super::tap_entry::judge(holes, &t, &tool, stock, &mut verify_prior, lathe_axial)?;
                     }
                     Ok(t)
                 })?
