@@ -16,7 +16,7 @@ use crate::state::State;
 pub(crate) fn texts(state: &State) -> [(String, &'static str); 3] {
     let active = setup::active(&state.world);
     let slot = setup::wcs_slot(&state.world, active.as_deref());
-    let post = posting::post_of(&state.world);
+    let post = posting::post_label(&state.world);
     [
         (state.units().suffix().to_owned(), "Units"),
         (offset_word(slot), "Work offset"),
@@ -34,16 +34,10 @@ fn offset_word(slot: usize) -> String {
 
 /// The registry name, or the bare file name of a user's own post: a
 /// full path never rides the strip (#2750).
-fn post_text(post: &posting::PostRef) -> String {
-    if let Some(name) = posting::post_name(post) {
-        return name.to_owned();
-    }
-    match post {
-        posting::PostRef::File(path) => std::path::Path::new(path)
-            .file_name()
-            .map_or_else(|| "custom post".to_owned(), |n| n.to_string_lossy().into_owned()),
-        _ => "custom post".to_owned(),
-    }
+fn post_text(label: &str) -> String {
+    let name = label.split(" (built-in").next().unwrap_or(label);
+    let tail = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    if tail.is_empty() { "custom post".to_owned() } else { tail.to_owned() }
 }
 
 fn chip(ui: &mut Ui, text: &str, what: &str, pal: &Tokens) -> Response {
@@ -66,12 +60,18 @@ pub(super) fn show(ui: &mut Ui, state: &State, pal: &Tokens) {
 
 #[cfg(test)]
 mod tests {
-    use super::offset_word;
+    use super::{offset_word, post_text};
 
     #[test]
     fn offsets_read_as_g_words_then_as_numbers() {
         assert_eq!(offset_word(0), "G54");
         assert_eq!(offset_word(5), "G59");
         assert_eq!(offset_word(6), "Offset 7");
+    }
+
+    #[test]
+    fn a_post_path_shows_only_its_file_name() {
+        assert_eq!(post_text("C:\\users\\me\\mine.cps"), "mine.cps");
+        assert_eq!(post_text("Haas (built-in)"), "Haas");
     }
 }
