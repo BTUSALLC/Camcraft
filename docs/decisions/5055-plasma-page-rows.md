@@ -1,4 +1,4 @@
-# 5055: plasma page rows for path rules and action points
+## #5055 - plasma page rows for path rules and action points
 
 - Chosen: the small-hole THC lock, corner rule, cut end rule and the action point list sit on the Passes tab; the lead-in rule sits on the Lead in / Lead out tab. A rule is a switch row; its rows show only while it is on.
 - Chosen: feed factors show as percent of the cut feed and are written back only on an edit (as the small-hole feed does).
