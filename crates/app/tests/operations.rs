@@ -25,6 +25,8 @@ mod rotary_flow_spiral;
 mod contour_finish;
 #[path = "operations/slot_round_floor.rs"]
 mod slot_round_floor;
+#[path = "operations/thread_bore_mouth.rs"]
+mod thread_bore_mouth;
 
 use flecs_ecs::prelude::World;
 
