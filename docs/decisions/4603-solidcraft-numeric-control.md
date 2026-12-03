@@ -39,9 +39,8 @@ egui's number text with the unit suffix and speed 0.1; the inch lens
 shows its fixed decimals through the style's number formatter (the kit
 reads its text format from there) at speed 0.1/25.4; counts keep their
 range and egui's whole-number speed 0.25. The kit draws its own input
-bevel with the tokens of the published theme (`theme::apply_to`, decision
-655-solidcraft-full-look), as the other kit controls do, so the layout
-does not change. The kit's empty row label is cleared, so the row's `labelled_by`
+bevel under CamCraft's scoped tokens, so the look and the layout do not
+change. The kit's empty row label is cleared, so the row's `labelled_by`
 name and `layout::named` hold.
 
 One behaviour comes from the kit: a decimal comma reads as a point

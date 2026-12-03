@@ -11,8 +11,12 @@
 //! (MIT, assets/ui/LICENSES.md), drawn through SolidCraft's public kit
 //! icon API (used with the maintainers' permission, decision 655). The
 //! application bar glyphs are our own simple strokes on the kit's grid.
+//! `icons.rs` lists these masters (`KIT_GLYPHS`)
+//! and re-exports the install, so it references every icon of the UI.
 
 use solidcraft_ui_kit::icons::{self, IconData, IconSet};
+
+use crate::egui_app::icons::KIT_GLYPHS;
 
 /// The masters, by the names the kit asks for, on the kit's 64-unit grid
 /// (the kit scales a master by `px / 64`). `currentColor` is the kit's
@@ -39,14 +43,14 @@ const DATA: IconData = IconData {
     accents: &[],
     accent_variants: &[],
     masters: &[
-        ("chevron", "flat", CHEVRON),
-        ("chevron_right", "flat", CHEVRON_RIGHT),
-        ("home", "flat", HOME),
-        ("settings", "flat", SETTINGS),
-        ("help", "flat", HELP),
-        ("bug_report", "flat", BUG_REPORT),
-        ("heart", "flat", HEART),
-        ("close", "flat", CLOSE),
+        (KIT_GLYPHS[0], "flat", CHEVRON),
+        (KIT_GLYPHS[1], "flat", CHEVRON_RIGHT),
+        (KIT_GLYPHS[2], "flat", HOME),
+        (KIT_GLYPHS[3], "flat", SETTINGS),
+        (KIT_GLYPHS[4], "flat", HELP),
+        (KIT_GLYPHS[5], "flat", BUG_REPORT),
+        (KIT_GLYPHS[6], "flat", HEART),
+        (KIT_GLYPHS[7], "flat", CLOSE),
     ],
     aliases: &[],
     icon_accents: &[],

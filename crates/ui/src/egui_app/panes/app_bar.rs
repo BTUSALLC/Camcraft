@@ -142,14 +142,13 @@ pub fn app_bar(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
         }
     }
     let mut toggle_file = false;
+    let mut help_at = None;
     for action in out.actions {
         match action {
             BarAction::Home => home::toggle(state),
             BarAction::File { .. } => toggle_file = true,
             BarAction::Button { id } if id == "settings" => settings_drop::toggle(state),
-            BarAction::Help { .. } => {
-                browser_open::open(ui, state.browser_build, "help-browser", help_result_id(), HELP_URL);
-            }
+            BarAction::Help { x } => help_at = Some(x),
             BarAction::Report => state.report_open = !state.report_open,
             BarAction::Pill { id } if id == DONATE_ID => donate::open(ui, state),
             BarAction::HidePill { id } if id == DONATE_ID => hide_donate(ui.ctx()),
@@ -163,6 +162,7 @@ pub fn app_bar(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
         }
     }
     file_menu(ui, state, out.file, toggle_file);
+    help_menu(ui, state, rect, help_at);
 }
 
 /// The kit names its File button "File" and gives its gear no name; the
@@ -199,6 +199,30 @@ fn file_menu(ui: &Ui, state: &mut State, anchor: Rect, toggle: bool) {
         .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
         .open_memory(set)
         .show(|ui| menu_body(ui, state, Menu::File, machine));
+}
+
+fn help_popup_id(ui: &Ui) -> Id {
+    ui.scope_id().with("camcraft-help-menu")
+}
+
+/// The Help menu under the kit's Help button: the Tips window of #3030
+/// (the old band door) and the user guide link of #5232.
+fn help_menu(ui: &Ui, state: &mut State, bar: Rect, at: Option<f32>) {
+    let anchor = Rect::from_min_max(pos2(at.unwrap_or(bar.right()), bar.top()), pos2(at.unwrap_or(bar.right()) + 1.0, bar.bottom()));
+    let set = at.map(|_| egui::SetOpenCommand::Toggle);
+    egui::Popup::new(help_popup_id(ui), ui.ctx().clone(), anchor, ui.layer_id())
+        .kind(egui::PopupKind::Menu)
+        .style(egui::containers::menu::menu_style)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
+        .open_memory(set)
+        .show(|ui| {
+            if crate::egui_app::layout::button(ui, "Tips").clicked() {
+                state.tips_open = true;
+            }
+            if crate::egui_app::layout::button(ui, "User guide").clicked() {
+                browser_open::open(ui, state.browser_build, "help-browser", help_result_id(), HELP_URL);
+            }
+        });
 }
 
 fn donate_hidden_id() -> Id {
