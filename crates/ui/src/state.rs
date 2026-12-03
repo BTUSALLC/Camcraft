@@ -1952,7 +1952,7 @@ pub struct State {
     /// click or command writes over that line; this keeps the reason.
     pub post_refusal: Option<crate::egui_app::post_refusal::PostRefusal>,
     /// #157, #2262: the Debug info panel is in the dock (docked or
-    /// floating). Mirrored from the dock each frame by `layout::settle`;
+    /// floating). Mirrored from the dock each frame by `Workspace::settle`;
     /// view state - never a command.
     pub debug_info_open: bool,
     /// #1696: the Report an issue window is open. View state - never a
@@ -2072,7 +2072,7 @@ pub struct State {
     /// The window's pending dock ask (see [`PanelSetupAsk`]).
     pub panel_setup_ask: Option<PanelSetupAsk>,
     /// #4483: each folded side pane, its open share and its split width
-    /// (`layout::fold::PaneFolds`). View state, like the dock it belongs to.
+    /// (`workspace::fold::PaneFolds`). View state, like the dock it belongs to.
     pub(crate) pane_folds: Vec<(crate::egui_app::shell::Tab, f32, f32)>,
     /// The browser row whose retype menu stands open (M9.1): the op's
     /// name, anchored to its row and recomputed per frame like the

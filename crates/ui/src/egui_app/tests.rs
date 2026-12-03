@@ -38,7 +38,7 @@
 //! vendored sources; no HSMWorks material involved.
 
 use egui::{ColorImage, Event, Key, Modifiers, TextureOptions, Vec2};
-use egui_dock::DockState;
+use super::workspace::{self, Workspace};
 use egui_kittest::kittest::Queryable;
 use crate::egui_app::test_harness::Harness;
 
@@ -55,7 +55,7 @@ use super::contrast;
 use super::icons::{Icon, IconSet};
 use super::panes::{self, Cmd};
 use super::painted;
-use super::shell::{Tab, build_dock, headless, shell_layout};
+use super::shell::{Tab, headless, shell_layout};
 use super::viewcube;
 use super::{theme, world};
 
@@ -122,6 +122,8 @@ mod sim_turn_shots;
 mod sim_op_steps;
 mod page_layout;
 mod page_layout_windows;
+// #5228: the workspace card frame and the seam check.
+mod page_layout_shell;
 mod pocket_climb;
 // #4601: Contour Feeds -> Climb milling through the kit checkbox.
 mod contour_climb;
@@ -352,7 +354,7 @@ mod contour_dxf_sketch;
 /// `shell_layout` touches, so the harness exercises the window's real body.
 struct ShellUi {
     state: State,
-    dock: DockState<Tab>,
+    dock: Workspace,
     viewport_points: [f32; 2],
     left_press: Option<[f32; 2]>,
     viewport_tex: Option<egui::TextureHandle>,
@@ -374,7 +376,7 @@ impl ShellUi {
         state.machines_pane.user_dir = Some(None);
         Self {
             state,
-            dock: build_dock(),
+            dock: Workspace::default_layout(),
             viewport_points: [1280.0, 649.0],
             left_press: None,
             viewport_tex: None,
@@ -2159,9 +2161,8 @@ fn tool_settings_edit_live_and_the_shape_editor_follows_its_tool() {
     let pane_top = harness
         .state()
         .dock
-        .iter_leaves()
-        .find(|(_, l)| l.tabs.contains(&Tab::Properties))
-        .map(|(_, l)| l.viewport.top())
+        .body_of(&Tab::Properties)
+        .map(|r| r.top())
         .expect("the properties leaf");
     harness
         .get_all_by_role_and_label(egui::accesskit::Role::Button, "Delete")
