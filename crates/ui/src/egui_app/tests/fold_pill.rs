@@ -9,6 +9,7 @@
 //! sources; no HSMWorks material involved.
 
 use camcraft_ui_kit::fold::chip_label;
+use egui_kittest::kittest::NodeT;
 
 use super::super::layout::fold;
 use super::layout::leaf_rect;

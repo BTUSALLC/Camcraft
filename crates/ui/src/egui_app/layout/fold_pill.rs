@@ -44,7 +44,7 @@ pub(crate) fn pills(ui: &mut egui::Ui, dock: &mut DockState<Tab>, state: &mut cr
         let line = fold_state::of(state, &tab);
         let subject = fold_state::subject(state, &tab);
         let text = PillText { title: tab.title(), subject: subject.as_deref(), state: line.as_ref() };
-        let id = egui::Id::new(("pane-fold-pill", tab.title()));
+        let id = egui::Id::unique(("pane-fold-pill", tab.title()));
         let drawn = match (view, tops.as_mut()) {
             (Some(v), Some((left, right))) => {
                 let top = if side == FoldSide::Left { left } else { right };
