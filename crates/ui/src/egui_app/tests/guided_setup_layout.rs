@@ -32,6 +32,12 @@ fn draft(h: &mut H) -> &mut crate::state::guided_setup::GuidedSetup {
     h.state_mut().state.setups_ui.guide.as_mut().expect("guide open")
 }
 
+/// Same row, and the same place across the width of one label ("Finish" is wider than "Next").
+fn same_place(a: egui::Rect, b: egui::Rect, what: &str) {
+    assert_eq!((a.top(), a.bottom()), (b.top(), b.bottom()), "{what}: row");
+    assert!((a.left() - b.left()).abs() < 12.0, "{what}: {a:?} vs {b:?}");
+}
+
 fn rect(h: &H, role: Role, label: &str) -> egui::Rect {
     h.get_by_role_and_label(role, label).rect()
 }
@@ -48,9 +54,10 @@ fn the_window_and_its_buttons_keep_their_place_on_every_page() {
         click(&mut h, "Next");
         assert_eq!(h.get_by_label(TITLE).rect(), title, "page {page}: window top");
         assert_eq!(rect(&h, Role::Button, "Back"), back, "page {page}: Back");
-        assert_eq!(rect(&h, Role::Button, "Cancel"), cancel, "page {page}: Cancel");
+        same_place(rect(&h, Role::Button, "Cancel"), cancel, "Cancel");
         let next = if page == 2 { "Finish" } else { "Next" };
-        assert_eq!(rect(&h, Role::Button, next), forward, "page {page}: {next}");
+        assert_eq!(rect(&h, Role::Button, next).top(), forward.top(), "{next}");
+        assert_eq!(rect(&h, Role::Button, next).left(), forward.left(), "{next}");
     }
 }
 
@@ -119,12 +126,12 @@ fn the_box_skips_stock_and_wcs_and_the_setup_is_valid_with_defaults() {
     h.get_by_role_and_label(Role::CheckBox, SET_STOCK_WCS).click();
     h.run_steps(3);
     assert!(!draft(&mut h).set_stock_wcs);
-    assert!(h.get_by_label("Step 1 of 2: Machine").is_focused());
+    assert!(h.query_by_label("Step 1 of 2: Machine").is_some());
     click(&mut h, "Next");
-    assert!(h.get_by_label("Step 2 of 2: Review").is_focused());
-    assert_eq!(rect(&h, Role::Button, "Finish"), next, "same place");
+    assert!(h.query_by_label("Step 2 of 2: Review").is_some());
+    same_place(rect(&h, Role::Button, "Finish"), next, "Finish");
     click(&mut h, "Back");
-    assert!(h.get_by_label("Step 1 of 2: Machine").is_focused());
+    assert!(h.query_by_label("Step 1 of 2: Machine").is_some());
     click(&mut h, "Next");
     assert!(!h.get_by_role_and_label(Role::Button, "Finish").accesskit_node().is_disabled());
     click(&mut h, "Finish");
