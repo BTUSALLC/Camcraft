@@ -116,7 +116,7 @@ fn every_label_reads_unmirrored_and_the_sides_read_upright() {
 fn the_label_mesh_lands_inside_its_drawn_outline() {
     let ctx = egui::Context::default();
     let mut checked = false;
-    let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+    let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
         let galley = ui.painter().layout_no_wrap(
             "FRONT".to_owned(),
             egui::FontId::proportional(11.0),
@@ -136,5 +136,7 @@ fn the_label_mesh_lands_inside_its_drawn_outline() {
         assert!(mesh.indices.iter().all(|&i| (i as usize) < mesh.vertices.len()));
         checked = true;
     });
+    // No renderer takes the font atlas upload here; drop it on purpose.
+    out.textures_delta.clear();
     assert!(checked);
 }
