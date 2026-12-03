@@ -283,3 +283,22 @@ fn typed_move_and_turn_respect_units_and_refuse_bad_input() {
 #[path = "viewport_bar_tooltip_tests.rs"]
 mod tooltip_tests;
 
+
+/// #5231: the ribbon is a pill - round ends at rest, with each button inside
+/// the round ends - and keeps the window radius when the Move / Rotate
+/// controls row extends it, so the controls' corners are not cut.
+#[test]
+fn the_ribbon_is_a_pill_at_rest_and_keeps_its_corners_when_extended() {
+    let pane = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(900.0, 600.0));
+    let bar = bar_rect(pane);
+    let r = pill_radius(bar);
+    assert!((r - bar.height() * 0.5).abs() < 1e-6, "round ends at rest");
+    for (_, b) in buttons(bar) {
+        for c in [b.left_top(), b.left_bottom(), b.right_top(), b.right_bottom()] {
+            let end = egui::pos2(c.x.clamp(bar.min.x + r, bar.max.x - r), bar.center().y);
+            assert!(c.distance(end) <= r + 1e-3, "button corner {c:?} is inside the pill's round end");
+        }
+    }
+    assert!(pill_radius(panel_rect(pane, true)) < r, "the extended panel keeps square-ish corners");
+    assert!(bar.max.y <= pane.max.y - HINT_ROW, "the pill leaves the hint line its row");
+}

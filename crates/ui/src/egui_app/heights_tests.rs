@@ -341,3 +341,20 @@ mod notes;
 
 #[path = "retract_link_tests.rs"]
 mod retract_links;
+
+/// #5231: the heights key card has one row for each plane the scene draws,
+/// in the plane's colour, with the plane's name and its value.
+#[test]
+fn the_heights_key_lists_each_plane_with_its_colour_and_value() {
+    let state = opened(pocket(Height::fixed(25.0), Height::fixed(9.0), Height::fixed(5.0)));
+    let planes = crate::interact::height_planes(&state);
+    let rows = super::heights_key::rows(&state);
+    assert!(!planes.is_empty(), "an open pocket has height planes");
+    assert_eq!(rows.len(), planes.len(), "one key row for each plane");
+    for (row, p) in rows.iter().zip(&planes) {
+        assert_eq!(row.rgb, p.rgb, "the row's line has the plane's colour");
+        let value = crate::height_display::value(&state, p.z);
+        assert_eq!(row.text, format!("{} {value}", p.name), "the row names the plane and its value");
+    }
+    assert!(rows.iter().any(|r| r.text.starts_with("Clearance ")), "the clearance plane is in the key: {rows:?}");
+}

@@ -4,7 +4,9 @@
 //! shaded/wireframe, toolpaths and world axes - and since slice b the Move
 //! mode that puts drag handles on the selected part (`crate::move_drag`),
 //! since slice c (#2047) the Rotate mode that puts turn rings on it
-//! (`crate::turn_drag`).
+//! (`crate::turn_drag`). Since revD slice 5 (#5231) the ribbon is the
+//! Display pill: round ends, a toolbar node in the accessibility tree, and
+//! the hint line in its own row under it (`viewport_hint`).
 //!
 //! Provenance: the floating button ribbon of interactive 3D CAD viewports,
 //! written from published CAD practice - no vendor material.
@@ -24,7 +26,10 @@ use crate::viewport::ProjectionMode;
 pub(crate) const NAV_PX: f32 = 26.0;
 const NAV_GAP: f32 = 4.0;
 const PAD: f32 = 6.0;
-const BOTTOM_MARGIN: f32 = 10.0;
+/// The row under the pill that holds the hint line (#5231, revD slice 5):
+/// the pill rests on top of it.
+pub(crate) const HINT_ROW: f32 = 18.0;
+const BOTTOM_MARGIN: f32 = 6.0 + HINT_ROW;
 /// Thirteen buttons in a row: the ribbon's width and height, so the layout
 /// gate can ask the pane for room (pinned by `bar_fits_its_buttons`).
 pub(crate) const BAR_W: f32 = 13.0 * NAV_PX + 12.0 * NAV_GAP + 2.0 * PAD;
@@ -32,6 +37,17 @@ const BAR_H: f32 = NAV_PX + 2.0 * PAD;
 const CTRL_H: f32 = 52.0;
 const ROW_GAP: f32 = 4.0;
 const BAR_RADIUS: f32 = 8.0;
+/// The accessible name of the Display pill (#5231): the ribbon itself, a
+/// toolbar that holds the Display menu button and the view buttons.
+pub(crate) const PILL_LABEL: &str = "Display pill";
+
+/// The ribbon's corner radius: a full pill (round ends) at rest, and the
+/// old window radius when the Move / Rotate controls row extends it - a
+/// round end would cut the controls' corners.
+#[must_use]
+pub(crate) fn pill_radius(panel: egui::Rect) -> f32 {
+    if panel.height() > BAR_H + 0.5 { BAR_RADIUS } else { BAR_H * 0.5 }
+}
 
 /// Camera buttons (#1198 follow-up): the projection is a direct
 /// view-state write like the display-mode toggle; the orbit / pan /
@@ -221,9 +237,13 @@ pub(crate) fn draw(
     let g = ink.button;
     ui.painter().rect_filled(
         bar,
-        BAR_RADIUS,
+        pill_radius(bar),
         egui::Color32::from_rgba_unmultiplied(g, g, g, 160),
     );
+    // The pill is a toolbar for assistive tools; hover only, so the
+    // viewport under it keeps its pointer (as each button below).
+    let pill = ui.interact(bar, ui.scope_id().with("viewport_display_pill"), egui::Sense::hover());
+    pill.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Toolbar, true, PILL_LABEL));
     for &(kind, r) in nav {
         let active = match kind {
             Nav::Frame | Nav::Iso => false,
