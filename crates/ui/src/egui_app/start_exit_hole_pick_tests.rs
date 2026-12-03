@@ -21,14 +21,22 @@ fn hole(x: f64, y: f64) -> Hole {
     Hole { xy: Point2 { x, y }, radius: 2.0, entry_z: 0.0, floor_z: -5.0, through: false, stepped: false }
 }
 
+/// A page on a REAL operation of `label`: the world holds an operation of
+/// that kind (so Apply commits - `EditOperationParams` refuses a draft of a
+/// different kind), with three holes for a hole kind.
 fn kind_page(label: &str) -> Harness<'static, State> {
     let mut params = crate::operations::retype(&face(), kind(label));
     if let OpParams::Drill { holes, .. } | OpParams::Bore { holes, .. } | OpParams::Thread { holes, .. } = &mut params {
         *holes = vec![hole(-10.0, 5.0), hole(0.0, 5.0), hole(10.0, 5.0)];
     }
-    let mut state = opened(face());
-    state.op_ui.params = params;
+    let mut state = opened(params);
+    let world_kind = model::find_by_name(&state.world, "Op")
+        .and_then(|e| model::operation_of(&state.world, &e))
+        .map(|o| o.params.kind());
+    assert_eq!(world_kind, Some(state.op_ui.params.kind()), "{label}: the draft is the world's kind");
     state.op_tab = start_exit_pick::pick_tab(&state.op_ui.params).expect("the kind takes a viewport pick");
+    state.properties_shown = true;
+    state.panels_open.properties = true;
     let mut harness = page(state);
     harness.run();
     harness
@@ -96,7 +104,55 @@ fn a_hole_pick_snaps_to_the_hole_centre_and_a_miss_says_so() {
         h.run();
         start_exit_pick::take(h.state_mut(), &hit([10.5, 4.5, 0.0]));
         assert!(same(draft(&h).1, 10.0, 5.0), "{label}: the exit is the last hole: {:?}", draft(&h).1);
-        // Apply rides the same `EditOperationParams` as the typed rows
-        // (pinned for the Face above and for the contour).
+    }
+}
+
+/// #3960 Done-means on a real operation of each hole kind: the picked hole
+/// centre is committed by Apply, and undo puts the earlier pick back.
+#[test]
+fn a_hole_pick_applies_to_the_operation_and_undo_restores_the_earlier_pick() {
+    for label in ["Drill", "Bore", "Thread"] {
+        let mut h = kind_page(label);
+        assert_eq!(live(h.state()), (None, None), "{label}: no pick yet");
+        // Round 1: the start is the middle hole.
+        h.get_by_label("Pick start").click();
+        h.run();
+        start_exit_pick::take(h.state_mut(), &hit([0.8, 5.9, -2.0]));
+        h.run();
+        assert_eq!(live(h.state()), (None, None), "{label}: the world waits for Apply");
+        commit(&mut h);
+        assert!(same(live(h.state()).0, 0.0, 5.0), "{label}: Apply committed the middle hole: {:?}", live(h.state()));
+        // Round 2: the start moves to the last hole, the exit to the first.
+        start_exit_pick::arm(h.state_mut(), StartExitRole::Start);
+        start_exit_pick::take(h.state_mut(), &hit([10.5, 4.5, 0.0]));
+        start_exit_pick::arm(h.state_mut(), StartExitRole::Exit);
+        start_exit_pick::take(h.state_mut(), &hit([-10.2, 5.3, 0.0]));
+        h.run();
+        commit(&mut h);
+        let (start, exit) = live(h.state());
+        assert!(same(start, 10.0, 5.0) && same(exit, -10.0, 5.0), "{label}: Apply committed both: {start:?} {exit:?}");
+        // Undo brings the earlier pick back, then the automatic choice.
+        let st = h.state_mut();
+        assert!(st.history.undo(&st.world));
+        let (start, exit) = live(h.state());
+        assert!(same(start, 0.0, 5.0) && exit.is_none(), "{label}: undo restores the earlier pick: {start:?} {exit:?}");
+        let st = h.state_mut();
+        assert!(st.history.undo(&st.world));
+        assert_eq!(live(h.state()), (None, None), "{label}: the second undo restores the automatic choice");
+    }
+}
+
+#[test]
+fn the_marks_show_on_the_picked_holes() {
+    for label in ["Drill", "Bore", "Thread"] {
+        let mut h = kind_page(label);
+        assert_eq!(start_exit_pick::marks(h.state(), 1.5), (Vec::new(), Vec::new()), "{label}: no mark before a pick");
+        start_exit_pick::arm(h.state_mut(), StartExitRole::Start);
+        start_exit_pick::take(h.state_mut(), &hit([0.8, 5.9, -2.0]));
+        start_exit_pick::arm(h.state_mut(), StartExitRole::Exit);
+        start_exit_pick::take(h.state_mut(), &hit([10.5, 4.5, 0.0]));
+        let (start, exit) = start_exit_pick::marks(h.state(), 1.5);
+        assert_eq!(start.len(), 4, "{label}: the start hole shows its diamond");
+        assert_eq!(exit.len(), 2, "{label}: the exit hole shows its X-cross");
     }
 }
