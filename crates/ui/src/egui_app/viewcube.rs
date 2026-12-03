@@ -288,41 +288,38 @@ pub(crate) fn draw(
     order.sort_by(|a, b| b.1.total_cmp(&a.1));
     let ink = super::ground_ink::cube();
     let stroke = egui::Stroke::new(1.0, ink.edge);
+    // The kit's navigation card: a panel disc the cube's silhouette never
+    // leaves (a corner sits exactly on the rect's half-width).
+    ui.painter().circle(
+        h.cube.center(),
+        h.cube.width() * 0.5,
+        ink.disc,
+        egui::Stroke::new(1.0, ink.rim),
+    );
+    let font = label_font(ui, font);
     for &(i, depth) in &order {
         if depth >= 0.0 {
             continue; // back face
         }
-        let (n, label) = FACES[i];
+        let (n, text) = FACES[i];
         // A fixed head-light bias gives the three axis pairs three
-        // readable grays, so the cube's faces stay identifiable by
+        // readable tones, so the cube's faces stay identifiable by
         // tone alone once the camera tumbles.
         let t = 0.5 + 0.5 * (n[2] * 0.82 + n[0] * 0.33 - n[1] * 0.46);
-        let mut g = (ink.face_base + ink.face_span * t.clamp(0.0, 1.0) as f32) as u8;
         let lit = hover_dir.is_some_and(|d| {
             d[0] * n[0] + d[1] * n[1] + d[2] * n[2] > 0.999
                 && (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] - 1.0).abs() < 0.01
         });
-        if lit {
-            g = g.saturating_add(ink.hover_lift);
-        }
+        let fill = if lit {
+            ink.face_hover
+        } else {
+            ink.face_shade.lerp_to_gamma(ink.face_lit, t.clamp(0.0, 1.0) as f32)
+        };
         let quad = FACE_QUADS[i];
         let pts: Vec<egui::Pos2> = quad.iter().map(|&k| point_screen(cam, h, CORNERS[k])).collect();
-        ui.painter()
-            .add(egui::Shape::convex_polygon(pts, egui::Color32::from_gray(g), stroke));
-        if -depth > 0.15 {
-            // A near-edge-on face carries no readable label.
-            ui.painter().text(
-                point_screen(
-                    cam,
-                    h,
-                    [n[0] * 0.62, n[1] * 0.62, n[2] * 0.62],
-                ),
-                egui::Align2::CENTER_CENTER,
-                label,
-                font.clone(),
-                ink.label,
-            );
-        }
+        ui.painter().add(egui::Shape::convex_polygon(pts, fill, stroke));
+        // Printed on the face: it turns and foreshortens with it.
+        label::draw(ui, h, cam, i, text, font.clone(), ink.label);
     }
     if let Some(d) = hover_dir {
         // Push the unit direction out to the surface it names: face
@@ -335,3 +332,13 @@ pub(crate) fn draw(
 
     viewport_bar::draw(ui, h.bar, &h.nav, state, hover);
 }
+
+/// The kit's semibold face at the viewport's small size, when the kit's
+/// weight families are installed; the plain viewport font otherwise.
+fn label_font(ui: &egui::Ui, font: egui::FontId) -> egui::FontId {
+    let kit = solidcraft_ui_kit::type_face::semibold(font.size);
+    if ui.ctx().fonts(|f| f.families().contains(&kit.family)) { kit } else { font }
+}
+
+#[path = "viewcube_label.rs"]
+pub(crate) mod label;
