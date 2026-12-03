@@ -118,5 +118,16 @@
   THC free next to the corner. The slower choice is the safe one.
 - Dropped: refuse the corner rule together with corner loops. The two work
   together.
+- Chosen: when a corner start of main puts the start on an outside corner,
+  that corner takes no loop. The generator cuts it plain (the kerf round)
+  and writes a note that names the corner. The other corners take their
+  loops, and the overcut runs as usual. Pinned by
+  `plasma::finish_tests::a_corner_start_takes_its_corner_plain_and_loops_the_other_corners_then_the_overcut`.
+- Why: the lead-in arrives at that corner, so the ring has no join there
+  to replace with a loop. A plain corner is the cut of main without this
+  feature: it is safe, only less sharp. A note tells the user why.
+- Dropped: refuse the corner start when the corner takes loops. The cut is
+  safe, so a refusal would block a legal program. Dropped also: move the
+  start off the corner. That changes the start that the user or main chose.
 - `sheet/corner.rs` would pass 400 lines: the numbers and their door move to
   `sheet/corner_finish.rs`, re-exported from `corner`.
