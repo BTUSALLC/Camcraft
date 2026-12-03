@@ -155,8 +155,11 @@ selects the first installed model that supports tools, while keeping the
 selected preset's confirmation mode. An explicit name in **Model** stays as
 entered and is never replaced automatically. If one model's capability probe
 fails, CamCraft checks the remaining installed models. Discovery stops at 5 s
-per request and 20 s total; if no tool-capable model is found, CamCraft
-reports why and suggests `ollama pull ornith-1.5:35b`. If a chat request fails
+per request and 20 s total. When discovery checks all installed models
+without finding a tool-capable model, CamCraft reports why and suggests
+`ollama pull ornith-1.5:35b`. If the total budget expires, it asks you to
+enter a model name in **Model**. If the model list request fails, it asks
+you to start Ollama and send again. If a chat request fails
 after automatic selection, the error names the `automatic model` that was
 chosen.
 

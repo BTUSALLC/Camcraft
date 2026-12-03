@@ -606,9 +606,9 @@ either a straight feed chord through air or already-cut material, or a
 walk along the edge of the area within **Max stay-down distance** that
 does not cut the full tool width. The tool lifts only when no in-plane
 link can be proved: it lifts to the clearance height when **Between
-passes** is **Clearance plane**, or to the retract plane otherwise. Each
-lift adds a note that names the plane, lift count, first lift position and
-the reason (leaving the clear area, hitting a Do not touch fixture,
+passes** is **Clearance plane**, or to the retract plane otherwise. Lifts
+are grouped by reason and plane. Each group adds one note that names the plane,
+lift count, first lift position and the reason (leaving the clear area, hitting a Do not touch fixture,
 crossing a planned cut, cutting uncut stock at full tool width, exceeding
 the maximum stay-down distance, or no certified area). Closed pockets,
 Zigzag rows and Adaptive spirals keep their own links.
@@ -620,7 +620,9 @@ the stock box by tool radius plus **Approach distance**, feeds down to cut
 depth, and moves in the cut plane onto the first ring with a tangent G17
 arc. **Arc radius** defaults to the tool diameter (`Auto`) and **Arc
 sweep** defaults to 90 degrees (`Auto`, up to 90 degrees); if the nominal
-radius does not fit, it is halved up to 5 times with a note. On 2D Offset,
+radius does not fit, CamCraft tries up to four successive halvings and
+adds a note when it uses a smaller radius. The nominal radius and these
+four smaller radii give at most five trials. On 2D Offset,
 switching **Pass starts at** from Auto to Inside or Outside while Entry is
 still the default Helix switches Entry to **Arc** automatically (an
 explicit Helix, Ramp or Plunge stays and raises an advisory warning

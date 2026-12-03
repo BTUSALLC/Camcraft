@@ -71,6 +71,10 @@ class Release027Batch5(unittest.TestCase):
             "**Get Ollama models**",
             "`ollama pull ornith-1.5:35b`",
             "automatic model",
+            "checks all installed models",
+            "total budget expires",
+            "enter a model name in **Model**",
+            "model list request fails",
         )
 
     def test_3801_fanuc_and_doosan_return_rotaries_to_zero_at_program_end(self):
@@ -86,6 +90,10 @@ class Release027Batch5(unittest.TestCase):
             "M11",
             "M10",
             "Go home",
+            "`rotaryUnclamp`",
+            "`rotaryClamp`",
+            "`rotaryBrake` enabled and no custom codes",
+            "already unclamped axis",
         )
 
     def test_3805_narrow_stock_band_refusal_states_dimensions_and_advice(self):
@@ -114,6 +122,8 @@ class Release027Batch5(unittest.TestCase):
         self.facts(
             proving,
             "straight, upright bull-nose",
+            "upright geometry check completes",
+            "without this\n  rest warning",
             "arc or tilted",
             "bull-nose rest unmeasured from move",
             "`rest_unjudged`",
@@ -140,6 +150,8 @@ class Release027Batch5(unittest.TestCase):
             "**Clearance plane**",
             "retract plane",
             "names the plane",
+            "grouped by reason and plane",
+            "Each group adds one note",
         )
 
     def test_3823_offset_arc_entry_plunges_in_air_outside_stock(self):
@@ -151,7 +163,8 @@ class Release027Batch5(unittest.TestCase):
             "**Arc radius**",
             "**Arc sweep**",
             "90",
-            "halved up to 5 times",
+            "four successive halvings",
+            "at most five trials",
             "entry refused: no air room for an Outside entry",
             "floor already cut",
             "`entry_stand_in`",

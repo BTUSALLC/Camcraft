@@ -107,8 +107,11 @@ path in the label. Check this path when two scripts have similar names.
   and return only the held rotary axes to zero (for example `G00 A0.` or
   `G00 A0. B0.` with no X, Y or Z word). In G28 mode they finish with
   incremental `G91 G28 X0 Y0` before `M30`. On Doosan DNM, when `A`
-  returns to zero, the post wraps that move in the rotary unclamp and
-  clamp codes (`M11` before, `M10` after). If a trailing **Go home**
+  returns to zero, the post uses the declared `rotaryUnclamp` and
+  `rotaryClamp` codes as needed by the current brake state. With
+  `rotaryBrake` enabled and no custom codes, these default to `M11`
+  before the move and `M10` after it. An already unclamped axis needs no
+  extra unclamp code. If a trailing **Go home**
   already retracted Z and restored `G90`, the post writes only the rotary
   zero return without duplicating `G49` or the retract. Upright programs
   with no rotary held off zero end as before.
