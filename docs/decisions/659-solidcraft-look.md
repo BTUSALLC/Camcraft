@@ -25,8 +25,14 @@ step up, the same hover fill in both themes, pressed and selected fills on
 `accent_soft`, and title bars on the header ground. The window surface
 (fill, hairline, corner and shadows) is a later step (#655 window chrome).
 `apply_to` also publishes the theme to the
-kit (`solidcraft_theme::set_dark` and, for a theme file, `set_accent`), so
-SolidCraft's own controls draw with the palette on screen.
+kit (`skin::publish`): `solidcraft_theme::set_dark` from the ground, and,
+for a theme file, its whole palette through `solidcraft_theme::set_custom`
+(`skin::kit_palette`). A built-in table draws the kit with SolidCraft's
+own palette. A theme file's field fill, hover, stroke, text inks, accent,
+label size and corner radius reach the kit controls as they reach the
+native ones (the contract of decision 655), pinned by
+`a_theme_file_s_colours_reach_the_kit_controls` (`camcraft-ui-kit`) and
+`a_theme_file_s_colours_reach_the_kit_controls_as_they_draw` (`camcraft-ui`).
 
 `theme::apply` installs SolidCraft's faces (`solidcraft_look::fonts`: IBM
 Plex Sans in the kit's four weight families, Plex Mono, Hack last for the
@@ -51,7 +57,7 @@ egui's text styles: body, button and monospace at `font_body` (12), small at
 | `selection_bg` | `accent_soft` |
 | `viewport` | `viewport_top` |
 | `ribbon_ink` | `icon` |
-| text on an accent fill (`theme::on_accent`) | `on_accent` (white); a theme file: `contrast::on_fill` |
+| text on an accent fill (`theme::on_accent`) | `on_accent` (white, drawn semibold); a theme file: `contrast::on_fill` |
 | `item_spacing_x`, `button_padding_x` | `space_6`, `space_6` |
 | `font_row`, `font_row_suffix`, `font_label`, `font_caption`, `font_label_min`, `font_op_tab` | `font_label`, `font_small`, `font_small`, `font_panel`, `font_micro`, `font_body` |
 | `radius_widget` | `radius_sm / 2` |
@@ -70,10 +76,7 @@ controls draw with SolidCraft's kit components:
 
 - `check_row` and captioned checkboxes: `solidcraft_ui_kit::checkbox`;
 - seam buttons: `solidcraft_ui_kit::button` (normal and small);
-- number fields keep CamCraft's commit policy (`fields_numeric`, from
-  main: text commits on Enter or focus loss, non-finite text is refused)
-  on egui's `DragValue`, with the kit's input bevel; the kit's number field
-  has no such policy;
+- number fields are the kit's `number_field_preserving` under CamCraft's commit policy (`fields_numeric`, decision 4603);
 - `combo` / `combo_owned`: `solidcraft_ui_kit::dropdown`;
 - action bar primary/secondary and the tool library's primary button: kit
   buttons (the primary's white label is SolidCraft's);
@@ -138,7 +141,8 @@ the name for marks).
 | `text_dim` on panel / header (dim label) | 3.0 | 5.07 / 4.47 | 4.53 / 4.04 |
 | tree row suffix on hover / selection (dim label) | 3.0 | 3.91 / 3.42 | 3.88 / 3.70 |
 | `ribbon_ink` on the ribbon ground (icon) | 3.0 | pass | pass |
-| white on `accent` (bold label, SolidCraft's `on_accent`) | 3.0 | 3.54 | 4.39 |
+| white on `accent`, the selected operation tab (semibold label, SolidCraft's `on_accent`) | 3.0 | 3.54 | 4.39 |
+| a kit primary button's label on `form_primary_fill` (regular label; dark: the kit swaps white for black) | 4.5 | 5.94 | 5.38 |
 | strong text on panel, window, well (bold label) | 3.0 | pass | pass |
 | `selection_stroke`, text cursor, tool drawings (marks) | 3.0 | pass | pass |
 
@@ -179,8 +183,19 @@ the name for marks).
   refusal lines drawn through it. Pinned by
   `the_house_text_inks_read_as_body_text_on_both_themes` (`theme_files`).
 
+The face follows the tier. White on the built-in accent reads under
+4.5:1, so the one CamCraft label in that ink, the selected operation tab,
+is drawn in the semibold family (`op_tabs::accent_label`, pinned by
+`the_accent_label_is_semibold_where_its_ink_takes_the_bold_tier`). Where
+the semibold family is not bound, the label is regular and takes
+`contrast::on_fill`, the body tier. The kit's primary button draws its
+label regular. On the dark palette its fill is the accent, and the kit
+swaps a label ink under 4.5:1 for its most readable ink (SolidCraft
+`actions.rs` `button_appearance`): black, 5.94:1. On the light palette
+its fill is `form_primary_fill` (`#236EAD`): white reads 5.38:1. Both
+are body text.
 A theme file's accent label uses `contrast::on_fill` (the better of white
-and black): a pale accent of a file needs it. A file that spells an accent
+and black, 4.5:1 or more on any fill): a pale accent of a file needs it. A file that spells an accent
 strokes its selection at its hover: its own dark accent can fall under 3:1
 as a mark (a red accent reads 2.7:1 on the dark header).
 
@@ -210,7 +225,9 @@ of other PRs. It records here how it changes them:
     manifests (root, `crates/ui`, `crates/ui-kit`).
   - The adapter no longer draws the kit controls under a scoped token set
     filled from the classic palette. `theme::apply_to` publishes the
-    theme to the kit, and the kit controls draw with SolidCraft's tokens.
+    theme to the kit: a built-in table as SolidCraft's palette, a theme
+    file as its whole palette (`skin::kit_palette`), so the theme-file
+    contract of #655 holds for the kit controls.
   - `assets/ui/LICENSES.md` and its site copy add `solidcraft-look`,
     `toml_writer` and the IBM Plex OFL 1.1 text.
 - #4603 (kit number fields): the kit's input bevel draws with the tokens

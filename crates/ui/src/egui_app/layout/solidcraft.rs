@@ -156,4 +156,45 @@ mod tests {
         assert!(h.state().value);
         assert_eq!(h.state().changes, 3);
     }
+
+    /// mkinney's review of PR #5342: a theme file's colours reach the kit
+    /// controls as they draw. The tokens that SolidCraft's checkbox,
+    /// number field and drop-down read during the frame carry the file's
+    /// field fill, ink and stroke, not SolidCraft's built-in ones.
+    #[test]
+    fn a_theme_file_s_colours_reach_the_kit_controls_as_they_draw() {
+        use crate::egui_app::theme::{self, Tokens};
+        use egui::Color32;
+
+        let mut file = Tokens::DARK;
+        file.field_bg = Color32::from_rgb(0x10, 0x10, 0x10);
+        file.text = Color32::from_rgb(0xE8, 0xE0, 0xD0);
+        file.border = Color32::from_rgb(0x70, 0x40, 0x40);
+        let mut h = Harness::builder().build_ui_state(
+            move |ui, seen: &mut Vec<solidcraft_theme::Tokens>| {
+                seen.clear();
+                theme::publish(&file);
+                let (mut on, mut v, mut sel) = (false, 1.0_f64, 0_usize);
+                super::kit_checkbox(ui, &mut on, "Coolant");
+                seen.push(solidcraft_theme::Tokens::get());
+                super::kit_number_field_preserving(ui, &mut v, 0.0..=10.0, 0.1, "mm");
+                seen.push(solidcraft_theme::Tokens::get());
+                super::kit_dropdown(ui, "kit-colours", &mut sel, &["Flood", "Mist"], 120.0);
+                seen.push(solidcraft_theme::Tokens::get());
+            },
+            Vec::new(),
+        );
+        h.run();
+        let stroke = file.visuals().widgets.inactive.bg_stroke;
+        assert_eq!(h.state().len(), 3);
+        for k in h.state() {
+            assert_eq!(k.control_fill, file.field_bg, "checkbox fill");
+            assert_eq!(k.input_fill(), file.field_bg, "number field fill");
+            assert_eq!(k.control_border, stroke.color, "control stroke");
+            assert_eq!(k.form_ink, file.text, "drop-down ink");
+            assert_eq!(k.text, file.text);
+            assert_eq!(k.border, file.border);
+        }
+        theme::publish(&Tokens::DARK);
+    }
 }

@@ -124,6 +124,20 @@ pub(super) fn sec_icon(i: usize) -> crate::egui_app::icons::Icon {
     }
 }
 
+/// The face and ink of a label on the accent fill (#659): `on_accent`
+/// on a built-in table reads 3:1, the bold-label tier, so the label is
+/// semibold. Where the semibold family is not bound (a context without the
+/// theme's fonts) the label stays regular, and its ink then takes the
+/// 4.5:1 body tier (`contrast::on_fill`). Pinned by `accent_tests`.
+pub(super) fn accent_label(ctx: &egui::Context, pal: &Tokens, size: f32) -> (egui::FontId, egui::Color32) {
+    let semibold = egui::FontFamily::Name(solidcraft_ui_kit::type_face::SEMIBOLD_FAMILY.into());
+    if ctx.fonts(|f| f.definitions().families.contains_key(&semibold)) {
+        (egui::FontId::new(size, semibold), super::theme::on_accent(pal))
+    } else {
+        (egui::FontId::proportional(size), super::contrast::on_fill(pal.accent))
+    }
+}
+
 pub(super) fn tab_bar(ui: &mut Ui, kind: OpType, open: &mut usize, pal: &Tokens) -> usize {
     let icon_px = clamp::range(pal.op_tab_icon_px, clamp::GLYPH);
     let pad_x = clamp::range(pal.op_tab_pad_x, clamp::SPACING);
@@ -143,8 +157,11 @@ pub(super) fn tab_bar(ui: &mut Ui, kind: OpType, open: &mut usize, pal: &Tokens)
                 continue;
             }
             let sel = tab == i;
-            let ink = if sel { super::theme::on_accent(pal) } else { ui.visuals().text_color() };
-            let font = egui::FontId::proportional(font_px);
+            let (font, ink) = if sel {
+                accent_label(ui.ctx(), pal, font_px)
+            } else {
+                (egui::FontId::proportional(font_px), ui.visuals().text_color())
+            };
             let galley = ui.ctx().fonts_mut(|f| f.layout_no_wrap((*name).to_owned(), font.clone(), ink));
             let w = pad_x + icon_px + icon_gap + galley.size().x + pad_x;
             let size = Vec2::new(w, tab_h);
@@ -193,3 +210,6 @@ pub(super) fn tab_bar(ui: &mut Ui, kind: OpType, open: &mut usize, pal: &Tokens)
     *open = tab;
     tab
 }
+
+#[cfg(test)]
+mod accent_tests;

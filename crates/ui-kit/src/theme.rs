@@ -28,7 +28,7 @@ mod dropdown;
 mod legal;
 mod skin;
 mod tables;
-pub use skin::{LIGHT_ERROR, LIGHT_MISSING, LIGHT_WARN, from_solidcraft, on_accent, publish};
+pub use skin::{LIGHT_ERROR, LIGHT_MISSING, LIGHT_WARN, from_solidcraft, kit_palette, on_accent, publish};
 pub use dropdown::DropGeom;
 
 /// One theme's whole truth: colours, then geometry.
