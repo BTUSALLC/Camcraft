@@ -3319,6 +3319,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     drilling::axial_doors(&material.facets, holes, d, hl.bottom, drilling::THROUGH_CLEAR)?;
                 }
                 let run = break_through.unwrap_or(drilling::THROUGH_CLEAR);
+                // The tap cycle: stated, or Auto with a tap (`auto_kind`).
+                let taps = matches!(cycle, drilling::CycleChoice::Tap | drilling::CycleChoice::FloatingTap)
+                    || (*cycle == drilling::CycleChoice::Auto && tool.kind == crate::tools::ToolKind::Tap);
                 let tip_run = if hl.bottom.is_none() && holes.iter().any(|h| h.through) {
                     drilling::through_tip_run(&tool, *cycle, run, tip_from)?
                 } else {
@@ -3378,6 +3381,13 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                             Some(dex) => reach(Some(super::drill_prior::PriorRead { dex, revolved: lathe_axial }))?,
                             None => return Err(raw),
                         }
+                    }
+                    // #5180: a tap cuts only the thread form - each hole
+                    // must be drilled ahead in the stock the program
+                    // ahead leaves, or the tap is refused by name.
+                    if taps {
+                        let stock = stock_facets.as_deref().or(matches!(src, SrcRef::Stock).then_some(&material.facets[..]));
+                        super::tap_entry::judge(holes, &t, &tool, stock, &mut verify_prior, lathe_axial)?;
                     }
                     Ok(t)
                 })?
