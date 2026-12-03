@@ -185,6 +185,8 @@ mod save_ui;
 mod wcs_ui;
 #[path = "state_view.rs"]
 mod view_prefs_ui;
+#[path = "state_components_location.rs"]
+mod components_location_ui;
 #[path = "state_prefs.rs"]
 mod prefs_ui;
 pub use prefs_ui::theme_label;
