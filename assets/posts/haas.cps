@@ -157,10 +157,20 @@ function fa(v) { return pt(has(v) ? trimNum(Number(v).toFixed(3)) : "0"); }  // 
 // rounded to a whole mm/min (34.5 to F35.) cuts a wrong pitch. The stream
 // carries 0.001 mm/min, so an mm feed posts as the stream states it.
 function ff(v) {
-  if (!(has(v) && v > 0)) return "0.";
+  if (!(has(v) && v > 0)) {
+    if (v !== null && v !== undefined) {
+      msg("feed rate " + v + " mm/min is not positive");
+      feedRefused = true;
+    }
+    return "";
+  }
   var s = trimNum(Number(inch ? v / 25.4 : v).toFixed(inch ? 4 : 3));
-  // A feed below one output step is refused, never written as F0.
-  if (Number(s) === 0) msg("feed rate " + v + " mm/min is below the smallest feed this post writes");
+  // #3695: a feed below one output step is refused, never written as F0.
+  if (Number(s) === 0) {
+    msg("feed rate " + v + " mm/min is below the smallest feed this post writes");
+    feedRefused = true;
+    return "";
+  }
   return pt(s);
 }
 // #3694: the pitch a G84 block cuts is F / S as written. A feed or a speed
@@ -170,12 +180,13 @@ function ff(v) {
 function tapPitchHolds(v) {
   if (!(sRpm > 0)) return true;   // spindleStopped() refuses this case
   var sOut = Math.round(sRpm);
-  var fOut = Number(ff(v)) * (inch ? 25.4 : 1);
+  var f = ff(v);
+  var fOut = (f ? Number(f) : 0) * (inch ? 25.4 : 1);
   var want = v / sRpm;
   var got = sOut > 0 ? fOut / sOut : 0;
   var err = Math.abs(got - want) / want;
   if (err > 1e-4) {
-    msg("canned cycle G84 (tap) feed " + v + " mm/min at " + sRpm + " rpm posts as F" + ff(v) + " S" + sOut +
+    msg("canned cycle G84 (tap) feed " + v + " mm/min at " + sRpm + " rpm posts as F" + (f || "0.") + " S" + sOut +
       " - refused: the written pitch is " + (err * 100).toFixed(3) + " percent off the tap pitch (limit 0.01 percent)");
     return false;
   }
@@ -184,11 +195,18 @@ function tapPitchHolds(v) {
 function eps() { return inch ? "0.0001" : "0.001"; } // one output step, the probe checks' band
 function ni(v) { return has(v) ? String(Math.round(v)) : "0"; } // integer word
 function w(letter, v) { return has(v) ? letter + fu(v) : ""; }
-function fw(v) { return has(v) ? "F" + ff(v) : ""; }
+// Returns "" when feed is omitted (modal feed stands), "F<num>" when valid,
+// or null when a stated feed is refused (caller must not emit the move).
+function fw(v) {
+  if (v === null || v === undefined) return "";
+  var f = ff(v);
+  return f ? "F" + f : null;
+}
 var seqNum = 0;
 var seqNextForce = false;
 var secStarted = 0;
 var safeRetractRefused = false;
+var feedRefused = false;
 function optBool(k, def) {
   return typeof postOptions !== "undefined" && postOptions && typeof postOptions[k] === "boolean" ? postOptions[k] : def;
 }
@@ -556,6 +574,7 @@ function unitBlock() {
 }
 
 function onOpen() {
+  feedRefused = false;
   controlCheck();  // #5083
   inch = typeof postOptions !== "undefined" && postOptions.Units === "inch";
   var nm = (typeof machine !== "undefined" && machine.name) || "CAMCRAFT";
@@ -683,7 +702,7 @@ function smoothOff() {
 }
 
 function startPreamble() {
-  if (sectionOpen) return;
+  if (sectionOpen || feedRefused) return;
   sectionOpen = true;
   if (optStr("showSequenceNumbers", "off") === "op-start") seqNextForce = true;
   // #574: a touch probe (a stated speed of 0) states its spindle
@@ -873,7 +892,7 @@ function xyFirst(x, y, z, descend) {
 function onRapid() {
   startPreamble();
   compRefuse("a rapid");
-  if (!tiltOk(properties) || chainRapid()) return;
+  if (feedRefused || !tiltOk(properties) || chainRapid()) return;
   if (!xyFirst(properties.X, properties.Y, properties.Z, false)) return;  // #1633: refused - the move is not written
   block(["G0"].concat(xyz(properties)));
 }
@@ -881,11 +900,13 @@ function onLinear() {
   startPreamble();
   if (!tiltOk(properties) || chainCut()) return;
   if (spindleStopped("feed move G1")) return;
+  var f = fw(properties.FeedRate);
+  if (f === null || feedRefused) return;
   if (!xyFirst(properties.StartX, properties.StartY, properties.StartZ, true)) return;  // #1633: refused - the move is not written
   // The pending comp word rides this straight block (#39).
   var cg = compG, cd = compD;
   compG = ""; compD = "";
-  block([compPlaneWord(cg), "G1", cg].concat(xyz(properties), [cd, fw(properties.FeedRate)]));
+  block([compPlaneWord(cg), "G1", cg].concat(xyz(properties), [cd, f]));
 }
 function emitArcWithRadius(p, g, fwd) {
   var c = p.IJKIncrement || {};
@@ -967,14 +988,16 @@ function onCircular() {
   if (spindleStopped("arc move " + (properties.CircularDirection === "CW" ? "G2" : "G3"))) return;
   var p = properties;
   if (compPlaneRefuse(planeOf(p))) return;
+  var f = fw(p.FeedRate);
+  if (f === null || feedRefused) return;
   if (!xyFirst(properties.StartX, properties.StartY, properties.StartZ, true)) return;  // #1633: refused - the move is not written
   var g = p.CircularDirection === "CW" ? "G2" : "G3";
-  if (optBool("useRadiusArcs", false) && emitArcWithRadius(p, g, fw(p.FeedRate))) return;
+  if (optBool("useRadiusArcs", false) && emitArcWithRadius(p, g, f)) return;
   block([
     planeWord(planeOf(p)),
     g,
     wo("X", p.X, orgX), wo("Y", p.Y, orgY), wo("Z", p.Z, orgZ),
-  ].concat(centerWords(p)).concat([fw(p.FeedRate)]));
+  ].concat(centerWords(p)).concat([f]));
 }
 
 // ------------------------------------------------------- canned cycles
@@ -1092,6 +1115,8 @@ function onCycle() {
     return;
   }
   if (g === "G84" && !tapPitchHolds(p.FeedRate)) return;
+  var f = fw(p.FeedRate);
+  if (f === null || feedRefused) return;
   if (!xyFirst(p.X, p.Y, p.R, false)) return;  // #1633: refused - the move is not written
   cycleSeat(p);
   var sig = g + "|" + p.Z + "|" + p.R + "|" + p.Q;
@@ -1119,7 +1144,7 @@ function onCycle() {
     // a previous dwell; omitting P would reuse it even after a new G82,
     // G83 or G89 (#2350).
     if (dwellCycle || (ms > 0 && g !== "G73" && g !== "G84")) words.push("P" + ms);
-    words.push(fw(p.FeedRate));
+    words.push(f);
     block(words);
     cycleSig = sig;
   }
@@ -1161,11 +1186,13 @@ function minusU(expr, v) {  // expr - v, the sign folded into the operator
 }
 function onProbeMove() {
   startPreamble();
-  probeSeat();               // #1028
   compRefuse("a probing move");
-  if (!xyFirst(properties.StartX, properties.StartY, properties.StartZ, true)) return;  // #1633: refused - the move is not written
   var p = properties;
-  block(["G31", wo("X", p.X, orgX), wo("Y", p.Y, orgY), wo("Z", p.Z, orgZ), fw(p.Feed)]);
+  var f = fw(p.Feed);
+  if (f === null || feedRefused) return;
+  probeSeat();               // #1028
+  if (!xyFirst(properties.StartX, properties.StartY, properties.StartZ, true)) return;  // #1633: refused - the move is not written
+  block(["G31", wo("X", p.X, orgX), wo("Y", p.Y, orgY), wo("Z", p.Z, orgZ), f]);
   var ai = travelAxis(p);
   var tgt = [p.X - orgX, p.Y - orgY, p.Z - orgZ][ai];
   block(["IF[ABS[" + minusU("#" + (5061 + ai), tgt) + "]LT" + eps() + "]THEN#3000=2(PROBE NO CONTACT)"]);
@@ -1177,9 +1204,11 @@ function onProbeMove() {
   }
 }
 function onProbeRetreat() {
-  probeSeat();               // #1028
   var p = properties;
-  block(["G91", "G1", w("X", p.DeltaX), w("Y", p.DeltaY), w("Z", p.DeltaZ), fw(p.Feed)]);
+  var f = fw(p.Feed);
+  if (f === null || feedRefused) return;
+  probeSeat();               // #1028
+  block(["G91", "G1", w("X", p.DeltaX), w("Y", p.DeltaY), w("Z", p.DeltaZ), f]);
   block(["G90"]);
 }
 // #174. A protected positioning move (the descent to a touch's start,
@@ -1192,11 +1221,13 @@ function onProbeRetreat() {
 // stops the program instead of the stylus being driven into it.
 function onProbeGuard() {
   startPreamble();
-  probeSeat();               // #1028
   compRefuse("a protected probe move");
-  if (!xyFirst(properties.StartX, properties.StartY, properties.StartZ, true)) return;  // #1633: refused - the move is not written
   var p = properties;
-  block(["G31", wo("X", p.X, orgX), wo("Y", p.Y, orgY), wo("Z", p.Z, orgZ), fw(p.Feed)]);
+  var f = fw(p.Feed);
+  if (f === null || feedRefused) return;
+  probeSeat();               // #1028
+  if (!xyFirst(properties.StartX, properties.StartY, properties.StartZ, true)) return;  // #1633: refused - the move is not written
+  block(["G31", wo("X", p.X, orgX), wo("Y", p.Y, orgY), wo("Z", p.Z, orgZ), f]);
   var to = [p.X, p.Y, p.Z], from = [p.StartX, p.StartY, p.StartZ], org = [orgX, orgY, orgZ];
   for (var ai = 0; ai < 3; ai++) {
     if (has(from[ai]) && Math.abs(to[ai] - from[ai]) < 1e-6) continue;  // an axis that holds still
@@ -1204,6 +1235,7 @@ function onProbeGuard() {
   }
 }
 function onProbeResult() {
+  if (feedRefused) return;
   var p = properties;
   var org = [orgX, orgY, orgZ];
   var axes = p.Axes || [];

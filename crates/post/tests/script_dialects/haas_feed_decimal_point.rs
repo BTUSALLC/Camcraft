@@ -7,12 +7,13 @@
 //! at four), so a G84 tap feed of pitch x rpm cuts the tap's pitch.
 //! Provenance: our own tests over our own post and stream format.
 //!
-//! Gate map: covers assets/posts/haas.cps, camcraft_post::post::engine.
+//! Gate map: covers assets/posts/haas.cps, camcraft_post::post::engine, the post binary.
 //! Lane shape: all tests here run in milliseconds.
 
 use camcraft_post::post::engine;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 fn haas() -> String {
     let p: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/posts/haas.cps");
@@ -285,6 +286,12 @@ fn haas_refuses_a_tap_pitch_its_words_cannot_hold() {
     // The same tap at a whole rpm posts.
     let ok = post(&tap(34_500, "115"), "mm").unwrap_or_else(|e| panic!("{e}"));
     assert!(ok.warnings.is_empty(), "{:?}", ok.warnings);
+    // A below-step tap feed warns for the step and refuses G84 without writing F0.
+    let below_step = post(&tap(1, "100"), "inch").expect("tap runs");
+    let w = &below_step.warnings;
+    assert!(w.iter().any(|s| s.contains("below the smallest feed")));
+    assert!(w.iter().any(|s| s.contains("G84 (tap)")));
+    assert!(!has_feed(&below_step.program, "F0.") && g84_feed(&below_step.program).is_none());
 }
 
 #[test]
@@ -315,7 +322,75 @@ fn haas_refuses_a_feed_below_its_smallest_inch_step() {
     let s = MILL.replace("F 600000", "F 1");
     let refused = match post(&s, "inch") {
         Err(e) => e.contains("below the smallest feed"),
-        Ok(out) => out.warnings.iter().any(|w| w.contains("below the smallest feed")),
+        Ok(out) => {
+            assert!(!has_feed(&out.program, "F0."), "below-step feed must not post as F0.\n{}", out.program);
+            assert!(!out.program.contains("G1 X2.3622") && !out.program.contains("G3 "), "{}", out.program);
+            out.warnings.iter().any(|w| w.contains("below the smallest feed"))
+        }
     };
     assert!(refused, "a feed below the smallest step is refused by name");
+    let arc = post(&MILL.replace("F 254000", "F 1"), "inch").expect("arc posts with warning");
+    assert!(arc.warnings.iter().any(|w| w.contains("below the smallest feed")));
+    assert!(!arc.program.contains("G3 ") && !has_feed(&arc.program, "F0."), "{}", arc.program);
+    let drill = post(&cycle(1, "DRILL", "0").replace("F 60000", "F 1"), "inch").expect("drill posts");
+    assert!(drill.warnings.iter().any(|w| w.contains("below the smallest feed")));
+    assert!(!drill.program.contains("G81") && !has_feed(&drill.program, "F0."), "{}", drill.program);
+    let p = PROBE.replace("F 25400 M -", "F 1 M 0").replace("ENDSECTION", "FOUND SET 1 TOL 500 AXIS X 10000 0\nENDSECTION");
+    let probe = post(&p, "inch").expect("probe posts");
+    assert!(probe.warnings.iter().any(|w| w.contains("below the smallest feed")));
+    assert!(!probe.program.contains("G10") && !probe.program.contains("G91 G1"), "{}", probe.program);
+    let zero = post(&MILL.replace("F 600000", "F 0"), "mm").expect("zero feed posts");
+    assert!(zero.warnings.iter().any(|w| w.contains("not positive")), "{:?}", zero.warnings);
+    assert!(!has_feed(&zero.program, "F0.") && !zero.program.contains("G1 X60."), "{}", zero.program);
+}
+
+#[test]
+fn dev_post_cannot_write_f0_for_a_below_step_feed() {
+    // #3695: the dev `post` binary logs warnings instead of failing, so
+    // the below-step path must emit no F0. word into the output file.
+    let dir = tempfile::tempdir().expect("temp dir");
+    let input = dir.path().join("below_step.cnc");
+    let output = dir.path().join("below_step.nc");
+    let log = dir.path().join("below_step.log");
+    let cps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/posts/haas.cps");
+    std::fs::write(&input, MILL.replace("F 600000", "F 1")).expect("write stream");
+
+    let run = Command::new(env!("CARGO_BIN_EXE_post"))
+        .args(["--units", "inch"])
+        .arg(&cps)
+        .arg(&input)
+        .arg(&output)
+        .output()
+        .expect("run post binary");
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        stderr.contains("below the smallest feed"),
+        "stderr: {stderr}"
+    );
+    if let Ok(program) = std::fs::read_to_string(&output) {
+        assert!(!has_feed(&program, "F0."), "dev post wrote F0.:\n{program}");
+    }
+
+    let _ = std::fs::remove_file(&output);
+    let log_run = Command::new(env!("CARGO_BIN_EXE_post"))
+        .args(["--units", "inch", "--log"])
+        .arg(&log)
+        .arg(&cps)
+        .arg(&input)
+        .arg(&output)
+        .output()
+        .expect("run post binary with --log");
+    let logged = std::fs::read_to_string(&log).unwrap_or_default();
+    let log_stderr = String::from_utf8_lossy(&log_run.stderr);
+    assert!(
+        logged.contains("below the smallest feed")
+            || log_stderr.contains("below the smallest feed"),
+        "log: {logged}\nstderr: {log_stderr}"
+    );
+    if let Ok(program) = std::fs::read_to_string(&output) {
+        assert!(
+            !has_feed(&program, "F0."),
+            "dev post wrote F0. with --log:\n{program}"
+        );
+    }
 }
