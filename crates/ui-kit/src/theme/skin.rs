@@ -1,4 +1,4 @@
-//! The SolidCraft skin (#655, `docs/decisions/655-solidcraft-full-look.md`):
+//! The SolidCraft skin (#659, `docs/decisions/659-solidcraft-look.md`):
 //! the built-in `Tokens::DARK` and `Tokens::LIGHT` are SolidCraft's own
 //! dark and light palettes (`solidcraft_theme::Tokens`), mapped onto this
 //! table's names at compile time. One place maps the chrome: grounds, text,

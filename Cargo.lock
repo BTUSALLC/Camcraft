@@ -1065,6 +1065,7 @@ dependencies = [
  "solidcraft-look",
  "solidcraft-theme",
  "solidcraft-ui-kit",
+ "solidcraft-ui-registry",
  "tracing",
  "tracing-subscriber",
  "wasm-bindgen",

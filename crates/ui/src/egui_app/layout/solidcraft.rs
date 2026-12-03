@@ -1,5 +1,5 @@
 //! The form seam's SolidCraft adapter (#655, decisions
-//! 655-solidcraft-full-look and 4603): the seam's checkbox, buttons,
+//! 659-solidcraft-look and 4603): the seam's checkbox, buttons,
 //! dropdowns and number fields draw with SolidCraft's kit components. The
 //! theme is installed once for the whole shell (`theme::apply_to` publishes
 //! it to the kit), so the controls draw with the kit's own tokens as they
@@ -7,7 +7,7 @@
 //! empty label,
 //! which is cleared here so the row's `labelled_by` name holds.
 //! Provenance: our own adapter over SolidCraft's public kit and theme APIs
-//! (used with the maintainers' permission, LICENSE-BRAND 3a, decision 655).
+//! (MIT OR Apache-2.0 at the pinned rev; decision 655).
 
 use egui::{Response, Ui, Vec2, WidgetText};
 use solidcraft_ui_kit::Button;
@@ -39,7 +39,7 @@ pub(crate) fn kit_primary(ui: &mut Ui, enabled: bool, label: &str) -> Response {
 /// The kit's dropdown at `width` over `names`.
 pub(crate) fn kit_dropdown(ui: &mut Ui, id: &str, selected: &mut usize, names: &[&str], width: f32) -> Response {
     // The kit draws its arrow from the host's icon set.
-    super::kit_icons::ensure_installed();
+    crate::egui_app::icons::ensure_kit_icons();
     let h = ui.spacing().interact_size.y;
     let r = ui
         .allocate_ui(Vec2::new(width, h), |ui| solidcraft_ui_kit::dropdown(ui, id, selected, names))
@@ -64,6 +64,15 @@ pub(crate) fn kit_number_field_preserving<T: egui::emath::Numeric>(
     let r = solidcraft_ui_kit::number_field_preserving(ui, value, range, speed, suffix);
     clear_empty_name(&r);
     r
+}
+
+/// Start a frame for the kit (#5268): the kit's controls publish their
+/// rects and handles to `solidcraft_ui_registry` each time they draw, and
+/// only `clear_handles` empties that per-thread list. The shell calls this
+/// once as each frame starts, as SolidCraft's own frame loop does, so the
+/// list holds one frame of entries and does not grow.
+pub(crate) fn kit_frame_start() {
+    solidcraft_ui_registry::clear_handles();
 }
 
 /// Paint the kit's input bevel on a native field (text rows).

@@ -272,23 +272,32 @@ pub(crate) fn combo(ui: &mut Ui, id: &str, idx: &mut usize, names: &[&str]) -> e
 }
 
 /// Optionally show the current label when its index is outside the options.
-/// #655: the SolidCraft kit's dropdown; an index past the list shows the
-/// `missing` label (egui's combo, the kit has no free text) or the last
-/// name, and only a pick writes the model.
+/// #655: the SolidCraft kit's dropdown. An index past the list shows the
+/// `missing` label, or the last name when there is none, in egui's combo
+/// (the kit has no free text): a click on any name, the shown one
+/// included, writes its index (#5268). Only a pick writes the model, and
+/// `changed()` compares the model before and after.
 pub(super) fn combo_with_missing(ui: &mut Ui, id: &str, idx: &mut usize, names: &[&str], missing: Option<&str>) -> egui::Response {
-    if let (true, Some(label)) = (*idx >= names.len(), missing) {
-        let r = egui::ComboBox::from_id_salt(id).width(CTRL_W).selected_text(label).show_ui(ui, |ui| {
+    let before = *idx;
+    if *idx >= names.len() {
+        let label = missing.or_else(|| names.last().copied()).unwrap_or("");
+        let mut r = egui::ComboBox::from_id_salt(id).width(CTRL_W).selected_text(label).show_ui(ui, |ui| {
             for (i, n) in names.iter().enumerate() {
                 ui.selectable_value(idx, i, *n);
             }
         });
+        if *idx != before {
+            r.response.mark_changed();
+        }
         return super::layout::name_by_row(ui, r.response);
     }
-    let shown = (*idx).min(names.len().saturating_sub(1));
-    let mut pick = shown;
-    let r = super::layout::kit_dropdown(ui, id, &mut pick, names, CTRL_W);
-    if pick != shown {
+    let mut pick = *idx;
+    let mut r = super::layout::kit_dropdown(ui, id, &mut pick, names, CTRL_W);
+    if pick != *idx && pick < names.len() {
         *idx = pick;
+    }
+    if *idx != before {
+        r.mark_changed();
     }
     super::layout::name_by_row(ui, r)
 }

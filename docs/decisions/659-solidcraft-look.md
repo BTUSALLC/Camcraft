@@ -1,4 +1,4 @@
-## #655, #659 - The SolidCraft look (palette, IBM Plex, contrast rule)
+## #659 - The SolidCraft look (palette, IBM Plex, contrast rule)
 
 **Context.** The maintainer reported on Discord on 2026-11-29: "we got OK on
 using Solidcrafts-UI kit, so we could look at reusing that skinning model,
@@ -179,6 +179,31 @@ as a mark (a red accent reads 2.7:1 on the dark header).
   theme slot and fixes the OS theme; CamCraft writes both slots (#506).
 - `solidcraft_look::install` (icons, glyphs, built-in themes): CamCraft keeps
   its own icons (#661). Only the font definitions are used.
+
+**Changes to earlier decisions.** This PR does not edit the decision files
+of other PRs. It records here how it changes them:
+
+- #4655 (strong text and pressed chrome; gathered into `RECOMMENDED.md`
+  at the 0.29.0 cut): superseded in part. The single 4.5:1 floor for each
+  reading pair becomes SolidCraft's two-tier rule: 4.5:1 for body text,
+  3:1 for dim labels, icons, bold labels and marks ("Contrast rule" above).
+  The pressed fill, the pressed ink and the text cursor of #4655 stay.
+- #655 kit entry (`655-solidcraft-ui-kit.md`):
+  - `crates/ui/Cargo.toml` also takes `solidcraft-look` (only the IBM Plex
+    faces are used). Its manifest states
+    `(MIT OR Apache-2.0) AND LicenseRef-SolidCraft-Brand AND OFL-1.1`;
+    the recorded permission covers it, and the faces are OFL 1.1.
+    `crates/ui-kit/Cargo.toml` takes `solidcraft-theme` for the skin. The
+    rev is the same in each manifest, so a rev change touches three
+    manifests (root, `crates/ui`, `crates/ui-kit`).
+  - The adapter no longer draws the kit controls under a scoped token set
+    filled from the classic palette. `theme::apply_to` publishes the
+    theme to the kit, and the kit controls draw with SolidCraft's tokens.
+  - `assets/ui/LICENSES.md` and its site copy add `solidcraft-look`,
+    `toml_writer` and the IBM Plex OFL 1.1 text.
+- #4603 (kit number fields): the kit's input bevel draws with the tokens
+  of the published theme, as the other kit controls do. The layout does
+  not change.
 
 **Cost to change later.** Remove the skin: point `DARK`/`LIGHT` back at the
 classic tables, drop `solidcraft-theme` from the kit and `solidcraft-look`

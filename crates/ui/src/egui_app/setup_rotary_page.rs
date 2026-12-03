@@ -93,6 +93,10 @@ pub(super) fn section(ui: &mut Ui, state: &mut State, ctx: Option<&str>) {
                 state.pending.push_back(CommandKind::SetupNoseToAxis { setup: name.to_owned(), value: Some(mm) });
             }
         }
+        // #5268: a field that is neither focused nor dragged holds no draft.
+        if !resp.has_focus() && !resp.dragged() {
+            ui.data_mut(|m| m.remove::<f64>(id));
+        }
     } else if let Some(f) = fresh {
         ui.label(RichText::new(format!("The index swing is judged with {NOSE} {}.", shown(f))).weak());
     }

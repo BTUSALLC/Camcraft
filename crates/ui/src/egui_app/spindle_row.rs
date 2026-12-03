@@ -118,6 +118,11 @@ pub(super) fn row(ui: &mut Ui, state: &mut State, name: &str, tool: &Tool) {
                 commit = Some(v);
             }
         }
+        // #5268: a field that is neither focused nor dragged holds no
+        // draft, so a Tab out or an Escape never keeps a stale number.
+        if !resp.has_focus() && !resp.dragged() {
+            ui.data_mut(|d| d.remove::<f64>(id));
+        }
     });
     if flip {
         state.spindle_as_vc = !as_vc;
