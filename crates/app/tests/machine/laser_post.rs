@@ -173,13 +173,14 @@ fn a_laser_document_posts_through_the_app_gate_to_its_golden() {
     }
     let mut lit = false;
     for l in &words {
-        if l.starts_with("M3") || l.starts_with("M4") {
+        // A trailing space keeps M30 and G21 out of the beam and arc words.
+        if l.starts_with("M3 ") || l.starts_with("M4 ") {
             lit = true;
         } else if *l == "M5" {
             lit = false;
-        } else if l.starts_with("G0") {
+        } else if l.starts_with("G0 ") {
             assert!(!lit, "a rapid with the beam on: {l}\n{nc}");
-        } else if l.starts_with("G1 X") || l.starts_with("G2") || l.starts_with("G3") {
+        } else if l.starts_with("G1 X") || l.starts_with("G2 ") || l.starts_with("G3 ") {
             assert!(lit, "a cutting move with the beam off: {l}\n{nc}");
         }
     }

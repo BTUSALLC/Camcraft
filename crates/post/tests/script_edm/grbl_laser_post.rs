@@ -95,13 +95,14 @@ fn each_cut_pierces_at_constant_power_then_cuts_at_dynamic_power() {
     assert_eq!(w.iter().filter(|l| **l == "M4 S800").count(), 2);
     let mut lit = false;
     for l in &w {
-        if l.starts_with("M3") || l.starts_with("M4") {
+        // A trailing space keeps M30 and G21 out of the beam and arc words.
+        if l.starts_with("M3 ") || l.starts_with("M4 ") {
             lit = true;
         } else if *l == "M5" {
             lit = false;
-        } else if l.starts_with("G0") {
+        } else if l.starts_with("G0 ") {
             assert!(!lit, "a rapid with the beam on: {l}\n{}", out.program);
-        } else if l.starts_with("G1 X") || l.starts_with("G2") || l.starts_with("G3") {
+        } else if l.starts_with("G1 X") || l.starts_with("G2 ") || l.starts_with("G3 ") {
             assert!(lit, "a cutting move with the beam off: {l}\n{}", out.program);
         }
     }
@@ -119,7 +120,7 @@ fn a_cut_with_no_pierce_time_writes_no_m3_and_no_dwell() {
     let out = post(&laser_machine(), &plate().replace("PARAM LaserPierce 0.400000", "PARAM LaserPierce 0.000000"), &json!({}));
     assert!(out.warnings.is_empty(), "{:?}", out.warnings);
     let w = words(&out.program);
-    assert!(!w.iter().any(|l| l.starts_with("M3") || l.starts_with("G4")), "{}", out.program);
+    assert!(!w.iter().any(|l| l.starts_with("M3 ") || l.starts_with("G4 ")), "{}", out.program);
     let at = w.iter().position(|l| *l == "G0 X50 Y30").expect("the rapid");
     assert_eq!(&w[at + 1..at + 3], ["M4 S800", "G1 X59.9 Y30 F1200"], "{}", out.program);
 }
@@ -129,7 +130,7 @@ fn laser_post_refuses_a_section_that_states_no_laser_power() {
     let mill = plate().replace("PARAM LaserPower 80.000000\n", "").replace("Laser Profile", "2D Contour");
     let out = post(&laser_machine(), &mill, &json!({}));
     assert_refused(&out.warnings, "operation Plate 100x60: a 2D Contour operation states no laser power - this post writes only laser paths");
-    assert!(!out.program.contains("M3") && !out.program.contains("M4") && !out.program.contains("G1 X"), "{}", out.program);
+    assert!(!out.program.contains("M3 S") && !out.program.contains("M4 S") && !out.program.contains("G1 X"), "{}", out.program);
 }
 
 #[test]
