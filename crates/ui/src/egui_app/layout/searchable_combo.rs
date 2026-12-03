@@ -2,7 +2,8 @@
 //! with a text field that filters the entries (case-insensitive substring),
 //! arrow keys move, Enter picks and Escape closes without a pick.
 //! Provenance: our own widget over egui's `ComboBox` and `TextEdit`; the
-//! kit has no searchable dropdown.
+//! kit has no searchable dropdown. The kit look comes from the theme that the
+//! shell publishes once (#5342), so no scope wraps the combo.
 
 use egui::{Key, Response, TextEdit, Ui};
 
@@ -28,6 +29,8 @@ struct Open {
     last_pass: u64,
     filter: String,
     cursor: usize,
+    /// An arrow key moved the cursor (shows the highlight with no filter).
+    moved: bool,
 }
 
 /// Indices of `items` whose label holds `filter`, ignoring case.
@@ -42,62 +45,64 @@ pub(crate) fn matching(items: &[SearchItem], filter: &str) -> Vec<usize> {
 pub(crate) fn searchable_combo(ui: &mut Ui, id: &str, shown: &str, width: f32, items: &[SearchItem]) -> (Response, Option<usize>) {
     let mut pick = None;
     let state_id = ui.make_persistent_id(("searchable_combo", id));
-    let r = super::solidcraft::kit_scope(ui, |ui| {
-        egui::ComboBox::from_id_salt(id).width(width).truncate().selected_text(shown).show_ui(ui, |ui| {
-            let pass = ui.ctx().cumulative_pass_nr();
-            let mut st: Open = ui.data_mut(|d| d.get_temp(state_id)).unwrap_or_default();
-            let fresh = st.last_pass + 1 < pass;
-            if fresh {
-                st = Open::default();
+    let r = egui::ComboBox::from_id_salt(id).width(width).truncate().selected_text(shown).show_ui(ui, |ui| {
+        let pass = ui.ctx().cumulative_pass_nr();
+        let mut st: Open = ui.data_mut(|d| d.get_temp(state_id)).unwrap_or_default();
+        let fresh = st.last_pass + 1 < pass;
+        if fresh {
+            st = Open::default();
+            // Enter at once keeps the current value (review NIT).
+            st.cursor = items.iter().position(|it| it.selected).unwrap_or(0);
+        }
+        st.last_pass = pass;
+        let edit = ui.add(TextEdit::singleline(&mut st.filter).hint_text("Type to search").desired_width(f32::INFINITY));
+        if fresh {
+            edit.request_focus();
+        }
+        if edit.changed() {
+            st.cursor = 0;
+            st.moved = false;
+        }
+        let shown_ix = matching(items, &st.filter);
+        if st.cursor >= shown_ix.len() {
+            st.cursor = shown_ix.len().saturating_sub(1);
+        }
+        let (down, up, enter) = ui.input_mut(|i| {
+            (i.consume_key(egui::Modifiers::NONE, Key::ArrowDown), i.consume_key(egui::Modifiers::NONE, Key::ArrowUp), i.consume_key(egui::Modifiers::NONE, Key::Enter))
+        });
+        if down && st.cursor + 1 < shown_ix.len() {
+            st.cursor += 1;
+        }
+        if up {
+            st.cursor = st.cursor.saturating_sub(1);
+        }
+        st.moved |= down || up;
+        if enter && let Some(&i) = shown_ix.get(st.cursor) && items[i].enabled {
+            pick = Some(i);
+        }
+        for (row, &i) in shown_ix.iter().enumerate() {
+            let it = &items[i];
+            if it.sep_before && st.filter.is_empty() {
+                ui.separator();
             }
-            st.last_pass = pass;
-            let edit = ui.add(TextEdit::singleline(&mut st.filter).hint_text("Type to search").desired_width(f32::INFINITY));
-            if fresh {
-                edit.request_focus();
+            let mut r = ui.add_enabled(it.enabled, egui::Button::selectable(it.selected || (row == st.cursor && (!st.filter.is_empty() || st.moved)), &it.label));
+            if let Some(h) = &it.hover {
+                r = r.on_hover_text(h);
             }
-            if edit.changed() {
-                st.cursor = 0;
+            if row == st.cursor && (down || up) {
+                r.scroll_to_me(None);
             }
-            let shown_ix = matching(items, &st.filter);
-            if st.cursor >= shown_ix.len() {
-                st.cursor = shown_ix.len().saturating_sub(1);
-            }
-            let (down, up, enter) = ui.input_mut(|i| {
-                (i.consume_key(egui::Modifiers::NONE, Key::ArrowDown), i.consume_key(egui::Modifiers::NONE, Key::ArrowUp), i.consume_key(egui::Modifiers::NONE, Key::Enter))
-            });
-            if down && st.cursor + 1 < shown_ix.len() {
-                st.cursor += 1;
-            }
-            if up {
-                st.cursor = st.cursor.saturating_sub(1);
-            }
-            if enter && let Some(&i) = shown_ix.get(st.cursor) && items[i].enabled {
+            if r.clicked() {
                 pick = Some(i);
             }
-            for (row, &i) in shown_ix.iter().enumerate() {
-                let it = &items[i];
-                if it.sep_before && st.filter.is_empty() {
-                    ui.separator();
-                }
-                let mut r = ui.add_enabled(it.enabled, egui::Button::selectable(it.selected || (row == st.cursor && !st.filter.is_empty()), &it.label));
-                if let Some(h) = &it.hover {
-                    r = r.on_hover_text(h);
-                }
-                if row == st.cursor && (down || up) {
-                    r.scroll_to_me(None);
-                }
-                if r.clicked() {
-                    pick = Some(i);
-                }
-            }
-            if shown_ix.is_empty() {
-                ui.weak("No match");
-            }
-            ui.data_mut(|d| d.insert_temp(state_id, st));
-            if pick.is_some() {
-                ui.close();
-            }
-        })
+        }
+        if shown_ix.is_empty() {
+            ui.weak("No match");
+        }
+        ui.data_mut(|d| d.insert_temp(state_id, st));
+        if pick.is_some() {
+            ui.close();
+        }
     });
     (r.response, pick)
 }
