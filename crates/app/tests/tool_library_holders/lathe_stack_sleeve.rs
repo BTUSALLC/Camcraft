@@ -4,7 +4,9 @@
 //! own (3, a right-hand bar), and the Turning record and the lathe body
 //! are the tools-crate resolver's, with the sleeve in the bands; undo
 //! restores the bare tool. A sleeve bore across the sleeve's axis is
-//! refused by name with the tool and the sleeve, and changes nothing.
+//! refused by name with the tool and the sleeve, and changes nothing; so
+//! is a sleeve with no lathe body under a bar with one (its steel would
+//! go into no clearance band).
 //! Provenance: our own tests over our own commands.
 
 use camcraft_app::commands::{AddTool, History, SetToolAssembly};
@@ -66,11 +68,12 @@ fn links() -> Vec<AssemblyLink> {
     ]
 }
 
-/// The three rows and the Turning tool `A`, not yet assembled.
-fn shop(sleeve_geometry: ComponentGeometry) -> (World, History) {
+/// The three rows (the sleeve row `sleeve_row`) and the Turning tool
+/// `A`, not yet assembled.
+fn shop(sleeve_row: DocumentComponent) -> (World, History) {
     let w = camcraft_app::world::new_world();
     let mut h = History::default();
-    for row in [sleeve(sleeve_geometry), bar(), insert("CNMG120408")] {
+    for row in [sleeve_row, bar(), insert("CNMG120408")] {
         upsert(&w, &mut h, row);
     }
     h.execute(&w, AddTool::new(&w, A, turning()).expect("tool"));
@@ -79,7 +82,7 @@ fn shop(sleeve_geometry: ComponentGeometry) -> (World, History) {
 
 #[test]
 fn a_boring_bar_in_a_vdi_sleeve_equals_the_tools_crate_result() {
-    let (w, mut h) = shop(axial());
+    let (w, mut h) = shop(sleeve(axial()));
     let e = model::find_by_name(&w, A).expect("tool");
     let bare = (model::tool_of(&w, &e).expect("a tool"), body_of(&w, &e));
     h.execute(&w, SetToolAssembly::new(&w, A, links()).expect("a bar in a sleeve is assembled"));
@@ -111,10 +114,22 @@ fn a_boring_bar_in_a_vdi_sleeve_equals_the_tools_crate_result() {
 #[test]
 fn a_sleeve_bore_across_its_axis_is_refused_by_name_and_changes_nothing() {
     let across = Frame::new([0.0, 0.0, -60.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]).expect("frame");
-    let (w, _h) = shop(ComponentGeometry::new(vec![("CSW".into(), across)], None, None).expect("geometry"));
+    let (w, _h) = shop(sleeve(ComponentGeometry::new(vec![("CSW".into(), across)], None, None).expect("geometry")));
     let Err(e) = SetToolAssembly::new(&w, A, links()) else { panic!("a bore across the sleeve was assembled") };
     let e = e.to_string();
     assert!(e.contains(A) && e.contains("VDI40 sleeve") && e.contains("along the sleeve's axis"), "{e}");
     let t = model::find_by_name(&w, A).expect("tool");
     assert!(assembly_of(&w, &t).is_none() && body_of(&w, &t).is_none(), "nothing landed");
+}
+
+#[test]
+fn a_sleeve_with_no_body_under_a_bar_with_one_is_refused_by_name_and_changes_nothing() {
+    let (w, _h) = shop(DocumentComponent { lathe_body: None, ..sleeve(axial()) });
+    let t = model::find_by_name(&w, A).expect("tool");
+    let bare = model::tool_of(&w, &t).expect("a tool");
+    let Err(e) = SetToolAssembly::new(&w, A, links()) else { panic!("a bodyless sleeve was assembled") };
+    let e = e.to_string();
+    assert!(e.contains(A) && e.contains("'VDI40 sleeve' has no lathe body"), "{e}");
+    assert!(assembly_of(&w, &t).is_none() && body_of(&w, &t).is_none(), "nothing landed");
+    assert_eq!(model::tool_of(&w, &t).expect("a tool"), bare, "the tool record is unchanged");
 }

@@ -36,6 +36,11 @@ pub enum LatheAssemblyError {
     SpunBody {
         name: String,
     },
+    /// A component with no lathe body in a stack where another component
+    /// states one: its steel would go into no clearance band.
+    NoBody {
+        name: String,
+    },
     /// A body point stands `reach` mm along the cutting direction on
     /// `axis`, past the insert's cutting line at `nose` mm.
     BodyPastEdge {
@@ -73,6 +78,11 @@ impl core::fmt::Display for LatheAssemblyError {
             Self::SpunBody { name } => write!(
                 f,
                 "'{name}' has a revolved body - a lathe component's body is a box or a mesh, because it does not turn"
+            ),
+            Self::NoBody { name } => write!(
+                f,
+                "'{name}' has no lathe body, but another component of the stack has one - the clearance is read on \
+                 every body of the stack together, so give '{name}' a body (or remove the bodies of all components)"
             ),
             Self::BodyPastEdge { name, axis, reach, nose } => write!(
                 f,

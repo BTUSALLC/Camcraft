@@ -28,8 +28,10 @@
 //! not run along the sleeve's axis), a revolved body (a lathe body is a box
 //! or a mesh), a holder body that reaches past the insert's cutting
 //! lines within one insert of the nose (a wrong hand, orientation or
-//! seat frame), and every refusal of the clearance bands - on the bodies of
-//! all components together, never on one alone. The insert's own plate
+//! seat frame), a component with no body in a stack where another
+//! component states one, and every refusal of the clearance bands - on
+//! the bodies of all components together, never on one alone. A stack
+//! where no component states a body has no bands. The insert's own plate
 //! is left out of the bands: the turning laws judge it by its cut model.
 
 use crate::component::{ComponentKind, CuttingItem};
@@ -230,6 +232,10 @@ pub fn resolve_lathe(
     placement.basis().map_err(LatheAssemblyError::Station)?;
     let mut all: Vec<Tri> = Vec::new();
     let mut pad = 0.0_f64;
+    // The bands are read on every body or on none: when one component
+    // states a body, a component with no body is an obstacle that nothing
+    // judges, so it is refused by name (#3643).
+    let judged = nodes.iter().enumerate().any(|(i, n)| i != cut && n.body.is_some());
     for (i, (n, f)) in nodes.iter().zip(&frames).enumerate() {
         if i == cut {
             continue; // the insert plate: judged by its cut model
@@ -238,7 +244,12 @@ pub fn resolve_lathe(
         if n.node.geometry.body().is_some() {
             return Err(LatheAssemblyError::SpunBody { name: named() });
         }
-        let Some(body) = &n.body else { continue };
+        let Some(body) = &n.body else {
+            if judged {
+                return Err(LatheAssemblyError::NoBody { name: named() });
+            }
+            continue; // no component states a body: no bands at all
+        };
         pad = pad.max(body.pad);
         let root: Vec<Tri> = body.facets().iter().map(|t| t.map(|p| f.map_point(p))).collect();
         let local = placement.place(&root).map_err(LatheAssemblyError::Station)?;
@@ -330,7 +341,9 @@ pub fn shank_of(nodes: &[AssemblyNode]) -> Result<LatheShank, LatheAssemblyError
                 Some(p) => p.clone(),
                 None => root.component.ports().first().map(|p| (*p).to_owned()).unwrap_or_default(),
             };
-            // A port with no frame is the spindle chain's refusal.
+            // A port with no frame is not judged here: the spindle chain
+            // (`placed`, in `resolve_lathe`) refuses that mount by name
+            // (`AssemblyError::MissingFrame`).
             let Some((_, f)) = ports.iter().find(|(p, _)| *p == port) else { continue };
             if f.z()[2] < 1.0 - AXIS_TOL {
                 return Err(LatheAssemblyError::OffAxisBore { name: name(), port });

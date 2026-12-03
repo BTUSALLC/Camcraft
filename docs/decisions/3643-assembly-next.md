@@ -17,8 +17,9 @@ and the resolver could not derive an orientation for it.
 - New: a VDI root whose CSW coupling is a round or Weldon bore is a
   boring-bar sleeve. The stack is on the axial station, and the
   orientation derives as for a bar root (3, 4 or 8 by the seat's hand and
-  the insert). The bar sits home on the sleeve's bore stop, as the
-  spindle chain places it.
+  the insert). The spindle chain places the bar's MCS at the sleeve's
+  bore port frame (on the sleeve's nose face). The sleeve states no bore
+  stop, and the resolver uses none.
 - The station is stated only when each port that a child sits on runs
   along the sleeve's own +Z. A bore across the sleeve, or one that points
   back, is refused by name (`OffAxisBore`: the sleeve and the port).
@@ -29,6 +30,21 @@ and the resolver could not derive an orientation for it.
   left out, and each existing refusal (`BodyPastEdge`, `TipAway` and the
   other clearance refusals) applies. A bar turned so its body stands past
   the cutting line is refused by name.
+- The bands are read on every body of the stack or on none (pre-review
+  of PR #5426). When one non-insert component states a lathe body, each
+  other non-insert component must state one too; a component with no body
+  is refused by name (`NoBody`). Before, it was skipped in silence: a
+  sleeve with no body under a bar with a body gave bands from the bar
+  alone, so the sleeve (the widest obstacle) was not judged. Rule: every
+  component that the clearance depends on is each component except the
+  insert, because each one stands in the turning frame next to the part.
+  Two stacks keep their behaviour: a stack where no component states a
+  body has no bands (as before: the tool has no lathe body and is drawn
+  and judged as a bare turning tool), and a holder with only its root body
+  and the insert is unchanged (the insert plate is judged by its cut
+  model, never by the bands).
+- A sleeve port with no frame is not judged by `shank_of`; the spindle
+  chain refuses that mount by name (`MissingFrame`). A test pins it.
 
 **Why.**
 - A boring bar in a VDI sleeve is the common way to hold a bar on a
