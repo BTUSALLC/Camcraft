@@ -8,6 +8,8 @@
 
 use super::*;
 
+use crate::egui_app::dialog_tests::opened_with;
+
 use camcraft_app::drilling::Hole;
 use camcraft_app::pick::{FeaturePick, PickTarget};
 
@@ -21,6 +23,18 @@ fn hole(x: f64, y: f64) -> Hole {
     Hole { xy: Point2 { x, y }, radius: 2.0, entry_z: 0.0, floor_z: -5.0, through: false, stepped: false }
 }
 
+/// The catalog tool that a `label` operation cuts with (the kind's gate).
+fn fitting_tool(label: &str) -> String {
+    let mut scratch = State::new();
+    for (name, tool) in camcraft_app::tools::catalog() {
+        scratch.history.execute(&scratch.world, camcraft_app::commands::AddTool::new(&scratch.world, name, tool).expect("tool"));
+    }
+    camcraft_app::operation::tool_gate::fitting_tools(&scratch.world, &KindInfo::ALL[kind(label)])
+        .last()
+        .cloned()
+        .expect("the catalog holds a tool for the kind")
+}
+
 /// A page on a REAL operation of `label`: the world holds an operation of
 /// that kind (so Apply commits - `EditOperationParams` refuses a draft of a
 /// different kind), with three holes for a hole kind.
@@ -29,7 +43,7 @@ fn kind_page(label: &str) -> Harness<'static, State> {
     if let OpParams::Drill { holes, .. } | OpParams::Bore { holes, .. } | OpParams::Thread { holes, .. } = &mut params {
         *holes = vec![hole(-10.0, 5.0), hole(0.0, 5.0), hole(10.0, 5.0)];
     }
-    let mut state = opened(params);
+    let mut state = opened_with(params, &fitting_tool(label));
     let world_kind = model::find_by_name(&state.world, "Op")
         .and_then(|e| model::operation_of(&state.world, &e))
         .map(|o| o.params.kind());
