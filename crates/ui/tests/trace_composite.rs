@@ -119,7 +119,7 @@ fn centre_at(dev: &wgpu::Device, q: &wgpu::Queue, parts: &[GpuPart], traced: boo
 fn target_rgba(dev: &wgpu::Device, q: &wgpu::Queue, w: u32, h: u32, origin: (u32, u32)) -> Vec<u8> {
     let mut view = View3D::new(dev, FORMAT, w, h);
     view.set_document(dev, q, &[]);
-    let cam = Camera { target: [5.0, 5.0, 2.5], yaw: 0.9, pitch: 0.9, dist: 6.0, ..Camera::default() };
+    let cam = Camera { target: [5.0, 5.0, 2.5], yaw: 0.9, pitch: 0.9, dist: 12.0, ..Camera::default() };
     let mvp = cam.mvp(f64::from(W) / f64::from(H));
     let mut eye = StockEye::new(dev, FORMAT).unwrap();
     let mut enc = dev.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
