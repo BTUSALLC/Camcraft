@@ -4,9 +4,8 @@
 //! open document. The prompt stays under its cap with a large document,
 //! and the wire split gives it to each provider's request.
 //! Provenance: our own tests over our own MCP surface.
-//!
-//! Gate map (#3425): covers app::mcp::native_system, app::mcp::provider
-//! (re-exports), app::ai::wire (split_payload, build).
+//! Part of the `mcp_provider` suite (AGENTS.md "New tests join a directory
+//! suite"); its Gate map names app::mcp::native_system and app::ai::wire.
 
 use serde_json::{json, Value};
 
@@ -64,6 +63,34 @@ fn a_large_document_lists_twenty_names_and_stays_under_the_cap() {
     assert!(line.contains("and 180 more (see get_job)"), "{line}");
     let system = native_system(&job);
     assert!(system.chars().count() <= NATIVE_SYSTEM_CAP, "{} characters", system.chars().count());
+    assert_ends_with_a_whole_document_line(&system);
+}
+
+/// The prompt ends with a whole `Document: ...` line: no name is cut.
+fn assert_ends_with_a_whole_document_line(system: &str) {
+    let line = system.rsplit("\n\n").next().unwrap_or_default();
+    assert!(line.starts_with("Document: units "), "{line}");
+    assert!(line.ends_with('.'), "the line is cut: {line}");
+}
+
+/// #5238 review: long names cannot push the prompt over its cap. Each name
+/// is shortened, whole names drop from the end of the last lists, and each
+/// list says how many names it does not show.
+#[test]
+fn long_names_drop_whole_names_and_keep_the_line_whole() {
+    let long = |i: usize, what: &str| format!("{what} {i} {}", "W".repeat(200));
+    let rows = |what: &str| -> Vec<Value> { (0..30).map(|i| json!({ "name": long(i, what), "kind": "Pocket" })).collect() };
+    let job = json!({ "units": "mm", "models": rows("model"), "profiles": rows("profile"), "tools": rows("tool"), "operations": rows("op") });
+    let system = native_system(&job);
+    assert!(system.chars().count() <= NATIVE_SYSTEM_CAP, "{} characters", system.chars().count());
+    assert_ends_with_a_whole_document_line(&system);
+    let line = system.rsplit("\n\n").next().unwrap_or_default();
+    assert!(line.contains("models: model 0 WWW") && line.contains("W..., model 1 "), "a long name ends in ...: {line}");
+    assert!(!line.contains(&"W".repeat(38)), "no name is longer than its 40 characters: {line}");
+    assert!(line.contains("model 19 ") && line.contains("tool 19 "), "the first lists keep their twenty names: {line}");
+    assert!(!line.contains("op 19 "), "the last list gives up its names first: {line}");
+    let ops = line.split("operations: ").nth(1).unwrap_or_default();
+    assert!(ops.ends_with(" more (see get_job)."), "the last list says how many names it leaves out: {ops}");
 }
 
 #[test]
