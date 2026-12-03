@@ -177,6 +177,17 @@ mod tests {
     }
 
     #[test]
+    fn searchable_combo_enter_at_once_keeps_the_selected_entry() {
+        let mut h = build();
+        *h.state_mut() = 2;
+        h.run();
+        open(&mut h);
+        h.key_press(Key::Enter);
+        h.run_steps(3);
+        assert_eq!(*h.state(), 2);
+    }
+
+    #[test]
     fn searchable_combo_escape_keeps_the_old_value() {
         let mut h = build();
         h.run();
