@@ -70,7 +70,7 @@ fn leaving_the_face_geometry_tab_disarms_the_pick() {
     h.get_by_label("Pick start").click();
     h.run();
     assert!(start_exit_pick::collecting(h.state()));
-    h.state_mut().op_tab = super::super::op_tabs::SEC_HEIGHTS;
+    h.state_mut().op_tab = crate::egui_app::op_tabs::SEC_HEIGHTS;
     h.run_steps(2);
     assert_eq!(h.state().op_ui.start_exit_pick, None, "another tab disarms the pick");
 }
