@@ -9,7 +9,10 @@
 
 use super::*;
 
-/// The open model-edge chains on the block's top face, as picks.
+/// The open model-edge chains on the block's top face, as picks. Only
+/// the runs that the plain contour cuts alone are taken: the clearance
+/// check refuses a run whose tool side reaches a wall, and that refusal
+/// is not the subject of this suite.
 fn top_runs(world: &World, count: usize) -> Vec<GeoSel> {
     let entity = model::find_by_name(world, "part").expect("part");
     let features = model::features_of(world, &entity).expect("features");
@@ -18,8 +21,9 @@ fn top_runs(world: &World, count: usize) -> Vec<GeoSel> {
         .filter(|chain| {
             !chain.closed && feature::chain_points(&features, chain).iter().all(|p| (p[2] - 20.0).abs() < 1e-6)
         })
-        .take(count)
         .map(|chain| GeoSel { entity: "part".into(), feature: FeatureSel::Chain(chain.id) })
+        .filter(|sel| generate(world, SrcRef::Selection(vec![sel.clone()]), contour(None, None, 0)).is_ok())
+        .take(count)
         .collect()
 }
 
@@ -44,7 +48,7 @@ fn near(a: &[(Point3, Point3)], b: &[(Point3, Point3)]) -> bool {
 fn picked_open_runs_take_every_radial_band_in_order() {
     let (world, _h) = world();
     let runs = top_runs(&world, 2);
-    assert_eq!(runs.len(), 2, "the fixture has two disconnected open top edges");
+    assert_eq!(runs.len(), 2, "the fixture has two open top edges that the plain contour cuts");
     let src = SrcRef::Selection(runs);
     let f = ContourFinish { allowance: 0.3, passes: 1, spring_passes: 0 };
     let banded = generate(&world, src.clone(), contour(Some(f), Some(650.0), 0)).expect("open runs take the bands");
