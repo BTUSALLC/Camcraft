@@ -463,7 +463,8 @@ function onClose() {
 // ------------------------------------------------------------ cycles
 // #4227: iTNC 530 Cycle Programming (NC 340 49x): cycles 9 DWELL TIME,
 // 200 DRILLING, 206 TAPPING NEW and 207 RIGID TAPPING NEW, at the
-// parameter set of the resolver's drillC200 "q211" level (no Q395).
+// parameter set of the resolver's drillC200 level: "q211" (no Q395) or
+// "q395" (60642x-04, which writes Q395=+0).
 // A native cycle replaces only the hole chain that it does itself, and
 // each replaced move is compared with the cycle's own motion:
 // - DRILL / SPOT, cycle 200 with Q202 = the whole depth: one feed to the
@@ -620,7 +621,7 @@ function onCycle() {
   words.push(qword(203, local(entry, "Z")), qword(204, clearance));
   if (!tap) words.push(qword(211, dwell));
   // Q395 = 0: Q201 is measured to the tool tip, as on the q211 level that
-  // has no Q395 (iTNC 530 cycle manual for 60642x-04, i604c p74).
+  // has no Q395 (iTNC 530 Cycle Programming 670388-24, printed p74).
   if (!tap && dialect.drillC200 === "q395") words.push(qword(395, 0));
   dwellTaken = tap && !floating ? 0 : dwell;
   var sig = text + "|" + words.join("|");
@@ -681,7 +682,10 @@ function onComment(text) {
 // written is refused: this post fails on each warning. The section end
 // resets the cycle (the manual: redefine it and answer the tolerance with
 // NO ENT, which leaves "CYCL DEF 32.1" with no T), so that no tolerance
-// goes into the next operation. docs/decisions/4095-klartext-cycle-32.md.
+// goes into the next operation. docs/decisions/4095-itnc530-releases.md.
+// For NC 340 422 the manual 375 738-24 (printed p451-453) shows "32.2
+// HSC-MODE" but heads the whole cycle "software option 2"; "yes" in the
+// resolver for that release rests on the flag, not on a manual page.
 var smoothActive = false;
 function smoothRefuse(why) {
   refuse("smoothing " + why + " - refused, not posted");
