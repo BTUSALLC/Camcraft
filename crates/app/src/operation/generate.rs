@@ -1252,13 +1252,22 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             // the one it always was. The rest planner takes no keep-out,
             // so rest + "Do not touch" is a feature gap, never a silent
             // gouge: `verify_avoid` below still blocks a hit on the post.
+            // #1449: the plain Spiral plan is seated on a drilled hole the
+            // Pocket's proof holds open; every other plan says it is not read.
+            let (holes, hole_notes) = if lk.approach.predrilled {
+                let trochoidal = *method == machining2d::AdaptiveMethod::Trochoidal;
+                let unread = super::predrilled_entry::adaptive_unread(rest.is_some(), trochoidal, avoid_spec.is_some());
+                super::predrilled_entry::proved_for_adaptive(unread, &drills_ahead, d * 0.5, verify_prior.get(), frame.is_some())
+            } else {
+                (Vec::new(), Vec::new())
+            };
             let adaptive = |pp: &PocketParams| match (rest, method, avoid_spec.as_ref()) {
                 (Some(r), _, _) => machining2d::rest_adaptive_previous(&region, pp, r, ahead_cols.as_ref()),
                 (None, machining2d::AdaptiveMethod::Spiral, Some(spec)) => {
                     machining2d::adaptive_spiral_avoid_on(&region, pp, spec, corner_relief, &side)
                 }
                 (None, machining2d::AdaptiveMethod::Spiral, None) => {
-                    machining2d::pocket_started_on(&region, pp, &[], corner_relief, &side)
+                    machining2d::pocket_started_on(&region, pp, &holes, corner_relief, &side)
                 }
                 // #1733: the loops are arcs already; the option is
                 // refused by name, never ignored (`sane` says it first).
@@ -1283,6 +1292,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             if rest.is_some() && *pass_start != machining2d::PassStart::Auto {
                 super::predrilled_entry::say(&mut path, vec![machining2d::PASS_START_REST_NOTE.to_owned()]);
             }
+            super::predrilled_entry::say(&mut path, hole_notes);
             relief_zones = zones;
             (relieved_region, path)
         }
