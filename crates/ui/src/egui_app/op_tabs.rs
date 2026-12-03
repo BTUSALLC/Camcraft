@@ -57,7 +57,8 @@ pub(crate) fn has_section(kind: OpType, s: usize) -> bool {
         SEC_PASSES => {
             !matches!(
                 kind,
-                OpType::Trace | OpType::Engrave | OpType::Chamfer2D | OpType::Deburr
+                // #4587: a mark has no pass to step.
+                OpType::Trace | OpType::Engrave | OpType::Chamfer2D | OpType::Deburr | OpType::CenterPunch
             )
         }
         SEC_LEADS => matches!(
@@ -180,7 +181,7 @@ pub(super) fn tab_bar(ui: &mut Ui, kind: OpType, open: &mut usize, pal: &Tokens)
                 galley,
                 ink,
             );
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, *name));
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, *name));
             if resp.clicked() {
                 tab = i;
             }
