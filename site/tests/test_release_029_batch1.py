@@ -55,8 +55,15 @@ class Release029Batch1(unittest.TestCase):
         # crates/app/src/stock_sim.rs and stock_sim_incoming.rs).
         self.facts(text, "one upright setup on the column stock engine",
                    "spans more than one setup", "undercut cutter",
-                   "torch or a wire", "a touch probe runs in another setup",
+                   "the program has a torch", "a touch probe runs in another setup",
                    "the full gouge check stays in force")
+        # A wire is refused by the wire laws in every case, and only a
+        # probe-only or torch program is judged on its setups
+        # (crates/app/src/stock_sim_wire.rs:31, stock_sim_carry.rs:339-356).
+        self.facts(text, "A wire program never reads the note",
+                   "refuses a wire cut in every case", "names the wire laws",
+                   "touch probes or torches alone cuts nothing",
+                   "refuses it by name when the walk cannot carry")
 
 
 if __name__ == "__main__":
