@@ -68,7 +68,9 @@ fn draft(h: &Harness<'static, State>) -> PathPicks {
 #[test]
 fn the_turning_kinds_show_both_point_groups_off_by_default() {
     // #3331 slice 2: Chamfering, Taper Turning and Multi-Pass Turning too.
-    let kinds = [OpType::Facing, OpType::ProfileRough, OpType::ProfileFinish, OpType::Chamfering, OpType::TaperTurning, OpType::MultiPassTurning];
+    // Slice 3: Groove Rough and Groove Finish.
+    let od = [OpType::Facing, OpType::ProfileRough, OpType::ProfileFinish, OpType::Chamfering, OpType::TaperTurning, OpType::MultiPassTurning];
+    let kinds = od.into_iter().chain([OpType::GrooveRough, OpType::GrooveFinish]);
     for ty in kinds {
         let harness = opened(ty);
         for label in [START_GROUP, EXIT_GROUP, "Start point stated", "Exit point stated"] {

@@ -3634,6 +3634,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 },
                 turn_stock,
             )?;
+            // #3331 slice 3: the user's start and exit picks, under the blade law.
+            let law = crate::turning::BladePickLaw { kind: "Groove Rough", width: tool.width, leave: *stock_to_leave, tolerance: *tolerance };
+            let path = crate::turning::with_blade_picks(path, &material.facets, stock_facets.as_deref(), &params.path_picks(), &law)?;
             (region, path)
         }
         OpParams::GrooveFinish {
@@ -3669,6 +3672,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 },
                 turn_stock,
             )?;
+            // #3331 slice 3: the user's start and exit picks, under the blade law.
+            let law = crate::turning::BladePickLaw { kind: "Groove Finish", width: tool.width, leave: 0.0, tolerance: *tolerance };
+            let path = crate::turning::with_blade_picks(path, &material.facets, stock_facets.as_deref(), &params.path_picks(), &law)?;
             (region, path)
         }
         OpParams::Part {

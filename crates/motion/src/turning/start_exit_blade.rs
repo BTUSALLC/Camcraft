@@ -1,0 +1,172 @@
+//! Turning start and exit points of the blade kinds (#3331 slice 3: Groove
+//! Rough, Groove Finish). The pick is a point in the lathe's (Z, X) plane,
+//! as for the nose kinds ([`super::start_exit`]): the first plunge starts
+//! at the start pick and the last plunge leaves at the exit pick. The moves
+//! carry the middle of the blade's tip; the blade has a width, and its body
+//! stands outward of the tip. A pick that the laws below cannot hold is
+//! refused by name and never moved.
+//!
+//! The laws, each in the meridian plane:
+//! - the pick stands in air: the tip outside the bar's radius, or the
+//!   blade's side past the bar's free end;
+//! - a rapid to or from the pick does not cross that bar;
+//! - the feed between the pick and the cut is read as the band that the
+//!   verdict reads ([`super::revolve`]): the whole stretch of stations that
+//!   the blade travels, grown by half the width on each side, at the lower
+//!   tip radius. The part in that band, and the stock to leave on it, stay
+//!   under the tip. Thus the two side faces of the blade are tested, not
+//!   only its middle;
+//! - that feed runs along the blade's length: the pick stands outward of
+//!   the cut, so the blade is not dragged sideways along a floor.
+//!
+//! Provenance: the approach and retract of a grooving blade along its own
+//! length (machine-tool handbooks); the band test is this crate's boxcar
+//! law ([`super::revolve::span_max`]). No vendor material consulted.
+
+use crate::cl::{Move, MoveKind, Toolpath};
+use crate::geometry::Triangle;
+use crate::machining2d::GenError;
+use crate::path_picks::{PathPicks, PickRole};
+
+use super::profile::{self, Frame};
+use super::revolve::{self, Segs};
+use super::start_exit::{said, Bar, Sr, EPS};
+
+/// What the blade pick law reads of the operation.
+#[derive(Clone, Copy, Debug)]
+pub struct BladePickLaw<'a> {
+    /// The kind's label: each refusal starts with it.
+    pub kind: &'a str,
+    /// The blade's width (mm): the moves carry the middle of its tip.
+    pub width: f64,
+    /// The stock that the kind leaves on the floor (mm); 0 for a finish.
+    pub leave: f64,
+    /// The kind's tolerance (mm): the slack of the clearance test.
+    pub tolerance: f64,
+}
+
+/// The least radius that the feed gains for each mm of its length: a
+/// climb of about 6 degrees, the nose law's lift.
+const RISE: f64 = 0.1;
+
+/// The band test of one feed between a pick and the cut.
+struct Sweep<'a> {
+    sg: &'a Segs,
+    half: f64,
+    leave: f64,
+    tol: f64,
+}
+
+impl Sweep<'_> {
+    /// Does the blade on the move `a -> b` enter the part or its stock to
+    /// leave? The band is the stations that the blade covers on the move.
+    fn crossed(&self, a: Sr, b: Sr) -> bool {
+        let (lo, hi) = (a.0.min(b.0) - self.half, a.0.max(b.0) + self.half);
+        let tip = a.1.min(b.1);
+        revolve::span_max(self.sg, lo, hi) + self.leave > tip + self.tol + EPS
+    }
+}
+
+/// Does the feed from the cut's end `cut` to `pick` (or back) run along the
+/// blade's length? The pick stands outward of the cut by [`RISE`].
+fn along(pick: Sr, cut: Sr) -> bool {
+    let len = ((pick.0 - cut.0).powi(2) + (pick.1 - cut.1).powi(2)).sqrt();
+    len > EPS && pick.1 - cut.1 >= RISE * len
+}
+
+/// `path` with the start and exit picks of `picks` laid on, for a blade.
+/// No pick gives the path back unchanged. `stock` is the setup's stock,
+/// read in the part's frame; without it the part is the bar.
+pub fn with_blade_picks(
+    mut path: Toolpath,
+    facets: &[Triangle],
+    stock: Option<&[Triangle]>,
+    picks: &PathPicks,
+    law: &BladePickLaw,
+) -> Result<Toolpath, GenError> {
+    if picks.is_empty() {
+        return Ok(path);
+    }
+    let refuse = |why: String| GenError::Invalid(format!("{}: {why}", law.kind));
+    if !(law.width.is_finite() && law.leave.is_finite() && law.tolerance.is_finite()) || law.width <= 0.0 || law.tolerance <= 0.0 {
+        return Err(refuse("a start or exit point needs a blade width and a tolerance that are positive sizes".into()));
+    }
+    if !(path.cycles.is_empty() && path.comps.is_empty() && path.threads.is_empty()) {
+        return Err(refuse("a start or exit point is not taken on a path with canned cycles or control compensation - clear it".into()));
+    }
+    if path.moves.iter().any(|m| m.arc.is_some()) {
+        return Err(refuse("a start or exit point is not taken on a blade path with arcs - clear it".into()));
+    }
+    let f = Frame::about(facets)?;
+    let pts = profile::silhouette(facets, &f, law.tolerance * 0.25)?;
+    let sg = revolve::segs(&pts);
+    let half = law.width * 0.5;
+    // The tip clear of the bar's radius clears the blade (#130); its side
+    // is past the free end when the middle is half a width past it.
+    let bar = Bar::grown(facets, stock, &f, (0.0, half), "half the blade width")?;
+    let sweep = Sweep { sg: &sg, half, leave: law.leave.max(0.0), tol: law.tolerance };
+    let leave_word = if law.leave > 0.0 { " or its stock to leave" } else { "" };
+    let crosses = |from: &str, to: &str, p: Sr| {
+        format!(
+            "the move from the {from} to the {to} crosses the part{leave_word} with the blade - the blade is {:.3} mm wide and the pick is {}; move the point in line with the cut or clear it",
+            law.width,
+            said(&f, p)
+        )
+    };
+
+    if let Some(pick) = picks.first(PickRole::Start) {
+        let what = "start point";
+        let p = bar.in_air(&f, pick, what).map_err(refuse)?;
+        let (Some(first), Some(open)) = (path.moves.iter().position(|m| m.kind == MoveKind::Feed), path.moves.first().copied()) else {
+            return Err(refuse(format!("the path has no pass to start at the {what} - clear it")));
+        };
+        let cut = path.moves[first];
+        let (a, t) = (f.sr(open.from), f.sr(cut.to));
+        if bar.crossed(a, p) {
+            return Err(refuse(format!("the rapid to the {what} {} crosses the stock - move the point or clear it", said(&f, p))));
+        }
+        if sweep.crossed(p, t) {
+            return Err(refuse(crosses(what, "first pass", p)));
+        }
+        if !along(p, t) {
+            return Err(refuse(format!(
+                "the move from the {what} {} to the first pass does not come down onto the cut - a blade enters along its length; move the point outward of the cut or clear it",
+                said(&f, p)
+            )));
+        }
+        let at = f.point(p.1, p.0);
+        let lead = [Move { kind: MoveKind::Rapid, to: at, feed: None, arc: None, ..open }, Move { from: at, ..cut }];
+        path.moves.splice(..=first, lead);
+    }
+
+    if let Some(pick) = picks.first(PickRole::Exit) {
+        let what = "exit point";
+        let p = bar.in_air(&f, pick, what).map_err(refuse)?;
+        let (Some(last), Some(home)) = (path.moves.iter().rposition(|m| m.kind == MoveKind::Feed), path.moves.last().copied()) else {
+            return Err(refuse(format!("the path has no pass to leave at the {what} - clear it")));
+        };
+        let cut = path.moves[last];
+        let (e, h) = (f.sr(cut.to), f.sr(home.to));
+        if sweep.crossed(e, p) {
+            return Err(refuse(crosses("last pass", what, p)));
+        }
+        if !along(p, e) {
+            return Err(refuse(format!(
+                "the move from the last pass to the {what} {} runs along the surface that the pass cut - a blade leaves along its length; move the point outward of the cut or clear it",
+                said(&f, p)
+            )));
+        }
+        if bar.crossed(p, h) {
+            return Err(refuse(format!("the rapid from the {what} {} crosses the stock - move the point or clear it", said(&f, p))));
+        }
+        let at = f.point(p.1, p.0);
+        let feed = cut.feed.or(home.feed);
+        let tail = [Move { kind: MoveKind::Feed, from: cut.to, to: at, feed, arc: None, ..cut }, Move { kind: MoveKind::Rapid, from: at, feed: None, arc: None, ..home }];
+        path.moves.splice(last + 1.., tail);
+    }
+    Ok(path)
+}
+
+#[cfg(test)]
+#[path = "start_exit_blade_tests.rs"]
+mod tests;
