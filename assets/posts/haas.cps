@@ -278,6 +278,7 @@ function writeHeaderExtras() {
   }
 }
 function retractHome(xyToo) {
+  if (feedRefused) return;
   if (optStr("safeRetract", "G28") === "G53") {
     if (typeof machine === "undefined" || !has(machine.safeRetractZ)) {
       if (!safeRetractRefused) {

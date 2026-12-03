@@ -81,6 +81,8 @@ fn haas_feed_refusal_stops_later_tap_pitch_and_motion_checks() {
     assert!(
         !tap_out.program.contains("G84")
             && !tap_out.program.contains("T5 M6")
+            && !tap_out.program.contains("G28")
+            && !tap_out.program.contains("G53")
             && !has_feed(&tap_out.program, "F0."),
         "{}",
         tap_out.program

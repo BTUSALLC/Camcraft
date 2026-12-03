@@ -3,12 +3,12 @@
 **What was decided.** `assets/posts/haas.cps` returns `""` from `ff()` and `null`
 from `fw()` when a stated feed rounds to zero in the output unit (or is
 non-positive / non-finite), after logging the counted warning with `msg()` and
-setting `feedRefused = true`. Motion, cycle, and probe-result callbacks (`onRapid`,
-`onLinear`, `onCircular`, `onCycle`, `onProbeMove`, `onProbeRetreat`,
-`onProbeGuard`, `onProbeResult`) stop emitting further motion or work-offset
-updates once a feed is refused so no block runs at a prior modal feed, from an
-unreached endpoint, or with stale probe registers. An absent feed
-(`null`/`undefined`) still returns `""` on non-cycle moves so modal feed omission
+setting `feedRefused = true`. Motion, cycle, probe-result, and home-retract callbacks
+(`onRapid`, `onLinear`, `onCircular`, `onCycle`, `onProbeMove`, `onProbeRetreat`,
+`onProbeGuard`, `onProbeResult`, `retractHome`) stop emitting further motion or
+work-offset updates once a feed is refused so no block runs at a prior modal feed,
+from an unreached endpoint, with stale probe registers, or retracts Z through an
+obstructed path. An absent feed (`null`/`undefined`) still returns `""` on non-cycle moves so modal feed omission
 keeps working where permitted. `crates/post/src/bin/post.rs` is left unchanged so
 its documented non-fatal warning behavior remains intact.
 
