@@ -77,17 +77,17 @@ pub(super) fn window(ctx: &egui::Context, state: &mut State) {
                 Step::Origin => origin(ui, unit, &mut draft),
                 Step::Review => review(ui, unit, &mut draft),
             });
-        let blocked = draft.validation(state).err();
+        let blocked = draft.validation(state).err().map(str::to_owned);
         ui.allocate_ui(egui::vec2(width, status), |ui| {
             ui.set_min_size(egui::vec2(width, status));
             if let Some(error) = &draft.finish_error {
                 super::error_text::error_text(ui, ui.visuals().error_fg_color, error);
             }
-            if let Some(why) = blocked {
+            if let Some(why) = &blocked {
                 guide::hint(ui, why);
             }
         });
-        guide::navigation_bar(ui, index == 0, step == Step::Review, blocked)
+        guide::navigation_bar(ui, index == 0, step == Step::Review, blocked.as_deref())
     });
     if response.should_close() || matches!(response.inner, Some(guide::Direction::Cancel)) {
         return;
