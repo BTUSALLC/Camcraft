@@ -890,18 +890,20 @@ function xyFirst(x, y, z, descend) {
   return true;
 }
 function onRapid() {
+  if (feedRefused) return;
   startPreamble();
   compRefuse("a rapid");
-  if (feedRefused || !tiltOk(properties) || chainRapid()) return;
+  if (!tiltOk(properties) || chainRapid()) return;
   if (!xyFirst(properties.X, properties.Y, properties.Z, false)) return;  // #1633: refused - the move is not written
   block(["G0"].concat(xyz(properties)));
 }
 function onLinear() {
+  if (feedRefused) return;
   startPreamble();
   if (!tiltOk(properties) || chainCut()) return;
   if (spindleStopped("feed move G1")) return;
   var f = fw(properties.FeedRate);
-  if (f === null || feedRefused) return;
+  if (f === null) return;
   if (!xyFirst(properties.StartX, properties.StartY, properties.StartZ, true)) return;  // #1633: refused - the move is not written
   // The pending comp word rides this straight block (#39).
   var cg = compG, cd = compD;
@@ -979,6 +981,7 @@ function emitArcWithRadius(p, g, fwd) {
   return true;
 }
 function onCircular() {
+  if (feedRefused) return;
   startPreamble();
   compRefuse("an arc");
   // #3442: an arc whose written ends coincide is no arc block (arcFate, PRELUDE).
@@ -989,7 +992,7 @@ function onCircular() {
   var p = properties;
   if (compPlaneRefuse(planeOf(p))) return;
   var f = fw(p.FeedRate);
-  if (f === null || feedRefused) return;
+  if (f === null) return;
   if (!xyFirst(properties.StartX, properties.StartY, properties.StartZ, true)) return;  // #1633: refused - the move is not written
   var g = p.CircularDirection === "CW" ? "G2" : "G3";
   if (optBool("useRadiusArcs", false) && emitArcWithRadius(p, g, f)) return;
@@ -1049,6 +1052,7 @@ function cycleSeat(p) {
   if (lo || hi) block(["G0", wo("Z", p.R, orgZ)]);
 }
 function onCycle() {
+  if (feedRefused) return;
   startPreamble();
   restorePlane();            // M11.2 A: a cycle drills along G17's Z
   var p = properties;
@@ -1116,7 +1120,7 @@ function onCycle() {
   }
   if (g === "G84" && !tapPitchHolds(p.FeedRate)) return;
   var f = fw(p.FeedRate);
-  if (f === null || feedRefused) return;
+  if (f === null) return;
   if (!xyFirst(p.X, p.Y, p.R, false)) return;  // #1633: refused - the move is not written
   cycleSeat(p);
   var sig = g + "|" + p.Z + "|" + p.R + "|" + p.Q;
@@ -1185,11 +1189,12 @@ function minusU(expr, v) {  // expr - v, the sign folded into the operator
   return s.charAt(0) === "-" ? expr + "+" + s.substring(1) : expr + "-" + s;
 }
 function onProbeMove() {
+  if (feedRefused) return;
   startPreamble();
   compRefuse("a probing move");
   var p = properties;
   var f = fw(p.Feed);
-  if (f === null || feedRefused) return;
+  if (f === null) return;
   probeSeat();               // #1028
   if (!xyFirst(properties.StartX, properties.StartY, properties.StartZ, true)) return;  // #1633: refused - the move is not written
   block(["G31", wo("X", p.X, orgX), wo("Y", p.Y, orgY), wo("Z", p.Z, orgZ), f]);
@@ -1204,9 +1209,10 @@ function onProbeMove() {
   }
 }
 function onProbeRetreat() {
+  if (feedRefused) return;
   var p = properties;
   var f = fw(p.Feed);
-  if (f === null || feedRefused) return;
+  if (f === null) return;
   probeSeat();               // #1028
   block(["G91", "G1", w("X", p.DeltaX), w("Y", p.DeltaY), w("Z", p.DeltaZ), f]);
   block(["G90"]);
@@ -1220,11 +1226,12 @@ function onProbeRetreat() {
 // distinct from no-contact's 2) - an obstacle where the model has none
 // stops the program instead of the stylus being driven into it.
 function onProbeGuard() {
+  if (feedRefused) return;
   startPreamble();
   compRefuse("a protected probe move");
   var p = properties;
   var f = fw(p.Feed);
-  if (f === null || feedRefused) return;
+  if (f === null) return;
   probeSeat();               // #1028
   if (!xyFirst(properties.StartX, properties.StartY, properties.StartZ, true)) return;  // #1633: refused - the move is not written
   block(["G31", wo("X", p.X, orgX), wo("Y", p.Y, orgY), wo("Z", p.Z, orgZ), f]);

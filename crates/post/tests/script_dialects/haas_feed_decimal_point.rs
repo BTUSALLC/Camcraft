@@ -13,7 +13,6 @@
 use camcraft_post::post::engine;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 fn haas() -> String {
     let p: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/posts/haas.cps");
@@ -64,7 +63,7 @@ fn feeds(program: &str) -> (Vec<String>, Vec<String>) {
 
 /// One operation: linear feeds, an arc, a zero-feed-free plunge. Feeds are
 /// whole mm/min (600, 254) and 50.8 mm/min (2 in/min, a whole inch feed).
-const MILL: &str = "PARAM OperationName Contour
+pub(super) const MILL: &str = "PARAM OperationName Contour
 PARAM ToolDiameter 10.000000
 PARAM SpindleSpeed 6000.000000
 PARAM WorkOffset G54
@@ -83,7 +82,7 @@ ENDSECTION
 ";
 
 /// A probing section: protected move, touch, back-off.
-const PROBE: &str = "PARAM OperationName Probe
+pub(super) const PROBE: &str = "PARAM OperationName Probe
 PARAM ToolDiameter 6.000000
 PARAM SpindleSpeed 0.000000
 PARAM WorkOffset G54
@@ -101,7 +100,7 @@ ENDSECTION
 
 /// One canned-cycle section of `kind`, with its chain at the hole. A
 /// FINEBORE chain shifts off the wall at the bottom (I0.3 J-0.4).
-fn cycle(n: usize, kind: &str, dwell: &str) -> String {
+pub(super) fn cycle(n: usize, kind: &str, dwell: &str) -> String {
     let out = if kind == "FINEBORE" {
         "Rapid X 30300 Y 9600 Z -8000\nRapid X 30300 Y 9600 Z 1000\nRapid X 30000 Y 10000 Z 1000\n"
     } else {
@@ -140,17 +139,17 @@ const CYCLES: &[(&str, &str)] = &[
     ("BACKBORE", "0"),
 ];
 
-struct Posted {
-    program: String,
-    warnings: Vec<String>,
+pub(super) struct Posted {
+    pub(super) program: String,
+    pub(super) warnings: Vec<String>,
 }
 
-fn post(stream: &str, units: &str) -> Result<Posted, String> {
+pub(super) fn post(stream: &str, units: &str) -> Result<Posted, String> {
     let out = engine::run_with(&haas(), &Value::Null, stream, &json!({ "Units": units })).map_err(|e| e.to_string())?;
     Ok(Posted { program: out.program, warnings: out.warnings.iter().map(|w| w.to_string()).collect() })
 }
 
-fn has_feed(program: &str, word: &str) -> bool {
+pub(super) fn has_feed(program: &str, word: &str) -> bool {
     feeds(program).0.iter().any(|w| w == word)
 }
 
@@ -342,55 +341,4 @@ fn haas_refuses_a_feed_below_its_smallest_inch_step() {
     let zero = post(&MILL.replace("F 600000", "F 0"), "mm").expect("zero feed posts");
     assert!(zero.warnings.iter().any(|w| w.contains("not positive")), "{:?}", zero.warnings);
     assert!(!has_feed(&zero.program, "F0.") && !zero.program.contains("G1 X60."), "{}", zero.program);
-}
-
-#[test]
-fn dev_post_cannot_write_f0_for_a_below_step_feed() {
-    // #3695: the dev `post` binary logs warnings instead of failing, so
-    // the below-step path must emit no F0. word into the output file.
-    let dir = tempfile::tempdir().expect("temp dir");
-    let input = dir.path().join("below_step.cnc");
-    let output = dir.path().join("below_step.nc");
-    let log = dir.path().join("below_step.log");
-    let cps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/posts/haas.cps");
-    std::fs::write(&input, MILL.replace("F 600000", "F 1")).expect("write stream");
-
-    let run = Command::new(env!("CARGO_BIN_EXE_post"))
-        .args(["--units", "inch"])
-        .arg(&cps)
-        .arg(&input)
-        .arg(&output)
-        .output()
-        .expect("run post binary");
-    let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(
-        stderr.contains("below the smallest feed"),
-        "stderr: {stderr}"
-    );
-    if let Ok(program) = std::fs::read_to_string(&output) {
-        assert!(!has_feed(&program, "F0."), "dev post wrote F0.:\n{program}");
-    }
-
-    let _ = std::fs::remove_file(&output);
-    let log_run = Command::new(env!("CARGO_BIN_EXE_post"))
-        .args(["--units", "inch", "--log"])
-        .arg(&log)
-        .arg(&cps)
-        .arg(&input)
-        .arg(&output)
-        .output()
-        .expect("run post binary with --log");
-    let logged = std::fs::read_to_string(&log).unwrap_or_default();
-    let log_stderr = String::from_utf8_lossy(&log_run.stderr);
-    assert!(
-        logged.contains("below the smallest feed")
-            || log_stderr.contains("below the smallest feed"),
-        "log: {logged}\nstderr: {log_stderr}"
-    );
-    if let Ok(program) = std::fs::read_to_string(&output) {
-        assert!(
-            !has_feed(&program, "F0."),
-            "dev post wrote F0. with --log:\n{program}"
-        );
-    }
 }

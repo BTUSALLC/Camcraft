@@ -1,9 +1,9 @@
 ## #3695 - Haas below-step feed returns no feed word instead of blocking warnings in the dev `post` binary
 
 **What was decided.** `assets/posts/haas.cps` returns `""` from `ff()` and `null`
-from `fw()` when a stated feed is below one output step (or non-positive /
-non-finite), after logging the counted warning with `msg()` and setting
-`feedRefused = true`. Motion, cycle, and probe-result callbacks (`onRapid`,
+from `fw()` when a stated feed rounds to zero in the output unit (or is
+non-positive / non-finite), after logging the counted warning with `msg()` and
+setting `feedRefused = true`. Motion, cycle, and probe-result callbacks (`onRapid`,
 `onLinear`, `onCircular`, `onCycle`, `onProbeMove`, `onProbeRetreat`,
 `onProbeGuard`, `onProbeResult`) stop emitting further motion or work-offset
 updates once a feed is refused so no block runs at a prior modal feed, from an
@@ -37,5 +37,6 @@ its documented non-fatal warning behavior remains intact.
   output.
 
 **Cost to change later.** Low: one helper pair (`ff` / `fw`) in
-`assets/posts/haas.cps` and the pin in
-`crates/post/tests/script_dialects/haas_feed_decimal_point.rs`.
+`assets/posts/haas.cps` and the pins in
+`crates/post/tests/script_dialects/haas_feed_decimal_point.rs` and
+`crates/post/tests/script_dialects/haas_feed_refusal.rs`.
