@@ -96,6 +96,8 @@ pub(crate) fn shell_layout(
     // clone and an equality test; the parse and the style swap happen
     // only on the change edge, before `current()` is read below.
     state.sync_theme(ui.ctx());
+    // #5268: the kit's widget registry holds one frame (no growth).
+    super::layout::kit_frame_start();
     // Ephemeral hover clears every frame before anything recomputes it (the
     // imgui App::draw law); the viewport's update_hover and the property-page
     // chip hovers then own it until the pointer moves on.
@@ -209,6 +211,7 @@ pub(crate) fn shell_layout(
     // #1696: the Report an issue window - same window law (closed on a
     // fresh State, opened from the status strip's Report door).
     super::report::window(ui.ctx(), state);
+    super::tips::window(ui.ctx(), state);
     super::post_dialog::window(ui.ctx(), state);
     // #339 slice 6: the fixture library dialogs (None on a fresh State).
     super::fixture_library_dialog::window(ui.ctx(), state);
@@ -587,6 +590,10 @@ fn viewport_panel(
     {
         crate::move_drag::cancel(state);
         crate::turn_drag::cancel(state);
+    }
+    // #4565: Escape drops the Model page's alignment draft and its preview.
+    if crate::model_align_pick::live(state).is_some() && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        crate::model_align_pick::cancel(state);
     }
     // The window lost focus (Alt+Tab) or the pointer left it mid-drag: the
     // release may never arrive, or arrive later from elsewhere - drop the
@@ -1042,7 +1049,7 @@ pub(crate) mod headless {
         .map_err(|_| "View3D pipeline panicked on validation".to_string())?;
         let scene = world::collect(&state);
         view.set_document(&device, &queue, &scene.parts);
-        view.set_overlay(&device, &queue, &scene.overlay);
+        view.set_overlay(&device, &queue, &scene.overlay.flat());
 
         let (w, h) = view.extent();
         let mvp = cam.mvp(f64::from(w.max(1)) / f64::from(h.max(1)));

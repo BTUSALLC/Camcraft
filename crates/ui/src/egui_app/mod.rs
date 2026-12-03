@@ -53,6 +53,7 @@ mod browser_open;
 mod donate;
 // #2384: the Home button and the recent projects start page.
 pub(crate) mod home;
+mod tips;
 // #2428: top-band Settings dropdown and startup update-available notice.
 mod settings_drop;
 pub(crate) mod settings_moved;
@@ -184,6 +185,8 @@ mod guided_setup;
 mod setup_settings_page;
 mod setup_post_page;
 mod setup_rotary_page;
+// #3592: the trunnion-mount rows of a setup's Machine page.
+mod setup_trunnion_page;
 // #509: one fixture's row on the Fixtures page, sized to the pane.
 mod fixture_rows;
 mod fixtures_page;
@@ -193,6 +196,7 @@ mod locate_form;
 mod setup_align_pick;
 pub(crate) use setup_align_pick::align_text;
 // #330: the Setups page's lay-on-a-plane row.
+mod model_align_row;
 mod setup_plane_pick;
 mod setup_axis_pick;
 mod setup_orient_pick;
@@ -223,8 +227,11 @@ mod probe_page;
 // #670: the Plasma Profile's page.
 mod plasma_page;
 mod waterjet_page;
+mod sheet_tabs_page;
 // #4081: the Laser Profile's page.
 mod laser_page;
+// #4587: the Center Punch's page.
+mod punch_page;
 mod wire_page;
 // #541: the Sinker Burn's fields.
 mod sinker_page;
@@ -387,6 +394,8 @@ mod ribbon_icon_tests;
 mod plasma_ribbon_tests;
 #[cfg(test)]
 mod waterjet_ribbon_tests;
+#[cfg(test)]
+mod sheet_tabs_page_tests;
 #[cfg(test)]
 mod machine_mode_tests;
 #[cfg(test)]
