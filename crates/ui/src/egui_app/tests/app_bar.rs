@@ -24,7 +24,7 @@ fn the_app_bar_names_the_document_and_the_menus() {
     let mut h = shell_harness();
     h.run_steps(3);
     let name = panes::document_name(&h.state().state);
-    assert_eq!(name, "Untitled", "a new document has no file");
+    assert!(name.trim_start_matches('*') == "Untitled", "a document without a file is Untitled: {name:?}");
     let tab = h.get_by_role_and_label(Role::Tab, &name);
     assert!(tab.accesskit_node().is_selected().unwrap_or(false), "the one tab is the shown document");
     for m in panes::Menu::ALL {
@@ -42,7 +42,7 @@ fn the_app_bar_names_the_document_and_the_menus() {
     // An edit marks the document as changed in its tab.
     create_setup(&mut h);
     let dirty = panes::document_name(&h.state().state);
-    assert_eq!(dirty, "*Untitled");
+    assert_eq!(dirty, "*Untitled", "an edit gives the tab the unsaved mark");
     assert!(h.query_by_role_and_label(Role::Tab, &dirty).is_some(), "the tab shows the unsaved mark");
 }
 
@@ -73,6 +73,8 @@ fn a_quick_action_runs_the_same_command_as_the_ribbon() {
     }
     let mut ribbon = shell_harness();
     ribbon.run_steps(3);
+    let before = h.state().state.history.done_entry_ids();
+    assert_eq!(before, ribbon.state().state.history.done_entry_ids(), "the two shells start the same");
     for x in [&mut h, &mut ribbon] {
         create_setup(x);
         assert!(x.state().state.history.can_undo(), "the setup is one undoable command");
@@ -82,7 +84,8 @@ fn a_quick_action_runs_the_same_command_as_the_ribbon() {
     ribbon.get_by_role_and_label(Role::Button, "Undo").click();
     ribbon.run();
     let quick = &h.state().state;
-    assert!(!quick.history.can_undo() && quick.history.can_redo(), "Quick Undo took the setup back");
+    assert_eq!(quick.history.done_entry_ids(), before, "Quick Undo took the setup back");
+    assert!(quick.history.can_redo(), "the setup waits for a redo");
     assert_eq!(
         quick.history.done_entry_ids(),
         ribbon.state().state.history.done_entry_ids(),

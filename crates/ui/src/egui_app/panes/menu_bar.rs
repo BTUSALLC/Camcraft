@@ -17,12 +17,13 @@ use super::gates::{disabled_reason, enabled};
 use super::run::run_direct;
 use super::table::{self, Menu};
 
-/// The height of the application bar that holds the menus (#5232): the
-/// kit's bar height, in whole points so the ribbon under it keeps its
-/// pixel grid. The theme does not change it.
+/// The height of the application bar that holds the menus (#5232): one
+/// control row and its margin, from the theme, as the menu bar before it
+/// (so the pages under it keep their room at 720 px), and never less than
+/// the kit's items. Whole points, so the ribbon keeps its pixel grid.
 #[must_use]
-pub fn menu_bar_h(_t: &Tokens) -> f32 {
-    solidcraft_ui_kit::app_bar::HEIGHT.round()
+pub fn menu_bar_h(t: &Tokens) -> f32 {
+    (t.control_height + 4.0).max(t.font_row * 1.3 + 6.0).max(solidcraft_ui_kit::app_bar::ITEM_HEIGHT + 2.0).round()
 }
 
 /// The style of the bar's menu titles: SolidCraft's application bar ink

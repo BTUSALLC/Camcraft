@@ -83,7 +83,8 @@ pub(super) fn doc_tab(ui: &mut Ui, state: &State, pal: &Tokens) {
     let name = document_name(state);
     let skin = theme::app_bar(pal);
     let galley = ui.painter().layout_no_wrap(name.clone(), FontId::proportional(pal.font_label), skin.text);
-    let width = (galley.size().x + 24.0).min(TAB_MAX);
+    // The tab takes the room that the menus leave, up to its widest box.
+    let width = (galley.size().x + 24.0).min(TAB_MAX).min(ui.available_width().max(24.0));
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, solidcraft_ui_kit::app_bar::ITEM_HEIGHT), Sense::hover());
     ui.painter().rect_filled(rect, CornerRadius::same(5), skin.open);
     let text = Rect::from_min_max(rect.min + Vec2::new(12.0, 0.0), rect.max - Vec2::new(12.0, 0.0));

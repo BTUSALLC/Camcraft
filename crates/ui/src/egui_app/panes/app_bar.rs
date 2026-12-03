@@ -97,7 +97,7 @@ pub fn app_bar(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
         items: None,
         quick_ids: &quick_ids,
         mark: &mark,
-        name: NAME,
+        name: if has_name_font(ui.ctx()) { NAME } else { "" },
         leading: None,
         home: button("home", "home", home::HOME),
         file: "File",
@@ -117,7 +117,15 @@ pub fn app_bar(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
     let out = app_bar::show(ui, &data, rect, rect);
     name_kit_widgets(ui);
     quick_actions(ui, state, rect, &out.quick_slots, icons, skin.text);
-    let area = Rect::from_min_max(pos2(out.tabs_start, rect.top()), pos2(out.controls_left, rect.bottom()));
+    // The menus and the tab take the kit's tab space: from the last start
+    // item to the first item right of it (the Donate pill included).
+    let right = out
+        .edit_items
+        .iter()
+        .filter(|i| i.id != "tabs" && i.left >= out.tabs_start)
+        .map(|i| i.left)
+        .fold(out.tabs_end.min(out.controls_left), f32::min);
+    let area = Rect::from_min_max(pos2(out.tabs_start, rect.top()), pos2(right - pal.item_spacing_x, rect.bottom()));
     if area.width() > 0.0 {
         let mut row = ui.new_child(
             egui::UiBuilder::new().max_rect(area).layout(egui::Layout::left_to_right(egui::Align::Center)),
@@ -161,6 +169,13 @@ fn name_kit_widgets(ui: &Ui) {
         b.set_role(egui::accesskit::Role::Button);
         b.set_label(settings_drop::SETTINGS);
     });
+}
+
+/// The kit paints the name in its semibold family. A context without that
+/// face (a bare test harness) gets the mark alone, never a panic.
+fn has_name_font(ctx: &egui::Context) -> bool {
+    let font = solidcraft_ui_kit::type_face::semibold(14.0);
+    ctx.fonts_mut(|f| f.has_glyphs(&font, NAME))
 }
 
 fn file_popup_id(ui: &Ui) -> Id {
