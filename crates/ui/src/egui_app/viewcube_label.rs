@@ -178,7 +178,7 @@ type Printed = Vec<(String, egui::Pos2)>;
 
 #[cfg(test)]
 fn printed_id() -> egui::Id {
-    egui::Id::new("viewcube_label_printed")
+    egui::Id::unique("viewcube_label_printed")
 }
 
 /// The labels the last cube draw printed (test seam).

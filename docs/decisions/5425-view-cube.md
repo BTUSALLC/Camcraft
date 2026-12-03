@@ -6,8 +6,9 @@
 2. **Each face has a reading frame (right, up) where right x up is the outward normal.** So the print is never mirrored when seen from outside. The side faces read upright with Z up. TOP reads with BACK above it, and BOT reads with FRONT above it, as the plan views of a drawing do.
 3. **Visibility.**
    - A face that points away draws no label.
-   - A label also does not draw when either altitude of its projected box is under 4 px (`MIN_LABEL_PX`).
-   - This replaces the old cut at a fixed view angle (`-depth > 0.15`). A tilted face now shows its label foreshortened until it gets too thin to read.
+   - A label also does not draw when it draws smaller than a copy of itself 5 px tall (`MIN_LABEL_PX`). This applies in height (across the reading direction) and in width (across its up).
+   - The width rule came from the first screenshots. A side face turned nearly edge-on kept full height while its letters were squeezed into a smear.
+   - This replaces the old cut at a fixed view angle (`-depth > 0.15`). A tilted face now shows its label foreshortened until it gets too small to read.
 4. **Type.** The label uses the kit's semibold face (`solidcraft_ui_kit::type_face::semibold`) at the viewport's small size. When the kit's weight families are not installed, it falls back to the viewport font. So a missing font family is never a panic.
 5. **Surfaces take the kit tokens.** `CubeInk`'s numeric greys (`face_base`, `face_span`, `hover_lift`, `button`) are gone. In their place:
    - The cube sits on a disc of `ink` (the kit panel) with a `border` rim, like the kit's navigation card in the revD mockups.
