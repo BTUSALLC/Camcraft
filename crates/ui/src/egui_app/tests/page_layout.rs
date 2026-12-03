@@ -137,7 +137,7 @@ fn layout_shell_folded() {
         .build_ui_state(frame, ShellUi::seeded());
     h.run_steps(3);
     for tab in [Tab::Browser, Tab::Properties] {
-        assert!(super::super::layout::fold::fold(&mut h.state_mut().dock, &tab));
+        assert!(h.state_mut().dock.fold(&tab));
     }
     h.run_steps(4);
     let leaf = |t: &Tab| super::layout::leaf_rect(&h.state().dock, t).expect("docked");
