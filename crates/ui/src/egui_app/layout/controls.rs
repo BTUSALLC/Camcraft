@@ -119,12 +119,6 @@ pub fn text_field(ui: &mut Ui, te: egui::TextEdit<'_>) -> Response {
     ui.add(te)
 }
 
-/// A configured number field outside a property row. It draws what
-/// `ui.add` drew; a field in a row uses [`drag_row`].
-pub fn drag_field(ui: &mut Ui, dv: DragValue<'_>) -> Response {
-    ui.add(dv)
-}
-
 /// A form button at a fixed size (a grid of equal buttons).
 pub fn button_sized(ui: &mut Ui, size: Vec2, label: impl Into<WidgetText>) -> Response {
     ui.add_sized(size, Button::new(label))

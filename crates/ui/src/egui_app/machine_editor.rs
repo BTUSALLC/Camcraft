@@ -21,7 +21,7 @@ use camcraft_app::units::Unit;
 
 use super::{fields, pages};
 use crate::state::{CommandKind, State};
-use super::layout::{button, checkbox, drag_field, list_row, text_field};
+use super::layout::{button, checkbox, list_row, text_field};
 
 /// The open window's whole state: the draft and where it was mounted
 /// from. Ephemeral like `tool_shape_editor` - never saved, never undoable;

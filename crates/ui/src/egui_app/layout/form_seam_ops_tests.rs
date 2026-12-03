@@ -85,7 +85,7 @@ struct MachineProbe {
 }
 
 /// The helpers that the machine pages added draw what `ui.add` drew: a
-/// text field and a number field take input, a sized button keeps its
+/// text field and a number field (the seam's numeric field, #5038) take input, a sized button keeps its
 /// size, and a filled button takes a click only while it is enabled.
 #[test]
 fn the_machine_seam_helpers_keep_input_size_and_clicks() {
@@ -97,7 +97,9 @@ fn the_machine_seam_helpers_keep_input_size_and_clicks() {
         |ui, p: &mut MachineProbe| {
             let t = super::text_field(ui, egui::TextEdit::singleline(&mut p.text).desired_width(120.0));
             crate::egui_app::fields::named(t, "Machine model");
-            let d = super::drag_field(ui, egui::DragValue::new(&mut p.slots).suffix(" slots"));
+            // #5038: a number field outside a row is the seam's numeric field.
+            let field = crate::egui_app::fields::numeric::Field { suffix: " slots", ..crate::egui_app::fields::numeric::Field::new(1.0) };
+            let d = crate::egui_app::fields::numeric::add(ui, &mut p.slots, 0..=u32::MAX, field);
             crate::egui_app::fields::named(d, "Tool changer slots");
             if super::button_sized(ui, egui::Vec2::new(150.0, 24.0), "Load machine (.mch)").clicked() {
                 p.sized_hits += 1;

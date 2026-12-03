@@ -8,14 +8,14 @@
 //! in the app layer (`camcraft_app::machine::{chain, draft}`): this
 //! file draws the rows and calls the draft on a click.
 
-use egui::{ComboBox, Id, Label, Response, RichText, TextEdit, Ui};
+use egui::{ComboBox, Id, Response, RichText, TextEdit, Ui};
 
 use camcraft_app::machine::chain::{suggested_letter, AxisRow, Place, Step};
 use camcraft_app::machine::chain_view::ChainView;
 use camcraft_app::machine::draft::MachineDraft;
 use camcraft_app::machine::validate::Refusal;
 
-use super::layout::{button, checkbox, drag_field, group_open, list_row, list_row_wrapped, prop_grid, small_button, text_field, GROUP_GAP};
+use super::layout::{button, checkbox, group_open, list_row, list_row_wrapped, prop_grid, small_button, text_field, GROUP_GAP};
 use super::theme::Tokens;
 
 /// The directions a new rotary can turn about.
