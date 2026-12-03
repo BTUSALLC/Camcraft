@@ -221,11 +221,20 @@ fn a_refused_taper_on_an_angle_machine_is_named_once_and_a_bad_plane_by_name() {
         assert!(!out.program.contains("TAPER"), "{bad}: a refused taper writes no TAPER note:\n{}", out.program);
         assert!(!out.program.contains("X-20."), "{bad}: no cut:\n{}", out.program);
     }
-    let mut p = angle(&[("WireTaper", json!(3.0))]);
-    p.retain(|(n, _)| *n != "WirePlane");
-    p.push(("WirePlane", json!(f64::INFINITY)));
-    let w = warnings(&ang, &p);
-    assert!(says(&w, "PARAM WirePlane is not a finite number"), "{w:?}");
+    // #5327 review: a refused WirePlane with a good taper writes no TAPER
+    // note either, and a refused taper followed by a refused plane (the
+    // last name wins in notFinite) still gives no "no angle" message.
+    for taper in [json!(3.0), json!(f64::NAN)] {
+        let mut p = angle(&[("WireTaper", taper.clone())]);
+        p.retain(|(n, _)| *n != "WirePlane");
+        p.push(("WirePlane", json!(f64::INFINITY)));
+        let w = warnings(&ang, &p);
+        assert!(says(&w, "PARAM WirePlane is not a finite number"), "{taper}: {w:?}");
+        assert!(!says(&w, "an angle-word taper needs one stated angle"), "{taper}: one message for each cause: {w:?}");
+        let out = post(&ang, &stream(&p));
+        assert!(!out.program.contains("TAPER"), "{taper}: a refused section writes no TAPER note:\n{}", out.program);
+        assert!(!out.program.contains("X-20."), "{taper}: no cut:\n{}", out.program);
+    }
 }
 
 /// The records of one wire section named `op`, as `section` builds them.

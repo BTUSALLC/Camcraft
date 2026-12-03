@@ -280,9 +280,11 @@ function onSection() {
     ? "SIDE CENTRE - CENTRE-LINE SLIT THROUGH THE AIR, NO KERF IN THE PATH (THE KERF LAW IS SKIPPED)"
     : "SIDE " + side.toUpperCase() + " - KERF IN THE PATH");
   taperOk = true;
-  // #3265: a refused WireTaper is named once (in onParameter), not again
+  // #3265: a refused wire number is named once (in onParameter), not again
   // as "no angle", and no TAPER note states a value the post did not take.
-  if (dialect === "angle" && notFinite === "WireTaper") {
+  // Any refused wire number (not only WireTaper) refuses the section, and
+  // notFinite keeps only the last name, so the guard reads "any" (#5327 review).
+  if (dialect === "angle" && notFinite !== "") {
     taperOk = false;
   } else if (dialect === "angle" && (taper === 0 || fourAxis !== "")) {
     refuse("angle4" + opName, who() + "an angle-word taper needs one stated angle - refused");
