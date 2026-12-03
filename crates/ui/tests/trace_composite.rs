@@ -122,11 +122,14 @@ fn target_rgba(dev: &wgpu::Device, q: &wgpu::Queue, w: u32, h: u32, origin: (u32
     // this one sits far behind the camera, so its sheet paints nothing.
     let far = GpuPart { verts: verts(p(0.0, 0.0, 900.0), p(1.0, 1.0, 901.0)), selected: false, stock: true, fill: false, classes: Vec::new() };
     view.set_document(dev, q, &[far]);
-    let cam = Camera { target: [5.0, 5.0, 2.5], yaw: 0.9, pitch: 0.9, dist: 9.0, ..Camera::default() };
+    let cam = Camera { target: [0.0, 0.0, 4.0], yaw: 0.9, pitch: 0.9, dist: 30.0, ..Camera::default() };
     let mvp = cam.mvp(f64::from(W) / f64::from(H));
     let mut eye = StockEye::new(dev, FORMAT).unwrap();
     let mut enc = dev.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
-    let fv = field_view();
+    // A slab far wider than the view: the trace reaches every view edge.
+    let slab = cube(p(-200.0, -200.0, 0.0), p(200.0, 200.0, 8.0));
+    let stock = Stock::from_facets(Backend::Field { band: FIELD_BAND }, &slab.facets, 2.0).unwrap();
+    let fv = Arc::new(FieldView { stock, target: None, target_note: Some("test".into()), cell: 2.0, tol: camcraft_app::stock_sim::DEV_TOL, packed: None });
     let ready = eye.prepare(dev, q, &mut enc, Some(&fv), &cam, &mvp, (W, H), origin, None).unwrap();
     assert!(ready, "a sane field and camera must yield a traced frame");
     let draw = |pass: &mut wgpu::RenderPass<'_>| eye.draw(pass);
@@ -166,8 +169,8 @@ fn the_trace_lands_at_the_view_origin_and_never_in_the_gap() {
     }
     // The stock fills the view to its edges, so a trace that spilled
     // out of the view (no discard, a clamped sample) would show in the gap.
-    let corner = px(&alone, W, 1, 1);
-    assert!(!close(corner, background), "the stock must reach the view corner: {corner:?}");
+    let corner = px(&alone, W, 0, 0);
+    assert!(!close(corner, background), "the slab must reach the view corner: {corner:?}");
     // Left of and above the view, and past its far edge: background too.
     for (x, y) in [(at.0 - 2, at.1 + H / 2), (at.0 + W / 2, at.1 - 2), (at.0 + W + 2, at.1 + H / 2), (at.0 + W / 2, at.1 + H + 2)] {
         assert!(close(px(&big, tw, x, y), background), "pixel ({x},{y}) lies outside the view and is not drawn");
