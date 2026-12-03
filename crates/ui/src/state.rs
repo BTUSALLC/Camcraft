@@ -178,6 +178,7 @@ mod wcs_ui;
 mod view_prefs_ui;
 #[path = "state_prefs.rs"]
 mod prefs_ui;
+pub use prefs_ui::theme_label;
 #[path = "state_setups.rs"]
 mod setups_ui;
 #[path = "state_step_budget.rs"]
@@ -4622,7 +4623,9 @@ impl State {
                     Some((linked, link)) => {
                         let mut command = if linked == command.name { command } else { command.renamed(&linked) };
                         if let Some(source) = command.source.as_mut() {
-                            source.path = link;
+                            // #3691: the folder the text is read against rides too.
+                            source.path = link.path;
+                            source.base = link.base;
                         }
                         command
                     }
@@ -4950,12 +4953,27 @@ impl State {
         if !self.may_save_over(&path) {
             return;
         }
-        match project::save(&self.world, &path) {
+        // #3691: a save into another folder keeps relative model links on
+        // their files (one history step, undone when the save fails).
+        let (saved, rebased) = camcraft_app::commands::model_link_rebase::save_rebased(
+            &self.world,
+            &mut self.history,
+            self.project_path.as_deref(),
+            &path,
+            |w| project::save(w, &path),
+        );
+        if rebased > 0 {
+            self.doc_version += 1;
+        }
+        match saved {
             Ok(()) => {
                 // What is on disk now matches the history position (#107).
                 self.history.mark_clean();
                 self.save_guard.stamp = camcraft_app::project::DiskStamp::of(&path);
-                self.status = format!("saved {}", path.display());
+                self.status = match rebased {
+                    0 => format!("saved {}", path.display()),
+                    n => format!("saved {} - {n} relative model link(s) written again for the new folder", path.display()),
+                };
                 self.note_recent(camcraft_app::recent::RecentKind::Project, &path);
                 self.project_path = Some(path);
                 self.project_read_only = false;
@@ -5182,19 +5200,6 @@ fn pick_post_file() -> Option<PathBuf> {
     crate::file_dialog::FileDialog::new()
         .add_filter("Post Script", &["cps"])
         .pick_file()
-}
-
-/// What the status line calls the document's theme: built-ins by name,
-/// a file by path - the `post_label` law, one truth for what the screen
-/// wears. (The switcher's row labels may read richer for a discovered
-/// file; the reference is the law, the label is furniture.)
-#[must_use]
-pub fn theme_label(world: &World) -> String {
-    match theme_of(world) {
-        ThemeRef::Dark => "Dark".to_owned(),
-        ThemeRef::Named(name) => titled(&name),
-        ThemeRef::File(path) => path,
-    }
 }
 
 fn titled(s: &str) -> String {

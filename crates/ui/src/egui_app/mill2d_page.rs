@@ -126,6 +126,8 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
             tilt,
             chain_overrides,
             picks,
+            // #4303: the finish controls arrive with #4310.
+            ..
         } => {
             if tab == SEC_GEO {
                 let mut s_idx = match side {
@@ -226,7 +228,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
             if tab == SEC_FEEDS {
                 prop_row(ui, "Feed", |ui| num_feed(ui, u, feed));
                 prop_row(ui, "Plunge feed", |ui| num_feed(ui, u, plunge_feed));
-                check_row(ui, "Climb milling", climb);
+                super::layout::solidcraft_check_row(ui, "Climb milling", climb);
             }
         }
         OpParams::Pocket {
@@ -324,7 +326,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
             if tab == SEC_FEEDS {
                 prop_row(ui, "Feed", |ui| num_feed(ui, u, feed));
                 prop_row(ui, "Plunge feed", |ui| num_feed(ui, u, plunge_feed));
-                check_row(ui, "Climb milling", climb);
+                super::layout::solidcraft_check_row(ui, "Climb milling", climb);
             }
         }
         // The roughing twins (M2.4 A): the pocket's pane with the
