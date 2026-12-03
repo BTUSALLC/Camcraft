@@ -18,6 +18,15 @@ const HOUSE: TextInks = TextInks {
     missing: Color32::from_rgb(0xB8, 0xB8, 0xC8),
 };
 
+/// #655 (sn3ro's pre-check, finding 4, and its follow-up): the house
+/// inks on a light panel - SolidCraft's light `surface_ink`, `form_error`
+/// and `icon`.
+const HOUSE_LIGHT: TextInks = TextInks {
+    warn: Color32::from_rgb(164, 80, 0),
+    error: Color32::from_rgb(161, 52, 44),
+    missing: Color32::from_rgb(70, 78, 92),
+};
+
 const OFF: Semantic = Semantic {
     clean: [0.42, 0.50, 0.62],
     rest: [0.98, 0.72, 0.20],
@@ -32,7 +41,7 @@ const OFF: Semantic = Semantic {
     bound_exclude: [0.92, 0.25, 0.60],
     bound_open: [0.98, 0.62, 0.12],
     text_dark: HOUSE,
-    text_light: HOUSE,
+    text_light: HOUSE_LIGHT,
 };
 
 const RED_GREEN: Semantic = Semantic {
@@ -118,6 +127,7 @@ const TRITAN_LIGHT_GROUND: Semantic = Semantic {
 #[test]
 fn each_colour_vision_palette_keeps_its_values_in_the_token_table() {
     assert_eq!(TextInks::HOUSE, HOUSE, "the house text inks");
+    assert_eq!(TextInks::HOUSE_LIGHT, HOUSE_LIGHT, "the house text inks on a light panel");
     for (name, got, want) in [
         ("OFF", Semantic::OFF, OFF),
         ("RED_GREEN", Semantic::RED_GREEN, RED_GREEN),
@@ -146,5 +156,39 @@ fn no_theme_key_sets_a_verdict_colour() {
         let text = format!(r##"{{"format":"camcraft-theme/1","descriptor":{{"name":"V"}},"base":"dark","colors":{{"{key}":"#123456"}}}}"##);
         let err = tf::parse_text(&text, "verdict").err().unwrap_or_default();
         assert!(err.contains(&format!("unknown token \"{key}\"")), "{key}: the verdict colours stay ours: {err}");
+    }
+}
+
+/// #655 (sn3ro's pre-check, finding 4, and its follow-up): the warning,
+/// refusal and missing-reference inks are body text (the stale line, the
+/// refusal lines, the missing chip's label), so each house ink of each
+/// built-in theme reads at 4.5:1 on the grounds the pages sit on, and
+/// egui's warn and error slots carry the same inks. On the light panel
+/// the old literals read 2.2, 3.0 and 1.9:1.
+#[test]
+fn the_house_text_inks_read_as_body_text_on_both_themes() {
+    use camcraft_ui_kit::contrast;
+    use camcraft_ui_kit::theme::Tokens;
+    let off = palette_for(ColorVision::Off, false);
+    for (name, t) in [("dark", Tokens::DARK), ("light", Tokens::LIGHT)] {
+        let inks = off.text_on(t.ink);
+        assert_eq!(t.visuals().warn_fg_color, inks.warn, "{name}: egui's warn slot is the house warn");
+        if name == "light" {
+            // The dark theme keeps egui's own error slot (pure red).
+            assert_eq!(t.visuals().error_fg_color, inks.error, "{name}: egui's error slot is the house error");
+        }
+        for (role, c) in [("warning", inks.warn), ("error", inks.error), ("missing", inks.missing)] {
+            // The dark header is left out: the house red reads 4.06:1 there,
+            // and SolidCraft's own dark error 3.98:1 (decision 655 note).
+            let grounds: &[(&str, egui::Color32)] = if name == "light" {
+                &[("ink", t.ink), ("ink_alt", t.ink_alt), ("field", t.field_bg)]
+            } else {
+                &[("ink", t.ink), ("field", t.field_bg)]
+            };
+            for &(ground, bg) in grounds {
+                let r = contrast::ratio(c, bg);
+                assert!(r >= contrast::BODY, "{name}: {role} text on {ground} reads {r:.2}:1");
+            }
+        }
     }
 }

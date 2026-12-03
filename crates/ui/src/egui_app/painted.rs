@@ -57,8 +57,8 @@ pub(super) fn menu_item(resp: &Response, label: &str, enabled: bool, checked: Op
 }
 
 /// A group caption in its own row, its top at `row_top`, centred on
-/// `mid_x`, faint ink. Painted only when it fits inside `width` (the
-/// group's own span): a caption wider than its group would run under the
+/// `mid_x`, dim ink. Painted only when it fits inside `width` (the
+/// group's own span and its half of each divider gap): a caption wider than its group would run under the
 /// neighbour's, so single-door groups - whose cell already names the
 /// section - skip it (#948). Returns whether it was painted.
 pub fn caption(
@@ -162,8 +162,8 @@ pub struct TreeHit {
 /// label ink and its eye the suffix ink (#524). The label is body text; the
 /// suffix and a hidden row step down to the dim tier - never the faint
 /// (disabled) one, which reads ~3:1 on the light strip. A selected row is
-/// all body text: the dim tier does not clear the selection fill. Every
-/// ink here clears `contrast::BODY` on the ground it is painted on,
+/// all body text. The label clears `contrast::BODY` and the suffix
+/// `contrast::DIM` (#655 contrast rule) on the ground it is painted on,
 /// pinned by tree_ink_tests.
 #[must_use]
 pub fn row_inks(pal: &Tokens, hidden: bool, selected: bool) -> (Color32, Color32) {
