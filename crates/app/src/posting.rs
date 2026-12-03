@@ -363,6 +363,8 @@ mod sim_clause_impl;
 #[path = "posting_plasma.rs"]
 mod plasma_clause_impl;
 pub use plasma_clause_impl::{plasma_clause, GateWarning, PlasmaClause, PLASMA_VERDICT};
+// #4587: the marking clause (marks before the cuts).
+pub use plasma_clause_impl::marks::{mark_clause, phase_of as sheet_phase_of, MarkClause};
 #[path = "posting_wire.rs"]
 mod wire;
 pub use wire::{wire_clause, WireClause, WIRE_VERDICT};
@@ -374,6 +376,7 @@ mod suppressed;
 mod wcs_rotation;
 #[path = "posting_wcs_slot.rs"]
 mod wcs_slot;
+pub(crate) use wcs_slot::same_placement;
 #[path = "posting_mounts.rs"]
 mod mounts;
 #[path = "posting_setup_change.rs"]
@@ -1334,6 +1337,9 @@ pub(crate) fn op_streams_by(world: &World, by_post: bool) -> Result<Vec<(String,
         edm_params::insert(&op.params, &tool, &mut records);
         // #2769: what the stock box bounds, for a post's blank definition.
         stock_shape::insert(world, setup, &mut records);
+        // #3592: the setup's trunnion pivot and work datum ride the
+        // section; a stated mount that cannot be resolved refuses the post.
+        crate::setup_trunnion::insert(world, setup, &mut records).map_err(|e| format!("{display_name}: {e}"))?;
         // #988: a left-hand-cut thread mill turns M4 - and only an
         // operation that ASKS to reverse gets the ask on the records
         // (#4031: the request, not the post, decides).
@@ -1397,6 +1403,7 @@ impl HeightRefs for OpParams {
             OpParams::PlasmaProfile(p) => vec![&p.clearance_z, &p.top_z, &p.bottom_z],
             OpParams::WaterjetProfile(p) => vec![&p.clearance_z, &p.top_z, &p.bottom_z],
             OpParams::LaserProfile(p) => vec![&p.clearance_z, &p.top_z, &p.bottom_z],
+            OpParams::CenterPunch(p) => vec![&p.clearance_z, &p.top_z],
             OpParams::WireContour(p) => vec![&p.top_z, &p.bottom_z],
             OpParams::SinkerBurn(p) | OpParams::SinkerSideBurn(crate::operation::SinkerSideBurnOp { burn: p, .. }) => vec![&p.clearance_z, &p.top_z, &p.floor_z],
             OpParams::SlotUndercut(p) => {
