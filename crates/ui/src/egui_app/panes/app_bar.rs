@@ -77,12 +77,14 @@ pub fn app_bar(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
     let accent = pal.accent;
     let mark = move |p: &egui::Painter, at: Pos2| paint_mark(p, at, logo.as_ref(), accent);
     let mut pills = Vec::new();
+    let has_font = has_name_font(ui.ctx());
     if !donate_hidden(ui.ctx()) {
         pills.push(Pill {
             id: DONATE_ID,
             icon: "heart",
             label: donate::DONATE,
-            labelled: true,
+            // The pill's label is in the kit's semibold face too.
+            labelled: has_font,
             tip: donate::TIP,
             hide_tip: "Hide the Donate link until the next start",
             name: donate::DONATE,
@@ -97,7 +99,7 @@ pub fn app_bar(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
         items: None,
         quick_ids: &quick_ids,
         mark: &mark,
-        name: if has_name_font(ui.ctx()) { NAME } else { "" },
+        name: if has_font { NAME } else { "" },
         leading: None,
         home: button("home", "home", home::HOME),
         file: "File",

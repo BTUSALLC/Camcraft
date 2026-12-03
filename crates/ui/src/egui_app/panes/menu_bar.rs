@@ -23,7 +23,7 @@ use super::table::{self, Menu};
 /// the kit's items. Whole points, so the ribbon keeps its pixel grid.
 #[must_use]
 pub fn menu_bar_h(t: &Tokens) -> f32 {
-    (t.control_height + 4.0).max(t.font_row * 1.3 + 6.0).max(solidcraft_ui_kit::app_bar::ITEM_HEIGHT + 2.0).round()
+    (t.control_height + 4.0).max(t.font_row * 1.3 + 6.0).max(solidcraft_ui_kit::app_bar::ITEM_HEIGHT).round()
 }
 
 /// The style of the bar's menu titles: SolidCraft's application bar ink
