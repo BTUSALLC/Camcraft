@@ -73,7 +73,7 @@ function block(words) {
   }
   if (a.length > 0) writeln(a.join(" "));
 }
-function msg(s) { if (typeof message === "function") message(s); else writeln("(" + s + ")"); }
+function msg(s) { if (typeof message === "function") message(s); else note(commentText(s)); }
 function refuse(key, s) {
   if (refused[key]) return;
   refused[key] = true;
@@ -81,14 +81,21 @@ function refuse(key, s) {
 }
 function who() { return opName ? "operation " + opName + ": " : ""; }
 // Comment text: ( ) delimit a comment, % and ; can end a program on
-// some controls - all four become spaces; printable ASCII, 40 chars
-// (Grbl 1.1 keeps 80 characters of a line).
+// some controls - all four become spaces. Grbl 1.1 reads ! (feed hold)
+// and ~ (cycle start) as real-time commands at any place in the stream,
+// comments included, so a ~ in a name could resume a held beam: both
+// become spaces too. Printable ASCII, 40 chars (Grbl 1.1 keeps 80
+// characters of a line).
 function clean(s) {
   var t = String(s === null || s === undefined ? "" : s);
-  t = t.replace(/[()%;]/g, " ").replace(/[^\x20-\x7E]/g, "?").replace(/\s+/g, " ").trim();
+  t = t.replace(/[()%;!~]/g, " ").replace(/[^\x20-\x7E]/g, "?").replace(/\s+/g, " ").trim();
   return t.length > 40 ? t.substring(0, 40).trim() : t;
 }
-function note(s) { block(["(" + s + ")"]); }
+// Grbl 1.1 shows a (MSG,..) comment as a message, and grbl-family
+// senders read more comment words as commands. A comment whose text
+// would open with one is led by "- ", so user text stays inert.
+var ACTIVE = /^\s*(MSG|DEBUG|PRINT|LOG|LOGOPEN|LOGAPPEND|LOGCLOSE|PROBEOPEN|PROBECLOSE|ABORT|AXIS|PY|PYRUN)\b/i;
+function note(s) { block(["(" + (ACTIVE.test(s) ? "- " + s : s) + ")"]); }
 // #2996 header notes and WARN records: one comment, delimiters removed.
 function onComment(s) { note(commentText(s)); }
 function opt(key, dflt) {

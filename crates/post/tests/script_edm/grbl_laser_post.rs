@@ -133,6 +133,25 @@ fn laser_post_refuses_a_section_that_states_no_laser_power() {
     assert!(!out.program.contains("M3 S") && !out.program.contains("M4 S") && !out.program.contains("G1 X"), "{}", out.program);
 }
 
+/// Grbl 1.1 reads `!` (feed hold) and `~` (cycle start) at any place in
+/// the stream, comments included: no user name may carry one into the
+/// file. A comment that would open with an active word (`MSG`) is led by
+/// "- " so the control and the sender show it as plain text.
+#[test]
+fn user_names_carry_no_grbl_real_time_character_and_no_active_comment_word() {
+    let named = plate()
+        .replace("PARAM SetupName Sheet 1", "PARAM SetupName Sheet~1")
+        .replace("PARAM OperationName Plate 100x60", "PARAM OperationName Plate~100x60!")
+        .replace("TOOL 1 Beam", "TOOL 1 MSG,Beam!");
+    let out = post(&laser_machine(), &named, &json!({}));
+    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    assert!(!out.program.contains('!') && !out.program.contains('~'), "{}", out.program);
+    assert!(out.program.contains("(SETUP: Sheet 1)"), "{}", out.program);
+    assert!(out.program.contains("(OPERATION: Plate 100x60)"), "{}", out.program);
+    assert!(out.program.contains("(- MSG,Beam)"), "{}", out.program);
+    assert!(!out.program.lines().any(|l| l.starts_with("(MSG")), "{}", out.program);
+}
+
 #[test]
 fn laser_post_refuses_a_power_it_cannot_write() {
     for (power, why) in [("0.000000", "it must be more than 0 and at most 100 %"), ("140.000000", "it must be more than 0 and at most 100 %")] {
