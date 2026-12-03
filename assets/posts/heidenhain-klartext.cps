@@ -96,7 +96,9 @@ function onOpen() {
   // where the installation is verified for it. The machine file states the
   // two facts (tooling.manual_change_verified, the owners' decision on #4095
   // of 2026-12-02); each missing one is refused by name, the same check as
-  // the DIN/ISO post.
+  // the DIN/ISO post. A project saved before #5258 keeps a copy of the
+  // machine without the field: it is refused too (no flag is assumed), and
+  // the message says how to load the machine again.
   var verified = machine.manualChangeVerified;
   var missing = [];
   ["m92_is_change_position", "halts_on_m0"].forEach(function (flag) {
@@ -104,7 +106,9 @@ function onOpen() {
   });
   if (missing.length) {
     refuse("the manual quill procedure needs the machine file to state " + missing.join(" and ") +
-      " as true; the machine " + String(machine.model || machine.name || "") + " does not");
+      " as true; the machine " + String(machine.model || machine.name || "") + " does not. If its machine file" +
+      " states them, the project holds an older copy of the machine: load the machine again from the machine" +
+      " library or its .mch file. Else verify the installation, or choose a post that is verified for it");
   }
   var minimum = required(machine.spindleMin, "minimum spindle speed");
   var maximum = required(machine.spindleMax, "maximum spindle speed");

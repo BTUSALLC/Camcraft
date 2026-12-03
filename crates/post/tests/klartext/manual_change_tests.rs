@@ -48,6 +48,11 @@ fn klartext_refuses_a_manual_change_machine_that_does_not_state_both_flags() {
             why.contains("Heidenhain Klartext: the manual quill procedure needs the machine file to state"),
             "{what}: {why}"
         );
+        // #5258: an older project copy of the machine is told how to recover.
+        assert!(
+            why.contains("load the machine again from the machine library or its .mch file"),
+            "{what}: {why}"
+        );
         for (i, flag) in both.iter().enumerate() {
             assert_eq!(why.contains(flag.as_str()), missing.contains(&i), "{what}: {flag}: {why}");
         }

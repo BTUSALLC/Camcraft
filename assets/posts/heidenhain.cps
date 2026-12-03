@@ -449,7 +449,9 @@ function manualChange() {
 // owners' decision on #4095 of 2026-12-02). The post refuses each
 // "manual-retract-top" machine that does not state both as true, and
 // names each missing flag. A script error stops the post, and nothing is
-// written. The same check is in the Klartext post.
+// written. The same check is in the Klartext post. A project saved before
+// #5258 keeps a copy of the machine without the field: it is refused too
+// (no flag is assumed), and the message says how to load the machine again.
 var MANUAL_FLAGS = ["m92_is_change_position", "halts_on_m0"];
 function manualInstallation() {
   if (typeof machine === "undefined" || !machine || machine.toolChangeMode !== "manual-retract-top") return;
@@ -461,8 +463,9 @@ function manualInstallation() {
   if (missing.length) {
     throw new Error("Heidenhain TNC: the manual-retract-top tool change (M92 retract, M6, M0 stop)" +
       " needs the machine file to state " + missing.join(" and ") + " as true; the machine " +
-      String(machine.model || machine.name || "") + " does not - verify the installation, or choose a post" +
-      " that is verified for it");
+      String(machine.model || machine.name || "") + " does not. If its machine file states them, the project" +
+      " holds an older copy of the machine: load the machine again from the machine library or its .mch file." +
+      " Else verify the installation, or choose a post that is verified for it");
   }
 }
 

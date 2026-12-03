@@ -125,7 +125,9 @@ The post reads these control and tooling settings from the machine file.
   flag says that the control stops the program at M0. Set each flag only
   after you check it at the machine. The two Heidenhain posts refuse a
   `manual-retract-top` machine unless both flags are true, and the message
-  names each missing flag.
+  names each missing flag. A project saved before this field keeps an older
+  copy of the machine without it, and the posts refuse that copy too. Load
+  the machine again from the machine library or its `.mch` file, then post.
 
 The **Fehlmann Picomax 55** file states its travel limits, rigid tapping,
 5 preset rows, tool numbers up to 254 and the two flags of its manual tool

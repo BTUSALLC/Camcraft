@@ -48,6 +48,17 @@ Slice 6 of #4095. Follows #4114.
 6. **Refusal text.** Each refusal names each missing flag by its full key
    (`tooling.manual_change_verified.halts_on_m0`), so the user knows what to
    check and state.
+7. **Projects saved before this change (review of PR #5285).** A project
+   file embeds its own copy of the machine (the document machine and each
+   setup's own machine). An older copy has no `manual_change_verified`, so
+   the two posts refuse a Picomax 55 project that posted before. Chosen:
+   keep the refusal and assume no flag. The refusal tells the user to load
+   the machine again from the machine library or its `.mch` file (the
+   existing `LoadMachine` / `SetSetupMachine` commands, MCP `load_machine`).
+   Reason: a project upgrade that sets both flags to `true` would state that
+   somebody verified the installation when nobody did. Dropped: a forward
+   step in the project reader that copies the flags from the library file
+   when the stored machine matches the Picomax 55.
 
 **Cost to change later:** low. The field is optional; a later decision can
 add flags (a new key would need the loader's struct to grow) or move the

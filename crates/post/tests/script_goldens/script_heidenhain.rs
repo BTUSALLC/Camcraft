@@ -113,6 +113,8 @@ mod picomax {
             let other = installation(flags, "Fehlmann Picomax 55 (iTNC 530)");
             let why = engine::run(&script("heidenhain"), &other, &two_tools()).err().map(|e| e.to_string()).unwrap_or_default();
             assert!(why.contains("Heidenhain TNC: the manual-retract-top tool change"), "{what}: {why}");
+            // #5258: an older project copy of the machine is told how to recover.
+            assert!(why.contains("load the machine again from the machine library or its .mch file"), "{what}: {why}");
             for (i, flag) in both.iter().enumerate() {
                 assert_eq!(why.contains(flag.as_str()), missing.contains(&i), "{what}: {flag}: {why}");
             }
