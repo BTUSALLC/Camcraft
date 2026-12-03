@@ -124,6 +124,8 @@ mod page_layout;
 mod page_layout_windows;
 // #5228: the workspace card frame and the seam check.
 mod page_layout_shell;
+// #5354: the 3D view under the cards, and the pointer routing over it.
+mod viewport_ground;
 mod pocket_climb;
 // #4601: Contour Feeds -> Climb milling through the kit checkbox.
 mod contour_climb;

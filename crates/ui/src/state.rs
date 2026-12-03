@@ -1810,6 +1810,10 @@ pub struct State {
     /// Viewport image rect in logical screen coords; the shell publishes it
     /// each frame, `interact` hit-tests pointer events against it.
     pub viewport_rect: ([f32; 2], [f32; 2]),
+    /// #5354: the workspace ground in logical screen coords - the whole
+    /// central area the 3D target covers, under the cards. Only drawing
+    /// reads it (`egui_app::view_lens`); picks read `viewport_rect`.
+    pub ground_rect: ([f32; 2], [f32; 2]),
     /// Live viewport drag (orbit/pan/zoom), driven by the shell's pointer layer.
     pub drag: Option<DragMode>,
     /// The nav tool latched on the viewport's control ribbon: `None`
@@ -2480,6 +2484,7 @@ impl State {
             doc_version: 0,
             selection_version: 0,
             viewport_rect: ([0.0, 0.0], [0.0, 0.0]),
+        ground_rect: ([0.0, 0.0], [0.0, 0.0]),
             drag: None,
             nav_tool: None,
             pick_box: None,

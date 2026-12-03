@@ -128,8 +128,10 @@ pub(crate) fn encode(
     scale: f64,
 ) {
     apply_quality(state, view, stock_eye, device, scale);
-    let (ew, eh) = view.extent();
-    let mvp = state.cam.mvp(f64::from(ew.max(1)) / f64::from(eh.max(1)));
+    // #5354: the target covers the ground under the cards; the visible
+    // view keeps its own projection through the lens (`view_lens`).
+    let frame = super::view_lens::frame(&state.cam, state.viewport_rect, state.ground_rect, view.extent());
+    let mvp = frame.mvp;
     let eye = state.cam.eye_f32();
     // The traced stock (M7.2 B3b) takes the sheet's slot when the eye
     // has a frame; the field view is walked once per Deviate arming.
@@ -152,7 +154,8 @@ pub(crate) fn encode(
             fv,
             &state.cam,
             &mvp,
-            (ew, eh),
+            frame.view,
+            frame.origin,
             // #5221: the playhead's work turn - the traced stock rides
             // it exactly as the scene's part and the posed tool do
             // (one display frame, `work_turn::play_view`'s own read).

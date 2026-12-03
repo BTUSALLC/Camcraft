@@ -108,8 +108,10 @@ impl Shell {
         // #1696: deliver the finished pictures before drawing the report.
         capture.drain(state);
 
-        // Size the 3D target from last frame's layout, like the imgui shell.
-        let want = view_pass::target_extent(*viewport_points, scale);
+        // Size the 3D target from last frame's layout, like the imgui shell:
+        // the ground under the cards when the view lies in it (#5354).
+        let points = super::super::view_lens::target_points(state.viewport_rect, state.ground_rect, *viewport_points);
+        let want = view_pass::target_extent(points, scale);
         if view_pass::fit_target(view, device, want) {
             // Rebind the SAME egui texture id to the recreated view.
             renderer.update_egui_texture_from_wgpu_texture(
