@@ -24,7 +24,7 @@
 - When the view has no room for a pill (a very small window), the pane
   keeps its #4483 chip in the strip, so the unfold button never goes.
 - The pill draw is in `camcraft-ui-kit` (`pill.rs`, plain rects and text);
-  the dock and state reads are in `crates/ui` (`layout/fold_pill.rs`). Kept
+  the dock and state reads are in `crates/ui` (`workspace/fold_pill.rs`). Kept
   apart from the floating frame of slice 3 (#5228), which moves the fold
   state onto the workspace seam later.
 
