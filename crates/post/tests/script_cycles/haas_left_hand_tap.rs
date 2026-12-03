@@ -57,24 +57,64 @@ fn haas_refuses_a_drill_cycle_in_a_left_hand_tap_section() {
     assert!(!out.program.lines().any(|l| l.starts_with("G81")), "no drill block: {}", out.program);
 }
 
+const TAP_HOLE: &str = "Rapid X 0 Y 0 Z 45000\nRapid X 0 Y 0 Z 20000\nCYCLE TAP X 0 Y 0 Z 8000 R 20000 ENTRY 0 Q 0 P 0 F 600000\n\
+                        Plunge X 0 Y 0 Z 8000 F 600000\nPlunge X 0 Y 0 Z 20000 F 600000\nRapid X 0 Y 0 Z 45000\n";
+
 #[test]
-fn haas_refuses_a_g74_under_a_spindle_left_running_m3() {
-    // The left-hand section states no speed of its own: the M3 spindle of the
-    // section before it, on the same tool, is still turning when its tap starts.
-    let s = "; HSMW-CNC v1\nPARAM WorkOffset G54\nPARAM ClearancePlane 45.000000\n\
-             PARAM OperationName Fwd0\nPARAM SpindleSpeed 600.000000\nPARAM RetractPlane 20.000000\nTOOL 2 TAP-LH\nSECTION\n\
-             Rapid X 0 Y 0 Z 45000\nFeed X 0 Y 0 Z 30000 F 600000\nRapid X 0 Y 0 Z 45000\nENDSECTION\n\
-             PARAM OperationName Left1\nPARAM RetractPlane 20.000000\nPARAM TapHand left\nSECTION\n\
-             Rapid X 0 Y 0 Z 45000\nRapid X 0 Y 0 Z 20000\nCYCLE TAP X 0 Y 0 Z 8000 R 20000 ENTRY 0 Q 0 P 0 F 600000\n\
-             Plunge X 0 Y 0 Z 8000 F 600000\nPlunge X 0 Y 0 Z 20000 F 600000\nRapid X 0 Y 0 Z 45000\nENDSECTION\n";
-    let out = run("assets/posts/haas.cps", s);
+fn haas_refuses_a_left_hand_tap_section_that_states_no_spindle_speed() {
+    // The left-hand section states no speed of its own. The section before
+    // it ended with M5: the tap has no spindle start, and no G74 is written.
+    let s = format!(
+        "; HSMW-CNC v1\nPARAM WorkOffset G54\nPARAM ClearancePlane 45.000000\n\
+         PARAM OperationName Fwd0\nPARAM SpindleSpeed 600.000000\nPARAM RetractPlane 20.000000\nTOOL 2 TAP-LH\nSECTION\n\
+         Rapid X 0 Y 0 Z 45000\nFeed X 0 Y 0 Z 30000 F 600000\nRapid X 0 Y 0 Z 45000\nENDSECTION\n\
+         PARAM OperationName Left1\nPARAM RetractPlane 20.000000\nPARAM TapHand left\nSECTION\n{TAP_HOLE}ENDSECTION\n"
+    );
+    let out = run("assets/posts/haas.cps", &s);
     assert!(
-        out.warnings.iter().any(|w| w.contains("G74") && w.contains("M3")),
+        out.warnings.iter().any(|w| w.contains("G74") && w.contains("spindle stopped")),
         "named refusal: {:?}\n{}",
         out.warnings,
         out.program
     );
-    assert!(!out.program.lines().any(|l| l.starts_with("G74")), "no left-hand block: {}", out.program);
+    assert!(!out.program.lines().any(|l| l.starts_with("G74") || l.starts_with("G84")), "no tap block: {}", out.program);
+}
+
+/// A stream without SECTION records has no M5 between its operations: the
+/// spindle start of the first one is still turning when the second one taps.
+fn legacy(first: &str, second: &str) -> String {
+    format!(
+        "; HSMW-CNC v1\nPARAM WorkOffset G54\nPARAM ClearancePlane 45.000000\n\
+         PARAM OperationName First\nPARAM SpindleSpeed 600.000000\nPARAM RetractPlane 20.000000\n{first}TOOL 2 TAP\n\
+         Rapid X 0 Y 0 Z 45000\nFeed X 0 Y 0 Z 30000 F 600000\nRapid X 0 Y 0 Z 45000\n\
+         PARAM OperationName Second\n{second}{TAP_HOLE}"
+    )
+}
+
+#[test]
+fn haas_refuses_a_g74_under_a_spindle_left_running_m3() {
+    let out = run("assets/posts/haas.cps", &legacy("", "PARAM TapHand left\n"));
+    assert!(out.program.lines().any(|l| l == "S600 M3"), "the first operation starts M3: {}", out.program);
+    assert!(
+        out.warnings.iter().any(|w| w.contains("G74 (left-hand tap) with the spindle running forward (M3)")),
+        "named refusal: {:?}\n{}",
+        out.warnings,
+        out.program
+    );
+    assert!(!out.program.lines().any(|l| l.starts_with("G74") || l.starts_with("G84")), "no tap block: {}", out.program);
+}
+
+#[test]
+fn haas_refuses_a_g84_under_a_spindle_left_running_m4() {
+    let out = run("assets/posts/haas.cps", &legacy("PARAM TapHand left\n", ""));
+    assert!(out.program.lines().any(|l| l == "S600 M4"), "the first operation starts M4: {}", out.program);
+    assert!(
+        out.warnings.iter().any(|w| w.contains("G84 (right-hand tap)") && w.contains("reverse (M4)")),
+        "named refusal: {:?}\n{}",
+        out.warnings,
+        out.program
+    );
+    assert!(!out.program.lines().any(|l| l.starts_with("G74") || l.starts_with("G84")), "no tap block: {}", out.program);
 }
 
 #[test]

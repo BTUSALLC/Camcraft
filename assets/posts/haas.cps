@@ -1101,7 +1101,9 @@ function onCycle() {
   // #1977: Haas G84 is the right-hand tap (Haas Mill NGC Operator's Manual
   // 2025, Tapping Cycles p. 224; G74 is the left-hand one, p. 371). A section
   // whose spindle runs M4 does not tap right-hand: refused by name.
-  if (g === "G84" && spinRev) {
+  // #5137: spinCcw also holds an M4 that an earlier operation of a stream
+  // without SECTION records left running (no M5 falls between the two).
+  if (g === "G84" && (spinRev || spinCcw)) {
     msg("canned cycle G84 (right-hand tap) in a section whose spindle runs reverse (M4) - refused, not posted");
     return;
   }

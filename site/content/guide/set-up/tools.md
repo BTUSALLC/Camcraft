@@ -66,10 +66,12 @@ the tool in a project and in a library. Import matches tools by name, not
 by part number.
 
 A tap stores its hand. The tap editor has a **Left-hand tap (posting
-unavailable)** checkbox; older tools are right-hand. No built-in post
-writes a left-hand tapping cycle, so CamCraft refuses a left-hand tap at
-posting, before any NC file is written. The message names the operation and
-the tool: `<operation>: left-hand tap <tool> is not supported by posting`.
+unavailable)** checkbox; older tools are right-hand. The Haas post writes
+a left-hand rigid tap as G74 under M04. Each other built-in post writes no
+left-hand tapping cycle, so CamCraft refuses a left-hand tap on it at
+posting, before any NC file is written. The message names the operation:
+`operation <operation>: is a left-hand tap, but this post script does not
+declare leftHandTapping ...`.
 Right-hand output is unchanged. The hand travels with the tool in
 projects, tool libraries and undo.
 
@@ -431,7 +433,7 @@ numbers that match the real machine's tool table before posting.
 | `replace would remove tool` | Keep that tool in the library or assign another tool to the named operation. |
 | A retained or imported body does not fit | Correct the tool and body dimensions or placement. The import applies nothing. |
 | A mate is absent or ambiguous | Supply the required frames and select the named target and piece coordinate systems. |
-| `<operation>: left-hand tap <tool> is not supported by posting` | Use a right-hand tap, or thread another way. No post writes a left-hand cycle. |
+| `operation <operation>: is a left-hand tap, but this post script does not declare leftHandTapping ...` | Use the Haas post, which writes a left-hand tap as G74. On each other post, use a right-hand tap or thread another way. |
 | `would both post as T` | Give the two named tools distinct controller numbers. |
 
 These checks do not replace measurement, a correct machine tool table or
