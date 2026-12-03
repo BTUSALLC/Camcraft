@@ -9,7 +9,6 @@ use camcraft_app::operation;
 use crate::state::{CommandKind, State};
 
 use crate::egui_app::icons::IconSet;
-use crate::egui_app::painted;
 use crate::egui_app::theme::Tokens;
 
 /// The status strip (bottom panel): the shell's one-line feedback, dimmer,
@@ -20,7 +19,10 @@ use crate::egui_app::theme::Tokens;
 /// plain empty document; an untouched status reads "ready".
 pub fn status(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&IconSet>) {
     let rect = Rect::from_min_size(ui.cursor().min, ui.available_size());
-    painted::strip_bg(ui.painter(), rect, pal);
+    // #5233: the strip sits on the panel ground (revD), with a hairline at
+    // its top edge, not on the lighter header ground of the ribbon.
+    ui.painter().rect_filled(rect, 0.0, pal.ink);
+    ui.painter().hline(rect.x_range(), rect.top() + 0.5, egui::Stroke::new(1.0, pal.border));
     // Owned so the button below can reborrow `state` mutably while the
     // label still shows the text (disjoint fields - cheap either way).
     let text = if state.status.is_empty() {
