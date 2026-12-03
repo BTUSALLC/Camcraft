@@ -6,7 +6,7 @@
 //! cannot state: a tilt the A axis cannot reach, an A past travel, an arc
 //! or a cycle on an indexed A, a tilt on a machine with no A about X, and
 //! an index on a machine that states no safe Z. An A that changes inside
-//! an operation (G93) is `haas_wrapped_a.rs`.
+//! an operation (G93) is `machine/haas_wrapped_a.rs`.
 //! Provenance: our own tests over our own machine file and post. The
 //! machine facts: Haas's HRT210/HT Installation Dimensions drawing (Rev 1,
 //! 2019-11-11), Haas's VF-2/VF-2SS/VF-2TR Machine Layout Drawing

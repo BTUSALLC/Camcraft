@@ -60,6 +60,10 @@ mod shipped_inventory;
 // #1970: the editor's trunnion fields and sheet rows.
 #[path = "machine/trunnion_fields.rs"]
 mod trunnion_fields;
+// #5191: the Haas post's A that turns inside an operation (G93) on the
+// VF-2 + HRT210, in this suite's directory (#3187).
+#[path = "machine/haas_wrapped_a.rs"]
+mod haas_wrapped_a;
 
 fn catalog_tool(name: &str) -> camcraft_app::tools::Tool {
     catalog()
