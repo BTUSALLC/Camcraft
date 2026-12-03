@@ -212,6 +212,14 @@ fn a_refused_taper_on_an_angle_machine_is_named_once_and_a_bad_plane_by_name() {
     let w = warnings(&ang, &angle(&[("WireTaper", json!(f64::NAN))]));
     assert!(says(&w, "PARAM WireTaper is not a finite number"), "{w:?}");
     assert!(!says(&w, "an angle-word taper needs one stated angle"), "one message for one cause: {w:?}");
+    // #5327 review: the refused section states no taper note (the note
+    // would read the old taper value, 0 here) and writes no cut.
+    for bad in [json!(f64::NAN), json!(""), json!(true)] {
+        let out = post(&ang, &stream(&angle(&[("WireTaper", bad.clone())])));
+        assert!(says(&out.warnings, "PARAM WireTaper is not a finite number"), "{bad}: {:?}", out.warnings);
+        assert!(!out.program.contains("TAPER"), "{bad}: a refused taper writes no TAPER note:\n{}", out.program);
+        assert!(!out.program.contains("X-20."), "{bad}: no cut:\n{}", out.program);
+    }
     let mut p = angle(&[("WireTaper", json!(3.0))]);
     p.retain(|(n, _)| *n != "WirePlane");
     p.push(("WirePlane", json!(f64::INFINITY)));
