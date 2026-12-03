@@ -20,6 +20,7 @@ pub use crate::post::g93::{
 pub use math::{forward_machine, forward_part, validate_trunnion};
 pub use path::{solve_path, solve_path_from, solve_toolpath};
 pub use solve::{analytical_branches, AcSolver};
+pub use travel::{linear_breaches, LinearBreach};
 pub use types::{
     AcCandidate, AcTrunnionConfig, KinematicsError, MachinePose, PartPose, PathMove, PathOptions,
     RotaryAxisConfig, RotarySignConvention, SectionBoundary, SolvedMove, ValidatedTrunnion,

@@ -156,25 +156,18 @@ pub fn extend(p: &mut BTreeMap<String, Value>, extra: &Extra, i: usize) {
     }
 }
 
-/// Each solved pose must be inside the stated linear travel. A linear
-/// `travel` is a stroke in program coordinates (`assets/machines/AGENTS.md`,
-/// #457), so the check reads the posted XYZ. A straight machine move between
-/// two poses in the travel box stays in that box, so the end points are
-/// sufficient. An axis that states no travel is not checked.
+/// Each solved pose must be inside the stated linear travel
+/// (`kinematics::linear_breaches`). A straight machine move between two
+/// poses in the travel box stays in that box, so the end points are
+/// sufficient.
 fn within_travel(machine: &Machine, solved: &[SolvedMove]) -> Result<(), String> {
-    const TOL: f64 = 1e-6;
-    let travel = ["X", "Y", "Z"].map(|n| machine.axes.iter().find(|a| !a.rotary && a.name == n).and_then(|a| a.travel));
     let poses = solved.first().map(|s| &s.from).into_iter().chain(solved.iter().map(|s| &s.to));
     for (n, pose) in poses.enumerate() {
-        for (k, name) in ["X", "Y", "Z"].iter().enumerate() {
-            let Some((lo, hi)) = travel[k] else { continue };
-            let at = pose.xyz[k];
-            if !(at >= lo - TOL && at <= hi + TOL) {
-                return Err(format!(
-                    "solved pose {n} (X {:.4} Y {:.4} Z {:.4} A {:.4} C {:.4}) puts {name} at {at:.4} mm in program coordinates, outside the {name} travel [{lo}, {hi}] - the part does not fit this trunnion at this datum",
-                    pose.xyz[0], pose.xyz[1], pose.xyz[2], pose.a_deg, pose.c_deg
-                ));
-            }
+        if let Some(b) = crate::kinematics::linear_breaches(machine, pose).first() {
+            return Err(format!(
+                "solved pose {n} (X {:.4} Y {:.4} Z {:.4} A {:.4} C {:.4}) {b} - the part does not fit this trunnion at this datum",
+                pose.xyz[0], pose.xyz[1], pose.xyz[2], pose.a_deg, pose.c_deg
+            ));
         }
     }
     Ok(())

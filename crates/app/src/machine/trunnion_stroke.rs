@@ -111,24 +111,21 @@ pub(crate) fn judge(
     Judged { travel: true, pose: true }
 }
 
-/// Each solved pose against the X, Y and Z travel, as the pass reads it.
+/// Each solved pose against the X, Y and Z travel, as the pass reads it
+/// (`kinematics::linear_breaches`, the pass's own test); each axis is
+/// named once.
 fn slides(out: &mut MachineCheck, name: &str, machine: &Machine, solved: &[(usize, camcraft_post::kinematics::SolvedMove)]) {
-    const TOL: f64 = 1e-6;
-    let travel = ["X", "Y", "Z"].map(|n| machine.axes.iter().find(|a| !a.rotary && a.name == n).and_then(|a| a.travel));
     let poses = solved.first().map(|(i, s)| (*i, &s.from)).into_iter().chain(solved.iter().map(|(i, s)| (*i, &s.to)));
     let mut said = [false; 3];
     for (i, pose) in poses {
-        for (k, axis) in ["X", "Y", "Z"].iter().enumerate() {
-            let Some((lo, hi)) = travel[k] else { continue };
-            let at = pose.xyz[k];
-            if said[k] || (at >= lo - TOL && at <= hi + TOL) {
+        for b in camcraft_post::kinematics::linear_breaches(machine, pose) {
+            if std::mem::replace(&mut said[b.axis], true) {
                 continue;
             }
-            said[k] = true;
             say(
                 out,
                 format!(
-                    "{name}: move {i}: the solved pose (X {:.4} Y {:.4} Z {:.4} A {:.4} C {:.4}) puts {axis} at {at:.4} mm in program coordinates, outside the {axis} travel [{lo}, {hi}]",
+                    "{name}: move {i}: the solved pose (X {:.4} Y {:.4} Z {:.4} A {:.4} C {:.4}) {b}",
                     pose.xyz[0], pose.xyz[1], pose.xyz[2], pose.a_deg, pose.c_deg
                 ),
             );
