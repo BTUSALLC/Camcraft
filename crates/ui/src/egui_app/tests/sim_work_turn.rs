@@ -7,6 +7,12 @@
 //! No pixels: positions and counters only. Provenance: our own tests
 //! over our own display transform; no vendor material consulted.
 
+// #4500: the transport bar states the tilt chain's joint words; the
+// module itself carries the details. Declared here, not in `tests.rs`,
+// which holds a `source_size` budget at its limit (the review of
+// #5250: add no line to a budgeted file at its limit).
+mod sim_rotary_words;
+
 use std::sync::Arc;
 
 use camcraft_app::commands::{ImportModel, SetFixtureFixed, TagFixture};
