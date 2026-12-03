@@ -258,7 +258,10 @@ mod picomax {
                         serde_json::json!({ "model": "iTNC 530", "nc_software": nc, "installed_options": opts });
                 })
             };
-            let run = |m: &Value| (g62_lines(m, "0.02", "finish"), g62_lines(m, "0.1", "rough"));
+            // The G62 lines, and the notes on smoothing only (the profiles
+            // differ in other notes, for example on cycle 247).
+            let smooth = |(l, w): (Vec<String>, Vec<String>)| (l, w.into_iter().filter(|w| w.contains("smoothing")).collect::<Vec<_>>());
+            let run = |m: &Value| (smooth(g62_lines(m, "0.02", "finish")), smooth(g62_lines(m, "0.1", "rough")));
             for (nc, opts, fin, rough) in [
                 ("340420-05", &[][..], "G62 T0.02", "G62 T0.1"),
                 ("340420-05", &["2"][..], "G62 T0.02 P01 0 P02 0", "G62 T0.1 P01 1 P02 0"),
@@ -268,7 +271,8 @@ mod picomax {
                 assert_eq!(r, [rough, "G62"], "{nc} {opts:?}");
                 // The same lines and the same notes as 340490 with the same options.
                 let ((f9, fw9), (r9, rw9)) = run(&ident("340490-03", opts));
-                assert_eq!((&f, &r, fw.len(), rw.len()), (&f9, &r9, fw9.len(), rw9.len()), "{nc} {opts:?}");
+                let who = |w: &[String]| w.iter().map(|w| w.replace("340420-05 (profile itnc-340420)", "340490-03 (profile itnc-49x)")).collect::<Vec<_>>();
+                assert_eq!((&f, &r, who(&fw), who(&rw)), (&f9, &r9, fw9, rw9), "{nc} {opts:?}");
                 if opts.is_empty() {
                     assert!(fw.is_empty(), "{fw:?}");
                     assert!(
