@@ -1,7 +1,6 @@
 //! #3645: the wire form of a document tool component - one row of the
 //! `components` table of a `.camproj` (v84) and of a user component
-//! library (`camcraft-components/1`) - and the content hash that a
-//! library link compares. Our own JSON over the public ISO 13399
+//! library (`camcraft-components/1`). Our own JSON over the public ISO 13399
 //! component roles (the #3642 and #3643 records); no vendor library
 //! format was read or consulted.
 //!
@@ -86,11 +85,11 @@ pub struct RunningDto {
     pub cutting: Vec<CuttingRowDto>,
 }
 
-fn milling_dto(m: &MillingBody) -> MillingDto {
+pub(super) fn milling_dto(m: &MillingBody) -> MillingDto {
     MillingDto { dc: m.dc, kapr_deg: m.kapr_deg, apmx: m.apmx, center_cutting: m.center_cutting, seat_count: m.seat_count }
 }
 
-fn running_dto(r: &InsertRunning) -> RunningDto {
+pub(super) fn running_dto(r: &InsertRunning) -> RunningDto {
     RunningDto {
         tool_material: r.tool_material.map(|m| match m {
             camcraft_tools::cutting::ToolMaterial::Hss => ToolMaterialDto::Hss,
@@ -215,7 +214,7 @@ fn seat_dto(s: &InsertSeat) -> SeatDto {
     }
 }
 
-fn item_dto(kind: &ComponentKind) -> ItemDto {
+pub(super) fn item_dto(kind: &ComponentKind) -> ItemDto {
     match kind {
         ComponentKind::CuttingItem(CuttingItem::Insert(spec)) => ItemDto::Insert { code: spec.to_string() },
         ComponentKind::CuttingItem(CuttingItem::Solid { tool, mcs }) => {
@@ -228,7 +227,7 @@ fn item_dto(kind: &ComponentKind) -> ItemDto {
     }
 }
 
-fn geometry_dto(g: &ComponentGeometry) -> GeometryDto {
+pub(super) fn geometry_dto(g: &ComponentGeometry) -> GeometryDto {
     GeometryDto {
         ports: g.ports().iter().map(|(name, f)| PortDto { name: name.clone(), frame: frame_dto(f) }).collect(),
         body: g.body().map(|b| BodyDto {
@@ -261,41 +260,6 @@ pub fn component_to_dto(row: &DocumentComponent) -> ComponentDto {
         lathe_body: row.lathe_body.as_ref().map(lathe::lathe_body_dto),
         mesh: row.mesh.as_ref().map(mesh::mesh_dto),
     }
-}
-
-/// The content hash of a component without cutter facts or running data.
-#[must_use]
-pub fn content_hash(component: &ToolComponent, geometry: &ComponentGeometry) -> String {
-    content_hash_with_facts(component, geometry, None, None)
-}
-
-/// FNV-1a 64 over the compact wire JSON of the content shared by
-/// document rows and library entries. This omits ids, the library link,
-/// the lathe body and the mesh record. With neither optional field, the
-/// original name, item and geometry tuple keeps its historical hash.
-#[must_use]
-pub(crate) fn content_hash_with_facts(
-    component: &ToolComponent,
-    geometry: &ComponentGeometry,
-    milling: Option<&MillingBody>,
-    running: Option<&InsertRunning>,
-) -> String {
-    let content = (component.name(), item_dto(component.kind()), geometry_dto(geometry));
-    // The write cannot fail, so the default is never taken: the value is
-    // our own DTOs and a `Value`, every map key is a string, and
-    // serde_json writes a non-finite number as null, not as an error.
-    let bytes = if milling.is_none() && running.is_none() {
-        serde_json::to_vec(&content)
-    } else {
-        let (name, item, geometry) = content;
-        serde_json::to_vec(&(name, item, geometry, milling.map(milling_dto), running.map(running_dto)))
-    }
-    .unwrap_or_default();
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in bytes {
-        h = (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    format!("fnv1a64:{h:016x}")
 }
 
 fn code(text: &str, side: &str) -> Result<ConnectionCode, String> {
