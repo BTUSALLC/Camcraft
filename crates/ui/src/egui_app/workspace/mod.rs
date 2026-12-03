@@ -21,8 +21,10 @@ mod test_hooks;
 #[cfg(test)]
 pub(crate) use test_hooks::{PaneSnapshot, Side};
 
+#[cfg(test)]
 pub(crate) use cards::CARD_GAP;
-pub(crate) use dock::{closeable, tab_of};
+#[cfg(test)]
+pub(crate) use dock::closeable;
 
 use egui::Rect;
 use egui_dock::DockState;
@@ -39,12 +41,13 @@ pub(crate) trait PaneBody {
 }
 
 /// One pane of the main area as the last frame laid it out: its active
-/// tab, each tab it holds, its whole card (tab bar and body), its body,
-/// and whether it is folded.
+/// tab, its whole card (tab bar and body), its body, and whether it is
+/// folded. The engine-free view of the layout for a check or a later
+/// overlay (#5230, #5231).
 #[derive(Clone, Debug)]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct PaneRect {
     pub(crate) tab: Tab,
-    pub(crate) tabs: Vec<Tab>,
     pub(crate) card: Rect,
     pub(crate) body: Rect,
     pub(crate) folded: bool,
@@ -91,6 +94,7 @@ impl Workspace {
     }
 
     /// Take `tab` out, as its own X does. The viewport refuses.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn close(&mut self, tab: &Tab) {
         dock::close(&mut self.dock, tab);
     }
@@ -156,6 +160,7 @@ impl Workspace {
     }
 
     /// The panes of the main area as the last frame laid them out.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn rects(&self) -> Vec<PaneRect> {
         self.dock
             .main_surface()
@@ -164,7 +169,6 @@ impl Workspace {
             .filter_map(|l| {
                 Some(PaneRect {
                     tab: l.tabs.get(l.active.0)?.clone(),
-                    tabs: l.tabs.clone(),
                     card: l.rect,
                     body: l.viewport,
                     folded: l.collapsed,
@@ -175,18 +179,21 @@ impl Workspace {
 
     /// The card of the pane that holds `tab` (tab bar and body), if laid
     /// out. Docked or floating.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn rect_of(&self, tab: &Tab) -> Option<Rect> {
         let path = self.dock.find_tab(tab)?;
         self.dock.leaf(path.node_path()).ok().map(|l| l.rect)
     }
 
     /// The body of the pane that holds `tab` (under its tab bar).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn body_of(&self, tab: &Tab) -> Option<Rect> {
         let path = self.dock.find_tab(tab)?;
         self.dock.leaf(path.node_path()).ok().map(|l| l.viewport)
     }
 
     /// Whether `a` and `b` are tabs of one pane.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn same_pane(&self, a: &Tab, b: &Tab) -> bool {
         match (self.dock.find_tab(a), self.dock.find_tab(b)) {
             (Some(x), Some(y)) => x.node_path() == y.node_path(),

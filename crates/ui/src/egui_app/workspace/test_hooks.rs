@@ -14,16 +14,12 @@ use crate::egui_app::shell::Tab;
 /// Where a split puts the new pane, relative to what it splits.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Side {
-    Left,
-    Right,
     Below,
 }
 
 impl Side {
     fn split(self) -> Split {
         match self {
-            Side::Left => Split::Left,
-            Side::Right => Split::Right,
             Side::Below => Split::Below,
         }
     }

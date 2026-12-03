@@ -48,7 +48,7 @@ pub(crate) fn closeable(tab: &Tab) -> bool {
     !matches!(tab, Tab::Viewport)
 }
 
-pub(crate) fn tab_of(p: Panel) -> Tab {
+fn tab_of(p: Panel) -> Tab {
     match p {
         Panel::Browser => Tab::Browser,
         Panel::Properties => Tab::Properties,
