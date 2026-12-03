@@ -58,7 +58,7 @@ fn a_guide_launcher_refusal_is_named_and_a_success_clears_it() {
     let mut h = shell_harness();
     h.state_mut().state.tips_open = true;
     h.run_steps(3);
-    let id = egui::Id::new(("tip-guide", "mcp-setup"));
+    let id = egui::Id::unique(("tip-guide", "mcp-setup"));
     let before = h.state().state.doc_version;
     crate::egui_app::browser_open::record_result(&h.ctx, id, Err("test launcher failure".into()));
     h.run_steps(2);
@@ -147,7 +147,7 @@ fn help_opens_the_tips_window_without_changing_the_document() {
     h.run_steps(3);
     assert!(h.query_by_role_and_label(Role::Window, "Tips").is_some());
     for tip in camcraft_app::mcp::tips::all().unwrap() {
-        let tip = tip.for_os(std::env::consts::OS);
+        let tip = tip.for_os(if h.ctx.os().is_mac() { "macos" } else { "linux" });
         assert!(
             h.query_by_label(&tip.title).is_some(),
             "missing title {}",
