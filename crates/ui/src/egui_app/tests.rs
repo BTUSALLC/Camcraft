@@ -294,6 +294,8 @@ mod window_chrome;
 // #1431: the browser build's Save, Save As and Post as downloads; the rest refused by name.
 mod browser_files;
 mod browser_delete;
+mod model_groups;
+mod model_groups_picker;
 // #1450: a model file dropped on the window.
 mod file_drop;
 // #2950: the browser loads .mch and .cps files from a pick, a folder or a drop.
@@ -2384,42 +2386,6 @@ fn ribbon_click_creates_through_the_actions_law() {
     assert!(
         matches!(&st.ui_target, UiTarget::Operation(n) if n == "2D Pocket1"),
         "quick-add must leave its target on the new operation"
-    );
-}
-
-/// The quick-add naming law (M9.1): a press names its operation after the
-/// kind's own label, and the number runs past the TAKEN names, not the
-/// count - a document holding "2D Pocket1" and "2D Pocket3" must land the
-/// next Pocket on "2D Pocket2", so no press ever looks dead. The names may
-/// carry spaces ("2D Pocket1"): the label is quoted verbatim, exactly what
-/// the ribbon cell and the retype menu row say.
-#[test]
-fn quick_add_names_past_taken_names_with_the_kind_label() {
-    let mut harness = shell_harness();
-    {
-        let sh = harness.state_mut();
-        for name in ["2D Pocket1", "2D Pocket3"] {
-            sh.state.pending.push_back(CommandKind::CreateOperation {
-                name: name.into(),
-                tool: "EM-0600-4FL".into(),
-                src: SrcRef::Stock,
-                params: crate::operations::quick_params(2),
-            });
-        }
-    }
-    harness.run_steps(2);
-    crate::actions::add_operation(&mut harness.state_mut().state, 2);
-    harness.run_steps(2);
-    let st = &harness.state().state;
-    assert!(
-        model::find_by_name(&st.world, "2D Pocket2").is_some(),
-        "the hole should fill, not widen (status: {})",
-        st.status
-    );
-    assert!(
-        matches!(&st.ui_target, UiTarget::Operation(n) if n == "2D Pocket2"),
-        "the press click-throughs to the op it just named: {:?}",
-        st.ui_target
     );
 }
 

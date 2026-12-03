@@ -298,3 +298,36 @@ fn tool_page_keeps_its_buttons_and_add_tool_beside_close_without_scrolling() {
     assert!(leaf.expand(1.0).contains_rect(add), "Add tool {add:?} stays visible with message in {leaf:?}");
     assert!(leaf.expand(1.0).contains_rect(close), "Close {close:?} stays visible with message in {leaf:?}");
 }
+
+#[test]
+fn a_new_tool_name_cannot_claim_a_model_group_label() {
+    const GROUP: &str = "Fixture Assembly";
+    const REFUSAL: &str = "That name is already in the document.";
+    let mut h = shell_harness();
+    {
+        let state = &mut h.state_mut().state;
+        let command = camcraft_app::commands::CreateModelGroup::new(
+            &state.world,
+            Some(GROUP),
+            &["Block".to_owned()],
+        )
+        .expect("group");
+        state.history.execute(&state.world, command);
+        crate::actions::begin_new_tool(state);
+        state.tool_ui.name = GROUP.to_owned();
+    }
+    h.run_steps(3);
+
+    assert!(
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Add tool")
+            .accesskit_node()
+            .is_disabled(),
+        "the add button blocks a group label"
+    );
+    let leaf = super::super::layout::leaf_rect(&h.state().dock, &Tab::Properties)
+        .expect("Properties leaf");
+    assert!(
+        leaf.expand(1.0).contains_rect(h.get_by_label(REFUSAL).rect()),
+        "the visible refusal explains the disabled button"
+    );
+}
