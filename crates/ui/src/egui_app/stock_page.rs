@@ -5,7 +5,7 @@
 //! buttons under a divider. The per-side margins are shown only when
 //! "Per side" is ticked, and the source rows only for stock from a model.
 //! #2015: a Material group states the stock's workpiece material.
-//! Every change is a command: `SetStock` (Apply), `SetStockMaterial`, `StockFit` /
+//! Every change is a command: `SetStockPose` (Apply), `SetStockMaterial`, `StockFit` /
 //! `StockFitSides` (Fit to Models) and `DeleteByName` - the page only
 //! drafts and queues. #5271: Fit to Models first queues the drafted
 //! `SetStock` (the one Apply builds), so a fit along a drafted-but-
