@@ -31,10 +31,15 @@ class Release029Batch1(unittest.TestCase):
 
     def test_4009_dovetail_corner_radius_is_read(self):
         text = section("set-up/tools.md", "Create and edit a tool")
-        self.facts(text, "T-slot, keyseat, dovetail and lollipop cutters",
+        self.facts(text, "T-slot, keyseat and dovetail cutters",
                    "Slot Undercut", "**Flank angle**", "**Corner radius**",
                    "tip corner", "sharp corner", "gouge checks",
                    "stock simulation")
+        # The lollipop head is a ball, so its flute length is not the head
+        # height (#5153 review of PR 5130, crates/tools/src/undercut.rs).
+        self.facts(text, "**Lollipop cutter**", "where the neck leaves the ball",
+                   "one diameter above the tip", "about 9.583 mm",
+                   "a flute length of 10 mm is refused")
 
     def test_4066_inherited_deficits_are_acknowledged(self):
         text = section("set-up/setups.md", "Raw stock only")
@@ -46,6 +51,12 @@ class Release029Batch1(unittest.TestCase):
                    "`report_inherited_deficits`", "session",
                    "opening the project clears it", "touch probes",
                    "cannot carry its stock across setups")
+        # The note has a narrow scope (PR 5130 review,
+        # crates/app/src/stock_sim.rs and stock_sim_incoming.rs).
+        self.facts(text, "one upright setup on the column stock engine",
+                   "spans more than one setup", "undercut cutter",
+                   "torch or a wire", "a touch probe runs in another setup",
+                   "the full gouge check stays in force")
 
 
 if __name__ == "__main__":

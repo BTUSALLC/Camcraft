@@ -245,6 +245,17 @@ deficit still holds the post. The acknowledgment is available through MCP:
 `set_raw_stock_only` with `report_inherited_deficits`. It lasts for the
 session only; opening the project clears it and keeps the mark.
 
+The acknowledgment has a narrow scope. It reports the unchanged deficits
+only for one upright setup on the column stock engine. It does not clear
+them in these cases:
+
+- the stock walk spans more than one setup;
+- a planned operation uses an undercut cutter;
+- the program has a torch or a wire;
+- a touch probe runs in another setup.
+
+Outside that scope the full gouge check stays in force.
+
 A program of touch probes only, or of a torch or a wire, is judged on the
 setup it runs in. It is refused by name when the stock walk cannot carry
 its stock across setups.
