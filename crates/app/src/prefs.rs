@@ -219,6 +219,14 @@ impl ViewPrefs {
         // #1873: a blank path is "not set", never a program named "".
         let cadmpeg_path = disk.cadmpeg_path.filter(|p| !p.trim().is_empty());
         let component_library_dir = disk.component_library_dir.filter(|p| !p.trim().is_empty());
+        // #5396: a relative folder would resolve against the working directory.
+        let component_library_dir = match component_library_dir {
+            Some(p) if !std::path::Path::new(&p).is_absolute() => {
+                notes.push(format!("componentLibraryDir '{p}' is not an absolute folder - using the default"));
+                None
+            }
+            other => other,
+        };
         let check_for_updates = disk.check_for_updates != Some(false);
         let last_update_check_utc = match disk.last_update_check_utc {
             None | Some(serde_json::Value::Null) => None,
