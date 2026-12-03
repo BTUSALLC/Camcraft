@@ -28,7 +28,8 @@ fn the_app_bar_names_the_document_and_the_menus() {
     let tab = h.get_by_role_and_label(Role::Tab, &name);
     assert!(tab.accesskit_node().is_selected().unwrap_or(false), "the one tab is the shown document");
     for m in panes::Menu::ALL {
-        let menu = h.get_by_role_and_label(Role::Button, &format!("{} menu", m.title()));
+        let label = format!("{} menu", m.title());
+        let menu = h.get_by_role_and_label(Role::Button, &label);
         assert!(!menu.accesskit_node().is_disabled(), "{} menu is enabled", m.title());
     }
     assert_eq!(panes::FILE_MENU, "File menu");

@@ -164,7 +164,7 @@ fn name_kit_widgets(ui: &Ui) {
 }
 
 fn file_popup_id(ui: &Ui) -> Id {
-    ui.id().with("camcraft-file-menu")
+    ui.scope_id().with("camcraft-file-menu")
 }
 
 /// The File menu under the kit's File button: the same rows, and the same
@@ -181,7 +181,7 @@ fn file_menu(ui: &Ui, state: &mut State, anchor: Rect, toggle: bool) {
 }
 
 fn donate_hidden_id() -> Id {
-    Id::new("camcraft-app-bar-donate-hidden")
+    Id::unique("camcraft-app-bar-donate-hidden")
 }
 
 /// The pill's × hides it until the next start: view state, no setting.
@@ -194,7 +194,7 @@ fn hide_donate(ctx: &egui::Context) {
 }
 
 fn help_result_id() -> Id {
-    Id::new("camcraft-help-browser-result")
+    Id::unique("camcraft-help-browser-result")
 }
 
 /// The browser worker's answer for Help, as Donate reports its own.
@@ -208,7 +208,7 @@ fn poll_help(ctx: &egui::Context, state: &mut State) {
 /// The logotype as a texture, decoded one time for each context. `None`
 /// (and one log line) when it does not decode: the mark is then a disc.
 fn logo_texture(ctx: &egui::Context) -> Option<egui::TextureHandle> {
-    let id = Id::new("camcraft-app-bar-logo");
+    let id = Id::unique("camcraft-app-bar-logo");
     if let Some(t) = ctx.data(|d| d.get_temp::<Option<egui::TextureHandle>>(id)) {
         return t;
     }
