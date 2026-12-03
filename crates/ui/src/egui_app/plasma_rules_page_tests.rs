@@ -23,6 +23,7 @@ fn opened(tab: usize) -> State {
         pos: [0.0, 0.0, 0.0],
         yaw_deg: 0.0,
     });
+    state.pending.push_back(CommandKind::LoadBuiltinMachine("Tormach 1300PL".into()));
     state.drain_actions();
     let tool = camcraft_app::tools::torch_tool(1.5);
     state.history.execute(&state.world, AddTool::new(&state.world, "PT-KERF-150", tool).expect("tool"));
