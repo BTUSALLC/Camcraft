@@ -18,19 +18,20 @@ use crate::egui_app::test_harness::Harness;
 use crate::state::CommandKind;
 
 #[test]
-fn apply_stays_put_while_the_haas_options_overflow_the_list() {
+fn apply_stays_put_while_a_posts_options_overflow_the_list() {
     let mut state = postable_face();
-    let haas = PostRef::Named("Haas".into());
+    let post = PostRef::Named("Doosan DNM".into());
     state.history.execute(&state.world,
-        SetSetupPost::new(&state.world, "Setup1", Some(haas.clone())).expect("own Haas"));
+        SetSetupPost::new(&state.world, "Setup1", Some(post.clone())).expect("own post"));
     state.pending.push_back(CommandKind::PostProgramDialog);
     state.drain_actions();
     let dlg = state.post_dialog.as_mut().expect("dialog");
-    assert_eq!(dlg.post, haas, "the dialog shows the setup's own post");
+    assert_eq!(dlg.post, post, "the dialog shows the setup's own post");
     dlg.values.insert("writeVersion".into(), OptionValue::Bool(true));
-    // 800 px high, so the Haas options overflow the list (its cap is 78% of
-    // the height) and the window has room for the action bar under it.
-    let mut h = Harness::builder().with_size(Vec2::new(1100.0, 800.0)).build_ui_state(frame, state);
+    // The Doosan post declares 16 options, more than the dialog's opening
+    // height holds. 1100 px high, the list's cap (78% of the height) leaves the
+    // window several frames of growth, as in the dialog tests beside this one.
+    let mut h = Harness::builder().with_size(Vec2::new(1100.0, 1100.0)).build_ui_state(frame, state);
     h.run();
     let settled = h.get_by_role_and_label(Role::Button, "Apply").rect();
     for n in 1..=3 {
@@ -41,6 +42,6 @@ fn apply_stays_put_while_the_haas_options_overflow_the_list() {
     h.get_by_role_and_label(Role::Button, "Apply").click();
     h.run_steps(2);
     let doc = setup_post_options::script_document(&h.state().world);
-    let key = setup_post_options::post_key(&haas);
+    let key = setup_post_options::post_key(&post);
     assert_eq!(doc.for_post(&key).get("writeVersion"), Some(&OptionValue::Bool(true)), "the click on Apply applies the option");
 }
