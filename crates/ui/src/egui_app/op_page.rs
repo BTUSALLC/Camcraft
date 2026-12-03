@@ -120,6 +120,13 @@ pub(super) fn operation_page(ui: &mut Ui, state: &mut State, name: &str, pal: &T
         if tab != SEC_LEADS {
             start_exit_pick::disarm(state);
         }
+        if tab == SEC_GEO
+            && let Some(note) = live
+                .as_ref()
+                .and_then(|op| crate::height_memo::pocket_fit::advice(&state.world, &target, op))
+        {
+            super::layout::consequence_wide(ui, &note);
+        }
         if let Some(role) = state.op_ui.start_exit_pick.filter(|_| start_exit_pick::collecting(state)) {
             list_row(ui, 
                 RichText::new(format!("Picking {} - click on the part or stock in the viewport", role.label()))
@@ -171,6 +178,8 @@ pub(super) fn operation_page(ui: &mut Ui, state: &mut State, name: &str, pal: &T
             super::sinker_pick_rows::sinker_pick_groups(ui, u, &mut state.op_ui.params);
             // #3328: the hole kinds type their first and last hole here.
             super::start_exit_rows::hole_order_groups(ui, u, &mut state.op_ui.params);
+            // #3325: the Trace types the loop cut first and the loop cut last.
+            super::start_exit_rows::trace_groups(ui, u, &mut state.op_ui.params);
             super::start_exit_rows::not_taken_groups(ui, kind);
             // #3331: a turning kind's picks, typed in the lathe (Z, X) plane.
             super::turning_start_exit_rows::meridian_groups(ui, state.units(), &mut state.op_ui.params);

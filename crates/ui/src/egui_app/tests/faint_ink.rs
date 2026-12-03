@@ -4,7 +4,7 @@
 //! `text_dim`. This pin keeps the class closed: each file that paints
 //! `text_faint` is on the list below, with the disabled state it marks.
 //! Provenance: our own regression contract for the two-tier rule
-//! (decision 655-solidcraft-full-look).
+//! (decision 659-solidcraft-look).
 
 use std::path::Path;
 
