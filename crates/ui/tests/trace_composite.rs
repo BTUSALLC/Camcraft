@@ -116,7 +116,7 @@ fn centre_at(dev: &wgpu::Device, q: &wgpu::Queue, parts: &[GpuPart], traced: boo
 /// #5354: the whole `w` x `h` target with the traced stock of the
 /// `W` x `H` view placed at `origin` in it (no visible mesh: the picture is
 /// the background and the trace alone).
-fn target_rgba(dev: &wgpu::Device, q: &wgpu::Queue, w: u32, h: u32, origin: (u32, u32)) -> Vec<u8> {
+fn target_rgba(dev: &wgpu::Device, q: &wgpu::Queue, w: u32, h: u32, origin: (u32, u32), traced: bool) -> Vec<u8> {
     let mut view = View3D::new(dev, FORMAT, w, h);
     // The plan draws the trace only when the document has a stock mesh;
     // this one sits far behind the camera, so its sheet paints nothing.
@@ -133,7 +133,7 @@ fn target_rgba(dev: &wgpu::Device, q: &wgpu::Queue, w: u32, h: u32, origin: (u32
     let ready = eye.prepare(dev, q, &mut enc, Some(&fv), &cam, &mvp, (W, H), origin, None).unwrap();
     assert!(ready, "a sane field and camera must yield a traced frame");
     let draw = |pass: &mut wgpu::RenderPass<'_>| eye.draw(pass);
-    view.render_with(q, &mut enc, &mvp, cam.eye_f32(), DisplayMode::ShadedEdges, Some(&draw));
+    view.render_with(q, &mut enc, &mvp, cam.eye_f32(), DisplayMode::ShadedEdges, traced.then_some(&draw as &dyn Fn(&mut wgpu::RenderPass<'_>)));
     q.submit([enc.finish()]);
     let (rgba, rw, rh) = view.snapshot_rgba(dev, q).unwrap();
     assert_eq!((rw, rh), (w, h));
@@ -152,13 +152,14 @@ fn the_trace_lands_at_the_view_origin_and_never_in_the_gap() {
     };
     let (dev, q) = (gpu.device.clone(), gpu.queue.clone());
     let (tw, th, at) = (160u32, 120u32, (24u32, 16u32));
-    let alone = target_rgba(&dev, &q, W, H, (0, 0));
-    let big = target_rgba(&dev, &q, tw, th, at);
+    let alone = target_rgba(&dev, &q, W, H, (0, 0), true);
+    let big = target_rgba(&dev, &q, tw, th, at, true);
+    let bare = target_rgba(&dev, &q, tw, th, at, false);
     let px = |img: &[u8], w: u32, x: u32, y: u32| {
         let i = ((y * w + x) * 4) as usize;
         [img[i], img[i + 1], img[i + 2], img[i + 3]]
     };
-    let background = px(&big, tw, 2, 2);
+    let background = px(&bare, tw, 2, 2);
     // The view-alone picture has the stock at its centre.
     let hit = px(&alone, W, W / 2, H / 2);
     assert!(!close(hit, background), "the stock must show in the view-alone picture: {hit:?} vs {background:?}");
