@@ -57,8 +57,8 @@ pub(super) fn menu_item(resp: &Response, label: &str, enabled: bool, checked: Op
 }
 
 /// A group caption in its own row, its top at `row_top`, centred on
-/// `mid_x`, faint ink. Painted only when it fits inside `width` (the
-/// group's own span): a caption wider than its group would run under the
+/// `mid_x`, dim ink. Painted only when it fits inside `width` (the
+/// group's own span and its half of each divider gap): a caption wider than its group would run under the
 /// neighbour's, so single-door groups - whose cell already names the
 /// section - skip it (#948). Returns whether it was painted.
 pub fn caption(

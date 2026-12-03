@@ -106,6 +106,18 @@ height belongs to its kit form rows, which are not used).
    policy (decision 4603), not a SolidCraft form row.
 8. At 1280 x 720 the Display menu's rows pass the room above its button
    and scroll (#4491); its tests scroll a row into view before the click.
+9. At 1366 x 768 the Plex caption face hid the DRILLING caption under its
+   one cell (47.4 px of text, 44.2 px of span). Chosen: a group caption
+   can use its span and GAP / 2 of each divider gap, and the group
+   dividers stop above the caption row. Dropped: a smaller caption size
+   (below SolidCraft's `font_panel`), and a wider group (it takes width
+   from every other cell). At 1280 px DRILLING stays hidden, as on main.
+10. The 2D Pocket fit note (several sentences) wraps across the full form
+   width (`layout::consequence_wide`), not in the value column. In the
+   value column the Plex sizes pushed the Boundary header out of the
+   Properties pane at 1366 x 768. Dropped: a smaller `BAR_RESERVE` (the
+   action bar needs it).
+Both are pinned by `tests/page_layout_1366.rs`.
 
 **Contrast rule (the user's decision, 2026-11-30: "Lets adopt that rule
 and be done with it").** CamCraft takes SolidCraft's contrast rule (#9468,

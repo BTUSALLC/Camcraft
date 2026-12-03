@@ -122,6 +122,7 @@ mod sim_work_turn;
 mod sim_op_steps;
 mod page_layout;
 mod page_layout_windows;
+mod page_layout_1366;
 mod pocket_climb;
 // #4601: Contour Feeds -> Climb milling through the kit checkbox.
 mod contour_climb;

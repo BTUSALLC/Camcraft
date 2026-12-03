@@ -160,6 +160,15 @@ pub fn consequence(ui: &mut Ui, text: &str) {
     });
 }
 
+/// As `consequence`, for a note of several sentences that stands under a
+/// tab bar, not under one row: it wraps across the full form width. In the
+/// value column alone, a long note at the SolidCraft type sizes takes
+/// twice the lines and pushes the next section header out of the pane
+/// (#659, PR 4 at 1366 px).
+pub fn consequence_wide(ui: &mut Ui, text: &str) {
+    ui.add(Label::new(RichText::new(text).small().weak()).wrap());
+}
+
 /// A two-column property grid (label | control) for pages that draw
 /// their rows inside one `egui::Grid`: `add` calls `ui.end_row()` after
 /// each row. The label column keeps [`LABEL_W`].

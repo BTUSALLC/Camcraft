@@ -125,7 +125,7 @@ pub(super) fn operation_page(ui: &mut Ui, state: &mut State, name: &str, pal: &T
                 .as_ref()
                 .and_then(|op| crate::height_memo::pocket_fit::advice(&state.world, &target, op))
         {
-            super::layout::consequence(ui, &note);
+            super::layout::consequence_wide(ui, &note);
         }
         if let Some(role) = state.op_ui.start_exit_pick.filter(|_| start_exit_pick::collecting(state)) {
             list_row(ui, 
