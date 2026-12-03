@@ -15,6 +15,17 @@
   that end (`through: false`). In the reported can, the top hole is entry
   Z100, floor Z90, blind, not stepped. The bottom bore is a reverse
   record that enters from Z0. Top-side tools do not use it.
+- A wider wall whose axial span is no longer than the bore diameter
+  (the narrower bore on its two sides) is an internal groove (an O-ring,
+  circlip or relief groove), not a cavity. It does not split the chain.
+  The walls fold as on main: one hole with the narrowest radius, the
+  whole span, `stepped`, and `through` when the bore exits the part. A
+  drill of that radius passes each wall, so the through record is
+  correct. Pin: `a_groove_in_a_through_bore_keeps_one_through_hole`
+  (a D10 through bore with a 4 mm groove). Review finding on PR #5294.
+- A longer chamber splits the bore. Each split logs a warning that
+  names the cavity and tells the user to set the depth by hand. Pin:
+  `a_chamber_longer_than_the_bore_diameter_splits_the_bore`.
 - A wall with floor evidence at both ends is a sealed void and no hole.
 - The same split applies to the radial (X and Y) records.
 
@@ -33,6 +44,15 @@ through both plates.
   cavity over a narrower far bore, the drill could cut the far plate.
   Blind is the safe record. A user who wants a clean breakthrough sets
   the Drill depth.
+- A cavity mark or a diagnostic field on the hole record. The record is
+  built in many places (recognition, hand-entered holes, MCP, the
+  operations that read it), so a new field is a change of several
+  crates, larger than this fix. The log warning is the diagnostic until
+  a record field exists.
+- A far-run condition for the groove rule (keep the fold only when the
+  far bore is no narrower than the near bore). The fold keeps the
+  narrowest radius of the run, so a drill of the record passes each
+  wall in each direction. The condition adds nothing.
 - Test air with a point-in-solid ray between the bores. The radius
   order of the walls already gives the answer without a second mesh
   query.

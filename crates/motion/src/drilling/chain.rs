@@ -19,13 +19,28 @@ fn touches(a: &Found, b: &Found) -> bool {
         && b.smin <= a.smax + 1e-6
 }
 
+/// An internal groove (an O-ring, circlip or relief groove) in a bore
+/// of radius `bore`: a wider wall whose axial span is no longer than
+/// the bore diameter. It does not split the chain: the walls fold as
+/// before #5186, into one hole with the narrowest radius, the whole
+/// span and the `stepped` flag. A drill of that radius passes each
+/// wall of the run, so the through verdict of the fold stays true for
+/// it. Only a longer chamber is an enclosed cavity between two holes.
+/// A span that is not finite is never a groove.
+fn is_groove(wall: Found, bore: f64) -> bool {
+    let span = wall.smax - wall.smin;
+    span.is_finite() && bore.is_finite() && span <= 2.0 * bore + FIT_TOL
+}
+
 /// Split each chain of touching coaxial walls where a wall is wider
 /// than a wall on each side of it. A straight tool enters a hole from
 /// one end and passes only walls no narrower than those before it, so
 /// such a wall is reached from neither end: it is an enclosed cavity
 /// (#5186), not a counterbore. A counterbore at either end is reached
 /// from its own end and stays in the run, so a stepped hole folds as
-/// before. The runs on the two sides of a cavity are separate holes.
+/// before. A groove (`is_groove`) is no cavity and stays in the run.
+/// The runs on the two sides of a cavity are separate holes, and the
+/// split is logged as a warning.
 pub(super) fn split(found: &[Found]) -> Runs {
     let n = found.len();
     let mut id = vec![None; n];
@@ -68,7 +83,21 @@ pub(super) fn split(found: &[Found]) -> Runs {
         for k in 0..m {
             // An end wall has an infinite neighbour bound, so it is
             // never a cavity: the cavity is always between two runs.
-            if r[k] > before[k] + FIT_TOL && r[k] > after[k] + FIT_TOL {
+            if r[k] > before[k] + FIT_TOL
+                && r[k] > after[k] + FIT_TOL
+                && !is_groove(found[chain[k]], before[k].min(after[k]))
+            {
+                let w = found[chain[k]];
+                tracing::warn!(
+                    "hole recognition: enclosed cavity R{:.3} spans {:.3}..{:.3} on the axis at \
+                     ({:.3}, {:.3}); the bores on its two sides are separate holes and each is \
+                     blind at the cavity - set the depth by hand to drill across it (#5186)",
+                    w.rad,
+                    w.smin,
+                    w.smax,
+                    w.cu,
+                    w.cv
+                );
                 if let Some(run) = current.take() {
                     air[run].0 = true;
                 }

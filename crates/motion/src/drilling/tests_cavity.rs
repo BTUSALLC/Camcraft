@@ -136,3 +136,44 @@ fn a_sealed_cavity_is_not_a_hole() {
     assert!(recognize(&m).is_empty(), "{:?}", recognize(&m));
     assert!(recognize_cross(&m).is_empty(), "{:?}", recognize_cross(&m));
 }
+
+/// A plate Z0..20 with a D10 bore from face to face and a wider R6
+/// chamber over `z0..z1` inside the bore.
+fn grooved_plate(z0: f64, z1: f64) -> Vec<Triangle> {
+    let mut m = ring_walls(&circle(0.0, 0.0, 20.0, N), 0.0, 20.0);
+    m.extend(ring_walls(&circle_cw(0.0, 0.0, 5.0, N), z1, 20.0));
+    m.extend(ring_walls(&circle_cw(0.0, 0.0, 6.0, N), z0, z1));
+    m.extend(ring_walls(&circle_cw(0.0, 0.0, 5.0, N), 0.0, z0));
+    m.extend(annulus(5.0, 20.0, 20.0, true));
+    m.extend(annulus(5.0, 6.0, z1, false));
+    m.extend(annulus(5.0, 6.0, z0, true));
+    m.extend(annulus(5.0, 20.0, 0.0, false));
+    m
+}
+
+#[test]
+fn a_groove_in_a_through_bore_keeps_one_through_hole() {
+    // An O-ring groove 4 mm long in a D10 bore: no longer than the bore
+    // diameter, so it is no cavity. The Drill must go through.
+    let mesh = grooved_plate(8.0, 12.0);
+    let holes = recognize(&mesh);
+    assert_eq!(holes.len(), 1, "{holes:?}");
+    let h = holes[0];
+    assert_eq!((h.entry_z, h.floor_z), (20.0, 0.0), "{h:?}");
+    assert_eq!(h.radius, 5.0);
+    assert!(h.through, "the groove does not stop the drill: {h:?}");
+    assert!(h.stepped, "the groove is a wider ring the record cannot show: {h:?}");
+    assert!(recognize_cross(&mesh).is_empty(), "{:?}", recognize_cross(&mesh));
+}
+
+#[test]
+fn a_chamber_longer_than_the_bore_diameter_splits_the_bore() {
+    // The same plate with a 12 mm chamber: longer than D10, so it is an
+    // enclosed cavity and the top bore is blind at its ceiling.
+    let mesh = grooved_plate(4.0, 16.0);
+    let holes = recognize(&mesh);
+    assert_eq!(holes.len(), 1, "{holes:?}");
+    let h = holes[0];
+    assert_eq!((h.entry_z, h.floor_z), (20.0, 16.0), "{h:?}");
+    assert!(!h.through && !h.stepped, "{h:?}");
+}
