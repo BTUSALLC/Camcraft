@@ -268,6 +268,8 @@ pub(crate) fn draw(
     hover: Option<egui::Pos2>,
     font: egui::FontId,
 ) {
+    #[cfg(test)]
+    label::forget(ui.ctx());
     let (_, _, (fx, fy, fz)) = cam.view_basis();
     let hover_dir = hover
         .filter(|p| h.cube.contains(*p))

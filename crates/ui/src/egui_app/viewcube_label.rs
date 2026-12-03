@@ -147,7 +147,36 @@ pub(crate) fn draw(
     if let Some(q) = label_quad(cam, h, face, hw, hh) {
         let tex = ui.ctx().fonts(|f| f.font_image_size());
         ui.painter().add(egui::Shape::mesh(label_mesh(&galley, q, tex)));
+        #[cfg(test)]
+        ui.ctx().data_mut(|d| {
+            d.get_temp_mut_or_default::<Printed>(printed_id())
+                .push((text.to_owned(), q[0] + (q[2] - q[0]) * 0.5));
+        });
     }
+}
+
+/// Test seam: the labels the last cube draw printed, each with the
+/// centre of its drawn box. A mesh carries no text, so the structural
+/// tests read these beside the painted texts.
+#[cfg(test)]
+type Printed = Vec<(String, egui::Pos2)>;
+
+#[cfg(test)]
+fn printed_id() -> egui::Id {
+    egui::Id::new("viewcube_label_printed")
+}
+
+/// The labels the last cube draw printed (test seam).
+#[cfg(test)]
+#[must_use]
+pub(crate) fn printed(ctx: &egui::Context) -> Printed {
+    ctx.data(|d| d.get_temp::<Printed>(printed_id())).unwrap_or_default()
+}
+
+/// Forget the last draw's labels before a new draw (test seam).
+#[cfg(test)]
+pub(crate) fn forget(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.remove::<Printed>(printed_id()));
 }
 
 #[cfg(test)]
