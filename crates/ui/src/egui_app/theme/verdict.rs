@@ -22,6 +22,17 @@ impl TextInks {
         error: Color32::from_rgb(0xFF, 0x59, 0x59),
         missing: Color32::from_rgb(0xB8, 0xB8, 0xC8),
     };
+
+    /// The house inks on a light panel (#655, sn3ro's pre-check and its
+    /// follow-up): SolidCraft's light warning, refusal and grey inks
+    /// (`camcraft_ui_kit::theme::LIGHT_*`). Each is body text and reads
+    /// 4.5:1 or more on the light grounds; the house literals read 1.9 to
+    /// 3.0:1 there.
+    pub const HOUSE_LIGHT: TextInks = TextInks {
+        warn: camcraft_ui_kit::theme::LIGHT_WARN,
+        error: camcraft_ui_kit::theme::LIGHT_ERROR,
+        missing: camcraft_ui_kit::theme::LIGHT_MISSING,
+    };
 }
 
 impl Semantic {
@@ -41,7 +52,7 @@ impl Semantic {
         bound_exclude: [0.92, 0.25, 0.60],
         bound_open: [0.98, 0.62, 0.12],
         text_dark: TextInks::HOUSE,
-        text_light: TextInks::HOUSE,
+        text_light: TextInks::HOUSE_LIGHT,
     };
 
     /// Protan and deutan share the red-green confusion line, so one
