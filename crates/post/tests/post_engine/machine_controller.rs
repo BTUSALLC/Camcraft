@@ -148,6 +148,27 @@ fn malformed_declared_facts_refuse_at_the_machine_reader_and_raw_engine() {
     }
 }
 
+/// #5258: an input without `kinematics.default.parts` (the mirror form)
+/// skips `parse_mch`, so the raw engine must check the stated flags itself
+/// and name the cause; it never drops a malformed value in silence.
+#[test]
+fn a_malformed_manual_change_verified_refuses_in_the_raw_engine_without_parts() {
+    let mut mirrored = machine::mirror(&parse_mch(PICOMAX).unwrap());
+    assert!(mirrored.pointer("/kinematics/default/parts").is_none());
+    for bad in [
+        json!(true),
+        json!({"m92_is_change_position": true}),
+        json!({"m92_is_change_position": "yes", "halts_on_m0": true}),
+    ] {
+        mirrored["tooling"]["manual_change_verified"] = bad;
+        let error = engine::run(FACTS, &mirrored, "").unwrap_err().to_string();
+        assert!(
+            error.contains("machine file: tooling.manual_change_verified"),
+            "{error}"
+        );
+    }
+}
+
 #[test]
 fn a_static_post_override_cannot_disappear_when_the_engine_reads_a_machine_file() {
     let mut file: Value = serde_json::from_str(PICOMAX).unwrap();
