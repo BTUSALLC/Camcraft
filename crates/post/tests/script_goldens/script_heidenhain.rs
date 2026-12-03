@@ -247,6 +247,39 @@ mod picomax {
             );
         }
 
+        /// #5417: NC 340 420 takes G62 P01 only with software option 2, as
+        /// 34049x (User's Manual 360 994-23, front matter p. I and p. 359).
+        #[test]
+        fn itnc_340420_g62_mode_needs_option_2_as_34049x() {
+            let ident = |nc: &str, opts: &[&str]| {
+                with(|f| {
+                    f["tooling"]["tool_change"] = "changer".into();
+                    f["controller"]["identity"] =
+                        serde_json::json!({ "model": "iTNC 530", "nc_software": nc, "installed_options": opts });
+                })
+            };
+            let run = |m: &Value| (g62_lines(m, "0.02", "finish"), g62_lines(m, "0.1", "rough"));
+            for (nc, opts, fin, rough) in [
+                ("340420-05", &[][..], "G62 T0.02", "G62 T0.1"),
+                ("340420-05", &["2"][..], "G62 T0.02 P01 0 P02 0", "G62 T0.1 P01 1 P02 0"),
+            ] {
+                let ((f, fw), (r, rw)) = run(&ident(nc, opts));
+                assert_eq!(f, [fin, "G62"], "{nc} {opts:?}");
+                assert_eq!(r, [rough, "G62"], "{nc} {opts:?}");
+                // The same lines and the same notes as 340490 with the same options.
+                let ((f9, fw9), (r9, rw9)) = run(&ident("340490-03", opts));
+                assert_eq!((&f, &r, fw.len(), rw.len()), (&f9, &r9, fw9.len(), rw9.len()), "{nc} {opts:?}");
+                if opts.is_empty() {
+                    assert!(fw.is_empty(), "{fw:?}");
+                    assert!(
+                        rw.iter().any(|w| w.contains("smoothing mode rough is not written: iTNC 530 NC 340420-05 (profile itnc-340420)")
+                            && w.contains("only with software option 2 (HSC machining)")),
+                        "{rw:?}"
+                    );
+                }
+            }
+        }
+
         #[test]
         fn g62_writes_the_finish_or_rough_mode_where_the_control_takes_it() {
             let opt2 = with(|f| f["controller"]["identity"]["installed_options"] = serde_json::json!(["2"]));
