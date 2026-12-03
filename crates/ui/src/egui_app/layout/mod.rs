@@ -14,6 +14,8 @@
 mod controls;
 /// #4483: side panes fold to title chips; the fold law and its chips.
 pub(crate) mod fold;
+/// #5230: a folded side pane shows as a pill at its corner of the view.
+pub(crate) mod fold_pill;
 mod fold_state;
 pub(crate) mod guide;
 mod row_name;

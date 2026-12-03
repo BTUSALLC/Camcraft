@@ -1,6 +1,7 @@
 //! #4483: docked panes fold to title chips. A side pane (Browser at the
 //! left, Properties at the right) folds to a chip with the dock's fold
-//! arrow and unfolds with one click on its chip; a stacked pane folds
+//! arrow and unfolds with one click on its pill at the corner of the view
+//! (#5230; the pill keeps the chip's name); a stacked pane folds
 //! natively to its tab bar. A fold survives a separator drag and a window
 //! resize, rides the saved panel setups, and Reset layout clears it. A
 //! setup from an older build loads with every pane unfolded. None of it
@@ -71,9 +72,9 @@ fn the_browser_folds_to_a_chip_and_its_chip_unfolds_it() {
     click_fold_arrow(&mut h, &Tab::Browser);
     assert!(fold::is_folded(&h.state().dock, &Tab::Browser), "the arrow folds the browser");
     assert!(near(width(&h, &Tab::Browser), CHIP_WIDTH), "folded to chip width: {}", width(&h, &Tab::Browser));
-    let Some(c) = chip(&h, "Browser") else { panic!("the folded browser draws its chip") };
-    let leaf = leaf_rect(&h.state().dock, &Tab::Browser).expect("still docked");
-    assert!(leaf.contains(c.center()), "the chip {c:?} is in the folded leaf {leaf:?}");
+    let Some(c) = chip(&h, "Browser") else { panic!("the folded browser draws its pill") };
+    let view = leaf_rect(&h.state().dock, &Tab::Viewport).expect("the viewport");
+    assert!(view.contains(c.center()), "the pill {c:?} is on the view {view:?} (#5230)");
     assert!(h.state().dock.find_tab(&Tab::Browser).is_some(), "the folded pane stays docked");
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Unfold Browser").click();
     h.run_steps(3);
@@ -274,14 +275,10 @@ fn seed_warnings(h: &H) -> usize {
     n
 }
 
-/// The texts painted inside the leaf of `tab`, under its tab bar.
+/// The texts painted on the pill of the folded pane `tab` (#5230).
 fn chip_texts(h: &H, tab: &Tab) -> Vec<String> {
-    let leaf = leaf_rect(&h.state().dock, tab).expect("docked");
-    super::structural::painted(h)
-        .into_iter()
-        .filter(|(_, p)| p.x >= leaf.left() - 1.0 && p.x <= leaf.right() + 1.0 && p.y > leaf.top() + 20.0)
-        .map(|(t, _)| t)
-        .collect()
+    let Some(pill) = chip(h, tab.title()) else { panic!("{} is folded to a pill", tab.title()) };
+    super::structural::painted(h).into_iter().filter(|(_, p)| pill.expand(1.0).contains(*p)).map(|(t, _)| t).collect()
 }
 
 #[test]

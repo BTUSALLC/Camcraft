@@ -8,8 +8,9 @@
 //!   do not: egui_dock lays a horizontal split out by its fraction only. So
 //!   a fold here stores the open share, holds the split at the kit's chip
 //!   width on each frame (a window resize or a separator drag cannot widen
-//!   it), and puts the share back on unfold. The shell draws the kit's
-//!   title chip in the folded leaf; a click on it unfolds.
+//!   it), and puts the share back on unfold. The shell draws a pill for
+//!   the folded pane at its top corner of the view (`fold_pill`, #5230);
+//!   a click on it unfolds.
 //! - The viewport never folds (the permanence law).
 //! Folds are view state: immediate-mode, never a command, never in the
 //! project file. Only the main area folds side panes: a float keeps
@@ -191,37 +192,34 @@ pub(crate) fn settle(dock: &mut DockState<Tab>, folds: &mut PaneFolds) -> bool {
     moved
 }
 
-/// The folded side panes of the main area: the active tab and the leaf rect.
-fn folded_side_panes(dock: &DockState<Tab>) -> Vec<(Tab, egui::Rect)> {
+/// The folded side panes of the main area, in leaf order: the active tab,
+/// the leaf rect and the side it folded to.
+pub(super) fn folded_side_panes(dock: &DockState<Tab>) -> Vec<(Tab, egui::Rect, FoldSide)> {
     let tree = dock.main_surface();
     leaves(tree)
         .into_iter()
-        .filter(|&i| tree[i].is_collapsed() && side_of(tree, i).is_some())
+        .filter(|&i| tree[i].is_collapsed())
         .filter_map(|i| {
+            let (_, side) = side_of(tree, i)?;
             let leaf = tree[i].get_leaf()?;
-            Some((leaf.tabs.get(leaf.active.0)?.clone(), leaf.rect))
+            Some((leaf.tabs.get(leaf.active.0)?.clone(), leaf.rect, side))
         })
         .collect()
 }
 
-/// Draw the title chip of each folded side pane under its tab bar, after
-/// the dock drew, with the pane's safety state under the title
-/// (`fold_state`). A click on a chip unfolds that pane. Only a folded pane
-/// reads the state, so an open dock pays nothing here.
-pub(crate) fn chips(ui: &mut egui::Ui, dock: &mut DockState<Tab>, state: &mut crate::state::State, pal: &Tokens, tab_bar: f32) {
-    let mut ask: Option<Tab> = None;
-    for (tab, pane) in folded_side_panes(dock) {
-        let Some(rect) = kit::chip_rect(pane, tab_bar) else { continue };
-        let id = egui::Id::unique(("pane-fold-chip", tab.title()));
-        let line = super::fold_state::of(state, &tab);
-        if kit::fold_chip(ui, rect, id, tab.title(), line.as_ref(), pal).clicked() {
-            ask = Some(tab);
-        }
-    }
-    if let Some(tab) = ask {
-        unfold(dock, &mut state.pane_folds, &tab);
-        ui.ctx().request_repaint();
-    }
+/// The leaf rect of the main-area pane that holds the viewport.
+pub(super) fn viewport_leaf(dock: &DockState<Tab>) -> Option<egui::Rect> {
+    let tree = dock.main_surface();
+    let i = find(tree, &Tab::Viewport)?;
+    tree[i].get_leaf().map(|l| l.rect)
+}
+
+/// Draw the title chip of a folded side pane under its tab bar: the
+/// fallback when the view has no room for its pill (`fold_pill`).
+pub(super) fn chip(ui: &mut egui::Ui, pane: egui::Rect, tab: &Tab, line: Option<&kit::ChipState>, pal: &Tokens, tab_bar: f32) -> bool {
+    let Some(rect) = kit::chip_rect(pane, tab_bar) else { return false };
+    let id = egui::Id::unique(("pane-fold-chip", tab.title()));
+    kit::fold_chip(ui, rect, id, tab.title(), line, pal).clicked()
 }
 
 /// A saved copy of the dock holds each folded side pane's OPEN share, so
