@@ -78,6 +78,19 @@ fn the_move_chains_action_refuses_a_blank_layer_by_name() {
 }
 
 #[test]
+fn the_move_chains_action_refuses_no_ticked_chain_by_name() {
+    let mut h = page(&[("OUTLINE", 0.0), ("HOLES", 30.0)]);
+    h.state_mut().state.sketch_ui.layer_drafts.insert("plate".into(), "SLOTS".into());
+    h.run();
+    h.get_by_label("Move chains to layer").click();
+    h.run_steps(2);
+    let why = h.state().state.error_for(ErrorScope::Setup).map(str::to_owned).expect("a refusal");
+    assert!(why.starts_with("DXF profile chains not moved: no chain"), "{why}");
+    assert!(h.query_by_label(&why).is_some(), "the refusal is visible");
+    assert_eq!(layers(&h, "plate"), vec!["HOLES".to_owned(), "OUTLINE".to_owned()], "no empty layer is made");
+}
+
+#[test]
 fn the_split_action_makes_one_profile_for_each_part() {
     let mut h = page(&[("OUTLINE", 0.0), ("OUTLINE", 30.0)]);
     h.get_by_label("Split into parts").click();

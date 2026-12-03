@@ -130,6 +130,10 @@ impl State {
     /// Move `chains` of profile `name` to `layer` (made when new): one
     /// `MoveChainsToLayer` (#5049). A refusal shows as its own text.
     pub fn move_chains_to_layer(&mut self, name: &str, chains: &[ChainId], layer: &str) {
+        if chains.is_empty() {
+            self.refuse(ErrorScope::Setup, format!("DXF profile chains not moved: no chain of {name} is ticked"));
+            return;
+        }
         match MoveChainsToLayer::new(&self.world, name, chains, layer) {
             Ok(cmd) => {
                 let count = cmd.moved().len();
