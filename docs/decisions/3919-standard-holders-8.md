@@ -40,7 +40,7 @@ face, D2 the nose diameter, D3 the body diameter.
 | Article | Taper | D1 | A | D2 | D3 |
 |---|---|---|---|---|---|
 | A10.140.06 | HSK-A100 | 6 | 85 | 21 | 27 |
-| A10.140.14.26 | HSK-A100 | 14 | 95 | 27 | 34 |
+| A10.140.14 | HSK-A100 | 14 | 95 | 27 | 34 |
 | A10.140.20 | HSK-A100 | 20 | 105 | 33 | 42 |
 | A10.140.32 | HSK-A100 | 32 | 120 | 44 | 53 |
 | A80.140.06 | HSK-A80 | 6 | 85 | 21 | 27 |
@@ -50,8 +50,55 @@ face, D2 the nose diameter, D3 the body diameter.
 | A40.140.10 | HSK-A40 | 10 | 80 | 24 | 32 |
 | A40.140.16 | HSK-A40 | 16 | 90 | 27 | 34 |
 
-The length A of each other bore comes from the variant list on the same
-pages (the "short" version rows: article, bore, taper, length A).
+All 38 entries, one row each. Each row is the "short" version row of
+the maker's variant list for that taper (article, bore, taper, length
+A), read on 3 Dec 2026. Each article page is at
+`https://shop.haimer.com/en/Shrink-Fit-Chuck-Standard-Version-DIN-69893-1-<taper>/<article>`
+(for example `.../DIN-69893-1-HSK-A100/A10.140.14`), and each page lists
+the whole short series of its taper. The A10 articles also have a
+"with Cool Flash" twin with the suffix `.26` (same bore and length A);
+the plain article is cited here.
+
+| Article | Taper | D1 | A (default gauge) |
+|---|---|---|---|
+| A10.140.06 | HSK-A100 | 6 | 85 |
+| A10.140.08 | HSK-A100 | 8 | 85 |
+| A10.140.10 | HSK-A100 | 10 | 90 |
+| A10.140.12 | HSK-A100 | 12 | 95 |
+| A10.140.14 | HSK-A100 | 14 | 95 |
+| A10.140.16 | HSK-A100 | 16 | 100 |
+| A10.140.18 | HSK-A100 | 18 | 100 |
+| A10.140.20 | HSK-A100 | 20 | 105 |
+| A10.140.25 | HSK-A100 | 25 | 115 |
+| A10.140.32 | HSK-A100 | 32 | 120 |
+| A50.140.03 | HSK-A50 | 3 | 60 |
+| A50.140.04 | HSK-A50 | 4 | 60 |
+| A50.140.05 | HSK-A50 | 5 | 60 |
+| A50.140.06 | HSK-A50 | 6 | 80 |
+| A50.140.08 | HSK-A50 | 8 | 80 |
+| A50.140.10 | HSK-A50 | 10 | 85 |
+| A50.140.12 | HSK-A50 | 12 | 90 |
+| A50.140.14 | HSK-A50 | 14 | 90 |
+| A50.140.16 | HSK-A50 | 16 | 95 |
+| A80.140.06 | HSK-A80 | 6 | 85 |
+| A80.140.08 | HSK-A80 | 8 | 85 |
+| A80.140.10 | HSK-A80 | 10 | 90 |
+| A80.140.12 | HSK-A80 | 12 | 95 |
+| A80.140.14 | HSK-A80 | 14 | 95 |
+| A80.140.16 | HSK-A80 | 16 | 100 |
+| A80.140.18 | HSK-A80 | 18 | 100 |
+| A80.140.20 | HSK-A80 | 20 | 105 |
+| A80.140.25 | HSK-A80 | 25 | 115 |
+| A80.140.32 | HSK-A80 | 32 | 120 |
+| A40.140.03 | HSK-A40 | 3 | 60 |
+| A40.140.04 | HSK-A40 | 4 | 60 |
+| A40.140.05 | HSK-A40 | 5 | 60 |
+| A40.140.06 | HSK-A40 | 6 | 80 |
+| A40.140.08 | HSK-A40 | 8 | 80 |
+| A40.140.10 | HSK-A40 | 10 | 80 |
+| A40.140.12 | HSK-A40 | 12 | 90 |
+| A40.140.14 | HSK-A40 | 14 | 90 |
+| A40.140.16 | HSK-A40 | 16 | 90 |
 
 **The 3, 4 and 5 mm chucks on HSK-A50 and HSK-A40** are a slim form on
 the maker's pages: D2 10, no D3, body diameter A1 16.29 (A40, 3 mm), 16.2
@@ -63,13 +110,12 @@ than the steel. The same rows are already used on HSK-A63, HSK-E40 and
 HSK-E32.
 
 Source (a tooling maker's catalogue pages; the DIN 69882-8 standard
-itself was not read):
-- Haimer shop, "Shrink Fit Chuck Standard Version, DIN 69893-1",
-  HSK-A100, HSK-A80, HSK-A50 and HSK-A40 product pages (variant list and
-  the article data of the articles above).
-  https://shop.haimer.com/en/Shrink-Fit-Chuck-Standard-Version-DIN-69893-1-HSK-A100/A10.140.14.26
-  (and the same path with HSK-A80/A80.140.xx, HSK-A50/A50.140.xx,
-  HSK-A40/A40.140.xx).
+itself was not read): Haimer shop, "Shrink Fit Chuck Standard Version,
+DIN 69893-1", one page for each taper, with the article rows above:
+- https://shop.haimer.com/en/Shrink-Fit-Chuck-Standard-Version-DIN-69893-1-HSK-A100/A10.140.14
+- https://shop.haimer.com/en/Shrink-Fit-Chuck-Standard-Version-DIN-69893-1-HSK-A80/A80.140.06
+- https://shop.haimer.com/en/Shrink-Fit-Chuck-Standard-Version-DIN-69893-1-HSK-A50/A50.140.06
+- https://shop.haimer.com/en/Shrink-Fit-Chuck-Standard-Version-DIN-69893-1-HSK-A40/A40.140.06
 
 **Why.** Issue #3919 group 4 asks for shrink-fit holders on the tapers
 of groups 1-3. The library had shrink-fit chucks on HSK-A63, F63, E40
