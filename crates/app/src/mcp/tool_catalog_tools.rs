@@ -23,6 +23,7 @@ pub(super) fn schema() -> Value {
             "query": { "type": "string", "description": "Only tools whose name holds this text (case is ignored)." },
             "compact": { "type": "boolean", "description": "Each tool as name, kind, diameter, corner radius and flutes only (no full definition)." }
         },
+        "required": [],
         "additionalProperties": false
     })
 }
