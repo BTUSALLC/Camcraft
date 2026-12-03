@@ -35,6 +35,11 @@ with `gh`. `ROADMAP.md` and `DONE.md` are retired; read them only for history
   | `P9` | Someday: not picked while other work is free |
 
   - `P1`-`P3` are for defects only. "Wanted" is never a reason for them.
+  - For a defect reachable only behind a path-kernel operation setting, with
+    posting held (**Path kernel on main**): set `P3` if it blocks the switch
+    of its operation, else `P7` (never `P1` or `P2`). A defect that changes the
+    default output keeps the priority table above. A red test on `main` is
+    still a red main (**Red main hold**).
   - A priority does not hold a release cut. The maintainer names what a cut
     includes (**The cut list**, "Commits and Releases"). An open `P1` or
     `P2` that is not on the list goes under "Known issues". A `P3` is worked
@@ -110,10 +115,12 @@ with `gh`. `ROADMAP.md` and `DONE.md` are retired; read them only for history
   that cannot stack waits for the parent to merge.
 - **Side branch** (#4023, #4042). A side branch `side/<name>` collects the
   sub-PRs of one large change. Then one PR takes it to `main`. Only the
-  maintainer permits a side branch. `side/path-kernel` is the one that
-  exists. It is made from `main` after this rule merges. Its plan is in
-  `RECOMMENDED.md` under `## #4024 - Path kernel K0`, and its delivery is
-  in `docs/decisions/4325-path-kernel-delivery.md`.
+  maintainer permits a side branch. **Side branch** does not apply to
+  path-kernel work (#4882, `RECOMMENDED.md` `## #4882`): new path-kernel
+  issues and PRs go directly to `main` under **Path kernel on main**.
+  `side/path-kernel` retires after its final merge PR to `main` and takes no
+  new sub-PRs. Its earlier plan is in `RECOMMENDED.md` under `## #4024 - Path
+  kernel K0`.
   - The branch is protected against a force-push and a deletion. It is
     never rebased. Each change goes to it through a sub-PR.
   - A sub-PR has one issue. Its worktree is made from `origin/side/<name>`,
@@ -149,6 +156,34 @@ with `gh`. `ROADMAP.md` and `DONE.md` are retired; read them only for history
     of 2026-11-27). It merges when an independent review is clean on the
     head, and the batch gate, the heavy `motion` and `app` tests and the
     example catalog suites are green.
+- **Path kernel on main** (#4882, `RECOMMENDED.md` `## #4882`). Path-kernel
+  work lands on `main` through ordinary PRs (`issue/N-<slug>` off
+  `origin/main`). **Side branch** does not apply to path-kernel work.
+  - Each operation uses its own runtime setting name (off by default). A
+    named operation that the kernel cannot plan is refused by name (no
+    silent fallback to the old planner). Each path planned behind the setting
+    is marked `"experimental"` in the status line and operation list; it can
+    be shown and simulated, while posting is refused on app, script, CLI and
+    MCP with the operation and setting named until its switch PR.
+  - Each operation keeps its own recipe file, test module, baseline files and
+    known-fail markers. Shared lists (setting names, law registry) add one
+    line per operation so PRs merge without conflicts.
+  - Each operation moves through five steps in order:
+    1. **Baseline**: record the old planner output for the example cases.
+    2. **Recipe**: implement the kernel recipe behind the operation's setting
+       name, with posting held.
+    3. **Comparison and laws**: run the old-against-new comparison and kernel
+       laws; fix each difference or record it in `docs/decisions/`.
+    4. **Ready**: confirm zero open `P1`-`P3` defects for the operation.
+    5. **Switched**: switch the default planner on the maintainer's word;
+       remove the old planner in a later PR.
+  - One issue changes one shared stage (`crates/pathkernel`, or the converter
+    in `camcraft-motion`). A recipe PR changes no shared stage.
+  - A PR that changes a shared stage runs the kernel laws and the comparison
+    of every operation at step 3 (Comparison and laws) or later, and lists in
+    its body each reading that moved (old and new) with the cause.
+  - Priority behind the setting follows **Priorities: `P1`..`P9`, lower is
+    picked first.**
 - **Own blocked PRs first.** Before an agent claims or starts a new issue,
   it lists the open PRs of the current account that have `conflicts` or
   `needs-rework`: `gh pr list --state open --author @me --label conflicts`
