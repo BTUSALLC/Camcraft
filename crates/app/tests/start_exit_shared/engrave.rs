@@ -241,7 +241,7 @@ fn engrave_refuses_impossible_sketch_tilt_and_avoid_picks_by_name() {
     assert!(err.contains("Engrave") && err.contains("Do not touch"), "{err}");
 
     // Sketch strokes with a pick are refused by name.
-    let dxf = "0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nmark\n10\n0\n20\n0\n11\n10\n21\n0\n0\nENDSEC\n0\nEOF\n";
+    let dxf = "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nmark\n10\n0\n20\n0\n11\n10\n21\n0\n0\nENDSEC\n0\nEOF\n";
     h.execute(
         &world,
         ImportDxf::from_bytes(&world, None, "mark.dxf", dxf.as_bytes(), &DxfOptions::default()).expect("dxf"),
