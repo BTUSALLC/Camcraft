@@ -168,12 +168,18 @@ Between two poses, the tool axis follows a great-circle arc `u(φ) = a cos φ + 
 
 - **Through the pole** (`ρ ≤ pole tolerance`): the continuous branch of 3.4 holds the second angle and turns the first
   through zero. The tool axis error is at most `ρ`. The pole tolerance is the operation's angular tolerance, and the
-  post writes the pass in a comment.
+  post writes the pass in a comment. With no modal pose, or a modal turn outside travel, the held turn is the
+  nearest angle in travel, and the first angle is solved for that held turn. So the error stays at most `ρ`. (Test:
+  `beside_the_pole_the_tilt_is_solved_for_the_held_turn_inside_travel`.)
 - **Near the pole** (`pole tolerance < ρ < pole cone`): each branch needs the second axis to turn by about `σ / sin ρ`.
   The exact value comes from the closed-form angles at the arc ends and at the point nearest the pole. If the turn,
-  at the G93 time of the block, needs more than the rotary rate ceiling (3.1), or is more than 180°, the move is
+  at the tip time of the block (`tip length / F`), needs more than the rotary rate ceiling (3.1), or is more than 180°, the move is
   refused: `PoleRate { move, axis, clearance_deg, turn_deg, needs_deg_min, allows_deg_min }`, with the hint
   "tilt the tool axis away from the pole or split the pass".
+- **Near the pole, no tip time:** a move with no tip length (a pure reorientation) and a rapid have no tip time.
+  Their block time is the rotary bound of 3.10, so the post slows them to the ceiling, and they are not refused for
+  rate. With no ceiling stated, they are refused, as each move beside the pole is. (Test:
+  `a_move_with_no_tip_time_beside_the_pole_is_timed_by_the_rotary_ceiling`.)
 - **Never:** a silent flip of the first angle, or a silent 180° turn of the second.
 - **Later, opt-in:** the patch around a singular point of Grandguillaume et al. (2016). It is a separate issue.
 
