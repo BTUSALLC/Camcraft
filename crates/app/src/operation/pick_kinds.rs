@@ -114,16 +114,15 @@ impl KindInfo {
             OpType::Finish3D => PickCapability::Raster,
             // #3329 slice 1: the chain cut first and the chain cut last.
             OpType::Deburr => PickCapability::Chain,
-            // #3325: the traced loop cut first and the loop cut last, each
-            // from its point nearest the pick.
-            OpType::Trace => PickCapability::Chain,
+            // #3325: the traced/engraved loop cut first and the loop cut last,
+            // each from its point nearest the pick.
+            OpType::Trace | OpType::Engrave => PickCapability::Chain,
             // #3329 slice 3: the descent place of each level's first
             // pass, and the end of the last pass.
             OpType::Pocket3D => PickCapability::Region,
             OpType::Pocket
             | OpType::Adaptive2D
             | OpType::Offset2D
-            | OpType::Engrave
             | OpType::Chamfer2D
             | OpType::Circular
             | OpType::MultiAxisDeburr
@@ -295,20 +294,17 @@ impl OpParams {
                 continue;
             }
             let what = role.word();
-            if matches!(self, OpParams::Contour { tilt: Some(_), .. }) {
-                return Some(format!("a {what} point is not taken on a tilted (3+2) contour yet - clear it or the tilt"));
-            }
-            // #3326: the Face reads a pick in the setup's XY only.
-            if matches!(self, OpParams::Face { tilt: Some(_), .. }) {
-                return Some(format!("a {what} point is not taken on a tilted (3+2) face yet - clear it or the tilt"));
-            }
-            // #3325: a pick is a model-frame point; the tilted slot's ends are not.
-            if matches!(self, OpParams::Slot { tilt: Some(_), .. }) {
-                return Some(format!("a {what} point is not taken on a tilted (3+2) slot yet - clear it or the tilt"));
-            }
-            // #3325: the tilted trace's loops are not model-frame points either.
-            if matches!(self, OpParams::Trace { tilt: Some(_), .. }) {
-                return Some(format!("a {what} point is not taken on a tilted (3+2) trace yet - clear it or the tilt"));
+            // #3325/#3326: a pick is a model-frame point; tilted (3+2) ops are not.
+            let tilted_what = match self {
+                OpParams::Contour { tilt: Some(_), .. } => Some("contour"),
+                OpParams::Face { tilt: Some(_), .. } => Some("face"),
+                OpParams::Slot { tilt: Some(_), .. } => Some("slot"),
+                OpParams::Trace { tilt: Some(_), .. } => Some("trace"),
+                OpParams::Engrave { tilt: Some(_), .. } => Some("engrave"),
+                _ => None,
+            };
+            if let Some(kind_word) = tilted_what {
+                return Some(format!("a {what} point is not taken on a tilted (3+2) {kind_word} yet - clear it or the tilt"));
             }
             if !cap.takes(role) {
                 let why = match cap {
