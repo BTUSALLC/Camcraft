@@ -114,11 +114,14 @@ fn centre_at(dev: &wgpu::Device, q: &wgpu::Queue, parts: &[GpuPart], traced: boo
 }
 
 /// #5354: the whole `w` x `h` target with the traced stock of the
-/// `W` x `H` view placed at `origin` in it (no meshes: the picture is the
-/// background and the trace alone).
+/// `W` x `H` view placed at `origin` in it (no visible mesh: the picture is
+/// the background and the trace alone).
 fn target_rgba(dev: &wgpu::Device, q: &wgpu::Queue, w: u32, h: u32, origin: (u32, u32)) -> Vec<u8> {
     let mut view = View3D::new(dev, FORMAT, w, h);
-    view.set_document(dev, q, &[]);
+    // The plan draws the trace only when the document has a stock mesh;
+    // this one sits far behind the camera, so its sheet paints nothing.
+    let far = GpuPart { verts: verts(p(0.0, 0.0, 900.0), p(1.0, 1.0, 901.0)), selected: false, stock: true, fill: false, classes: Vec::new() };
+    view.set_document(dev, q, &[far]);
     let cam = Camera { target: [5.0, 5.0, 2.5], yaw: 0.9, pitch: 0.9, dist: 12.0, ..Camera::default() };
     let mvp = cam.mvp(f64::from(W) / f64::from(H));
     let mut eye = StockEye::new(dev, FORMAT).unwrap();
