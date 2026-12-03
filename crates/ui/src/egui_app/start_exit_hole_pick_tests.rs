@@ -20,7 +20,7 @@ fn hit(at: [f64; 3]) -> FeaturePick {
 }
 
 fn hole(x: f64, y: f64) -> Hole {
-    Hole { xy: Point2 { x, y }, radius: 2.0, entry_z: 0.0, floor_z: -5.0, through: false, stepped: false }
+    Hole { xy: Point2 { x, y }, radius: 4.0, entry_z: 0.0, floor_z: -5.0, through: false, stepped: false }
 }
 
 /// The catalog tool that a `label` operation cuts with (the kind's gate).
