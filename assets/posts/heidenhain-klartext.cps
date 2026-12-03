@@ -75,13 +75,14 @@ function onOpen() {
     refuse("unsupported or missing controller profile; select iTNC 530 NC 340490-03");
   }
   dialectCheck(controller);
-  // #4095: the Klartext words of this post (TOOL CALL, FUNCTION DWELL, the
-  // drill cycles and the options) are specced for one NC software release
-  // only. The other releases wait for their own dialect flags, so they are
-  // refused by name here. This is a dialect limit, not an installation one.
-  if (controller.model !== "iTNC 530" || controller.nc_software !== "340490-03") {
+  // #4095 step 3a: each iTNC 530 release that the resolver knows posts here;
+  // its flags decide the words (cycle 200 level, cycle 32, decimals) and
+  // dialectCheck refuses a release without M140, preset-table 247 or M137.
+  // The other models (TNC 640 and later) wait for their own slice, so they
+  // are refused by name. This is a dialect limit, not an installation one.
+  if (controller.model !== "iTNC 530") {
     refuse("controller profile " + dialect.profile + " (" + controller.model + " NC " + controller.nc_software +
-      ") is not a release this post is specced for; select iTNC 530 NC 340490-03");
+      ") is not a model this post is specced for; select an iTNC 530 from NC 340422");
   }
   var axes = Array.isArray(machine.linearAxes) ? machine.linearAxes.slice().sort() : [];
   if (machine.kind !== "mill" || axes.length !== 3 ||
@@ -609,8 +610,8 @@ function onCycle() {
       words.push(qword(239, pitch));
     }
   } else {
-    if (dialect.drillC200 !== "q211") {
-      bad("controller profile " + dialect.profile + " has cycle 200 level " + dialect.drillC200 + ", not the q211 level that this post writes");
+    if (dialect.drillC200 !== "q211" && dialect.drillC200 !== "q395") {
+      bad("controller profile " + dialect.profile + " has cycle 200 level " + dialect.drillC200 + ", not the q211 or q395 level that this post writes");
     }
     // One plunge: the plunging depth is the whole depth.
     text = "200 DRILLING";
@@ -618,6 +619,9 @@ function onCycle() {
   }
   words.push(qword(203, local(entry, "Z")), qword(204, clearance));
   if (!tap) words.push(qword(211, dwell));
+  // Q395 = 0: Q201 is measured to the tool tip, as on the q211 level that
+  // has no Q395 (iTNC 530 cycle manual for 60642x-04, i604c p74).
+  if (!tap && dialect.drillC200 === "q395") words.push(qword(395, 0));
   dwellTaken = tap && !floating ? 0 : dwell;
   var sig = text + "|" + words.join("|");
   if (sig !== cycleSig) { cycleDef(text, words); cycleSig = sig; }
