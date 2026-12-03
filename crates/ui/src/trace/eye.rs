@@ -181,11 +181,10 @@ impl StockEye {
     }
 
     /// Ready a traced frame of `fv` for this camera and extent (at `origin`
-    /// in the 3D target, #5354), recording any GPU march into `encoder`. `turn` is the playhead's
-    /// work turn (#5221), carried by `trace/turn.rs`. `Ok(true)`:
-    /// `draw` will paint it this frame. `Ok(false)`: keep the sheet
-    /// (no field, or a refusal already said). `Err`: a NEW refusal,
-    /// said once.
+    /// in the 3D target, #5354), recording any GPU march into `encoder`.
+    /// `turn` is the playhead's work turn (#5221, `trace/turn.rs`). `Ok(true)`:
+    /// `draw` paints it this frame. `Ok(false)`: keep the sheet (no field,
+    /// or a refusal already said). `Err`: a NEW refusal, said once.
     #[allow(clippy::too_many_arguments)] // device, queue, encoder + the frame's own five
     pub fn prepare(
         &mut self,

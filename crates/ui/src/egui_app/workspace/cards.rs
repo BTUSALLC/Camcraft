@@ -123,8 +123,7 @@ pub(super) fn show<B: PaneBody + ?Sized>(ui: &mut egui::Ui, dock: &mut DockState
     let ground = ground_of(ui);
     ui.painter().rect_filled(ground, CornerRadius::ZERO, pal.viewport);
     if let Some(tex) = body.ground() {
-        let uv = Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-        ui.painter().image(tex, ground, uv, Color32::WHITE);
+        egui::Image::from_texture(egui::load::SizedTexture::new(tex, ground.size())).paint_at(ui, ground);
     }
     let slot = ui.painter().add(egui::Shape::Noop);
     DockArea::new(&mut *dock)
