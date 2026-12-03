@@ -21,10 +21,6 @@ pub(crate) enum Step {
 impl Step {
     pub(crate) const ALL: [Self; 4] = [Self::Machine, Self::Stock, Self::Origin, Self::Review];
 
-    pub(crate) fn index(self) -> usize {
-        self as usize
-    }
-
     /// The pages the guide shows: Stock and Work origin drop out when
     /// "Set stock and WCS now" is off (#5393).
     pub(crate) fn pages(set_stock_wcs: bool) -> &'static [Self] {
