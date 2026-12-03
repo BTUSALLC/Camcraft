@@ -7,9 +7,12 @@
 //! icon artwork.
 //! Provenance: the Tabler Icons `chevron-down` / `chevron-right` geometry
 //! (MIT, assets/ui/LICENSES.md), drawn through SolidCraft's public kit
-//! icon API (used with the maintainers' permission, decision 655).
+//! icon API (decision 655). `icons.rs` lists these masters (`KIT_GLYPHS`)
+//! and re-exports the install, so it references every icon of the UI.
 
 use solidcraft_ui_kit::icons::{self, IconData, IconSet};
+
+use crate::egui_app::icons::KIT_GLYPHS;
 
 /// The masters, by the names the kit asks for, on the kit's 64-unit grid
 /// (the kit scales a master by `px / 64`). `currentColor` is the kit's
@@ -27,7 +30,7 @@ const DATA: IconData = IconData {
     accent_names: &[],
     accents: &[],
     accent_variants: &[],
-    masters: &[("chevron", "flat", CHEVRON), ("chevron_right", "flat", CHEVRON_RIGHT)],
+    masters: &[(KIT_GLYPHS[0], "flat", CHEVRON), (KIT_GLYPHS[1], "flat", CHEVRON_RIGHT)],
     aliases: &[],
     icon_accents: &[],
     danger_accent: "",

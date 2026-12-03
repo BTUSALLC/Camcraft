@@ -3,7 +3,7 @@
 //! pane's state as text with a glyph (Properties also names the open
 //! operation), and one click on it unfolds the pane. The fold stays view
 //! state: the click adds no command and no history entry.
-//! Gate map: covers ui::egui_app::layout::fold_pill and
+//! Gate map: covers ui::egui_app::workspace::fold_pill and
 //! camcraft_ui_kit::pill (the pill).
 //! Provenance: our own tests, specced from the egui_kittest vendored
 //! sources; no HSMWorks material involved.
@@ -11,7 +11,6 @@
 use camcraft_ui_kit::fold::chip_label;
 use egui_kittest::kittest::NodeT;
 
-use super::super::layout::fold;
 use super::layout::leaf_rect;
 use super::*;
 use crate::state::UiTarget;
@@ -32,7 +31,7 @@ fn seeded() -> H {
 
 fn fold_both(h: &mut H) {
     for tab in [Tab::Browser, Tab::Properties] {
-        assert!(fold::fold(&mut h.state_mut().dock, &tab), "{} folds", tab.title());
+        assert!(h.state_mut().dock.fold(&tab), "{} folds", tab.title());
     }
     h.run_steps(4);
 }
@@ -80,11 +79,11 @@ fn a_click_on_the_pill_unfolds_the_card_without_a_command() {
     button_at(&mut h, egui::PointerButton::Primary, at, true);
     button_at(&mut h, egui::PointerButton::Primary, at, false);
     h.run_steps(3);
-    assert!(!fold::is_folded(&h.state().dock, &Tab::Browser), "one click on the pill unfolds");
+    assert!(!h.state().dock.is_folded(&Tab::Browser), "one click on the pill unfolds");
     let now = leaf_rect(&h.state().dock, &Tab::Browser).expect("docked").width();
     assert!((now - open).abs() < 2.0, "back at its open width {open}: {now}");
     assert!(pill(&h, "Browser").is_none(), "the pill goes with the fold");
-    assert!(fold::is_folded(&h.state().dock, &Tab::Properties), "the other card stays folded");
+    assert!(h.state().dock.is_folded(&Tab::Properties), "the other card stays folded");
     let st = &h.state().state;
     assert!(st.pending.is_empty(), "a fold is view state, not a command: {:?}", st.pending);
     assert_eq!(st.history.done_len(), history, "the unfold adds no history entry");

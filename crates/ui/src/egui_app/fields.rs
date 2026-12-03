@@ -272,23 +272,32 @@ pub(crate) fn combo(ui: &mut Ui, id: &str, idx: &mut usize, names: &[&str]) -> e
 }
 
 /// Optionally show the current label when its index is outside the options.
-/// #655: the SolidCraft kit's dropdown; an index past the list shows the
-/// `missing` label (egui's combo, the kit has no free text) or the last
-/// name, and only a pick writes the model.
+/// #655: the SolidCraft kit's dropdown. An index past the list shows the
+/// `missing` label, or the last name when there is none, in egui's combo
+/// (the kit has no free text): a click on any name, the shown one
+/// included, writes its index (#5268). Only a pick writes the model, and
+/// `changed()` compares the model before and after.
 pub(super) fn combo_with_missing(ui: &mut Ui, id: &str, idx: &mut usize, names: &[&str], missing: Option<&str>) -> egui::Response {
-    if let (true, Some(label)) = (*idx >= names.len(), missing) {
-        let r = egui::ComboBox::from_id_salt(id).width(CTRL_W).selected_text(label).show_ui(ui, |ui| {
+    let before = *idx;
+    if *idx >= names.len() {
+        let label = missing.or_else(|| names.last().copied()).unwrap_or("");
+        let mut r = egui::ComboBox::from_id_salt(id).width(CTRL_W).selected_text(label).show_ui(ui, |ui| {
             for (i, n) in names.iter().enumerate() {
                 ui.selectable_value(idx, i, *n);
             }
         });
+        if *idx != before {
+            r.response.mark_changed();
+        }
         return super::layout::name_by_row(ui, r.response);
     }
-    let shown = (*idx).min(names.len().saturating_sub(1));
-    let mut pick = shown;
-    let r = super::layout::kit_dropdown(ui, id, &mut pick, names, CTRL_W);
-    if pick != shown {
+    let mut pick = *idx;
+    let mut r = super::layout::kit_dropdown(ui, id, &mut pick, names, CTRL_W);
+    if pick != *idx && pick < names.len() {
         *idx = pick;
+    }
+    if *idx != before {
+        r.mark_changed();
     }
     super::layout::name_by_row(ui, r)
 }
@@ -313,7 +322,7 @@ pub(super) fn sketch_chain_overrides_ui(
         return;
     }
     group(ui, "Per-chain overrides", None, |ui| {
-        hint(ui, "Override Auto side or cut direction per DXF chain");
+        hint(ui, "Closed: Auto/Inside/Outside. Open: Centerline/Left/Right after Reverse.");
         for (i, info) in infos.iter().enumerate() {
             let existing = overrides
                 .iter()
@@ -332,24 +341,21 @@ pub(super) fn sketch_chain_overrides_ui(
             ui.horizontal(|ui| {
                 // #1119: the chain's line names its side combo.
                 let lab = ui.label(format!("{} · {} ({auto_tag})", info.label, info.layer));
-                if info.closed {
-                    let mut idx = match side {
-                        None => 0,
-                        Some(ChainSide::Inside) => 1,
-                        Some(ChainSide::Outside) => 2,
-                    };
-                    super::layout::named_by(ui, lab.id, |ui| combo(ui, &format!("c_ov_side_{i}"), &mut idx, &["Auto", "Inside", "Outside"]));
-                    side = match idx {
-                        1 => Some(ChainSide::Inside),
-                        2 => Some(ChainSide::Outside),
-                        _ => None,
-                    };
+                let (mut choices, mut names) = if info.closed {
+                    (vec![None, Some(ChainSide::Inside), Some(ChainSide::Outside)],
+                     vec!["Auto".to_owned(), "Inside".to_owned(), "Outside".to_owned()])
                 } else {
-                    ui.label("Centerline");
-                    if side.is_some() && small_button(ui, "Clear side").clicked() {
-                        side = None;
-                    }
+                    (vec![None, Some(ChainSide::Left), Some(ChainSide::Right)],
+                     vec!["Centerline".to_owned(), "Left".to_owned(), "Right".to_owned()])
+                };
+                // A bad loaded draft stays visible until the operator changes it.
+                if !choices.contains(&side) {
+                    choices.push(side);
+                    names.push(format!("Invalid: {}", side.map(ChainSide::word).unwrap_or("unset")));
                 }
+                let mut idx = choices.iter().position(|value| *value == side).unwrap_or(0);
+                super::layout::named_by(ui, lab.id, |ui| combo_owned(ui, &format!("c_ov_side_{i}"), &mut idx, &names));
+                side = choices.get(idx).copied().flatten();
                 ui.checkbox(&mut reverse, "Reverse");
             });
             match (existing, side, reverse) {

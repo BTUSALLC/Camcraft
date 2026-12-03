@@ -1,4 +1,4 @@
-//! The SolidCraft skin (#655, `docs/decisions/655-solidcraft-full-look.md`):
+//! The SolidCraft skin (#659, `docs/decisions/659-solidcraft-look.md`):
 //! the built-in `Tokens::DARK` and `Tokens::LIGHT` are SolidCraft's own
 //! dark and light palettes (`solidcraft_theme::Tokens`), mapped onto this
 //! table's names at compile time. One place maps the chrome: grounds, text,
@@ -110,11 +110,12 @@ impl Tokens {
     }
 }
 
-/// The ink of text on an accent fill (a primary button, a selected tab):
-/// SolidCraft's `on_accent` (white) on the built-in tables - a bold label,
-/// 3:1 tier (3.54:1 dark, 4.39:1 light); a theme file gets the better of
-/// white and black on its own accent (`contrast::on_fill`), which a pale
-/// accent needs.
+/// The ink of text on an accent fill (a selected operation tab):
+/// SolidCraft's `on_accent` (white) on the built-in tables. It reads 3:1
+/// there (3.54:1 dark, 4.39:1 light), the bold-label tier, so a label in
+/// this ink is drawn in the semibold face (`op_tabs::accent_label`). A
+/// theme file gets the better of white and black on its own accent
+/// (`contrast::on_fill`), which clears the 4.5:1 body tier on any fill.
 #[must_use]
 pub fn on_accent(t: &Tokens) -> Color32 {
     if t.is_built_in() {
@@ -175,13 +176,55 @@ pub fn app_bar(t: &Tokens) -> AppBar {
     }
 }
 
+/// SolidCraft's palette of the same ground with a theme file's table over
+/// it: every colour and size that the kit controls read (the checkbox, the
+/// number and text fields, the drop-down, the buttons) comes from `t`, as
+/// the native controls draw it (decision 655, the theme-file contract).
+/// The other SolidCraft tokens stay the built-in ones of that ground.
+#[must_use]
+pub fn kit_palette(t: &Tokens) -> Sc {
+    let dark = !crate::contrast::light_ground(t.ink);
+    let base = if dark { Sc::dark() } else { Sc::light() };
+    let mut k = base.with_accent(t.accent, dark);
+    let stroke = t.visuals().widgets.inactive.bg_stroke;
+    k.panel = t.ink;
+    k.panel_header = t.ink_alt;
+    k.field = t.well;
+    k.text = t.text;
+    k.text_dim = t.text_dim;
+    k.border = t.border;
+    k.icon = t.ribbon_ink;
+    // The controls: the native field fill, hover and stroke, no bevel (the
+    // bevel would fill an input with `field`, not `field_bg`).
+    k.control_fill = t.field_bg;
+    k.control_border = stroke.color;
+    k.borders.control = Some(stroke);
+    k.borders.bevel = None;
+    k.hover = t.field_hover;
+    k.selected_bg = t.field_active;
+    k.selected_ink = t.text;
+    k.form_primary = t.accent_hover;
+    k.form_primary_fill = t.accent;
+    k.on_accent = on_accent(t);
+    k.form_ink = t.text;
+    k.form_dim = t.text_dim;
+    k.font_label = t.font_label;
+    k.space_14 = t.style(&egui::Style::default()).spacing.icon_width;
+    k.radius_sm = t.radius_widget.min((0.3 * k.space_14).round() as u8);
+    k
+}
+
 /// Publish the theme to SolidCraft's kit (its per-thread state): dark or
-/// light from the ground, and a theme file's accent over SolidCraft's own.
-/// The kit controls CamCraft draws then match the table on screen.
+/// light from the ground. A built-in table draws with SolidCraft's own
+/// palette; a theme file publishes its whole palette (`kit_palette`), so
+/// each colour that it gives the native controls reaches the kit controls
+/// too. The kit controls CamCraft draws then match the table on screen.
 pub fn publish(t: &Tokens) {
     let dark = !crate::contrast::light_ground(t.ink);
     solidcraft_theme::set_dark(dark);
-    solidcraft_theme::set_accent(if t.is_built_in() { None } else { Some(t.accent) });
+    solidcraft_theme::set_accent(None);
+    let custom = (!t.is_built_in()).then(|| solidcraft_theme::Custom { dark, tokens: kit_palette(t) });
+    solidcraft_theme::set_custom(custom);
 }
 
 #[cfg(test)]
@@ -229,11 +272,22 @@ mod tests {
     }
 
     #[test]
-    fn text_on_the_accent_clears_the_bold_label_floor() {
-        // A button's label on its fill is a bold label: the 3:1 tier.
+    fn text_on_the_accent_reads_at_the_tier_of_its_face() {
+        // Built-in: white on the accent is a semibold label, the 3:1 tier
+        // (the face is pinned in `op_tabs::accent_tests`). It stays under
+        // 4.5:1, so a regular face would fail: the face is not optional.
         for t in [Tokens::DARK, Tokens::LIGHT] {
             let r = crate::contrast::ratio(on_accent(&t), t.accent);
             assert!(r >= crate::contrast::DIM, "text on the accent reads {r:.2}:1");
+        }
+        // A theme file: the better of white and black, the body tier.
+        for base in [Tokens::DARK, Tokens::LIGHT] {
+            for accent in [(200, 90, 40), (120, 160, 220), (90, 90, 90), (240, 200, 60)] {
+                let mut file = base;
+                file.accent = Color32::from_rgb(accent.0, accent.1, accent.2);
+                let r = crate::contrast::ratio(on_accent(&file), file.accent);
+                assert!(r >= crate::contrast::BODY, "{accent:?}: {r:.2}:1");
+            }
         }
     }
 
@@ -242,10 +296,51 @@ mod tests {
         publish(&Tokens::LIGHT);
         assert!(!solidcraft_theme::is_dark());
         assert_eq!(solidcraft_theme::accent(), None);
+        assert_eq!(solidcraft_theme::custom(), None);
         let mut file = Tokens::DARK;
         file.accent = Color32::from_rgb(200, 90, 40);
         publish(&file);
         assert!(solidcraft_theme::is_dark());
-        assert_eq!(solidcraft_theme::accent(), Some(file.accent));
+        assert_eq!(Sc::get().accent, file.accent);
+        assert_eq!(Sc::get().form_primary_fill, file.accent);
+        publish(&Tokens::DARK);
+        assert_eq!(solidcraft_theme::custom(), None);
+    }
+
+    /// The tokens that each kit control paints with (SolidCraft
+    /// `checks.rs` `paint_box`, `fields.rs` editor and drop-down,
+    /// `actions.rs` buttons) carry a theme file's values.
+    #[test]
+    fn a_theme_file_s_colours_reach_the_kit_controls() {
+        for base in [Tokens::DARK, Tokens::LIGHT] {
+            let mut file = base;
+            file.field_bg = Color32::from_rgb(0x10, 0x10, 0x10);
+            file.field_hover = Color32::from_rgb(0x20, 0x24, 0x28);
+            file.text = Color32::from_rgb(0xE8, 0xE0, 0xD0);
+            file.text_dim = Color32::from_rgb(0xA0, 0x98, 0x90);
+            file.border = Color32::from_rgb(0x70, 0x40, 0x40);
+            file.accent = Color32::from_rgb(0x30, 0x90, 0x60);
+            file.radius_widget = 1;
+            publish(&file);
+            let k = Sc::get();
+            let stroke = file.visuals().widgets.inactive.bg_stroke;
+            // Checkbox: fill, hover fill, border, checked fill and mark.
+            assert_eq!(k.control_fill, file.field_bg);
+            assert_eq!(k.hover, file.field_hover);
+            assert_eq!(k.control_border, stroke.color);
+            assert_eq!(k.form_primary_fill, file.accent);
+            assert_eq!(k.on_accent, on_accent(&file));
+            assert_eq!(k.radius_sm, 1);
+            // Number and text field: the editor fill (no bevel) and size.
+            assert_eq!(k.input_fill(), file.field_bg);
+            assert!(k.borders.bevel.is_none());
+            assert_eq!(k.font_label, file.font_label);
+            // Drop-down: its ink and its arrow.
+            assert_eq!(k.form_ink, file.text);
+            assert_eq!(k.text_dim, file.text_dim);
+            assert_eq!(k.text, file.text);
+            assert_eq!(k.border, file.border);
+        }
+        publish(&Tokens::DARK);
     }
 }
