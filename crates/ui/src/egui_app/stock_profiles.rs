@@ -119,7 +119,7 @@ fn chain_edit(ui: &mut Ui, state: &mut State, name: &str, profile: &camcraft_app
     let mut layer = state.sketch_ui.layer_drafts.get(name).cloned().unwrap_or_default();
     prop_grid(ui, &format!("stock_profile_layer_grid_{name}"), |ui| {
         let l = ui.label("Target layer");
-        named_by(ui, l.id, |ui| ui.add(egui::TextEdit::singleline(&mut layer)));
+        ui.add(egui::TextEdit::singleline(&mut layer)).labelled_by(l.id);
         ui.end_row();
     });
     state.sketch_ui.layer_drafts.insert(name.to_owned(), layer.clone());
