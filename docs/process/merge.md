@@ -129,15 +129,17 @@ skill and this layer disagree, this layer is correct.
     it. Its hold is in **Side branch**: after a sync, no sub-PR merges
     until the local batch gate on the head of the side branch is green. The
     result (head sha, table) is a comment on the sync PR.
-- **Superseded post-merge runs** (#5369). The merger can cancel a queued
-  or running post-merge run of an older head of `main` when a run of a
-  newer head of `main` is queued or running. The newer head contains the
-  older commit, so its run tests it too.
-  - The merger never cancels the run of the newest head of `main`.
-  - It never cancels a run that has completed, and a red run stays a red
-    main (**Red main hold**).
-  - It logs each cancel on #3303: the cancelled run, its commit, and the
-    run of the newer head.
+- **Post-merge cancel** (#5369). No agent cancels a post-merge gate run on
+  its own decision. This holds for a queued run, a running run, a stalled
+  run and a run that a run of a newer head of `main` covers.
+  - Only the maintainer cancels a post-merge run. He does it on a request,
+    after deliberation.
+  - An agent that sees a reason for a cancel sends the request as an ASK
+    (**ASK, one time, without a stop**). The ASK names each run id and the
+    reason.
+  - An agent can do the cancel only with a `Maintainer:` line of his that
+    names those runs (**The maintainer's word**). It cancels no other run.
+    It logs each cancel on #3303: the run id, its commit and the line.
   - A cancelled run is not green. The **Post-merge hold** reads the run of
     the current head of `main`.
 - **Quick gate takeover** (#5369). Merge loop condition 4 needs the

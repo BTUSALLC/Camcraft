@@ -50,8 +50,9 @@ The step "Batch gate tier" stops at 75 minutes. Such a run opens no
 - A second `STALL` of the same step at the same commit is a red main, not
   a runner stop: a commit that deadlocks a test stalls on each run. File it
   as a red main. Do not re-run it again.
-- A gate job with no output at 50 minutes is a runner stop: cancel only
-  that run and log it on #3303.
+- A gate job with no output at 50 minutes is a runner stop: log it on
+  #3303. For a post-merge run, **Post-merge cancel** applies: ask the
+  maintainer. For each other run, cancel only that run.
 - A run that fails with no `FAIL` row and no `STALL` row is re-run one
   time.
 - **Runner fault re-run** (#5369). A runner fault is proven when the log

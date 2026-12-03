@@ -92,8 +92,9 @@ Safety:
   `uma`). That runner does not have `camcraft-pr-test`, thus a PR test never
   waits for a gate.
 - Each push to `main` has a separate run, and runs do not cancel one another.
-  The merger can cancel an older run by hand (AGENTS.md **Superseded post-merge runs**):
-  `gh run cancel <run id>`, then the log line on #3303.
+  No agent cancels one on its own decision (AGENTS.md **Post-merge cancel**).
+  With the maintainer's line for the runs: `gh run cancel <run id>`, then the
+  log line on #3303.
 - Changes under `site/` keep the post-merge gate because the site test step
   reads those paths (`site_step::INPUTS`).
 - It gives way to the cut. It skips itself (green, with a notice) while a

@@ -217,7 +217,8 @@ fn the_rules_of_5369_keep_their_safeguards() {
     let pins: &[(&str, &str, &[&str])] = &[
         ("docs/process/review.md", "Audit order", &["as soon as a counted review"]),
         ("docs/process/review.md", "Audit marker", &["`<!-- review-audit: <full head sha> -->`", "does not count as an audit"]),
-        ("docs/process/merge.md", "Superseded post-merge runs", &["never cancels the run of the newest head", "logs each cancel on #3303", "A cancelled run is not green"]),
+        ("docs/process/merge.md", "Post-merge cancel", &["No agent cancels a post-merge gate run", "Only the maintainer cancels a post-merge run", "only with a `Maintainer:` line", "A cancelled run is not green"]),
+        ("docs/process/issues.md", "Two lanes, two issues each.", &["At most four issues are in work on one host", "does not change the limit on local builds"]),
         ("docs/process/merge.md", "Quick gate takeover", &["never the agent of a counted review of that head", "takeover record", "It pushes nothing"]),
         ("docs/process/release.md", "Runner fault re-run", &["does not lift the **Red main hold**", "passed the runner check"]),
         ("docs/process/roles.md", "Waiting is idle", &["read-only part", "direct message"]),
@@ -234,5 +235,8 @@ fn the_rules_of_5369_keep_their_safeguards() {
     assert!(fixed.contains("`<!-- review-audit: ... -->`"), "the audit marker is a fixed string (ASD-STE100 rule)");
     let runners = norm(&read(".claude/skills/runners/SKILL.md"));
     assert!(runners.contains("AGENTS.md **Runner fault re-run**"), "the runners skill cites the rule");
+    assert!(runners.contains("AGENTS.md **Post-merge cancel**"), "the runners skill cites the cancel rule");
+    let release = norm(&read("docs/process/release.md"));
+    assert!(release.contains("For a post-merge run, **Post-merge cancel** applies"), "**Runner stops** cancels no post-merge run");
     assert!(runners.contains("cargo fetch --locked") && runners.contains("rustfmt --version"), "the runner check");
 }

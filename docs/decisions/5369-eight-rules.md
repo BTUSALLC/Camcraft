@@ -4,6 +4,14 @@
 2026-12-03 and ordered: "write it". The coordinator gave the order to the
 writer.
 
+**Two later decisions.** On 2026-12-03 the maintainer recorded two
+`Maintainer:` lines on PR #5374 for head `6fabcb9dd`:
+
+- "Two per host and lane (Recommended)": the limit of issues in work is two
+  in each lane for each host (**Two lanes, two issues each**).
+- "Only maintainer can cancel gates on requests and deliberation": no agent
+  cancels a post-merge run on its own decision (**Post-merge cancel**).
+
 **What was decided.** Each rule has a bold name and one place:
 
 | Rule | Place |
@@ -14,10 +22,11 @@ writer.
 | **Quick gate takeover** | `docs/process/merge.md`; merge loop condition 4 names it |
 | **Waiting is idle** | `docs/process/roles.md` |
 | **A hold stops new work only** | `docs/process/roles.md` |
-| **Superseded post-merge runs** | `docs/process/merge.md`; the `runners` skill cites it |
+| **Post-merge cancel** | `docs/process/merge.md`; **Runner stops** and the `runners` skill cite it |
 | **Maintainer session duties** | `docs/process/roles.md` |
+| **Two lanes, two issues each** (changed) | `docs/process/issues.md`; the coordinator agent file cites it |
 
-The `merge-ready` skill cites the three merger rules by name.
+The `merge-ready` skill cites four of these rules by name.
 
 **Conflicts with existing rules: the stricter rule stays.**
 
@@ -32,21 +41,33 @@ The `merge-ready` skill cites the three merger rules by name.
 - **Runner fault re-run** against **Runner stops** ("re-run one time"):
   the re-run on a different runner is that one re-run, not a second one.
   The **Red main hold** stays until a green run.
-- **Superseded post-merge runs** against the **Post-merge hold**: a
-  cancelled run is not green, and the run of the newest head is never
-  cancelled.
+- **Post-merge cancel** against **Runner stops** ("a gate job with no
+  output at 50 minutes ... cancel only that run"): for a post-merge run the
+  agent now asks the maintainer. Other runs do not change.
 - **Quick gate takeover**: the agent of a counted review of that head
   never runs the gate, so the review stays independent of the gate.
 
 **Recommended options taken.**
 
+- The host of an issue is the host of its claimant. The host label is that
+  of the limit on local builds. No new claim format was made.
+- The name **Two lanes, two issues each** stays: it is true for each host.
+  The limit on local builds does not change.
+- The rule name **Superseded post-merge runs** became **Post-merge
+  cancel**, because the rule now covers each post-merge run.
 - "Author not available" means no ACK to an `ORDER` after its one repeat
   (**Orders over coor**). No new time limit was made.
 - The audit marker counts only from a collaborator, as the other markers.
 - The re-run uses `gh run rerun`, so that its report updates the `main is
   red` issue. A `workflow_dispatch` with `ref` reports nothing to it.
 
-**Dropped.** Each rule beyond the eight of the table.
+**Dropped.** Rule 7 of the issue (the merger cancels an older run that a
+newer run covers): the later decision replaces it. Each rule beyond the
+eight of the table and the lane change.
 
-**Cost to change later.** Text in four layers and two skills, and one
-xtask pin (`the_rules_of_5369_keep_their_safeguards`).
+**Not changed.** The built-in Pick order of `coor next` has `limit = 2` for
+each lane for the whole channel. This PR does not change the broker or its
+client.
+
+**Cost to change later.** Text in five layers, two skills and one
+agent file, and one xtask pin (`the_rules_of_5369_keep_their_safeguards`).
