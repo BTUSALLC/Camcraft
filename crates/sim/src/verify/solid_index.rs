@@ -33,6 +33,7 @@ pub(super) struct SolidIndex<'a> {
     stamp: u32,
     cand: Vec<u32>,
     thread_openings: HashMap<usize, Vec<usize>>,
+    thread_mouths: HashMap<usize, Vec<usize>>,
 }
 
 impl<'a> SolidIndex<'a> {
@@ -78,6 +79,7 @@ impl<'a> SolidIndex<'a> {
             stamp: 0,
             cand: Vec::new(),
             thread_openings: HashMap::new(),
+            thread_mouths: HashMap::new(),
         };
         for i in 0..n {
             let b = ix.bx[i];
@@ -97,6 +99,7 @@ impl<'a> SolidIndex<'a> {
 
     pub(super) fn find_thread_openings(&mut self, bores: &[ThreadBore]) {
         self.thread_openings = super::thread_opening::opening_facets(self.facets, bores);
+        self.thread_mouths = super::thread_opening::mouth_facets(self.facets, bores);
     }
 
     fn span(&self, x0: f64, x1: f64, y0: f64, y1: f64) -> (usize, usize, usize, usize) {
@@ -191,10 +194,16 @@ impl<'a> SolidIndex<'a> {
                         // #1071: a thread being cut into its own minor wall;
                         // #2400: a declared inside-corner relief corridor.
                         let radius = a.rho_max() + grow;
+                        // The slot-opening (#5260) and mouth grants are the
+                        // cutting edge's on a cutting arc only (`cut_opening`):
+                        // a shank, holder or rapid on those facets convicts.
                         let opening = cut_opening && self.thread_openings.get(&(f as usize)).is_some_and(|holes| {
                             holes.iter().any(|&i| bores.get(i).is_some_and(|b| b.holds_opening(p0, q0, radius, allow)))
                         });
-                        let threaded = upright && (opening || excused(bores, &self.facets[f as usize], p0, q0, radius, allow));
+                        let mouth = cut_opening && self.thread_mouths.get(&(f as usize)).is_some_and(|holes| {
+                            holes.iter().any(|&i| bores.get(i).is_some_and(|b| b.holds_mouth(&self.facets[f as usize], p0, q0, radius, allow)))
+                        });
+                        let threaded = upright && (opening || mouth || excused(bores, &self.facets[f as usize], p0, q0, radius, allow));
                         let relieved = upright && tri_in_zone(&self.facets[f as usize], p0, q0, a.rho_max() + grow,
                             [p0.z.min(q0.z) + a.z0, p0.z.max(q0.z) + a.z1], allow, reliefs);
                         if pen > ex + allow && !threaded && !relieved {
