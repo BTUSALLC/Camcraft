@@ -243,7 +243,7 @@ with `gh`. `ROADMAP.md` and `DONE.md` are retired; read them only for history
     output, quoted text of other persons, the technical names of the trade
     (G-code words, CAM terms), and the fixed strings that agents parse
     (`claimed:`, `/claim`, `<!-- pr-reviewer: ... -->`, `<!-- review-cost:
-    ... -->`, `<!-- heavy-wave: ... -->`, `Fixes #N`, `Refs #N`, `Process
+    ... -->`, `<!-- heavy-wave: ... -->`, `<!-- review-audit: ... -->`, `Fixes #N`, `Refs #N`, `Process
     change: yes`, `Loosened rules:`, `Agent:`, `Slot:`, `Level:`,
     `Maintainer:`, `ASK:`, `Sessions:`, `Swarm setup:`, the verb words of **Orders over
     coor**, the release and claim comment formats).
