@@ -90,8 +90,8 @@ pub(super) fn operation_page(ui: &mut Ui, state: &mut State, name: &str, pal: &T
         let mut new_label = None;
         let mut cancel_rename = false;
         if let Some((key, draft)) = state.rename_draft.as_mut() && key == &target {
-            list_row(ui, "Name");
-            let response = ui.text_edit_singleline(draft);
+            let name = list_row(ui, "Name");
+            let response = ui.text_edit_singleline(draft).labelled_by(name.id);
             ui.horizontal(|ui| {
                 if button(ui, "Apply name").clicked()
                     || (response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
@@ -119,6 +119,13 @@ pub(super) fn operation_page(ui: &mut Ui, state: &mut State, name: &str, pal: &T
         let tab = super::op_tabs::tab_bar(ui, kind, &mut state.op_tab, pal);
         if tab != SEC_LEADS {
             start_exit_pick::disarm(state);
+        }
+        if tab == SEC_GEO
+            && let Some(note) = live
+                .as_ref()
+                .and_then(|op| crate::height_memo::pocket_fit::advice(&state.world, &target, op))
+        {
+            super::layout::consequence(ui, &note);
         }
         if let Some(role) = state.op_ui.start_exit_pick.filter(|_| start_exit_pick::collecting(state)) {
             list_row(ui, 

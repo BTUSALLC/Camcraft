@@ -40,7 +40,7 @@
 use egui::{ColorImage, Event, Key, Modifiers, TextureOptions, Vec2};
 use egui_dock::DockState;
 use egui_kittest::kittest::Queryable;
-use egui_kittest::Harness;
+use crate::egui_app::test_harness::Harness;
 
 use camcraft_app::model;
 use camcraft_app::operation::{FeatureSel, Height, OpParams, SrcRef};
@@ -59,12 +59,11 @@ use super::shell::{Tab, build_dock, headless, shell_layout};
 use super::viewcube;
 use super::{theme, world};
 
-
-
 mod gpu_meshes;
 mod source_size;
 
 mod face_origin;
+mod harness_check;
 mod geo_row_hover;
 mod selection_frame_cost;
 mod generate_progress;
@@ -121,6 +120,7 @@ mod sim_work_turn;
 mod sim_op_steps;
 mod page_layout;
 mod page_layout_windows;
+mod contour_plunge_feed;
 // #1119: the census of unnamed widgets, run from the layout tests.
 mod name_census;
 // #1119 slice 6: the setup rows with their own label name each control.
@@ -156,6 +156,7 @@ mod tool_library_holder_files;
 mod tool_library_generic_gauge;
 // #3898 (U7 of #3663): My library, the component editor and the stack.
 mod tool_library_components;
+mod tool_library_component_mesh;
 // #4339: the "Convert to components" preview.
 mod tool_library_convert;
 mod tool_library_stack;
@@ -195,6 +196,8 @@ mod op_icon_table;
 mod tool_icon_wiring;
 // #330: a clicked tilted face is turned flat onto the plane.
 mod plane_face_lay;
+// #4565: the Model page aligns one picked face to the setup Z plane.
+mod model_align;
 // #554: the plane row's click takes the face, an axis row's the edge.
 mod plane_face_pick;
 // #692: one pick rule on the op page, the setup page and a smooth wall.
@@ -232,6 +235,7 @@ mod setup_post_options;
 mod machine_named_post;
 // #821: the raised-rotary rows of a setup's Machine page.
 mod setup_rotary;
+mod setup_trunnion; // #3592: the trunnion-mount rows of a setup's Machine page.
 // #1494: the setup eye (display only).
 mod setup_eye;
 // #155: Pause / Home entries in the operation list.
@@ -475,7 +479,8 @@ fn shortcuts_only(ui: &mut egui::Ui, st: &mut State) {
 /// reachable - imgui's io.WantTextInput gate mirrored by `typing`).
 fn shortcuts_with_field(ui: &mut egui::Ui, st: &mut State) {
     let mut scratch = String::new();
-    ui.add(egui::TextEdit::singleline(&mut scratch).desired_width(80.0))
+    // egui_kittest 0.37 refuses an unnamed field; the fixture names it.
+    super::fields::named(ui.add(egui::TextEdit::singleline(&mut scratch).desired_width(80.0)), "Scratch")
         .request_focus();
     panes::shortcuts(ui, st);
 }
@@ -557,6 +562,7 @@ fn wheel(h: &mut Harness<'static, ShellUi>, pos: egui::Pos2, dy: f32) {
         unit: egui::MouseWheelUnit::Point,
         delta: Vec2::new(0.0, dy),
         phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Trackpad,
         modifiers: Modifiers::NONE,
     });
     h.run_steps(2);
@@ -1387,6 +1393,7 @@ fn every_field_lives_on_exactly_one_section() {
                     "Ramp between lines",
                     "Steep flanks",
                     "Cusp height",
+                    "Chord tolerance",
                 ]),
                 ("Feeds", vec!["Feed", "Plunge feed", "Climb milling"]),
             ],
@@ -1837,6 +1844,7 @@ fn wheel_dollies_toward_the_cursor() {
         unit: egui::MouseWheelUnit::Line,
         delta: egui::vec2(0.0, 1.0),
         phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
         modifiers: Modifiers::NONE,
     });
     harness.run_steps(2);
@@ -2927,10 +2935,6 @@ fn tips_match_the_imgui_table() {
         (Cmd::Stock, "Stock definition"),
         (Cmd::Origin, "Work offset (WCS)"),
         (Cmd::Tools, "Tool library"),
-        (
-            Cmd::Machine,
-            "Switch the workspace: Milling, Turning, Mill-turning, Plasma cutting, Wire EDM or Sinker EDM (mounts the kind's built-in machine, undoable)",
-        ),
         (Cmd::Undo, undo.as_str()),
         (Cmd::Redo, redo.as_str()),
         (Cmd::Run, "Generate the selected operation"),
@@ -3415,7 +3419,7 @@ fn a_create_cell_darkens_with_the_tool_laws_reason() {
     harness.run();
     let label = camcraft_app::operation::KindInfo::ALL[kind].label;
     let reason = format!(
-        "No drill, tap or boring bar in the setup's tools - a {label} operation cuts with one; add it to the tool library - add 'DR-0600' (6 mm drill) from the catalog?"
+        "No drill, tap, boring bar, reamer or counterbore in the setup's tools - a {label} operation cuts with one; add it to the tool library - add 'DR-0600' (6 mm drill) from the catalog?"
     );
     {
         let st = &harness.state().state;
@@ -5494,13 +5498,6 @@ fn a_lathe_over_a_mill_post_offers_the_lathe_post_and_rides_undo() {
     );
 }
 
-mod dropdown_icon_rows;
-mod dropdown_theme;
-mod review_1710_evidence;
-mod guide_projects;
-mod guide_images;
-mod step_units_prompt;
-
 
 #[test]
 fn clipboard_keeps_review_notes_after_source_is_deleted() {
@@ -5517,3 +5514,11 @@ fn clipboard_keeps_review_notes_after_source_is_deleted() {
     let copy = model::find_by_name(&shell.state.world, "Contour1 Copy").expect("copy");
     assert_eq!(model::operation_meta_of(&shell.state.world, &copy).needs_review, meta.needs_review);
 }
+
+mod dropdown_icon_rows;
+mod dropdown_theme;
+mod review_1710_evidence;
+mod guide_projects;
+mod guide_images;
+mod step_units_prompt;
+mod chord_row;

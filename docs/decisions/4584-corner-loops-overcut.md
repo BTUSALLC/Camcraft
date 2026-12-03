@@ -88,3 +88,35 @@
   at a 90 degree turn reaches 12.071 mm from that intersection.
 - Dropped: limit the arc radius to make `size` bound its reach. That changes
   the stored parameter's meaning and the generated cut.
+
+## PR #5068 rework: merge of main (#4583, #4585, #4586)
+
+- Chosen: the plasma overcut, the corner loops and the refusal of an exit
+  inside the overcut move from `plan_closed` into the seat of main
+  (`plasma::seat::Seat::at`). So each start of main (a pick, a corner
+  start, an edge start, the automatic start) takes them the same way.
+- Chosen: a corner start steps to the next corner only when a lead finds
+  no room. A law of the finish (an overcut longer than the lap, a loop
+  with no room or no finite geometry, an exit inside the overcut) is
+  refused by name at the first corner seat with room for its leads.
+- Why: a step round a law would change the start with a note that names
+  the wrong cause (no room for the leads).
+- Dropped: try each corner and fall back to the automatic start on any
+  refusal. The cut would be safe, but the note would be wrong.
+- Chosen: a tabbed plasma contour takes no corner loops and no overcut,
+  with a note, as the tabbed waterjet contour already does.
+- Chosen: the corner rule of the path rules reads the corner loops of a
+  ride (`sheet::corner::Detour`). At a looped corner, the rule holds from
+  `before` mm ahead of the loop to `after` mm past it, the loop included.
+  The pass of the overcut over a corner is placed on the plain ring, less
+  the extra length of each loop before it. A ride with no loop keeps the
+  rule of main unchanged.
+- Why: with loops the ride of one lap is longer than the lap of the ring,
+  so the copy at `s + lap` falls in the wrong place.
+- Dropped: one rule interval for each of the two passes of a loop (on and
+  off) only. The middle of a long loop would then cut at full feed with the
+  THC free next to the corner. The slower choice is the safe one.
+- Dropped: refuse the corner rule together with corner loops. The two work
+  together.
+- `sheet/corner.rs` would pass 400 lines: the numbers and their door move to
+  `sheet/corner_finish.rs`, re-exported from `corner`.

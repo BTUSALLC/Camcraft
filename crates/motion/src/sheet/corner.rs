@@ -19,7 +19,10 @@ use crate::machining2d::GenError;
 use super::lead::{clear, cross, ride, Piece, LEAD_TRIES};
 use super::nest::Contour;
 use super::ring::{along, dist, unit};
+use super::rules_apply::piece_len;
 use super::Voice;
+
+pub use super::corner_finish::{ContourFinish, CornerLoops, LoopShape};
 
 /// How far (mm) a kerf ring may stand from a corner's round join and
 /// still be read as that join.
@@ -29,88 +32,6 @@ const STEP: f64 = 0.25;
 /// The sharpest turn (degrees) that takes a loop: past it the two
 /// offset edges meet too far out to trust.
 pub const MAX_TURN: f64 = 170.0;
-
-/// The shape of a corner loop.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum LoopShape {
-    /// Straight out, straight across, straight back.
-    #[default]
-    Triangle,
-    /// Straight out, round on one arc, straight back.
-    Arc,
-}
-
-impl LoopShape {
-    #[must_use]
-    pub fn word(self) -> &'static str {
-        match self {
-            LoopShape::Triangle => "triangle",
-            LoopShape::Arc => "arc",
-        }
-    }
-}
-
-/// Corner loops: an outside corner that turns the cut by `min_angle`
-/// degrees or more takes a loop. `size` is its straight run from the
-/// offset-edge intersection; an arc reaches farther into the scrap.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct CornerLoops {
-    pub min_angle: f64,
-    pub size: f64,
-    pub shape: LoopShape,
-}
-
-/// What a closed contour's cut does beside its plain lap: loops at its
-/// sharp outside corners, and an overcut past its start (mm, 0 = none).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct ContourFinish {
-    pub corner_loops: Option<CornerLoops>,
-    pub overcut: f64,
-}
-
-impl ContourFinish {
-    /// No loops and no overcut: the plain lap.
-    #[must_use]
-    pub fn is_plain(&self) -> bool {
-        self.corner_loops.is_none() && self.overcut == 0.0
-    }
-
-    /// The first number out of range, by name; `None` when all are in.
-    #[must_use]
-    pub fn refusal(&self) -> Option<String> {
-        if !(self.overcut.is_finite() && self.overcut >= 0.0) {
-            return Some(format!("the overcut must be zero or more (it is {})", self.overcut));
-        }
-        let l = self.corner_loops?;
-        if !(l.min_angle.is_finite() && l.min_angle > 0.0 && l.min_angle < 180.0) {
-            return Some(format!(
-                "the minimum corner angle of the corner loops must lie between 0 and 180 degrees (it is {})",
-                l.min_angle
-            ));
-        }
-        if !(l.size.is_finite() && l.size > 0.0) {
-            return Some(format!("the corner loop size must be a positive number (it is {})", l.size));
-        }
-        None
-    }
-
-    /// [`Self::refusal`], then the pair the control cannot take: a loop
-    /// or an overcut is cut on the computer's offset path, and G41/G42
-    /// programs the part contour.
-    #[must_use]
-    pub fn refusal_under(&self, control_comp: bool) -> Option<String> {
-        self.refusal().or_else(|| {
-            (control_comp && !self.is_plain()).then(|| {
-                "corner loops and the overcut are cut on the computer's kerf offset - turn control compensation (G41/G42) off, or the corner loops and the overcut off".into()
-            })
-        })
-    }
-
-    /// The door: every refusal of the numbers by name, in the cut's voice.
-    pub fn door(&self, control_comp: bool, v: Voice) -> Result<(), GenError> {
-        self.refusal_under(control_comp).map_or(Ok(()), |why| Err(v.invalid(why)))
-    }
-}
 
 /// Where a closed contour's ride is laid: the contour, the kerf radius,
 /// the travel direction, the region the kerf must stay out of, and who
@@ -248,14 +169,61 @@ fn shape(k: Corner, x: Point2, l: f64, shape: LoopShape) -> (Vec<Piece>, Vec<Poi
     (pieces, samples)
 }
 
+/// One corner loop laid on a ride, by arc length from the start of the
+/// walk: the ride leaves the kerf ring at `from` (where the round join
+/// that the loop replaces starts) and is back on it at `to`. `extra` is
+/// how much longer that is than the join. The path rules read it
+/// (#4583): a corner rule holds over the whole loop, and a pass of the
+/// overcut over the same corner stands `extra` nearer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Detour {
+    pub from: f64,
+    pub to: f64,
+    pub extra: f64,
+}
+
+/// The point of `walk` at position `pos` (segment index + fraction), and
+/// the walk's length up to it.
+fn on_walk(walk: &[Point2], pos: f64) -> (Point2, f64) {
+    let i = (pos.floor().max(0.0) as usize).min(walk.len().saturating_sub(2));
+    let t = (pos - i as f64).clamp(0.0, 1.0);
+    let upto: f64 = walk.windows(2).take(i).map(|w| dist(w[0], w[1])).sum();
+    let (Some(&p), Some(&q)) = (walk.get(i), walk.get(i + 1)) else {
+        return (walk.first().copied().unwrap_or(Point2::new(0.0, 0.0)), 0.0);
+    };
+    (add(p, Point2::new(q.x - p.x, q.y - p.y), t), upto + dist(p, q) * t)
+}
+
+/// The arc length of `pieces` laid on from `at`; `at` moves to their end.
+fn laid_len(at: &mut Point2, pieces: &[Piece]) -> f64 {
+    pieces
+        .iter()
+        .map(|q| {
+            let l = piece_len(*at, *q);
+            *at = q.to();
+            l
+        })
+        .sum()
+}
+
 /// The ride of the closed `walk` of a contour's kerf ring as pieces,
 /// with a loop at each sharp outside corner. A loop that finds no room
 /// in the scrap is halved, said in the notes, and refused by name when
 /// even the shortest try would carry the kerf onto the part or a
 /// neighbour part. With no loops asked this is the plain ride.
 pub fn ride_looped(walk: &[Point2], loops: Option<&CornerLoops>, seat: Seat<'_>, notes: &mut Vec<String>) -> Result<Vec<Piece>, GenError> {
+    ride_looped_spans(walk, loops, seat, notes).map(|(pieces, _)| pieces)
+}
+
+/// [`ride_looped`], and the [`Detour`] of each loop laid, in ride order.
+pub fn ride_looped_spans(
+    walk: &[Point2],
+    loops: Option<&CornerLoops>,
+    seat: Seat<'_>,
+    notes: &mut Vec<String>,
+) -> Result<(Vec<Piece>, Vec<Detour>), GenError> {
     let Some(loops) = loops else {
-        return Ok(ride(walk));
+        return Ok((ride(walk), Vec::new()));
     };
     let Seat { c, r, ccw, forbidden, voice, label } = seat;
     let short = voice.short;
@@ -334,6 +302,9 @@ pub fn ride_looped(walk: &[Point2], loops: Option<&CornerLoops>, seat: Seat<'_>,
         cuts.push(Cut { a: pa, b: pb, x, pieces });
     }
     let mut out: Vec<Piece> = Vec::new();
+    let mut detours: Vec<Detour> = Vec::new();
+    // The arc length of `out`, from the start of the walk, and its end.
+    let (mut arc, mut end) = (0.0f64, walk.first().copied().unwrap_or(Point2::new(0.0, 0.0)));
     let mut laid = 0usize;
     let mut reach = 0.0f64;
     // The ride so far stands on `cur`; `next` is the first walk vertex
@@ -351,12 +322,22 @@ pub fn ride_looped(walk: &[Point2], loops: Option<&CornerLoops>, seat: Seat<'_>,
             push(*q, &mut sub);
         }
         push(cut.x, &mut sub);
-        out.extend(ride(&sub));
+        let to_x = ride(&sub);
+        arc += laid_len(&mut end, &to_x);
+        out.extend(to_x);
+        // The join that the loop replaces runs from `ja` to `jb` on the
+        // ring; the ride reaches `x` straight from `ja` and leaves it
+        // straight to `jb`.
+        let ((ja, wa), (jb, wb)) = (on_walk(walk, cut.a), on_walk(walk, cut.b));
+        let from = arc - dist(ja, cut.x);
         // The arc midpoint is its farthest point from the intersection.
         // It is an explicit endpoint; triangle extrema are endpoints too.
         for piece in &cut.pieces {
             reach = reach.max(dist(cut.x, piece.to()));
         }
+        arc += laid_len(&mut end, &cut.pieces);
+        let to = arc + dist(cut.x, jb);
+        detours.push(Detour { from, to, extra: (to - from) - (wb - wa) });
         out.extend(cut.pieces);
         cur = Some(cut.x);
         next = cut.b.floor() as usize + 1;
@@ -375,7 +356,7 @@ pub fn ride_looped(walk: &[Point2], loops: Option<&CornerLoops>, seat: Seat<'_>,
             loops.min_angle
         ));
     }
-    Ok(out)
+    Ok((out, detours))
 }
 
 /// The overcut of a closed `walk`: the first `overcut` mm of it again,

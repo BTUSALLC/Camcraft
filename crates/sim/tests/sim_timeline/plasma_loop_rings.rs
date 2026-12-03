@@ -42,7 +42,7 @@ fn looped_square(s: f64, l: f64) -> Vec<Point2> {
 }
 
 fn cut(contour: u32, role: CutRole, parent: Option<u32>, path: Vec<Point2>) -> PlasmaCut {
-    PlasmaCut { contour, role, parent, small: false, path }
+    PlasmaCut { contour, role, parent, small: false, tabbed: false, path }
 }
 
 #[test]

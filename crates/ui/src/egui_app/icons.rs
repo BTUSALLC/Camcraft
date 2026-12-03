@@ -109,6 +109,9 @@ icon_table! {
     /// A laser profile (#4081): the laser head, its thin beam and the
     /// kerf it burns through the sheet.
     LaserProfile => "op-laser-profile", "icon-laser-profile";
+    /// A center punch (#4587): the torch tip over a circle and the
+    /// mark at its centre.
+    CenterPunch => "op-center-punch", "icon-center-punch";
     // Holes and probing:
     Drill => "op-drill", "icon-drill";
     Bore => "op-bore", "icon-bore";
@@ -212,6 +215,10 @@ icon_table! {
     // #3369: a router bit - a cutter body with a concave form over a
     // pilot bearing.
     ToolFormMill => "tool-form-mill", "icon-tool-form-mill";
+    // #3573: a reamer - a straight fluted body with a chamfered front -
+    // and a counterbore - a wide flat cutter over a narrow pilot.
+    ToolReamer => "tool-reamer", "icon-tool-reamer";
+    ToolCounterbore => "tool-counterbore", "icon-tool-counterbore";
     // The operation page's section tabs (M1.4's named sections), one
     // per tab the page shows; drawn from what each section is.
     SecGeometry => "sec-geometry", "icon-sec-geometry";
@@ -239,7 +246,7 @@ pub(crate) struct IconSet {
 /// pixels) for panes that are not handed one: the property pages draw the
 /// tool kind glyphs through it (#661).
 fn ctx_key() -> egui::Id {
-    egui::Id::new("camcraft-icon-set")
+    egui::Id::unique("camcraft-icon-set")
 }
 
 impl IconSet {

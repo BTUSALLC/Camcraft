@@ -2,6 +2,7 @@
 //! Provenance: our own UI command and undo tests.
 
 use super::*;
+use egui_kittest::kittest::NodeT;
 
 #[test]
 fn place_profile_commits_pending_numeric_text_on_direct_click() {
@@ -39,4 +40,21 @@ fn place_profile_commits_pending_numeric_text_on_direct_click() {
     h.state_mut().state.pending.push_back(CommandKind::Undo);
     h.run();
     assert_eq!(at(&h), Some((0.0, 0.0, 0.0)), "one undo restores the placement");
+}
+
+#[test]
+fn each_profile_field_is_named_by_its_row_label() {
+    // #1119: the profile grid draws its own labels; each field takes its row's label as its name.
+    let mut h = stock_only();
+    h.state_mut().state.ui_target = UiTarget::Stock;
+    place(&mut h, bytes("plate.dxf", Some(4)), None);
+    h.run();
+    for label in ["Profile X", "Profile Y", "Profile angle (deg)"] {
+        let id = h.get_by_role_and_label(egui::accesskit::Role::Label, label).accesskit_node().id();
+        let named = h
+            .query_all_by_role(egui::accesskit::Role::SpinButton)
+            .filter(|n| n.accesskit_node().labelled_by().any(|l| l.id() == id))
+            .count();
+        assert_eq!(named, 1, "one field is named by {label:?}");
+    }
 }
