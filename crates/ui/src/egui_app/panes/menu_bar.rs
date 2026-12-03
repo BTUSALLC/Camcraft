@@ -47,17 +47,22 @@ pub(super) fn bar_style(pal: &Tokens) -> impl Fn(&mut egui::Style) + Send + Sync
 /// row runs `run_direct`, the keyboard's path into `crate::actions`, so
 /// the menu adds no state change of its own (AGENTS.md "Everything Is a
 /// Command").
-pub(super) fn menus(ui: &mut Ui, state: &mut State, pal: &Tokens, list: &[Menu]) {
+/// Returns the right edge of the last title: egui's menu bar takes the
+/// whole row, so a piece after it is placed from this edge.
+pub(super) fn menus(ui: &mut Ui, state: &mut State, pal: &Tokens, list: &[Menu]) -> f32 {
     let machine = camcraft_app::machine::kind_of(&state.world);
+    let mut right = ui.cursor().left();
     egui::MenuBar::new().style(bar_style(pal)).ui(ui, |ui| {
         for &m in list {
             let r = ui.menu_button(m.title(), |ui| menu_body(ui, state, m, machine));
+            right = right.max(r.response.rect.right());
             // The bar's titles share words with other buttons (the browser's
             // View door, the Setup page): the AccessKit name says "menu".
             let name = format!("{} menu", m.title());
             ui.ctx().accesskit_node_builder(r.response.id, |b| b.set_label(name));
         }
     });
+    right
 }
 
 /// One open menu: the Operation menu's section submenus first, then the

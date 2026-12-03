@@ -129,13 +129,17 @@ pub fn app_bar(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
         .fold(out.tabs_end.min(out.controls_left), f32::min);
     let area = Rect::from_min_max(pos2(out.tabs_start, rect.top()), pos2(right - pal.item_spacing_x, rect.bottom()));
     if area.width() > 0.0 {
-        let mut row = ui.new_child(
-            egui::UiBuilder::new().max_rect(area).layout(egui::Layout::left_to_right(egui::Align::Center)),
-        );
-        row.set_clip_rect(area.intersect(ui.clip_rect()));
-        menus(&mut row, state, pal, &other_menus());
-        row.add_space(pal.item_spacing_x);
-        doc_tab(&mut row, state, pal);
+        let row = |ui: &mut Ui, r: Rect| {
+            let mut child =
+                ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)));
+            child.set_clip_rect(r.intersect(ui.clip_rect()));
+            child
+        };
+        let menus_right = menus(&mut row(ui, area), state, pal, &other_menus());
+        let tab = Rect::from_min_max(pos2(menus_right + pal.item_spacing_x, area.top()), area.max);
+        if tab.width() > 0.0 {
+            doc_tab(&mut row(ui, tab), state, pal);
+        }
     }
     let mut toggle_file = false;
     for action in out.actions {
