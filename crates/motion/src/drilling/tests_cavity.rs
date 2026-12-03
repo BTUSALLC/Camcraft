@@ -177,3 +177,114 @@ fn a_chamber_longer_than_the_bore_diameter_splits_the_bore() {
     assert_eq!((h.entry_z, h.floor_z), (20.0, 16.0), "{h:?}");
     assert!(!h.through && !h.stepped, "{h:?}");
 }
+
+/// A closed plate of outer radius 20 mm with coaxial bores/steps listed
+/// from the top face to the bottom face as `(radius, z_low, z_high)`.
+fn stepped_plate(steps: &[(f64, f64, f64)]) -> Vec<Triangle> {
+    let z_top = steps[0].2;
+    let z_bot = steps[steps.len() - 1].1;
+    let mut m = ring_walls(&circle(0.0, 0.0, 20.0, N), z_bot, z_top);
+    m.extend(annulus(steps[0].0, 20.0, z_top, true));
+    for &(r, z0, z1) in steps {
+        m.extend(ring_walls(&circle_cw(0.0, 0.0, r, N), z0, z1));
+    }
+    for pair in steps.windows(2) {
+        let (r_hi, z_mid, _) = pair[0];
+        let (r_lo, _, _) = pair[1];
+        if r_hi < r_lo {
+            m.extend(annulus(r_hi, r_lo, z_mid, false));
+        } else if r_hi > r_lo {
+            m.extend(annulus(r_lo, r_hi, z_mid, true));
+        }
+    }
+    m.extend(annulus(steps[steps.len() - 1].0, 20.0, z_bot, false));
+    m
+}
+
+#[test]
+fn a_stepped_chamber_of_groove_sized_walls_splits_the_bore() {
+    // Two 6 mm chamber walls (R6 then R8) in a D10 bore: each individual
+    // wall is <= 10 mm, but the contiguous chamber spans 12 mm > D10.
+    let mesh = stepped_plate(&[
+        (5.0, 16.0, 20.0),
+        (6.0, 10.0, 16.0),
+        (8.0, 4.0, 10.0),
+        (5.0, 0.0, 4.0),
+    ]);
+    let holes = recognize(&mesh);
+    assert_eq!(holes.len(), 1, "{holes:?}");
+    let h = holes[0];
+    assert_eq!((h.entry_z, h.floor_z), (20.0, 16.0), "{h:?}");
+    assert_eq!(h.radius, 5.0);
+    assert!(!h.through && !h.stepped, "{h:?}");
+    let cross = recognize_cross(&mesh);
+    assert_eq!(cross.len(), 1, "{cross:?}");
+    assert_eq!((cross[0].origin.z, cross[0].dir.z, cross[0].floor_d), (0.0, 1.0, -4.0));
+    assert_eq!(cross[0].radius, 5.0);
+    assert!(!cross[0].through, "{cross:?}");
+}
+
+#[test]
+fn a_stepped_chamber_with_a_narrower_middle_wall_splits_the_bore() {
+    // Three 4 mm walls (R8, R6, R8) in a D10 bore: every wall is wider
+    // than R5, and the contiguous chamber spans 12 mm > D10.
+    let mesh = stepped_plate(&[
+        (5.0, 16.0, 20.0),
+        (8.0, 12.0, 16.0),
+        (6.0, 8.0, 12.0),
+        (8.0, 4.0, 8.0),
+        (5.0, 0.0, 4.0),
+    ]);
+    let holes = recognize(&mesh);
+    assert_eq!(holes.len(), 1, "{holes:?}");
+    let h = holes[0];
+    assert_eq!((h.entry_z, h.floor_z), (20.0, 16.0), "{h:?}");
+    assert_eq!(h.radius, 5.0);
+    assert!(!h.through && !h.stepped, "{h:?}");
+    let cross = recognize_cross(&mesh);
+    assert_eq!(cross.len(), 1, "{cross:?}");
+    assert_eq!(cross[0].floor_d, -4.0);
+    assert!(!cross[0].through, "{cross:?}");
+}
+
+#[test]
+fn a_stepped_groove_within_the_bore_diameter_keeps_one_through_hole() {
+    // Two 3 mm wider walls (R6 then R7) in a D10 bore: combined span is
+    // 6 mm <= D10, so it is a stepped groove, not a cavity.
+    let mesh = stepped_plate(&[
+        (5.0, 14.0, 20.0),
+        (6.0, 11.0, 14.0),
+        (7.0, 8.0, 11.0),
+        (5.0, 0.0, 8.0),
+    ]);
+    let holes = recognize(&mesh);
+    assert_eq!(holes.len(), 1, "{holes:?}");
+    let h = holes[0];
+    assert_eq!((h.entry_z, h.floor_z), (20.0, 0.0), "{h:?}");
+    assert_eq!(h.radius, 5.0);
+    assert!(h.through && h.stepped, "{h:?}");
+    assert!(recognize_cross(&mesh).is_empty(), "{:?}", recognize_cross(&mesh));
+}
+
+#[test]
+fn a_stepped_cavity_narrower_than_the_top_bore_does_not_extend_the_bottom_bore() {
+    // Top D10 bore (R5), R15 cavity (10 mm), R4 lower cavity step (70 mm,
+    // narrower than top R5 but wider than bottom R2.5), bottom D5 bore.
+    let mesh = stepped_plate(&[
+        (5.0, 90.0, 100.0),
+        (15.0, 80.0, 90.0),
+        (4.0, 10.0, 80.0),
+        (2.5, 0.0, 10.0),
+    ]);
+    let holes = recognize(&mesh);
+    assert_eq!(holes.len(), 1, "{holes:?}");
+    let h = holes[0];
+    assert_eq!((h.entry_z, h.floor_z), (100.0, 90.0), "{h:?}");
+    assert_eq!(h.radius, 5.0);
+    assert!(!h.through && !h.stepped, "{h:?}");
+    let cross = recognize_cross(&mesh);
+    assert_eq!(cross.len(), 1, "{cross:?}");
+    assert_eq!((cross[0].origin.z, cross[0].dir.z, cross[0].floor_d), (0.0, 1.0, -10.0));
+    assert_eq!(cross[0].radius, 2.5);
+    assert!(!cross[0].through, "{cross:?}");
+}

@@ -15,17 +15,26 @@
   that end (`through: false`). In the reported can, the top hole is entry
   Z100, floor Z90, blind, not stepped. The bottom bore is a reverse
   record that enters from Z0. Top-side tools do not use it.
-- A wider wall whose axial span is no longer than the bore diameter
-  (the narrower bore on its two sides) is an internal groove (an O-ring,
-  circlip or relief groove), not a cavity. It does not split the chain.
-  The walls fold as on main: one hole with the narrowest radius, the
-  whole span, `stepped`, and `through` when the bore exits the part. A
-  drill of that radius passes each wall, so the through record is
-  correct. Pin: `a_groove_in_a_through_bore_keeps_one_through_hole`
-  (a D10 through bore with a 4 mm groove). Review finding on PR #5294.
-- A longer chamber splits the bore. Each split logs a warning that
-  names the cavity and tells the user to set the depth by hand. Pin:
-  `a_chamber_longer_than_the_bore_diameter_splits_the_bore`.
+- A contiguous block of enclosed wider walls whose combined axial span
+  is no longer than the bore diameter (the narrower bore on its two
+  sides) is an internal groove (an O-ring, circlip or relief groove),
+  not a cavity. It does not split the chain. The walls fold as on main:
+  one hole with the narrowest radius, the whole span, `stepped`, and
+  `through` when the bore exits the part. A drill of that radius passes
+  each wall, so the through record is correct. Pins:
+  `a_groove_in_a_through_bore_keeps_one_through_hole` (a D10 through
+  bore with a 4 mm groove) and
+  `a_stepped_groove_within_the_bore_diameter_keeps_one_through_hole`
+  (a D10 through bore with two 3 mm steps). Review findings on PR #5294.
+- A longer chamber (single-wall or stepped) splits the bore. A wall that
+  borders the cavity after a split and is wider than a wall toward the
+  open mouth is also part of the cavity. Each split logs one warning
+  that names the cavity span and tells the user to set the depth by
+  hand. Pins:
+  `a_chamber_longer_than_the_bore_diameter_splits_the_bore`,
+  `a_stepped_chamber_of_groove_sized_walls_splits_the_bore`,
+  `a_stepped_chamber_with_a_narrower_middle_wall_splits_the_bore`, and
+  `a_stepped_cavity_narrower_than_the_top_bore_does_not_extend_the_bottom_bore`.
 - A wall with floor evidence at both ends is a sealed void and no hole.
 - The same split applies to the radial (X and Y) records.
 
