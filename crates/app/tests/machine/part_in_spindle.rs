@@ -325,3 +325,6 @@ mod review_pins;
 
 #[path = "part_in_spindle/post_section.rs"]
 mod post_section;
+
+#[path = "part_in_spindle/shared_register.rs"]
+mod shared_register;
