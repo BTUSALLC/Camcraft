@@ -137,7 +137,7 @@ fn layout_shell_folded() {
         .build_ui_state(frame, ShellUi::seeded());
     h.run_steps(3);
     for tab in [Tab::Browser, Tab::Properties] {
-        assert!(super::super::layout::fold::fold(&mut h.state_mut().dock, &tab));
+        assert!(h.state_mut().dock.fold(&tab));
     }
     h.run_steps(4);
     let leaf = |t: &Tab| super::layout::leaf_rect(&h.state().dock, t).expect("docked");
@@ -223,6 +223,34 @@ fn layout_page_model() {
     let h = page(UiTarget::Model("Block".into()));
     // #1992: the budget's Set button stands in the leaf, under its label.
     assert_page_layout(&h, "Model", &["Model: Block", "STEP facet budget (next import)", "Set", "Turn X+", "Turn Y-", "Apply"]);
+}
+
+#[test]
+fn layout_page_model_group_narrow() {
+    let _g = snapshot_guard();
+    let mut h = Harness::builder()
+        .with_size(Vec2::new(920.0, 720.0))
+        .build_ui_state(frame, ShellUi::seeded());
+    h.state_mut()
+        .state
+        .pending
+        .push_back(CommandKind::ModelGroup(crate::state::ModelGroupAction::Create {
+            label: Some("Assembly".into()),
+            members: vec!["Block".into()],
+        }));
+    h.run_steps(5);
+    assert_page_layout(
+        &h,
+        "Model Group",
+        &[
+            "Model Group: Assembly",
+            "Stable key: ModelGroup1",
+            "Rename group",
+            "1 member(s)",
+            "Add models…",
+            "Delete group (keep models)",
+        ],
+    );
 }
 
 #[test]
@@ -334,7 +362,7 @@ fn layout_page_home() {
     let band = h.get_by_role_and_label(egui::accesskit::Role::Button, "Donate").rect();
     let screen = h.ctx.content_rect();
     let mut last: Option<(&str, f32)> = None;
-    for a in [TITLE, super::super::home::NO_RECENT, OPEN] {
+    for a in [TITLE, super::super::home::NO_RECENT, OPEN, "Tip of the day"] {
         let r = h.query_all_by_label(a).next().unwrap_or_else(|| panic!("home page: no widget labelled {a:?}")).rect();
         assert!(r.top() > band.bottom(), "home page: {a:?} {r:?} is below the top band");
         assert!(r.bottom() < screen.bottom(), "home page: {a:?} {r:?} is on the screen");
