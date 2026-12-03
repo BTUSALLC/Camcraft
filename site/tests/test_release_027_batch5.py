@@ -123,7 +123,7 @@ class Release027Batch5(unittest.TestCase):
             proving,
             "straight, upright bull-nose",
             "upright geometry check completes",
-            "without this\n  rest warning",
+            "without this rest warning",
             "arc or tilted",
             "bull-nose rest unmeasured from move",
             "`rest_unjudged`",
