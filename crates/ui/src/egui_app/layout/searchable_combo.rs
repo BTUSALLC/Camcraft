@@ -151,7 +151,7 @@ mod tests {
         let mut h = build();
         h.run();
         open(&mut h);
-        h.key_press(Key::D);
+        h.event(egui::Event::Text("d".into()));
         h.run_steps(2);
         assert!(h.query_by_label("Beta drill").is_some() && h.query_by_label("Gamma Mill").is_none());
         h.key_press(Key::Enter);

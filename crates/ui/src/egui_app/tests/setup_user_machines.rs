@@ -101,10 +101,8 @@ fn machine_picker_type_to_search_filters_and_enter_mounts_the_match() {
     let mut h = machine_page_on(&dir);
     open_library(&mut h);
     assert!(h.query_by_label("Lathe").is_some(), "an empty filter lists every machine");
-    for k in [egui::Key::M, egui::Key::Y, egui::Key::Space, egui::Key::M] {
-        h.key_press(k);
-        h.run_steps(2);
-    }
+    h.event(egui::Event::Text("my m".into()));
+    h.run_steps(3);
     let mine = entry(&dir, "my-mill.mch");
     assert!(h.query_by_label(&library_label(&mine)).is_some(), "the match stays listed");
     assert!(h.query_by_label("Lathe").is_none(), "the others are filtered out");
