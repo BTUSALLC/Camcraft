@@ -11,6 +11,7 @@
 //!   it), and puts the share back on unfold. The shell draws the kit's
 //!   title chip in the folded leaf; a click on it unfolds.
 //! - The viewport never folds (the permanence law).
+//!
 //! #5228: behind the workspace seam; only `workspace` calls it.
 //! Folds are view state: immediate-mode, never a command, never in the
 //! project file. Only the main area folds side panes: a float keeps
