@@ -71,14 +71,10 @@ impl Filter {
 }
 
 /// The compact row of one tool: what a pick needs, not the whole shape.
+/// Each row has the five keys that the docs name (`corner_r` and `flutes`
+/// too, `null` when the definition has none), so a reader can rely on them.
 fn compact_row(name: &str, def: &Value) -> Value {
-    let mut row = json!({ "name": name, "kind": def["kind"], "diameter": def["diameter"] });
-    for key in ["corner_r", "flutes"] {
-        if def[key].as_f64().is_some_and(|v| v > 0.0) {
-            row[key] = def[key].clone();
-        }
-    }
-    row
+    json!({ "name": name, "kind": def["kind"], "diameter": def["diameter"], "corner_r": def["corner_r"], "flutes": def["flutes"] })
 }
 
 pub(super) fn list_tool_catalog(_env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {

@@ -5,9 +5,8 @@
 //! chat panel's cap of 12,000 characters on one tool reply. A bad filter
 //! is refused by name; an unknown kind names the kinds there are.
 //! Provenance: our own tests over the MCP tool surface.
-//!
-//! Gate map (#3543): covers app::mcp::tool_catalog_tools, app::mcp::tools
-//! (the list_tool_catalog row).
+//! Part of the `mcp` suite (AGENTS.md "New tests join a directory suite");
+//! its Gate map names app::mcp::tool_catalog_tools.
 
 use serde_json::{json, Value};
 
@@ -60,6 +59,10 @@ fn a_compact_drill_query_fits_the_chat_cap_and_holds_the_drills() {
         assert_eq!(t["kind"], json!("drill"), "{t}");
         assert!(t["diameter"].as_f64().is_some_and(|d| d > 0.0), "{t}");
         assert!(t.get("definition").is_none(), "a compact row has no definition");
+        // #5106 review: each row has the five keys that the docs name.
+        for key in ["name", "kind", "diameter", "corner_r", "flutes"] {
+            assert!(t.get(key).is_some(), "a compact row has {key}: {t}");
+        }
     }
     assert!(drills["count"].as_u64() < drills["of"].as_u64(), "the filter dropped tools");
     // The full rows of the same kind still name each tool with its definition.
