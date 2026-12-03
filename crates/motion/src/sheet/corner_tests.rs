@@ -346,9 +346,32 @@ fn a_finite_loop_size_that_overflows_the_geometry_is_refused_by_name() {
             assert!(why.contains("lower the corner loop size"), "{why}");
         }
     }
-    // A large size that stays in range is cut, all in finite numbers.
-    let ok = cut(&square(), &jet(loops_of(1.0e6, 60.0, LoopShape::Arc))).unwrap();
-    assert!(ok.moves.iter().all(|m| m.to.x.is_finite() && m.to.y.is_finite() && m.arc.as_ref().is_none_or(|a| a.center.x.is_finite() && a.center.y.is_finite())));
+    // A large finite size is too long to test for room at the 0.25 mm
+    // step, even halved: it is refused by name, never cut (#5068 review).
+    let why = cut(&square(), &jet(loops_of(1.0e6, 60.0, LoopShape::Arc))).unwrap_err();
+    assert!(why.contains("is too long to test for room, even shortened to 125000.000 mm"), "{why}");
+}
+
+#[test]
+fn a_loop_too_long_to_sample_densely_is_never_called_clear() {
+    // #5068 review, probe (a): a 2 mm disc on the first leg of the
+    // top-right loop, half way between two samples of a leg that was
+    // sampled 4096 times. The capped test missed it and the kerf went
+    // 1 mm into the disc. Now the loop is too long to test: refused.
+    let gap = 1.0e5 / 4096.0;
+    let cx = 101.0 + gap * 2000.0 + gap * 0.5;
+    let disc = Loop::new((0..96).map(|k| std::f64::consts::TAU * f64::from(k) / 96.0).map(|t| Point2::new(cx + t.cos(), 101.0 + t.sin())).collect()).unwrap();
+    let plate = vec![rect(0.0, 0.0, 100.0, 100.0), disc];
+    for shape in [LoopShape::Triangle, LoopShape::Arc] {
+        let why = cut(&plate, &jet(loops_of(1.0e5, 60.0, shape))).map(|p| p.moves.len()).unwrap_err();
+        assert!(why.contains("the corner loop at X") && why.contains("is too long to test for room"), "{shape:?}: {why}");
+        assert!(why.contains("lower the corner loop size or raise the minimum corner angle"), "{why}");
+    }
+    // A long size that halves to a leg short enough to sample is cut,
+    // shortened, with its note: 2000 mm -> 1000 -> 500 (the triangle's
+    // run across, 707 mm, is the longest piece then).
+    let path = cut(&square(), &jet(loops_of(2000.0, 60.0, LoopShape::Triangle))).unwrap();
+    assert!(path.notes.iter().any(|n| n.contains("shortened to 500.000 mm - the stated 2000.000 mm is too long to test for room")), "{:?}", path.notes);
 }
 
 #[test]

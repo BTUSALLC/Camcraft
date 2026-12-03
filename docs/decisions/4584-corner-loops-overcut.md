@@ -131,3 +131,20 @@
   start off the corner. That changes the start that the user or main chose.
 - `sheet/corner.rs` would pass 400 lines: the numbers and their door move to
   `sheet/corner_finish.rs`, re-exported from `corner`.
+- Chosen (review of head `c466dc0f6`): the room test of a corner loop
+  never samples a piece more sparsely than its 0.25 mm step. A piece that
+  needs more than 4096 samples makes the loop "too long to test": it is
+  never called clear, it is halved as a loop with no room is, and after
+  the last halving it is refused by name ("is too long to test for room,
+  even shortened to ... mm"). A loop that halves into range is cut with a
+  note that names the reason. Pinned by
+  `sheet::corner_tests::a_loop_too_long_to_sample_densely_is_never_called_clear`.
+- Why: the old test capped each piece at 4096 samples. Past about 1 m of
+  leg, a small neighbour part between two samples was not seen, and the
+  kerf cut into it with no refusal. The arc loop reaches the same cap with
+  a usual size at a small minimum angle (its radius grows as the turn gets
+  flat), so a limit on the size alone does not close the class. Each piece
+  that `kerf_law` later samples (4096 at most) is then 1024 mm or less.
+- Dropped: an upper limit on the corner loop size at the door. It does not
+  cover the flat arc, and any number would be a guess. Dropped also: raise
+  the sample cap; it moves the limit and does not remove it.

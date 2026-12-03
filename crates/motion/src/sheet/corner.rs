@@ -29,6 +29,9 @@ pub use super::corner_finish::{ContourFinish, CornerLoops, LoopShape};
 const ON_RING: f64 = 0.02;
 /// How far apart (mm) a loop is sampled for its room test.
 const STEP: f64 = 0.25;
+/// The most samples a loop piece takes: a longer one is too long to test
+/// (#5068 review: a part between two sparse samples went unseen).
+const MAX_SAMPLES: f64 = 4096.0;
 /// The sharpest turn (degrees) that takes a loop: past it the two
 /// offset edges meet too far out to trust.
 pub const MAX_TURN: f64 = 170.0;
@@ -120,9 +123,16 @@ fn locate(walk: &[Point2], p: Point2) -> Option<f64> {
     (best.0 <= ON_RING).then_some(best.1)
 }
 
-fn sample_line(a: Point2, b: Point2, out: &mut Vec<Point2>) {
-    let k = (dist(a, b) / STEP).ceil().clamp(1.0, 4096.0) as u32;
-    out.extend((0..=k).map(|j| add(a, Point2::new(b.x - a.x, b.y - a.y), f64::from(j) / f64::from(k))));
+/// Samples `a`..`b` at [`STEP`] or closer; `false`, nothing pushed, when
+/// that takes more than [`MAX_SAMPLES`] (never sampled more sparsely).
+fn sample_line(a: Point2, b: Point2, out: &mut Vec<Point2>) -> bool {
+    let need = (dist(a, b) / STEP).ceil();
+    let ok = need <= MAX_SAMPLES;
+    if ok {
+        let k = need.max(1.0) as u32;
+        out.extend((0..=k).map(|j| add(a, Point2::new(b.x - a.x, b.y - a.y), f64::from(j) / f64::from(k))));
+    }
+    ok
 }
 
 /// One corner of the travel: the travel into and out of it, the waste
@@ -136,11 +146,13 @@ struct Corner {
 }
 
 /// The loop of size `l` at a corner whose offset edges meet at `x`: its
-/// pieces from `x` back to `x`, and the points its room is tested by.
-fn shape(k: Corner, x: Point2, l: f64, shape: LoopShape) -> (Vec<Piece>, Vec<Point2>) {
+/// pieces from `x` back to `x`, the points its room is tested by, and
+/// whether each piece was sampled at [`STEP`] or closer (`false`: too
+/// long to test, never clear).
+fn shape(k: Corner, x: Point2, l: f64, shape: LoopShape) -> (Vec<Piece>, Vec<Point2>, bool) {
     let (p1, p2) = (add(x, k.e1, l), add(x, k.e2, -l));
     let mut samples = Vec::new();
-    sample_line(x, p1, &mut samples);
+    let mut dense = sample_line(x, p1, &mut samples);
     let mut pieces = vec![Piece::Line(p1)];
     // The circle that touches both offset edges `l` from `x`; a turn
     // too flat for one (never reached past the minimum angle's door)
@@ -153,7 +165,9 @@ fn shape(k: Corner, x: Point2, l: f64, shape: LoopShape) -> (Vec<Piece>, Vec<Poi
         let ccw = cross(k.e1, k.e2) < 0.0;
         let sweep = (std::f64::consts::TAU - k.turn) * if ccw { 1.0 } else { -1.0 };
         let a0 = (p1.y - c.y).atan2(p1.x - c.x);
-        let n = ((rho * sweep.abs()) / STEP).ceil().clamp(8.0, 4096.0) as u32;
+        let need = ((rho * sweep.abs()) / STEP).ceil();
+        dense &= need <= MAX_SAMPLES;
+        let n = need.clamp(8.0, MAX_SAMPLES) as u32;
         samples.extend((0..=n).map(|j| {
             let t = a0 + sweep * f64::from(j) / f64::from(n);
             Point2::new(c.x + rho * t.cos(), c.y + rho * t.sin())
@@ -161,12 +175,12 @@ fn shape(k: Corner, x: Point2, l: f64, shape: LoopShape) -> (Vec<Piece>, Vec<Poi
         pieces.push(Piece::Arc { to: mid, center: c, ccw });
         pieces.push(Piece::Arc { to: p2, center: c, ccw });
     } else {
-        sample_line(p1, p2, &mut samples);
+        dense &= sample_line(p1, p2, &mut samples);
         pieces.push(Piece::Line(p2));
     }
-    sample_line(p2, x, &mut samples);
+    dense &= sample_line(p2, x, &mut samples);
     pieces.push(Piece::Line(x));
-    (pieces, samples)
+    (pieces, samples, dense)
 }
 
 /// One corner loop laid on a ride, by arc length from the start of the
@@ -270,10 +284,11 @@ pub fn ride_looped_spans(
         let k = Corner { e1, e2, n1, turn };
         let mut l = loops.size;
         let mut fit = None;
-        for _ in 0..LEAD_TRIES {
-            let (pieces, mut samples) = shape(k, x, l, loops.shape);
-            sample_line(a, x, &mut samples);
-            sample_line(x, b, &mut samples);
+        let (mut untested, mut stated_untested) = (false, false);
+        for try_no in 0..LEAD_TRIES {
+            let (pieces, mut samples, mut dense) = shape(k, x, l, loops.shape);
+            dense &= sample_line(a, x, &mut samples);
+            dense &= sample_line(x, b, &mut samples);
             // A loop with no finite geometry has no room test either:
             // refuse it by name, never cut it or call it clear.
             if !finite_loop(x, &pieces, &samples) {
@@ -281,23 +296,30 @@ pub fn ride_looped_spans(
                     "{label}: the corner loop at {at} gives no finite geometry at {l:e} mm - the numbers overflow; lower the corner loop size"
                 )));
             }
-            if clear(forbidden, &samples) {
+            // A loop too long to sample at STEP is never called clear.
+            untested = !dense;
+            stated_untested |= try_no == 0 && untested;
+            if dense && clear(forbidden, &samples) {
                 fit = Some(pieces);
                 break;
             }
             l *= 0.5;
         }
         let Some(pieces) = fit else {
+            if untested {
+                return Err(voice.invalid(format!(
+                    "{label}: the corner loop at {at} is too long to test for room, even shortened to {:.3} mm - lower the corner loop size or raise the minimum corner angle",
+                    l * 2.0
+                )));
+            }
             return Err(voice.invalid(format!(
                 "{label}: the corner loop at {at} finds no room in the scrap, even shortened to {:.3} mm - the kerf would reach the part or a neighbour part; lower the corner loop size, raise the minimum corner angle, or turn the corner loops off",
                 l * 2.0
             )));
         };
         if l < loops.size {
-            notes.push(format!(
-                "{short}: {label} corner loop at {at} shortened to {l:.3} mm - the stated {:.3} mm found no room in the scrap",
-                loops.size
-            ));
+            let why = if stated_untested { "is too long to test for room" } else { "found no room in the scrap" };
+            notes.push(format!("{short}: {label} corner loop at {at} shortened to {l:.3} mm - the stated {:.3} mm {why}", loops.size));
         }
         cuts.push(Cut { a: pa, b: pb, x, pieces });
     }
