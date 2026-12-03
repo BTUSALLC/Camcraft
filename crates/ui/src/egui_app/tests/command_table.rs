@@ -256,8 +256,13 @@ fn layout_window_menu_bar() {
     let mut bottom = f32::NEG_INFINITY;
     for m in panes::Menu::ALL {
         let r = h.get_by_role_and_label(Role::Button, &format!("{} menu", m.title())).rect();
-        // The harness wraps the frame in an 8 px margin.
-        assert!(r.top() >= 0.0 && r.bottom() <= 8.0 + bar_h + 1.0, "{} menu {r:?} leaves the bar", m.title());
+        // The harness wraps the frame in an 8 px margin. The kit's File
+        // button is taller than the bar: it centres on it, and the panel
+        // clips it to the bar (#5232).
+        let bar = egui::Rect::from_min_max(egui::pos2(r.left(), 8.0), egui::pos2(r.right(), 8.0 + bar_h));
+        assert!(r.center().y >= bar.top() && r.center().y <= bar.bottom(), "{} menu {r:?} leaves the bar", m.title());
+        let r = r.intersect(bar);
+        assert!(r.height() >= bar_h.min(18.0) - 0.5, "{} menu {r:?} shows too little in the bar", m.title());
         assert!(r.left() > last_x, "{} menu is out of bar order", m.title());
         if let Some(y) = row {
             // #5232: File is the kit's button and the others are egui's menu
