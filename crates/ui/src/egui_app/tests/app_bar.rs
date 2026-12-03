@@ -121,12 +121,95 @@ fn layout_window_app_bar() {
         assert!(r.left() >= tab.right(), "{b} {r:?} sits right of the document tab {tab:?}; start zone {start:?}");
         start.push(r);
     }
+    // The kit's own items are taller than the bar (#5232 keeps the old
+    // menu-bar height): they centre on it and the panel clips them to it.
+    let bar = egui::Rect::from_min_max(egui::pos2(0.0, 8.0), egui::pos2(width, bar_bottom - 1.0));
     for r in &start {
-        assert!(r.top() >= 0.0 && r.bottom() <= bar_bottom, "{r:?} leaves the bar");
+        assert!(r.center().y >= bar.top() && r.center().y <= bar.bottom(), "{r:?} leaves the bar {bar:?}");
+        let shown = r.intersect(bar).height();
+        assert!(shown >= r.height().min(bar.height()) - 0.5, "{r:?} shows only {shown} of its height in the bar {bar:?}");
         assert!(r.right() <= width, "{r:?} leaves the window");
     }
     for cell in ["New", "Save", "Undo", "Simulate"] {
         let r = rect(&h, Role::Button, cell);
         assert!(r.top() >= bar_bottom - 1.0, "ribbon cell {cell} {r:?} must sit under the bar");
     }
+}
+
+/// #5232 review: the bar takes no height from the pages under it. It is
+/// exactly the old menu bar's height, in both themes, and at 1366x768 the
+/// Boundary row of the 2D Pocket page lies inside the Properties pane's
+/// visible body, above its Generate footer.
+#[test]
+fn layout_window_app_bar_keeps_the_menu_bar_height() {
+    for t in [theme::Tokens::DARK, theme::Tokens::LIGHT] {
+        let old = (t.control_height + 4.0).max(t.font_row * 1.3 + 6.0).round();
+        assert_eq!(panes::menu_bar_h(&t), old, "the app bar is the old menu bar's height");
+    }
+    // The seeded 2D Contour page ends at its Boundary row near the
+    // footer at this size; the 2D Pocket page has the same row.
+    for pocket in [false, true] {
+        let mut h = shell_harness();
+        h.set_size(egui::Vec2::new(1366.0, 768.0));
+        h.run_steps(3);
+        if pocket {
+            super::do_not_touch::seed_part_and_offset(&mut h.state_mut().state, camcraft_app::operation::OpType::Pocket);
+        } else {
+            crate::actions::target(&mut h.state_mut().state, UiTarget::Operation("Contour1".into()));
+        }
+        h.run_steps(4);
+        boundary_row_shows(&h);
+    }
+}
+
+/// The Boundary row of the open operation page lies in the Properties
+/// pane, inside the page body that scrolls above the footer.
+fn boundary_row_shows(h: &H) {
+    let bar_bottom = 8.0 + panes::menu_bar_h(&theme::current());
+    for cell in ["New", "Simulate"] {
+        let r = h.get_by_role_and_label(Role::Button, cell).rect();
+        assert!(r.top() >= bar_bottom - 1.0, "ribbon cell {cell} {r:?} sits under the bar");
+    }
+    let props = super::layout::leaf_rect(&h.state().dock, &Tab::Properties).expect("the Properties pane");
+    let footer = h
+        .query_all_by_role_and_label(Role::Button, "Generate")
+        .map(|n| n.rect())
+        .find(|r| props.contains_rect(*r))
+        .expect("the page's Generate button");
+    let row = h.get_by_label("Boundary").rect();
+    assert!(props.contains_rect(row), "the Boundary row {row:?} lies in the Properties pane {props:?}");
+    // The page body scrolls above the footer: its visible bottom is the
+    // bottom of its scroll bar, when the body overflows; else the whole
+    // body shows above the footer.
+    let body_bottom = h
+        .query_all_by_role(Role::ScrollBar)
+        .map(|n| n.rect())
+        .filter(|r| props.contains_rect(*r) && r.bottom() <= footer.top())
+        .map(|r| r.bottom())
+        .fold(footer.top(), f32::min);
+    let ink = boundary_ink(h, props);
+    assert!(row.top() < body_bottom, "the Boundary row {row:?} starts above the page body's bottom {body_bottom}");
+    // The glyph mesh carries a one-point anti-alias feather.
+    assert!(ink.bottom() <= body_bottom + 1.0, "the Boundary title's ink {ink:?} is cut at the page body's bottom {body_bottom}");
+}
+
+/// The ink bounds of the painted "Boundary" title in the Properties pane.
+fn boundary_ink(h: &H, props: egui::Rect) -> egui::Rect {
+    fn walk(shape: &egui::Shape, props: egui::Rect, out: &mut Vec<egui::Rect>) {
+        match shape {
+            egui::Shape::Text(t) if t.galley.text() == "Boundary" => {
+                let ink = t.galley.mesh_bounds.translate(t.pos.to_vec2());
+                if props.contains(ink.center()) {
+                    out.push(ink);
+                }
+            }
+            egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, props, out)),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for s in &h.output().shapes {
+        walk(&s.shape, props, &mut out);
+    }
+    out.into_iter().next().expect("the painted Boundary title")
 }

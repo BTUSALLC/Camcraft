@@ -18,12 +18,20 @@ use super::run::run_direct;
 use super::table::{self, Menu};
 
 /// The height of the application bar that holds the menus (#5232): one
-/// control row and its margin, from the theme, as the menu bar before it
-/// (so the pages under it keep their room at 720 px), and never less than
-/// the kit's items. Whole points, so the ribbon keeps its pixel grid.
+/// control row and its margin, from the theme, exactly as the menu bar
+/// before it, so no page under it loses room (a 1366x768 page keeps its
+/// last row). The kit's taller items centre on the bar and the panel clips
+/// them to it. Whole points, so the ribbon keeps its pixel grid.
 #[must_use]
 pub fn menu_bar_h(t: &Tokens) -> f32 {
-    (t.control_height + 4.0).max(t.font_row * 1.3 + 6.0).max(solidcraft_ui_kit::app_bar::ITEM_HEIGHT).round()
+    (t.control_height + 4.0).max(t.font_row * 1.3 + 6.0).round()
+}
+
+/// The height of an item that the app draws in the bar (a quick action,
+/// the document tab): the kit's item height, cut to the bar.
+#[must_use]
+pub(super) fn bar_item_h(bar: f32) -> f32 {
+    solidcraft_ui_kit::app_bar::ITEM_HEIGHT.min(bar)
 }
 
 /// The style of the bar's menu titles: SolidCraft's application bar ink

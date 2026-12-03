@@ -24,9 +24,20 @@ opens the same link through `browser_open`. Feedback opens the existing
 Report an issue window. Help opens the user guide folder on GitHub. The bar
 adds no command.
 
-The bar keeps the height of the menu bar before it (one control row,
-never less than the kit's 26-point items), not the kit's 34-point title
-bar. With 34 points the Machine page buttons did not fit at 720 px.
+The bar keeps exactly the height of the menu bar before it (one control
+row), not the kit's 34-point title bar. With 34 points the Machine page
+buttons did not fit at 720 px.
+
+Review of the screenshots: a first head made the bar at least as tall as
+the kit's 26-point items. That took 4 points from each page, and at
+1366x768 the Boundary row of the 2D Contour and 2D Pocket pages went under
+the page footer. Now the bar is the old height again. The kit's items
+centre on the bar, and the panel clips them to it. The items that the app
+draws itself (the quick actions, the document tab) take the bar's height.
+Dropped: a smaller ribbon to win the 4 points back (it changes every
+page's ribbon), and kit items of our own size (the kit sets them).
+`layout_window_app_bar_keeps_the_menu_bar_height` pins the height and the
+Boundary row.
 
 The kit paints the name and the pill label in its semibold face. A context
 without that face (a bare test harness) gets the mark and an unlabelled

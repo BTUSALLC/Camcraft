@@ -44,7 +44,10 @@ const TAB_MAX: f32 = 220.0;
 pub(super) fn quick_actions(ui: &mut Ui, state: &mut State, bar: Rect, slots: &[(usize, f32)], icons: Option<&IconSet>, ink: Color32) {
     for &(i, x) in slots {
         let Some(q) = QUICK.get(i) else { continue };
-        let rect = Rect::from_center_size(Pos2::new(x, bar.center().y), Vec2::splat(solidcraft_ui_kit::app_bar::ITEM_HEIGHT));
+        let rect = Rect::from_center_size(
+            Pos2::new(x, bar.center().y),
+            Vec2::new(solidcraft_ui_kit::app_bar::ITEM_HEIGHT, super::menu_bar::bar_item_h(bar.height())),
+        );
         let live = enabled(q.cmd, state);
         let hover = match disabled_reason(q.cmd, state) {
             Some(why) => why.to_owned(),
@@ -87,7 +90,7 @@ pub(super) fn doc_tab(ui: &mut Ui, state: &State, pal: &Tokens) {
     let galley = ui.painter().layout_no_wrap(name.clone(), FontId::proportional(pal.font_label), skin.text);
     // The tab takes the room that the menus leave, up to its widest box.
     let width = (galley.size().x + 24.0).min(TAB_MAX).min(ui.available_width().max(24.0));
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, solidcraft_ui_kit::app_bar::ITEM_HEIGHT), Sense::hover());
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, super::menu_bar::bar_item_h(ui.max_rect().height())), Sense::hover());
     ui.painter().rect_filled(rect, CornerRadius::same(5), skin.open);
     let text = Rect::from_min_max(rect.min + Vec2::new(12.0, 0.0), rect.max - Vec2::new(12.0, 0.0));
     let at = Pos2::new(text.left(), rect.center().y - galley.size().y / 2.0);
