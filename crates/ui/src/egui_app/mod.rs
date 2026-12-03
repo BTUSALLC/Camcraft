@@ -406,6 +406,7 @@ mod plasma_ribbon_tests;
 mod waterjet_ribbon_tests;
 #[cfg(test)]
 mod sheet_tabs_page_tests;
+#[cfg(test)]
 mod plasma_rules_page_tests;
 #[cfg(test)]
 mod machine_mode_tests;
