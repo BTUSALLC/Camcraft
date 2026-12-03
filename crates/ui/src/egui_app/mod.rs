@@ -215,6 +215,7 @@ mod setup_sheet_job_row;
 // (user review 2026-11-06): the frame, the Geometry pick block, the
 // params dispatcher and its kind-family pages, the shared widgets.
 mod fields;
+mod fields_search;
 mod geo_page;
 #[cfg(test)]
 pub(crate) use boundary::hints as boundary_hints;
