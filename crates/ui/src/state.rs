@@ -2484,7 +2484,7 @@ impl State {
             doc_version: 0,
             selection_version: 0,
             viewport_rect: ([0.0, 0.0], [0.0, 0.0]),
-        ground_rect: ([0.0, 0.0], [0.0, 0.0]),
+            ground_rect: ([0.0, 0.0], [0.0, 0.0]),
             drag: None,
             nav_tool: None,
             pick_box: None,

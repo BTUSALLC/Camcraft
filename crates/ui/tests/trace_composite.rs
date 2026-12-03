@@ -113,6 +113,64 @@ fn centre_at(dev: &wgpu::Device, q: &wgpu::Queue, parts: &[GpuPart], traced: boo
     [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]
 }
 
+/// #5354: the whole `w` x `h` target with the traced stock of the
+/// `W` x `H` view placed at `origin` in it (no meshes: the picture is the
+/// background and the trace alone).
+fn target_rgba(dev: &wgpu::Device, q: &wgpu::Queue, w: u32, h: u32, origin: (u32, u32)) -> Vec<u8> {
+    let mut view = View3D::new(dev, FORMAT, w, h);
+    view.set_document(dev, q, &[]);
+    let cam = Camera { target: [5.0, 5.0, 2.5], yaw: 0.9, pitch: 0.9, dist: 6.0, ..Camera::default() };
+    let mvp = cam.mvp(f64::from(W) / f64::from(H));
+    let mut eye = StockEye::new(dev, FORMAT).unwrap();
+    let mut enc = dev.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+    let fv = field_view();
+    let ready = eye.prepare(dev, q, &mut enc, Some(&fv), &cam, &mvp, (W, H), origin, None).unwrap();
+    assert!(ready, "a sane field and camera must yield a traced frame");
+    let draw = |pass: &mut wgpu::RenderPass<'_>| eye.draw(pass);
+    view.render_with(q, &mut enc, &mvp, cam.eye_f32(), DisplayMode::ShadedEdges, Some(&draw));
+    q.submit([enc.finish()]);
+    let (rgba, rw, rh) = view.snapshot_rgba(dev, q).unwrap();
+    assert_eq!((rw, rh), (w, h));
+    rgba
+}
+
+/// #5354: the target is larger than the view and the view sits at a
+/// NON-zero origin. A pixel inside the view shows the trace at the
+/// shifted place (the same colour the origin-(0,0) view shows at the
+/// same view pixel); a pixel in the gap (outside the view) is not drawn.
+#[test]
+fn the_trace_lands_at_the_view_origin_and_never_in_the_gap() {
+    let Some(gpu) = device_and_queue() else {
+        eprintln!("trace_composite: no adapter - skipped");
+        return;
+    };
+    let (dev, q) = (gpu.device.clone(), gpu.queue.clone());
+    let (tw, th, at) = (160u32, 120u32, (24u32, 16u32));
+    let alone = target_rgba(&dev, &q, W, H, (0, 0));
+    let big = target_rgba(&dev, &q, tw, th, at);
+    let px = |img: &[u8], w: u32, x: u32, y: u32| {
+        let i = ((y * w + x) * 4) as usize;
+        [img[i], img[i + 1], img[i + 2], img[i + 3]]
+    };
+    let background = px(&big, tw, 2, 2);
+    // The view-alone picture has the stock at its centre.
+    let hit = px(&alone, W, W / 2, H / 2);
+    assert!(!close(hit, background), "the stock must show in the view-alone picture: {hit:?} vs {background:?}");
+    // Inside the view: the shifted pixel equals the view-alone pixel.
+    for (x, y) in [(W / 2, H / 2), (W / 2 - 6, H / 2 + 4)] {
+        let got = px(&big, tw, at.0 + x, at.1 + y);
+        assert!(close(got, px(&alone, W, x, y)), "view pixel ({x},{y}) must land at ({},{}): {got:?}", at.0 + x, at.1 + y);
+    }
+    // The stock fills the view to its edges, so a trace that spilled
+    // out of the view (no discard, a clamped sample) would show in the gap.
+    let corner = px(&alone, W, 1, 1);
+    assert!(!close(corner, background), "the stock must reach the view corner: {corner:?}");
+    // Left of and above the view, and past its far edge: background too.
+    for (x, y) in [(at.0 - 2, at.1 + H / 2), (at.0 + W / 2, at.1 - 2), (at.0 + W + 2, at.1 + H / 2), (at.0 + W / 2, at.1 + H + 2)] {
+        assert!(close(px(&big, tw, x, y), background), "pixel ({x},{y}) lies outside the view and is not drawn");
+    }
+}
+
 fn close(a: [u8; 4], b: [u8; 4]) -> bool {
     a.iter().zip(b).all(|(x, y)| x.abs_diff(y) <= 2)
 }
