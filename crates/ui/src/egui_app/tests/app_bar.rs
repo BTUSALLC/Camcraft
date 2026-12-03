@@ -144,7 +144,7 @@ fn layout_window_app_bar() {
 fn layout_window_app_bar_keeps_the_menu_bar_height() {
     for t in [theme::Tokens::DARK, theme::Tokens::LIGHT] {
         let old = (t.control_height + 4.0).max(t.font_row * 1.3 + 6.0).round();
-        assert_eq!(panes::menu_bar_h(&t), old, "the app bar is the old menu bar's height");
+        assert_eq!(panes::menu_bar_h(&t), old.max(36.0), "the app bar is the revD height of 36 points");
     }
     // The seeded 2D Contour page ends at its Boundary row near the
     // footer at this size; the 2D Pocket page has the same row.

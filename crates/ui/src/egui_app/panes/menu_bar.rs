@@ -17,14 +17,16 @@ use super::gates::{disabled_reason, enabled};
 use super::run::run_direct;
 use super::table::{self, Menu};
 
-/// The height of the application bar that holds the menus (#5232): one
-/// control row and its margin, from the theme, exactly as the menu bar
-/// before it, so no page under it loses room (a 1366x768 page keeps its
-/// last row). The kit's taller items centre on the bar and the panel clips
-/// them to it. Whole points, so the ribbon keeps its pixel grid.
+/// The revD mockup's application bar height, in points.
+const BAR_H: f32 = 36.0;
+
+/// The height of the application bar that holds the menus (#5232): the
+/// revD mockup's 36 points, or one control row and its margin when the
+/// theme is taller. The kit's items (26 points) centre on the bar. Whole
+/// points, so the ribbon keeps its pixel grid.
 #[must_use]
 pub fn menu_bar_h(t: &Tokens) -> f32 {
-    (t.control_height + 4.0).max(t.font_row * 1.3 + 6.0).round()
+    (t.control_height + 4.0).max(t.font_row * 1.3 + 6.0).max(BAR_H).round()
 }
 
 /// The height of an item that the app draws in the bar (a quick action,
@@ -41,6 +43,8 @@ pub(super) fn bar_style(pal: &Tokens) -> impl Fn(&mut egui::Style) + Send + Sync
     let bar = theme::app_bar(pal);
     move |s: &mut egui::Style| {
         egui::containers::menu::menu_style(s);
+        // revD: 13 pt type in the bar.
+        s.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(13.0));
         let w = &mut s.visuals.widgets;
         s.visuals.override_text_color = Some(bar.text);
         for (state, fill) in [(&mut w.inactive, Color32::TRANSPARENT), (&mut w.hovered, bar.hover), (&mut w.active, bar.open), (&mut w.open, bar.open)] {
