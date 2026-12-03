@@ -45,7 +45,13 @@ cannot see a clamp you forgot to enter or a wrong tool length.
   matter) and a probe search distance.
 - **"Not judged" is not "fine".** If a check cannot run to completion, for
   example a hidden-material scan that hits its budget, that is reported as
-  not judged and holds the post, never counted as zero.
+  not judged and holds the post, never counted as zero. In Envelope mode, a
+  straight, upright bull-nose cut is checked for gouges against the model
+  solid; any arc or tilted bull-nose cut fails closed as a gouge. Envelope
+  does not measure remaining stock for bull-nose cutters: it always reports
+  `bull-nose rest unmeasured from move <n>` (MCP kind `rest_unjudged`) and
+  holds the post rather than treating remaining stock as zero. (Milling
+  Envelope operations still require ball-nose tools.)
 - **Setup sheets** list each setup's tools in change order, with estimated
   time, for the operator.
 
