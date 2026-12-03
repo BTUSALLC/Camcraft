@@ -23,6 +23,9 @@ use crate::state::State;
 // #3325: the Trace's typed groups (a module of its own, the 400-line law).
 #[path = "start_exit_trace_tests.rs"]
 mod trace;
+// #4674: the Face and hole viewport picks.
+#[path = "start_exit_hole_pick_tests.rs"]
+mod hole_pick;
 
 fn kind(label: &str) -> usize {
     KindInfo::ALL.iter().position(|k| k.label == label).expect("the kind")
