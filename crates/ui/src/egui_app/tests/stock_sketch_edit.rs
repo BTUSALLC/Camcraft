@@ -31,6 +31,7 @@ fn bytes(rects: &[(&str, f64)]) -> DxfSource {
 
 fn page(rects: &[(&str, f64)]) -> Harness<'static, ShellUi> {
     let mut h = stock_only();
+    h.set_size(Vec2::new(1280.0, 2400.0)); // the chain rows push the buttons down
     h.state_mut().state.ui_target = UiTarget::Stock;
     h.run();
     place(&mut h, bytes(rects), None);
