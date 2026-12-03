@@ -18,6 +18,12 @@ use crate::state::{CommandKind, State, UiTarget};
 /// the given tab of the operation page.
 fn opened(tab: usize) -> State {
     let mut state = State::new();
+    state.pending.push_back(CommandKind::SetStock {
+        shape: camcraft_app::stock::StockShape::Box { dx: 40.0, dy: 40.0, dz: 6.0 },
+        pos: [0.0, 0.0, 0.0],
+        yaw_deg: 0.0,
+    });
+    state.drain_actions();
     let tool = camcraft_app::tools::torch_tool(1.5);
     state.history.execute(&state.world, AddTool::new(&state.world, "PT-KERF-150", tool).expect("tool"));
     let params = crate::operations::quick_params(OpType::PlasmaProfile.ordinal());
