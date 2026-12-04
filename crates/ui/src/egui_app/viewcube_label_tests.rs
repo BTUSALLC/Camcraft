@@ -79,7 +79,7 @@ fn an_edge_on_face_draws_its_label_edge_on_or_not_at_all() {
     // Tilted up a little: TOP draws its label foreshortened along its
     // up, at full width - the face's own foreshortening.
     let face_on = quad(&facing([0.0, 0.0, 1.0]), TOP);
-    let pitch = 0.5_f64;
+    let pitch = 1.0_f64;
     let glance = front.oriented(front.yaw, pitch);
     let q = quad(&glance, TOP);
     let thin = drawn_height(&q);
