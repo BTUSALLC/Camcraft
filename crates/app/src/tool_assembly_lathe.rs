@@ -11,7 +11,8 @@
 //! - **The station comes from the root.** A rectangular shank sits
 //!   across the spindle (an OD holder), a round or Weldon shank along it
 //!   (a boring bar), and so does a VDI sleeve with a round bore along
-//!   its axis (a boring bar in a sleeve, its MCS at the bore's port). Any
+//!   its axis (a boring bar in a sleeve, its MCS on the sleeve's stated
+//!   bore stop; with no stated stop it is refused by name). Any
 //!   other root coupling (a VDI block) and a sleeve bore off the sleeve's
 //!   axis are refused by name: their station is not stated yet.
 //! - **The geometry states the orientation.** The resolver derives it

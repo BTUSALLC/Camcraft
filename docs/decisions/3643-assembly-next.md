@@ -17,9 +17,34 @@ and the resolver could not derive an orientation for it.
 - New: a VDI root whose CSW coupling is a round or Weldon bore is a
   boring-bar sleeve. The stack is on the axial station, and the
   orientation derives as for a bar root (3, 4 or 8 by the seat's hand and
-  the insert). The spindle chain places the bar's MCS at the sleeve's
-  bore port frame (on the sleeve's nose face). The sleeve states no bore
-  stop, and the resolver uses none.
+  the insert).
+- The bar sits on the sleeve's stated bore stop (review of head
+  `a274e98e2`, BLOCKER 1). Before, the spindle chain put the bar's MCS on
+  the sleeve's nose face and ignored a stated stop: the whole bar hung out
+  of the bore and the bands put the sleeve too far from the tip (a bar
+  50 mm in read 50 mm too far). Now the resolver moves the bore's frame
+  the stop depth up the bore before it places the stack
+  (`lathe_assembly_sleeve.rs`). A bar (any child of the sleeve that is
+  not a solid tool) with no stated stop is refused by name
+  (`SleeveSeat`), and so is a stop so deep that the cutting point sits
+  in the sleeve. A solid tool in the bore stays with the spindle chain,
+  which already seats it on the stop.
+- A bar turned in its bore takes the cutting point off centre height
+  (BLOCKER 2: 5 degrees with the insert 17 mm off the bar axis is
+  1.48 mm). Every lathe assembly is now refused by name (`OffCentre`)
+  when its tip is more than `CENTRE_TOL` = 0.01 mm off the turning plane
+  (the plane of the spindle axis and the station's radial direction,
+  through the root's origin). Why 0.01 mm: an offset `e` turns a radius
+  `R` about `e^2 / 2R` too large and leaves a pip of about `e` at the
+  centre; at 0.01 mm that is under 0.00005 mm on any radius of 1 mm or
+  more, and the pip is within a facing finish. A larger limit lets a
+  wrong seat frame through; float dust is far below it.
+- The insert's parent (the bar) runs along the sleeve's axis also when an
+  adapter stands between them (SHOULD-FIX): its placed frame is judged
+  against the root's +Z, and a bar across it is refused by name
+  (`OffAxisBar`). Before, only the root's own ports were judged.
+- `shank_of` and the sleeve law moved to `lathe_assembly_sleeve.rs`
+  (NIT: `lathe_assembly.rs` was near the 400-line limit).
 - The station is stated only when each port that a child sits on runs
   along the sleeve's own +Z. A bore across the sleeve, or one that points
   back, is refused by name (`OffAxisBore`: the sleeve and the port).
@@ -66,5 +91,7 @@ and the resolver could not derive an orientation for it.
   the bar). The spindle chain gives a stickout only to a solid tool,
   measured to its cutting tip; a bar's overhang needs its own reference
   (the CRP of the seat) and its own refusals. It stays open on #3643.
+  Until it lands, a bar that states an overhang is refused by name
+  (`SleeveSeat`: state the bore stop instead), never ignored.
 - A VDI station from the turret (radial or axial VDI blocks): the
   document does not state the turret yet.

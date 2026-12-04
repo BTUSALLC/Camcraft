@@ -28,14 +28,16 @@
 //! not run along the sleeve's axis), a revolved body (a lathe body is a box
 //! or a mesh), a holder body that reaches past the insert's cutting
 //! lines within one insert of the nose (a wrong hand, orientation or
-//! seat frame), a component with no body in a stack where another
-//! component states one, and every refusal of the clearance bands - on
+//! seat frame), a cutting point off the turning plane (centre height,
+//! within [`CENTRE_TOL`]), a bar in a VDI sleeve with no stated bore
+//! stop or off the sleeve's axis (`lathe_assembly_sleeve.rs`), a
+//! component with no body in a stack where another component states
+//! one, and every refusal of the clearance bands - on
 //! the bodies of all components together, never on one alone. A stack
 //! where no component states a body has no bands. The insert's own plate
 //! is left out of the bands: the turning laws judge it by its cut model.
 
 use crate::component::{ComponentKind, CuttingItem};
-use crate::connection_code::ConnectionCode;
 use crate::insert_codes::{Hand, InsertShape};
 use crate::insert_iso1832::Corner;
 use crate::lathe_holder::{LatheBodyError, LatheClearance, LathePlacement};
@@ -46,12 +48,24 @@ use crate::tool_assembly::{AssemblyNode, placed};
 #[path = "lathe_assembly_error.rs"]
 mod error;
 pub use error::LatheAssemblyError;
+#[path = "lathe_assembly_sleeve.rs"]
+mod sleeve;
+pub use sleeve::{LatheShank, shank_of};
 
 type Tri = [[f64; 3]; 3];
 
 /// How far (mm) a holder body may stand past the insert's cutting
 /// lines: float dust only.
 pub const EDGE_TOL: f64 = 1e-6;
+
+/// How far (mm) the cutting point may stand off the turning plane
+/// (centre height). A tip `e` off centre turns a radius `R` about
+/// `e^2 / 2R` too large and leaves a pip of about `e` when it faces to
+/// the centre: at 0.01 mm that is under 0.00005 mm on any radius of 1 mm
+/// or more, and the pip is within a facing finish. A turned bar or a
+/// wrong seat frame stands far more off (a bar turned 5 degrees with its
+/// insert 17 mm off its axis: 1.48 mm).
+pub const CENTRE_TOL: f64 = 0.01;
 
 /// An axis-aligned box in a component's own frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -198,8 +212,10 @@ pub fn resolve_lathe(
     station: LatheStation,
     orientation: Option<u8>,
 ) -> Result<ResolvedLathe, LatheAssemblyError> {
-    let plain: Vec<AssemblyNode> = nodes.iter().map(|n| n.node.clone()).collect();
+    let given: Vec<AssemblyNode> = nodes.iter().map(|n| n.node.clone()).collect();
+    let (plain, seats) = sleeve::seated(&given)?;
     let (frames, cut, cip) = placed(&plain)?;
+    sleeve::check_seated(&plain, &seats, &frames, cut, &cip)?;
     let cutter = &nodes[cut].node;
     let name = || cutter.component.name().to_owned();
     let ComponentKind::CuttingItem(CuttingItem::Insert(spec)) = cutter.component.kind() else {
@@ -224,10 +240,16 @@ pub fn resolve_lathe(
     };
     let (ox, oz) = orientation::tip_offset(q).ok_or(LatheAssemblyError::Orientation { q })?;
     let axes = LathePlacement { radial: station.radial, along: station.along, tip: [0.0; 3] };
-    let [bx, _, bz] = axes.basis().map_err(LatheAssemblyError::Station)?;
+    let [bx, by, bz] = axes.basis().map_err(LatheAssemblyError::Station)?;
     let c = cip.origin();
     let r = nose_radius;
     let tip: [f64; 3] = core::array::from_fn(|k| c[k] - r * (ox * bx[k] + oz * bz[k]));
+    // The turning plane holds the spindle axis and the station's radial
+    // direction, through the root's origin: a tip off it cuts off centre.
+    let off: f64 = (0..3).map(|k| tip[k] * by[k]).sum();
+    if !(off.is_finite() && off.abs() <= CENTRE_TOL) {
+        return Err(LatheAssemblyError::OffCentre { name: name(), off });
+    }
     let placement = LathePlacement { tip, ..axes };
     placement.basis().map_err(LatheAssemblyError::Station)?;
     let mut all: Vec<Tri> = Vec::new();
@@ -302,63 +324,6 @@ fn seat_of(nodes: &[AssemblyNode], cut: usize) -> Option<crate::insert_seat::Ins
         None => (*parent.ports().first()?).to_owned(),
     };
     parent.seat(&port).copied()
-}
-
-/// Where a turning stack sits on the lathe and which side it cuts: the
-/// station of its root frame, and whether it is an OD holder (else a
-/// boring bar).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct LatheShank {
-    pub station: LatheStation,
-    pub outside: bool,
-}
-
-/// How far (cosine) a sleeve's bore may lean off the sleeve's axis:
-/// float dust only.
-const AXIS_TOL: f64 = 1e-9;
-
-/// The shank of the stack `nodes`, read from its root: a rectangular
-/// shank is an OD holder across the spindle, a round or Weldon shank a
-/// boring bar along it, and a VDI sleeve with a round or Weldon bore
-/// holds a boring bar along the spindle - when each port that a child
-/// sits on runs along the sleeve's own +Z. Refused by name: no root, any
-/// other root coupling (a VDI block states nothing of radial or axial),
-/// and a sleeve bore that leans off the sleeve's axis or points back.
-pub fn shank_of(nodes: &[AssemblyNode]) -> Result<LatheShank, LatheAssemblyError> {
-    let Some((at, root)) = nodes.iter().enumerate().find(|(_, n)| n.mount.is_none()) else {
-        return Err(LatheAssemblyError::Assembly(crate::tool_assembly::AssemblyError::NoRoot));
-    };
-    let name = || root.component.name().to_owned();
-    let bar = LatheShank { station: LatheStation::AXIAL_SHANK, outside: false };
-    if let ComponentKind::AdaptiveItem {
-        mcs: ConnectionCode::Vdi { .. },
-        csw: ConnectionCode::Cylindrical { .. } | ConnectionCode::Weldon { .. },
-    } = root.component.kind()
-    {
-        let ports = root.geometry.ports();
-        for m in nodes.iter().filter_map(|n| n.mount.as_ref()).filter(|m| m.parent == at) {
-            let port = match &m.port {
-                Some(p) => p.clone(),
-                None => root.component.ports().first().map(|p| (*p).to_owned()).unwrap_or_default(),
-            };
-            // A port with no frame is not judged here: the spindle chain
-            // (`placed`, in `resolve_lathe`) refuses that mount by name
-            // (`AssemblyError::MissingFrame`).
-            let Some((_, f)) = ports.iter().find(|(p, _)| *p == port) else { continue };
-            if f.z()[2] < 1.0 - AXIS_TOL {
-                return Err(LatheAssemblyError::OffAxisBore { name: name(), port });
-            }
-        }
-        return Ok(bar);
-    }
-    match root.component.mcs() {
-        Some(ConnectionCode::RectShank { .. }) => Ok(LatheShank { station: LatheStation::RADIAL_SHANK, outside: true }),
-        Some(ConnectionCode::Cylindrical { .. } | ConnectionCode::Weldon { .. }) => Ok(bar),
-        other => {
-            let coupling = other.map_or_else(|| "none".to_owned(), ToString::to_string);
-            Err(LatheAssemblyError::NeedOrientation { name: name(), coupling })
-        }
-    }
 }
 
 /// The orientation from the stack's shank ([`shank_of`]), the seat's

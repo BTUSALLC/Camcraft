@@ -32,6 +32,27 @@ pub enum LatheAssemblyError {
         name: String,
         port: String,
     },
+    /// The bar `name` in the bore `port` of the sleeve `sleeve` has no
+    /// seat (`why`): no stated bore stop, a stated overhang, or a stop so
+    /// deep that the cutting point sits in the sleeve.
+    SleeveSeat {
+        name: String,
+        sleeve: String,
+        port: String,
+        why: &'static str,
+    },
+    /// The insert's parent `name` does not run along the axis of the
+    /// sleeve `sleeve` (an adapter between them turns it across).
+    OffAxisBar {
+        name: String,
+        sleeve: String,
+    },
+    /// The cutting point of the insert `name` stands `off` mm off the
+    /// turning plane (centre height).
+    OffCentre {
+        name: String,
+        off: f64,
+    },
     Station(LatheBodyError),
     SpunBody {
         name: String,
@@ -73,6 +94,22 @@ impl core::fmt::Display for LatheAssemblyError {
                 f,
                 "the bore '{port}' of the sleeve '{name}' does not run along the sleeve's axis - a boring-bar sleeve \
                  holds its bar along the spindle, and no other lathe station is stated yet"
+            ),
+            Self::SleeveSeat { name, sleeve, port, why } => write!(
+                f,
+                "the bar '{name}' in the bore '{port}' of the sleeve '{sleeve}' has no seat: {why}"
+            ),
+            Self::OffAxisBar { name, sleeve } => write!(
+                f,
+                "'{name}' does not run along the axis of the sleeve '{sleeve}' - a boring-bar sleeve holds its bar \
+                 along the spindle, and no other lathe station is stated yet"
+            ),
+            Self::OffCentre { name, off } => write!(
+                f,
+                "the cutting point of the insert '{name}' stands {off:.3} mm off centre height (the turning plane; \
+                 at most {tol} mm) - check the turn of the bar in its bore, the seat frame or the station",
+                off = off.abs(),
+                tol = super::CENTRE_TOL
             ),
             Self::Station(e) => write!(f, "the lathe station is refused: {e}"),
             Self::SpunBody { name } => write!(
