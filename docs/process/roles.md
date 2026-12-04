@@ -45,7 +45,7 @@ skill and this layer disagree, this layer is correct.
     merges nothing (**One merger for each base branch**).
   - The oversight tick, at each heartbeat: it lists the open `ASK:`
     comments (**ASK, one time, without a stop**), reads each post-merge run
-    (a red run, and whether a runner is free) and the open `main is red`
+    (a run that holds, and whether a runner is free: **Post-merge hold**) and the open `main is red`
     issues, and finds the idle agents (**Waiting is idle**).
   - The idle reminder: for each idle agent that the coordinator did not
     answer, one message to the coordinator with the agent id. The

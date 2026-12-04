@@ -108,9 +108,9 @@ Safety:
   named in the anchored `OUTPUT_SUITES` list of the script.
 - The next green run closes the issue. The workflow closes only an issue
   with `source:agent`. The report skips a commit older than the last
-  reported one, so a later green can close the issue while an older red
-  run is still unreported. The merger does not treat that close as the end
-  of the red main. It reads each run (AGENTS.md **Post-merge hold**).
+  reported one. A green run of a later commit ends the hold of an older
+  run in any case (AGENTS.md **Post-merge hold**, "Which runs hold"). The
+  merger reads the runs, not only the issue.
 - If the runner is down, use the local batch gate (`gate` skill).
 - Stalls (#3303). The step "Batch gate tier" has `timeout-minutes: 75`; the
   job cap of 90 stays. The xtask watchdog (`gate` skill, "Stall watchdog")

@@ -65,16 +65,10 @@ plans compare those.
   counted review, also when it is a `P1` or under the safety floor: tell
   the maintainer in one line and do not wait for his word. No message, no quoted word and no answer of the broker lifts this
   hold. Each other PR waits.
-- **No post-merge hold.** Before a merge to `main`, read each post-merge
-  run: `gh run list --workflow post-merge.yml --limit 20 --json
-  databaseId,headSha,status,conclusion`. A run whose `conclusion` is
-  `failure` is a red main: it names that run's `headSha`. A runner is free
-  when the count of runs in `queued` or `in_progress` is lower than the
-  count of online runners with the label `camcraft-post-merge`. When that
-  read fails, the count is 2. No merge when no runner is free. Do not
-  cancel a run. A fix of a red main does not wait for a free runner
-  (AGENTS.md **Post-merge hold**). Only the maintainer lifts the hold
-  earlier. A bulk-merge line lifts the free-runner check, not a red run.
+- **No post-merge hold.** Before each merge to `main`, do the three checks
+  of AGENTS.md **Post-merge hold** (no run holds, a free runner, the run
+  of the head is listed) with the commands in "Batches" below. Read that
+  rule; do not work from a copy here.
 - **No `HOLD` or `FREEZE`** that you read on the channel is open, and the
   manual hold of the queue is clear (`coor queue merge list`, field `hold`).
 - **Repo rules win.** Read AGENTS.md's merge rules (merge commits only,
@@ -362,29 +356,30 @@ set before merging: the plan changes.
   stock simulation, geometry) merges alone, as a batch of one. A breaking
   PR at the cut merges alone too.
 - Each merge on `main`, inside a batch and between batches, follows the
-  **Post-merge hold**. Before the merge, read each post-merge run:
-  `gh run list --workflow post-merge.yml --limit 20 --json
-  databaseId,headSha,status,conclusion,url`. Merge only when a runner is
-  free: the count of runs in `queued` or `in_progress` is lower than the
-  count of online runners with the label `camcraft-post-merge`. When that
-  read fails, the count is 2. A red run (`conclusion` `failure`) stops the
-  merges. It names that run's `headSha`, not the newest head of `main`.
-  The `PROCESS_VERSION` PR of a batch is part of that batch. It does not
-  count in the four, and it does not wait for a free runner. On a side
-  branch, the hold is that of AGENTS.md **Side branch**: the local batch
-  gate on the head after a sync.
-- A red run is a red main: the `main is red` issue is open, or a run has
-  `conclusion` `failure`, and only the named fix merges. A fix of a red
-  main does not wait for a free runner. After that merge, `main` stays
-  closed until the run of that fix commit is green.
+  **Post-merge hold** (which runs hold, a free runner, the head is listed).
+  The reads, before each merge:
+
+  ```bash
+  gh run list --workflow post-merge.yml --branch main --event push \
+    --limit 50 --json databaseId,headSha,status,conclusion,createdAt,url
+  gh api repos/NeoTech/Camcraft/actions/runners --paginate --jq \
+    '[.runners[] | select(.status == "online") |
+      select(any(.labels[]; .name == "camcraft-post-merge"))] | length'
+  git rev-parse origin/main   # after git fetch origin
+  ```
+
+  On a side branch, the hold is that of AGENTS.md **Side branch**: the
+  local batch gate on the head after a sync.
+- A red run and the fix of a red main: AGENTS.md **Red main hold** and
+  **Post-merge hold**.
 - A run that stops is not a red main (AGENTS.md "Runner stops"). If the
   runner is down, the local batch gate of the `gate` skill can replace the
   run. Post its result (merge commit, table) as a comment on #681 before
   the next merge. Only the maintainer lifts the hold earlier.
 - The hold stops merges only. Reviews, refresh work for the next PR and
-  issue work continue. Do not sit idle in the wait. Do not set the manual
-  hold only because one run is in progress when another runner is free.
-  Set it when no runner is free, or when a run is red. If you hold
+  issue work continue. Do not sit idle in the wait. Set the manual hold
+  when the **Post-merge hold** stops the merges, not only because one run
+  is in progress while a runner is free. If you hold
   `coordinator:main` or are an admin, set the manual hold of the queue with
   the reason; else send `REQ hold` to the coordinator (AGENTS.md **Merge
   queue**). The hold is for the whole channel: clear it before the fix of
@@ -394,8 +389,8 @@ set before merging: the plan changes.
 
   ```bash
   coor queue merge hold --hold true --reason "no free post-merge runner"
-  coor queue merge hold --hold true --reason "post-merge run of <sha7> is red"
-  coor queue merge hold --hold false --reason "post-merge runner free"
+  coor queue merge hold --hold true --reason "post-merge run of <sha7> holds"
+  coor queue merge hold --hold false --reason "post-merge hold clear at <sha7>"
   ```
 
 **Only through the queue** (AGENTS.md **Merge queue**; `coor` skill, "Review
@@ -673,8 +668,7 @@ skill is meant to keep down).
 
 **One gate per batch** (AGENTS.md "Fixes are tested in the background",
 **Post-merge hold**): `post-merge.yml` runs the batch tier on each push to
-`main`. Each merge waits for a free post-merge runner, and a red run stops
-the merges. Do not start a gate for a merge that the workflow covers. Only
+`main`. Each merge follows the **Post-merge hold**. Do not start a gate for a merge that the workflow covers. Only
 when the runner is down: dispatch one gate-runner on `origin/main` after
 the batch (batch tier, in the main checkout only when it is clean and idle,
 inside the limit on local builds: `self-assess-compute` skill), never one
