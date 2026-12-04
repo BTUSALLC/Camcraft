@@ -59,15 +59,18 @@ with `gh`. `ROADMAP.md` and `DONE.md` are retired; read them only for history
   changes its labels. Agents can read it, link it, and comment facts on it.
   `P?` is used instead of a `P1`..`P9` label, never with one: report an issue
   that has the two. An agent never sets `P?` on a new issue.
-- **Two lanes, two issues each.** At most four issues are in work: two in the
-  bug lane and two in the enhancement lane. An issue with `enhancement` and
-  without `bug` is in the enhancement lane. All other issues are in the bug
-  lane. An issue holds its slot from the claim until its PR is open. A review
-  fix later uses the same issue and no new slot. The bug lane uses the Pick
-  order. The enhancement lane order is: issues filed by a user (no
-  `source:agent`) first, then the lower number, then the oldest. Fill a free
-  slot immediately. Each slot has its own worktree and branch. Check the free
-  disk space first: one `target/` is 10-20 GB.
+- **Two lanes, two issues each.** Each host has its own two lanes. At most
+  four issues are in work on one host: two in the bug lane and two in the
+  enhancement lane. The host label is that of the limit on local builds
+  ("Agent roles"). An issue uses a slot of the host of its claimant. This
+  rule does not change the limit on local builds. An issue with
+  `enhancement` and without `bug` is in the enhancement lane. All other
+  issues are in the bug lane. An issue holds its slot from the claim until
+  its PR is open. A review fix later uses the same issue and no new slot.
+  The bug lane uses the Pick order. The enhancement lane order is: issues
+  filed by a user (no `source:agent`) first, then the lower number, then the
+  oldest. Fill a free slot immediately. Each slot has its own worktree and
+  branch. Check the free disk space first: one `target/` is 10-20 GB.
 - **Start from the latest main, on a branch of its own.** One issue, one
   branch, `issue/N-<slug>`. No commit for an issue goes to `main`.
   - Main session: `git fetch origin && git switch main && git pull --ff-only
@@ -278,7 +281,7 @@ with `gh`. `ROADMAP.md` and `DONE.md` are retired; read them only for history
     output, quoted text of other persons, the technical names of the trade
     (G-code words, CAM terms), and the fixed strings that agents parse
     (`claimed:`, `/claim`, `<!-- pr-reviewer: ... -->`, `<!-- review-cost:
-    ... -->`, `<!-- heavy-wave: ... -->`, `Fixes #N`, `Refs #N`, `Process
+    ... -->`, `<!-- heavy-wave: ... -->`, `<!-- review-audit: ... -->`, `Fixes #N`, `Refs #N`, `Process
     change: yes`, `Loosened rules:`, `Agent:`, `Slot:`, `Level:`,
     `Maintainer:`, `ASK:`, `Sessions:`, `Swarm setup:`, the verb words of **Orders over
     coor**, the release and claim comment formats).
