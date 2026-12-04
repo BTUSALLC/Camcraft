@@ -79,12 +79,10 @@ pub(in crate::egui_app) fn ribbon_cells(strip: Rect, pal: &Tokens, plan: &[Group
     let need = |n_cells: usize, w: f32| overhead(n_cells) + n_cells as f32 * w;
     let all = fixed + kinds;
     // The build label takes the largest of its three sizes that leaves
-    // every cell at full width, else at the narrowest button, else none.
-    let tiers = [BUILD_BADGE_W, 165.0, 75.0];
-    let badge_w = tiers
+    // every cell at full width, else none: the buttons come first.
+    let badge_w = [BUILD_BADGE_W, 165.0, 75.0]
         .into_iter()
         .find(|w| strip.width() >= need(all, pal.cell_w) + *w)
-        .or_else(|| tiers.into_iter().find(|w| strip.width() >= need(all, BUTTON_MIN_W) + *w))
         .unwrap_or(0.0);
     let room = strip.width() - badge_w;
     // How many kinds stand inline: every one when the row fits at the

@@ -49,8 +49,9 @@
    revD shows 6 above and 8 below; the 1366 x 768 page law of #5232 (the
    Contour page's Boundary row above its footer) had only 5 points of
    room, so the gaps give way, not the rows. The built-in themes get the
-   revD rows: tab row 30 (the kit's `TAB_ROW_HEIGHT`), cell 40 (a 20-point
-   glyph over its label, at most the kit's widest button, 76), the group
+   revD rows: tab row 30 (the kit's `TAB_ROW_HEIGHT`), cell 40 tall and at most 60
+   wide (a 20-point glyph over its label; revD's 64-point pitch with the
+   4-point gap, inside the kit's 54..76 button widths), the group
    names in an 18-point row right under the cells (the caption face needs
    17.65): an 88-point card, 92 points of panel (88 before). Theme files
    keep the rows that they set. A toggled cell wears the accent rim on its

@@ -51,10 +51,12 @@ const fn mix(a: Color32, b: Color32, num: u16) -> Color32 {
 }
 
 /// The revD ribbon geometry of the built-in tables (#5500): the kit
-/// ribbon's tab row height, and the revD button's height and width cap.
+/// ribbon's tab row height, and the revD button's height and width cap
+/// (a 64-point pitch with the ribbon's 4-point gap, inside the kit's
+/// 54..76 button widths).
 pub const REVD_TAB_ROW: f32 = 30.0;
 pub const REVD_CELL_H: f32 = 40.0;
-pub const REVD_CELL_W: f32 = 76.0;
+pub const REVD_CELL_W: f32 = 60.0;
 
 /// Map SolidCraft palette `sc` onto CamCraft's token names. `base` is the
 /// classic table of the same ground: it gives every CAM-only colour and
@@ -99,7 +101,7 @@ pub const fn from_solidcraft(sc: &Sc, base: Tokens, dark: bool) -> Tokens {
     t.radius_window = sc.radius_xl;
     // #5500, revD: the ribbon card. The tab row is the kit ribbon's
     // (`TAB_ROW_HEIGHT`, 30), the button is the revD one (40 tall, a 20
-    // point line glyph over its label, at most the kit's widest button),
+    // point line glyph over its label, 60 wide at most: revD's pitch),
     // the group names stand in their own 18-point row under the buttons.
     // The card is 88 points tall; crates/ui pins these against the kit.
     t.ribbon_tab_h = REVD_TAB_ROW;

@@ -129,7 +129,12 @@ fn ribbon_height_and_button_size_come_from_the_kit_tokens() {
     use solidcraft_ui_kit::ribbon as kit;
     for t in [theme::Tokens::DARK, theme::Tokens::LIGHT] {
         assert!((t.ribbon_tab_h - kit::TAB_ROW_HEIGHT).abs() < f32::EPSILON, "the tab row is the kit's");
-        assert!((t.cell_w - kit::BUTTON_MAX_WIDTH).abs() < f32::EPSILON, "the widest button is the kit's");
+        assert!(
+            t.cell_w <= kit::BUTTON_MAX_WIDTH && t.cell_w >= kit::BUTTON_MIN_WIDTH,
+            "the button width {} is inside the kit's button widths",
+            t.cell_w
+        );
+        assert!((t.cell_w - theme::REVD_CELL_W).abs() < f32::EPSILON);
         assert!((t.cell_h - theme::REVD_CELL_H).abs() < f32::EPSILON);
         assert!(t.cell_h < kit::BUTTON_HEIGHT, "the revD button is lower than the kit's labelled one");
         assert!((theme::ribbon_h(&t) - 88.0).abs() < f32::EPSILON, "the revD card is 88 points");
