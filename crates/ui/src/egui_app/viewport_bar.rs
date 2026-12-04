@@ -111,7 +111,9 @@ pub(crate) const MENU_TOOLS: [Nav; 6] =
     [Nav::PickThrough, Nav::Move, Nav::Rotate, Nav::Orbit, Nav::Pan, Nav::Zoom];
 
 /// Every button kind, with its act and glyph. `NAV_COUNT` is its length.
+#[cfg(test)]
 pub(crate) const NAV_COUNT: usize = 13;
+#[cfg(test)]
 pub(crate) const NAVS: [Nav; NAV_COUNT] = [
     Nav::Frame,
     Nav::Iso,
