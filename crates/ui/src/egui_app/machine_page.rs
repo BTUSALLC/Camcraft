@@ -23,7 +23,7 @@ use camcraft_app::{machine, posting};
 
 use crate::state::{CommandKind, State};
 
-use super::layout::{button, button_sized, choice_button_enabled, group, list_row, prop_grid};
+use super::layout::{button, button_sized, group, list_row, prop_grid};
 use super::setup_pages::{ownership, Mount};
 use super::wcs_page::{cell_w, even_row};
 
