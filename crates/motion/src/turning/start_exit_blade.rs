@@ -20,6 +20,10 @@
 //!   only its middle;
 //! - where that feed is inside the bar, the blade's band stays in the
 //!   groove window: the stock outside the window is never cut;
+//! - the start feed runs before the blade has cut: where its band is in
+//!   the stock (the part, without a stock), the feed travels along the
+//!   axis by no more than the tolerance. The slant is in air only, and the
+//!   blade is never dragged sideways through the bar;
 //! - that feed runs along the blade's length: the pick stands outward of
 //!   the cut, so the blade is not dragged sideways along a floor.
 //!
@@ -86,6 +90,37 @@ fn off_window(bar: &Bar, a: Sr, b: Sr, half: f64, win: (f64, f64), tol: f64) -> 
     s0.min(s1) - half < win.0 - tol - EPS || s0.max(s1) + half > win.1 + tol + EPS
 }
 
+/// The most pieces of [`side_cut`]: a bound on the work; a longer feed only
+/// gets longer pieces, and a longer piece is read more strictly.
+const PIECES_MAX: f64 = 4096.0;
+
+/// The start feed `p -> t` runs before the blade has cut: the material is
+/// the stock (`mat`, its silhouette; without a stock, the part). Is the
+/// blade's band in that material while the feed still has more than `tol`
+/// to travel along the axis? Then the blade is dragged sideways through
+/// the stock. The stretch of the last `tol` of axial travel is not read.
+/// The rest is read in pieces of at most `tol` along the axis, each with
+/// its whole band and its lowest tip: a contact is never missed.
+fn side_cut(mat: &Segs, p: Sr, t: Sr, half: f64, tol: f64) -> bool {
+    let ds = (t.0 - p.0).abs();
+    if !(ds > tol + EPS) {
+        return false;
+    }
+    let end = (ds - tol) / ds;
+    let n = ((ds - tol) / tol).ceil().clamp(1.0, PIECES_MAX);
+    let at = |u: f64| (p.0 + u * (t.0 - p.0), p.1 + u * (t.1 - p.1));
+    let mut a = p;
+    for i in 1..=n as u32 {
+        let b = at(end * f64::from(i) / n);
+        let (lo, hi) = (a.0.min(b.0) - half, a.0.max(b.0) + half);
+        if revolve::span_max(mat, lo, hi) > a.1.min(b.1) + tol + EPS {
+            return true;
+        }
+        a = b;
+    }
+    false
+}
+
 /// Does the feed from the cut's end `cut` to `pick` (or back) run along the
 /// blade's length? The pick stands outward of the cut by [`RISE`].
 fn along(pick: Sr, cut: Sr) -> bool {
@@ -122,6 +157,15 @@ pub fn with_blade_picks(
     let f = Frame::about(facets)?;
     let pts = profile::silhouette(facets, &f, law.tolerance * 0.25)?;
     let sg = revolve::segs(&pts);
+    // The material before the first cut: the stock, or the part without one.
+    let stock_sg;
+    let mat: &Segs = match stock.filter(|s| !s.is_empty()) {
+        Some(s) => {
+            stock_sg = revolve::segs(&profile::silhouette(s, &f, law.tolerance * 0.25)?);
+            &stock_sg
+        }
+        None => &sg,
+    };
     let half = law.width * 0.5;
     // The tip clear of the bar's radius clears the blade (#130), with a gap
     // of the tolerance; its side is past the free end when the middle is
@@ -131,14 +175,19 @@ pub fn with_blade_picks(
         let (a, b) = (f.station_of(law.window.0), f.station_of(law.window.1));
         (a.min(b), a.max(b))
     };
-    // A turning pick's X is its radius: a negative X stands on the far side
-    // of the axis, and is refused, never folded over to the near side.
+    // The path lies in one half plane of the axis; the move is laid at the
+    // pick's station and radius in that half plane. A pick that does not
+    // stand there (on the far side of the axis, or off the plane) would be
+    // folded over to it: refused, never moved.
     let in_plane = |pick: PathPick, p: Sr, what: &str| -> Result<(), String> {
-        if pick.xy.x >= 0.0 {
+        let q = crate::geometry::Point3::new(pick.xy.x, pick.xy.y, pick.z.unwrap_or(f64::NAN));
+        let d = f.point(p.1, p.0) - q;
+        let off = d.dot(d).sqrt();
+        if off <= law.tolerance + EPS {
             return Ok(());
         }
         Err(format!(
-            "the {what} {} has a negative X: it stands on the far side of the axis - a point is never folded over; state X as a positive radius or clear it",
+            "the {what} {} stands {off:.3} mm off the half plane of the path (on the far side of the axis, or out of the lathe's Z, X plane) - a point is never folded over; state it in the path's plane with X as a positive radius, or clear it",
             said(&f, p)
         ))
     };
@@ -178,6 +227,13 @@ pub fn with_blade_picks(
         }
         if off_window(&bar, p, t, half, win, law.tolerance) {
             return Err(refuse(leaves(what, "first pass", p)));
+        }
+        if side_cut(mat, p, t, half, law.tolerance) {
+            return Err(refuse(format!(
+                "the move from the {what} {} to the first pass drags the blade sideways through the stock ({:.3} mm along the axis) - a blade enters the stock along its length; move the point in line with the cut or clear it",
+                said(&f, p),
+                (t.0 - p.0).abs()
+            )));
         }
         if !along(p, t) {
             return Err(refuse(format!(

@@ -267,6 +267,68 @@ fn an_exit_feed_outside_the_window_is_refused_by_name() {
     with_blade_picks(finish(&facets), &facets, None, &exit(pick(-4.6, 9.0)), &law()).expect("the groove's own window");
 }
 
+/// A plain part of radius 6 (z -16..28) in a bar of radius 8, roughed in a
+/// wide window z 5 to -15 (#5310 review, second BLOCKER). The first plunge
+/// ends in the bar's stock, over the part. A start pick at (z 3, x 9)
+/// climbs enough, stays over the part and keeps the band in the window,
+/// but its feed runs about 17 mm along the axis through the bar: a side
+/// cut with a grooving blade. Refused by name; in line, the rough holds.
+#[test]
+fn a_start_feed_that_drags_the_blade_sideways_through_the_bar_is_refused_by_name() {
+    let facets = revolve_of(&[(0.0, -16.0), (6.0, -16.0), (6.0, 28.0), (0.0, 28.0)]);
+    let f = Frame::about(&facets).expect("a frame");
+    let bar = revolve_of(&[(0.0, -16.0), (8.0, -16.0), (8.0, 28.0), (0.0, 28.0)]);
+    let env = crate::turning::StockEnv { r_out: 8.0, clearance: 1.0, s_top: f.station_of(28.0), s_bot: f.station_of(-16.0) };
+    let wide = BladePickLaw { window: (5.0, -15.0), ..law() };
+    for stepdown in [1.0, 2.0] {
+        let p = GrooveRoughParams {
+            tolerance: 0.05,
+            clearance_z: 34.0,
+            top_z: 5.0,
+            bottom_z: -15.0,
+            stepdown,
+            stock_to_leave: 0.0,
+            feed: 150.0,
+            plunge_feed: 60.0,
+            blade_width: WIDTH,
+        };
+        let path = crate::turning::groove_rough_in(&facets, &p, Some(env)).expect("the groove rough in the bar");
+        let side = with_blade_picks(path.clone(), &facets, Some(&bar), &start(pick(3.0, 9.0)), &wide);
+        let Err(GenError::Invalid(why)) = side else {
+            panic!("the side pick must be refused at stepdown {stepdown}: {:?}", side.map(|t| t.moves.len()));
+        };
+        says(&why, &["start point", "drags the blade sideways through the stock"]);
+        let first = path.moves.iter().find(|m| m.kind == MoveKind::Feed).expect("a plunge");
+        let (z, _) = zx(&f, first.to);
+        with_blade_picks(path.clone(), &facets, Some(&bar), &start(pick(z, 9.0)), &wide).expect("in line with the plunge");
+        // Within the tolerance along the axis, the feed is still a plunge.
+        with_blade_picks(path, &facets, Some(&bar), &start(pick(z + 0.04, 9.0)), &wide).expect("a slant inside the tolerance");
+    }
+}
+
+/// The low side of the window reads the half width too: the last plunge's
+/// band (z -4.6 +- 1) reaches z -5.6, past a window that ends at z -5.5,
+/// while the plunge's middle stays well inside it.
+#[test]
+fn the_low_side_of_the_window_reads_the_half_width_of_the_blade() {
+    let facets = grooved();
+    let narrow = BladePickLaw { window: (-3.6, -5.5), ..law() };
+    let why = refusal(&facets, finish(&facets), &exit(pick(-4.6, 9.0)), &narrow);
+    says(&why, &["exit point", "from the last pass", "through the stock outside the groove"]);
+}
+
+#[test]
+fn a_rapid_from_the_exit_pick_through_the_bar_is_refused_by_name() {
+    let facets = grooved();
+    let f = Frame::about(&facets).expect("a frame");
+    // The program ends past the bar's free end, on the axis.
+    let mut p = finish(&facets);
+    let last = p.moves.len() - 1;
+    p.moves[last].to = f.point(0.0, f.station_of(40.0));
+    let why = refusal(&facets, p, &exit(pick(-4.6, 10.0)), &law());
+    says(&why, &["rapid from the exit point", "crosses the stock"]);
+}
+
 /// A pick on the bar's radius, or less than the tolerance over it, has no
 /// gap: the rapid would end on the stock (#5310 review).
 #[test]
@@ -288,6 +350,11 @@ fn a_pick_on_the_far_side_of_the_axis_is_refused_by_name() {
     says(&why, &["start point", "never folded over"]);
     let why = refusal(&facets, finish(&facets), &exit(pick(-4.6, -9.0)), &law());
     says(&why, &["exit point", "never folded over"]);
+    // Off the path's plane (an offset in Y): it would be turned into the
+    // plane at its radius, so it is refused too (#5310 review NIT).
+    let off = PathPick { xy: Point2::new(9.0, 3.0), z: Some(-5.8) };
+    let why = refusal(&facets, finish(&facets), &start(off), &law());
+    says(&why, &["start point", "off the half plane", "never folded over"]);
 }
 
 #[test]
