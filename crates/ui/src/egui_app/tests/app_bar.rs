@@ -255,6 +255,77 @@ fn the_document_tab_has_a_close_button_that_asks_before_discarding() {
     assert!(h.state().state.history.is_dirty(), "the x kept the unsaved work until the answer");
 }
 
+/// The × on a clean document leaves a clean new document, and a second ×
+/// raises no Discard prompt. (A blank shell: the seeded shell generates
+/// toolpaths in the background, which are edits.)
+#[test]
+fn the_tab_close_button_on_a_clean_document_leaves_a_clean_one() {
+    let mut h = Harness::builder().with_size(egui::Vec2::new(1280.0, 720.0)).build_ui_state(frame, ShellUi::blank());
+    h.run_steps(4);
+    assert!(!h.state().state.history.is_dirty(), "the blank document starts clean");
+    for round in 0..2 {
+        let version = h.state().state.doc_version;
+        h.get_by_role_and_label(Role::Button, panes::CLOSE_TAB).click();
+        h.run_steps(4);
+        assert!(h.state().state.doc_version > version, "round {round}: the x ran the New command");
+        assert!(h.state().state.unsaved_prompt.is_none(), "round {round}: a clean document raises no Discard prompt");
+        assert!(!h.state().state.history.is_dirty(), "round {round}: the new document is clean");
+        assert!(h.query_by_role_and_label(Role::Tab, "Untitled").is_some(), "round {round}: the new document's tab shows");
+    }
+}
+
+/// The controls that the bar's app row draws, each by the name of its button
+/// when it is in the row, or of its row in the "More" menu.
+fn row_controls() -> Vec<(String, String)> {
+    let mut v: Vec<(String, String)> = panes::Menu::ALL
+        .iter()
+        .filter(|m| **m != panes::Menu::File)
+        .map(|m| (format!("{} menu", m.title()), m.title().to_owned()))
+        .collect();
+    v.extend(panes::QUICK.iter().map(|q| (q.name.to_owned(), q.name.to_owned())));
+    v.push((super::super::home::HOME.to_owned(), super::super::home::HOME.to_owned()));
+    v
+}
+
+/// At a narrow window each control after File is in the bar or in "More".
+fn narrow_bar_keeps_every_control_reachable(width: f32) {
+    let mut h = shell_harness();
+    h.set_size(egui::Vec2::new(width, 768.0));
+    h.run_steps(4);
+    let bar_bottom = 8.0 + panes::menu_bar_h(&theme::current());
+    let in_bar = |h: &H, label: &str| {
+        h.query_all_by_role_and_label(Role::Button, label).any(|n| {
+            let r = n.rect();
+            r.top() < bar_bottom && r.right() <= width && r.left() >= 0.0
+        })
+    };
+    let missing: Vec<(String, String)> = row_controls().into_iter().filter(|(bar, _)| !in_bar(&h, bar)).collect();
+    if missing.is_empty() {
+        return;
+    }
+    assert!(in_bar(&h, panes::MORE), "{width} px: {missing:?} are not in the bar and there is no More button");
+    h.get_by_role_and_label(Role::Button, panes::MORE).click();
+    h.run_steps(3);
+    for (bar, row) in &missing {
+        assert!(
+            h.query_all_by_role_and_label(Role::Button, row).any(|n| n.rect().top() >= bar_bottom - 1.0),
+            "{width} px: {bar:?} is neither in the bar nor in the More menu"
+        );
+    }
+}
+
+/// #5232: at 900 px each menu, quick action and Home stays reachable.
+#[test]
+fn the_app_bar_keeps_every_control_reachable_at_900_px() {
+    narrow_bar_keeps_every_control_reachable(900.0);
+}
+
+/// #5232: at 700 px each menu, quick action and Home stays reachable.
+#[test]
+fn the_app_bar_keeps_every_control_reachable_at_700_px() {
+    narrow_bar_keeps_every_control_reachable(700.0);
+}
+
 /// revD: the tab is a visible chip. Its fill, from the theme's inks, is
 /// clearly off the bar's ground in the dark and the light theme, and the
 /// bar paints a rect of that fill at the tab.

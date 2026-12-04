@@ -23,8 +23,8 @@ use crate::egui_app::theme::{self, Tokens};
 use crate::egui_app::{browser_open, donate, home, settings_drop};
 use crate::state::State;
 
-use super::app_bar_doc::{QUICK, divider, doc_tab, home_button, quick_actions};
-use super::menu_bar::{MENU_GAP, MENU_PAD, menu_body, menus};
+use super::app_bar_row::start_row;
+use super::menu_bar::{MENU_GAP, MENU_PAD, menu_body};
 use super::table::Menu;
 
 /// The app's name beside its mark.
@@ -79,11 +79,6 @@ const HANDLES: Handles<'static> = Handles {
     settings: "camcraft:appbar:settings",
     version: "camcraft:appbar:version",
 };
-
-/// The menus after the kit's File button, in bar order.
-fn other_menus() -> Vec<Menu> {
-    Menu::ALL.iter().copied().filter(|m| *m != Menu::File).collect()
-}
 
 const fn button<'a>(id: &'a str, icon: &'a str, tip: &'a str) -> BarButton<'a> {
     BarButton { id, icon, tip, enabled: true, narrow: false, wide_only: false }
@@ -143,8 +138,7 @@ pub fn app_bar(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
     let out = app_bar::show(ui, &data, rect, rect);
     name_kit_widgets(ui);
     // The app's part of the start zone runs from the kit's File button to
-    // the first item right of it (the Donate pill included): the other
-    // menus, a divider, Save, Undo, Redo, Home, and the document tab.
+    // the first item right of it (the Donate pill included).
     let right = out
         .edit_items
         .iter()
@@ -153,36 +147,8 @@ pub fn app_bar(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
         .fold(out.tabs_end.min(out.controls_left), f32::min);
     let right = right - pal.item_spacing_x;
     let from = out.tabs_start + (MENU_GAP - FILE_TAIL - MENU_PAD).max(0.0);
-    let area = Rect::from_min_max(pos2(from, rect.top()), pos2(right, rect.bottom()));
-    if area.width() > 0.0 {
-        let row = |ui: &mut Ui, r: Rect| {
-            let mut child =
-                ui.new_child(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to_right(egui::Align::Center)));
-            child.set_clip_rect(r.intersect(ui.clip_rect()));
-            child
-        };
-        let menus_right = menus(&mut row(ui, area), state, pal, &other_menus());
-        let mut x = menus_right + (MENU_GAP - MENU_PAD).max(0.0) / 2.0;
-        if x + 1.0 < right {
-            divider(ui, pos2(x, rect.center().y), skin.text);
-        }
-        x += 1.0 + (MENU_GAP - MENU_PAD).max(0.0) / 2.0;
-        let step = solidcraft_ui_kit::app_bar::ITEM_HEIGHT + 4.0;
-        let slots: Vec<(usize, f32)> = (0..QUICK.len())
-            .map(|i| (i, x + solidcraft_ui_kit::app_bar::ITEM_HEIGHT / 2.0 + step * i as f32))
-            .take_while(|&(_, cx)| cx + solidcraft_ui_kit::app_bar::ITEM_HEIGHT / 2.0 <= right)
-            .collect();
-        quick_actions(ui, state, rect, &slots, icons, skin.text);
-        x += step * QUICK.len() as f32;
-        let home_x = x + solidcraft_ui_kit::app_bar::ITEM_HEIGHT / 2.0;
-        if home_x + solidcraft_ui_kit::app_bar::ITEM_HEIGHT / 2.0 <= right {
-            home_button(ui, state, rect, home_x, &skin);
-        }
-        x += step;
-        let tab = Rect::from_min_max(pos2(x, area.top()), area.max);
-        if tab.width() > 0.0 {
-            doc_tab(&mut row(ui, tab), state, pal);
-        }
+    if right > from {
+        start_row(ui, state, pal, icons, rect, from, right);
     }
     let mut toggle_file = false;
     let mut help_at = None;
