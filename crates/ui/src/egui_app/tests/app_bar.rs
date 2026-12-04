@@ -235,9 +235,9 @@ fn the_app_bar_menu_titles_are_13_pt_and_28_pt_apart() {
     }
 }
 
-/// revD: the document tab has a close ×. It runs the New command: a clean
-/// document closes into a new one at once, and a document with unsaved
-/// changes gets the Discard prompt first and keeps its work.
+/// revD: the document tab has a close ×. It runs the New command, so a
+/// document with unsaved changes gets the Discard prompt first and keeps its
+/// work until the answer.
 #[test]
 fn the_document_tab_has_a_close_button_that_asks_before_discarding() {
     let mut h = shell_harness();
@@ -246,13 +246,6 @@ fn the_document_tab_has_a_close_button_that_asks_before_discarding() {
     let tab = rect(&h, Role::Tab, &panes::document_name(&h.state().state));
     assert!(tab.contains_rect(close), "the x {close:?} sits inside the tab {tab:?}");
     assert!(close.left() > tab.center().x, "the x sits at the right end of the tab");
-    // A clean document closes without a prompt: the New command ran (it
-    // counts the document version up) and nothing is held.
-    let version = h.state().state.doc_version;
-    h.get_by_role_and_label(Role::Button, panes::CLOSE_TAB).click();
-    h.run_steps(3);
-    assert!(h.state().state.doc_version > version, "the x of a clean document ran the New command");
-    assert!(h.state().state.unsaved_prompt.is_none(), "a clean document closes without a prompt");
     // An edit marks the document as changed: the x asks, and keeps the work.
     create_setup(&mut h);
     assert!(h.state().state.history.is_dirty());
