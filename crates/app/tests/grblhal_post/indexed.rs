@@ -125,6 +125,34 @@ fn a_three_axis_machine_refuses_every_explicit_rotary_pose() {
 }
 
 #[test]
+fn an_index_cannot_reuse_the_z_before_a_cycle_or_probe_move() {
+    use camcraft_app::post::cnc;
+    let index = "Rapid X 1000 Y 2000 A 90000\n";
+    for boundary in [
+        "CYCLE DRILL X 0 Y 0 Z -3000 R 2000 F 100000",
+        "; CYCLE DRILL X 0 Y 0 Z -3000 R 2000 F 100000",
+        "TOUCH 0 0 0 EXPECT 0 0 2000 F 100000 M -",
+        "RETREAT 0 0 1000 EXPECT 0 0 3000 F 100000",
+        "GUARD 0 0 1000 F 100000",
+        "GUARD 0 0 1000 F 100000\nPARAM StartZ 37",
+    ] {
+        let before = format!("Rapid X 0 Y 0 Z 37000\n{boundary}\n");
+        let err = cnc::parse(&format!("{before}{index}")).expect_err("stale rotary Z");
+        assert!(
+            err.to_string()
+                .contains("rotary move without Z or a known modal Z"),
+            "{boundary}: {err}"
+        );
+        let established = format!("{before}Rapid X 0 Y 0 Z 3000\n{index}");
+        let records = cnc::parse(&established).expect("the new absolute endpoint establishes Z");
+        assert!(
+            matches!(records.last(), Some(cnc::Record::Move(m)) if m.z == 3.0),
+            "{boundary}: {records:?}"
+        );
+    }
+}
+
+#[test]
 fn unreachable_tilt_and_out_of_travel_index_are_named() {
     let nc = refused(
         &table(),
