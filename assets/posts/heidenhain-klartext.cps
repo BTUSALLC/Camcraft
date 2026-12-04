@@ -75,14 +75,14 @@ function onOpen() {
     refuse("unsupported or missing controller profile; select iTNC 530 NC 340490-03");
   }
   dialectCheck(controller);
-  // #4114/#4095: the manual quill procedure (M140, M0 stops) is verified on
-  // one installation and NC software only, the same check as the DIN/ISO post.
-  if (controller.model !== "iTNC 530" || controller.nc_software !== "340490-03") {
+  // #4095 step 3a: each iTNC 530 release that the resolver knows posts here;
+  // its flags decide the words (cycle 200 level, cycle 32, decimals) and
+  // dialectCheck refuses a release without M140, preset-table 247 or M137.
+  // The other models (TNC 640 and later) wait for their own slice, so they
+  // are refused by name. This is a dialect limit, not an installation one.
+  if (controller.model !== "iTNC 530") {
     refuse("controller profile " + dialect.profile + " (" + controller.model + " NC " + controller.nc_software +
-      ") is not verified for the manual quill procedure; select iTNC 530 NC 340490-03");
-  }
-  if (machine.model !== "Fehlmann Picomax 55 (iTNC 530)") {
-    refuse("the manual quill procedure requires the Fehlmann Picomax 55 (iTNC 530) installation");
+      ") is not a model this post is specced for; select an iTNC 530 from NC 340422");
   }
   var axes = Array.isArray(machine.linearAxes) ? machine.linearAxes.slice().sort() : [];
   if (machine.kind !== "mill" || axes.length !== 3 ||
@@ -92,6 +92,24 @@ function onOpen() {
   }
   if (machine.toolChangeMode !== "manual-retract-top") {
     refuse("requires the manual-retract-top tool change configuration");
+  }
+  // #4114, #5258: the manual quill procedure (M140, M0 stops) is safe only
+  // where the installation is verified for it. The machine file states the
+  // two facts (tooling.manual_change_verified, the owners' decision on #4095
+  // of 2026-12-02); each missing one is refused by name, the same check as
+  // the DIN/ISO post. A project saved before #5258 keeps a copy of the
+  // machine without the field: it is refused too (no flag is assumed), and
+  // the message says how to load the machine again.
+  var verified = machine.manualChangeVerified;
+  var missing = [];
+  ["m92_is_change_position", "halts_on_m0"].forEach(function (flag) {
+    if (!verified || verified[flag] !== true) missing.push("tooling.manual_change_verified." + flag);
+  });
+  if (missing.length) {
+    refuse("the manual quill procedure needs the machine file to state " + missing.join(" and ") +
+      " as true; the machine " + String(machine.model || machine.name || "") + " does not. If its machine file" +
+      " states them, the project holds an older copy of the machine: load the machine again from the machine" +
+      " library or its .mch file. Else verify the installation, or choose a post that is verified for it");
   }
   var minimum = required(machine.spindleMin, "minimum spindle speed");
   var maximum = required(machine.spindleMax, "maximum spindle speed");
@@ -445,7 +463,8 @@ function onClose() {
 // ------------------------------------------------------------ cycles
 // #4227: iTNC 530 Cycle Programming (NC 340 49x): cycles 9 DWELL TIME,
 // 200 DRILLING, 206 TAPPING NEW and 207 RIGID TAPPING NEW, at the
-// parameter set of the resolver's drillC200 "q211" level (no Q395).
+// parameter set of the resolver's drillC200 level: "q211" (no Q395) or
+// "q395" (60642x-04, which writes Q395=+0).
 // A native cycle replaces only the hole chain that it does itself, and
 // each replaced move is compared with the cycle's own motion:
 // - DRILL / SPOT, cycle 200 with Q202 = the whole depth: one feed to the
@@ -592,8 +611,8 @@ function onCycle() {
       words.push(qword(239, pitch));
     }
   } else {
-    if (dialect.drillC200 !== "q211") {
-      bad("controller profile " + dialect.profile + " has cycle 200 level " + dialect.drillC200 + ", not the q211 level that this post writes");
+    if (dialect.drillC200 !== "q211" && dialect.drillC200 !== "q395") {
+      bad("controller profile " + dialect.profile + " has cycle 200 level " + dialect.drillC200 + ", not the q211 or q395 level that this post writes");
     }
     // One plunge: the plunging depth is the whole depth.
     text = "200 DRILLING";
@@ -601,6 +620,9 @@ function onCycle() {
   }
   words.push(qword(203, local(entry, "Z")), qword(204, clearance));
   if (!tap) words.push(qword(211, dwell));
+  // Q395 = 0: Q201 is measured to the tool tip, as on the q211 level that
+  // has no Q395 (iTNC 530 Cycle Programming 670388-24, printed p74).
+  if (!tap && dialect.drillC200 === "q395") words.push(qword(395, 0));
   dwellTaken = tap && !floating ? 0 : dwell;
   var sig = text + "|" + words.join("|");
   if (sig !== cycleSig) { cycleDef(text, words); cycleSig = sig; }
@@ -653,14 +675,17 @@ function onComment(text) {
 // cycle is DEF active. A cycle 32 with T only gets HSC-MODE and TA 0 from
 // the control. The resolver's g62Mode says if the control takes HSC-MODE
 // ("option2": only with software option 2 in installed_options, which the
-// manual states for the 340 49x software), and g62TMaxUm is the largest T
+// manual states for 340 422 and the 340 49x software), and g62TMaxUm is the largest T
 // on the 1 um grid (0: no cycle 32). T 0 is the machine builder's
 // tolerance, so a T that rounds to 0 is refused. This post moves no
 // rotary axis, so it writes TA0. A rough ask where HSC-MODE cannot be
 // written is refused: this post fails on each warning. The section end
 // resets the cycle (the manual: redefine it and answer the tolerance with
 // NO ENT, which leaves "CYCL DEF 32.1" with no T), so that no tolerance
-// goes into the next operation. docs/decisions/4095-klartext-cycle-32.md.
+// goes into the next operation. docs/decisions/4095-itnc530-releases.md.
+// For NC 340 422 the manual 375 738-24 puts the finish/rough parameter of
+// cycle 32 in software option 2 (printed p6, p451) and shows the same
+// 32.0/32.1/32.2 HSC-MODE TA words (p453), so its g62Mode is "option2".
 var smoothActive = false;
 function smoothRefuse(why) {
   refuse("smoothing " + why + " - refused, not posted");
