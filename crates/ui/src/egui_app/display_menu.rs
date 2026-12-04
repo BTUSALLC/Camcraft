@@ -25,6 +25,10 @@ use crate::viewport::ProjectionMode;
 pub(crate) const GROUP_MODE: &str = "Display mode";
 pub(crate) const GROUP_LOOK_AT: &str = "Look at";
 pub(crate) const GROUP_VIEW: &str = "View options";
+/// The groups of the buttons that the pill does not hold (#5497): the pill's
+/// own buttons on a compact pill, and the tools always.
+pub(crate) const GROUP_PILL: &str = "View buttons";
+pub(crate) const GROUP_TOOLS: &str = "Tools";
 pub(crate) const LOOK_AT_FACE: &str = "Look at a face";
 pub(crate) const SHOW_GRID: &str = "Grid";
 pub(crate) const SHOW_AXES: &str = "Origin axes";
@@ -41,6 +45,7 @@ const GAP: f32 = 8.0;
 /// the menu stands above it, and a press on the button is the button's own
 /// (it closes the menu there), not a "click elsewhere".
 pub(crate) fn draw(ui: &egui::Ui, state: &mut State, button: egui::Rect, pane: egui::Rect) {
+    let compact = super::viewport_bar::is_compact(pane);
     if !state.display_menu_open {
         return;
     }
@@ -57,7 +62,7 @@ pub(crate) fn draw(ui: &egui::Ui, state: &mut State, button: egui::Rect, pane: e
         .constrain_to(pane)
         .show(ui.ctx(), |ui| {
             frame.show(ui, |ui| {
-                egui::ScrollArea::vertical().max_height(room).show(ui, |ui| entries(ui, state));
+                egui::ScrollArea::vertical().max_height(room).show(ui, |ui| entries(ui, state, compact));
             });
         });
     let on_button = ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| button.contains(p));
@@ -78,7 +83,12 @@ const MIN_ROWS: f32 = 24.0;
 
 /// The three groups. Radios and check boxes carry the check mark of the
 /// active entry and its AccessKit checked state.
-fn entries(ui: &mut egui::Ui, state: &mut State) {
+fn entries(ui: &mut egui::Ui, state: &mut State, compact: bool) {
+    if compact {
+        ui.strong(GROUP_PILL);
+        nav_rows(ui, state, &super::viewport_bar::PILL_NAVS[1..]);
+        ui.separator();
+    }
     ui.strong(GROUP_MODE);
     let mut kept = false;
     for mode in DisplayMode::ALL {
@@ -118,6 +128,9 @@ fn entries(ui: &mut egui::Ui, state: &mut State) {
         .on_hover_text("Parallel edges stay parallel. Sizes do not change with distance.");
     ui.separator();
     kept |= quality(ui, state);
+    ui.separator();
+    ui.strong(GROUP_TOOLS);
+    nav_rows(ui, state, &super::viewport_bar::MENU_TOOLS);
     if kept {
         state.persist_view();
     }
@@ -150,4 +163,17 @@ fn quality(ui: &mut egui::Ui, state: &mut State) -> bool {
         .on_disabled_hover_text(NOT_IN_WIREFRAME)
         .changed();
     kept
+}
+
+/// One row for each button kind: the button's own accessible name, its
+/// lit state as the check, and its own `act` (#5497). The pill's buttons and
+/// the rows share one effect.
+fn nav_rows(ui: &mut egui::Ui, state: &mut State, kinds: &[super::viewport_bar::Nav]) {
+    use super::viewport_bar::{act, is_active, label, tooltip};
+    for &kind in kinds {
+        let tip = tooltip(kind, state);
+        if ui.selectable_label(is_active(state, kind), label(kind)).on_hover_text(tip).clicked() {
+            act(state, kind);
+        }
+    }
 }

@@ -57,6 +57,7 @@ use super::panes::{self, Cmd};
 use super::painted;
 use super::shell::{Tab, headless, shell_layout};
 use super::viewcube;
+use super::viewport_bar;
 use super::{theme, world};
 
 mod gpu_meshes;
@@ -1632,6 +1633,19 @@ fn click_viewport(h: &mut Harness<'static, ShellUi>, p: egui::Pos2) {
     button_at(h, egui::PointerButton::Primary, p, true);
     button_at(h, egui::PointerButton::Primary, p, false);
     h.run_steps(2);
+}
+
+/// Press a bar button as a user does: a click on the pill's button, or, for
+/// a tool that now lives in the Display menu (#5497), its row's effect
+/// (`display_menu::nav_rows` calls the same `viewport_bar::act`).
+fn press_nav(h: &mut Harness<'static, ShellUi>, kind: viewcube::Nav) {
+    let r = hud(h.state()).nav_rect(kind);
+    if r == egui::Rect::ZERO {
+        viewport_bar::act(&mut h.state_mut().state, kind);
+        h.run_steps(2);
+    } else {
+        click_viewport(h, r.center());
+    }
 }
 
 /// The pane's screen center, once a frame has laid it out.
@@ -3253,11 +3267,7 @@ fn the_nav_bar_drives_view_state() {
         (viewcube::Nav::Axes, false, false),
         (viewcube::Nav::Axes, false, true),
     ] {
-        let p = {
-            let h = hud(harness.state());
-            h.nav_rect(kind).center()
-        };
-        click_viewport(&mut harness, p);
+        press_nav(&mut harness, kind);
         let sh = harness.state();
         assert_eq!(sh.state.show_all_paths, want_paths);
         assert_eq!(sh.state.show_world_axes, want_axes);

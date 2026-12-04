@@ -114,8 +114,7 @@ fn the_viewport_axes_button_leaves_the_ground_grid_visible() {
     assert!(h.state().state.show_world_axes && h.state().state.show_grid);
     assert!(!crate::interact::ground_grid_lines(&h.state().state).is_empty());
 
-    let p = hud(h.state()).nav_rect(viewcube::Nav::Axes).center();
-    click_viewport(&mut h, p);
+    press_nav(&mut h, viewcube::Nav::Axes);
 
     let st = &h.state().state;
     assert!(!st.show_world_axes, "the viewport button hides the axes");
