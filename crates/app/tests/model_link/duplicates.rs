@@ -6,12 +6,13 @@ use super::area_support;
 use super::source_names::{FRONT, block, plain, reversed};
 use std::path::Path;
 use camcraft_app::commands::{
-    DuplicateModel, ImportModel, LinkedModelUpdate, MoveModel, SetModelSource,
+    DuplicateModel, ImportModel, LinkedModelUpdate, MoveModel, SetModelSource, SetStock,
 };
 use camcraft_app::geometry::{Mesh, Point3, quat_from_yaw};
 use camcraft_app::model;
 use camcraft_app::operation::{AreaControls, FeatureSel, GeoSel, SrcRef};
 use camcraft_app::schema::{Location, ModelSource};
+use camcraft_app::stock::StockShape;
 
 fn revision(world: &flecs_ecs::prelude::World, name: &str) -> u64 {
     model::find_by_name(world, name).map_or(0, |entity| model::rev_of(world, &entity))
@@ -126,26 +127,140 @@ fn a_relative_import_path_is_not_treated_as_a_project_relative_link() {
         camcraft_app::model_source::set(&world, &entity, Some(&source));
     }
     let project = dir.0.join("project/job.camproj");
+    let project_link = project
+        .parent()
+        .expect("project folder")
+        .join("job/part.obj");
+    std::fs::create_dir_all(project_link.parent().expect("link folder")).expect("link folder");
+    std::fs::copy(dir.part(), &project_link).expect("project-linked file");
 
     let process_relative = Path::new("job/part.obj");
-    let from_process = camcraft_app::model_source::linked_models_at(
-        &world,
-        process_relative,
-        Some(&project),
-    )
-    .expect("absolute process path");
-    assert!(from_process.is_empty(), "the same text opened from the process folder is another file");
+    let process_error =
+        camcraft_app::model_source::linked_models_at(&world, process_relative, Some(&project))
+            .expect_err("the process-relative file is absent");
+    assert!(
+        process_error.to_string().contains("job/part.obj"),
+        "{process_error}"
+    );
 
-    let project_relative = project.parent().expect("project folder").join(process_relative);
-    let from_project = camcraft_app::model_source::linked_models_at(
-        &world,
-        &project_relative,
-        Some(&project),
-    )
-    .expect("absolute project path");
+    let from_project =
+        camcraft_app::model_source::linked_models_at(&world, &project_link, Some(&project))
+            .expect("absolute project path");
     assert_eq!(
-        from_project.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(),
+        from_project
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect::<Vec<_>>(),
         ["part", "part (2)"]
+    );
+}
+
+#[test]
+fn equivalent_parent_components_update_every_linked_model_and_keep_each_link() {
+    let dir = Dir::new("duplicate-parent-path-alias");
+    let (world, mut history) = imported(&dir);
+    history.execute(
+        &world,
+        DuplicateModel::new(&world, "part", None).expect("duplicate"),
+    );
+    let nested = dir.0.join("nested");
+    std::fs::create_dir_all(&nested).expect("nested folder");
+    let alias = nested.join("..").join("part.stl");
+    let copy = model::find_by_name(&world, "part (2)").expect("copy");
+    let mut source = source_of(&world, "part (2)").expect("linked copy");
+    source.path = alias.to_string_lossy().into_owned();
+    camcraft_app::model_source::set(&world, &copy, Some(&source));
+
+    let parsed = ImportModel::new(&dir.part()).expect("parse");
+    let plan = LinkedModelUpdate::new(&world, &parsed, &dir.part(), None)
+        .expect("validated plan")
+        .expect("two equivalent targets");
+    assert_eq!(plan.names(), ["part".to_string(), "part (2)".to_string()]);
+    history.execute(&world, plan.into_command());
+    assert_eq!(revision(&world, "part"), 2);
+    assert_eq!(revision(&world, "part (2)"), 2);
+    assert_eq!(
+        source_of(&world, "part (2)").map(|source| source.path),
+        Some(alias.to_string_lossy().into_owned())
+    );
+
+    assert!(history.undo(&world));
+    assert_eq!(revision(&world, "part"), 1);
+    assert_eq!(revision(&world, "part (2)"), 1);
+    assert!(history.redo(&world));
+    assert_eq!(revision(&world, "part"), 2);
+    assert_eq!(revision(&world, "part (2)"), 2);
+}
+
+#[cfg(unix)]
+#[test]
+fn equivalent_symlinks_update_every_linked_model_and_keep_each_link() {
+    let dir = Dir::new("duplicate-symlink-alias");
+    let (world, mut history) = imported(&dir);
+    history.execute(
+        &world,
+        DuplicateModel::new(&world, "part", None).expect("duplicate"),
+    );
+    let alias = dir.0.join("part-link.stl");
+    std::os::unix::fs::symlink(dir.part(), &alias).expect("source symlink");
+    let copy = model::find_by_name(&world, "part (2)").expect("copy");
+    let mut source = source_of(&world, "part (2)").expect("linked copy");
+    source.path = alias.to_string_lossy().into_owned();
+    camcraft_app::model_source::set(&world, &copy, Some(&source));
+
+    let parsed = ImportModel::new(&dir.part()).expect("parse");
+    let plan = LinkedModelUpdate::new(&world, &parsed, &dir.part(), None)
+        .expect("validated plan")
+        .expect("two equivalent targets");
+    assert_eq!(plan.names(), ["part".to_string(), "part (2)".to_string()]);
+    history.execute(&world, plan.into_command());
+    assert_eq!(revision(&world, "part"), 2);
+    assert_eq!(revision(&world, "part (2)"), 2);
+    assert_eq!(
+        source_of(&world, "part (2)").map(|source| source.path),
+        Some(alias.to_string_lossy().into_owned())
+    );
+
+    assert!(history.undo(&world));
+    assert_eq!(revision(&world, "part"), 1);
+    assert_eq!(revision(&world, "part (2)"), 1);
+    assert!(history.redo(&world));
+    assert_eq!(revision(&world, "part"), 2);
+    assert_eq!(revision(&world, "part (2)"), 2);
+}
+
+#[test]
+fn planning_linked_updates_keeps_derived_stock_and_project_bytes_unchanged() {
+    let dir = Dir::new("duplicate-planning-stock");
+    let (world, mut history) = imported(&dir);
+    history.execute(
+        &world,
+        DuplicateModel::new(&world, "part", None).expect("duplicate"),
+    );
+    history.execute(
+        &world,
+        SetStock::new(
+            &world,
+            StockShape::FromModel {
+                source: "part".to_owned(),
+            },
+            Location::default(),
+        )
+        .expect("stock copy"),
+    );
+    let stock_revision = revision(&world, "Stock");
+    let before = camcraft_app::project::save_text(&world).expect("save before planning");
+
+    let parsed = ImportModel::new(&dir.part()).expect("parse");
+    let plan = LinkedModelUpdate::new(&world, &parsed, &dir.part(), None)
+        .expect("validated plan")
+        .expect("two targets");
+    assert_eq!(plan.names(), ["part".to_string(), "part (2)".to_string()]);
+    assert_eq!(revision(&world, "Stock"), stock_revision);
+    assert_eq!(
+        camcraft_app::project::save_text(&world).expect("save after planning"),
+        before,
+        "constructing a plan must not persist derived stock changes"
     );
 }
 
