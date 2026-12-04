@@ -53,6 +53,31 @@ fn the_display_button_opens_and_closes_the_menu_and_the_labels_exist() {
     assert!(h.state().state.pending.is_empty(), "the menu is view state, never a command");
 }
 
+/// #5497: the Tools group is the first group of the menu, and Move and Rotate
+/// are its first rows, so they are one menu-open away without a scroll. A
+/// press on Move closes the menu: the controls panel stands above the pill,
+/// where the open menu would cover it.
+#[test]
+fn move_and_rotate_head_the_menu_and_a_press_closes_it() {
+    use crate::egui_app::viewport_bar::{label, MENU_TOOLS};
+    assert_eq!(&MENU_TOOLS[..2], &[viewcube::Nav::Move, viewcube::Nav::Rotate]);
+    let mut h = open_menu();
+    let top = |h: &Harness<'static, ShellUi>, l: &str| h.get_by_label(l).rect().min.y;
+    let mut prev = top(&h, menu::GROUP_TOOLS);
+    for kind in MENU_TOOLS {
+        let y = top(&h, label(kind));
+        assert!(y > prev, "{kind:?} follows the one before it");
+        prev = y;
+    }
+    for group in [menu::GROUP_MODE, menu::GROUP_LOOK_AT, menu::GROUP_VIEW] {
+        assert!(top(&h, group) > prev, "{group:?} comes after the Tools rows");
+    }
+    h.get_by_label(label(viewcube::Nav::Move)).click();
+    h.run();
+    assert!(h.state().state.move_handles, "the Move row has the button's effect");
+    assert!(!h.state().state.display_menu_open, "the menu closes, the controls panel is free");
+}
+
 #[test]
 fn each_display_mode_entry_sets_the_mode_and_shows_the_check() {
     let mut h = open_menu();

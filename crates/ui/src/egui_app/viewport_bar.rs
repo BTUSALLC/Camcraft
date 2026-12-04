@@ -112,7 +112,7 @@ pub(crate) const PILL_NAVS: [Nav; 5] = [Nav::Display, Nav::Frame, Nav::Paths, Na
 /// The other toggles live in the Display menu (`display_menu`): rows of
 /// its "Tools" group. World axes and projection are menu rows already.
 pub(crate) const MENU_TOOLS: [Nav; 6] =
-    [Nav::PickThrough, Nav::Move, Nav::Rotate, Nav::Orbit, Nav::Pan, Nav::Zoom];
+    [Nav::Move, Nav::Rotate, Nav::PickThrough, Nav::Orbit, Nav::Pan, Nav::Zoom];
 
 /// Every button kind, with its act and glyph. `NAV_COUNT` is its length.
 #[cfg(test)]

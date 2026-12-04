@@ -41,3 +41,4 @@ files. This file, `README.md`, stays.
 | #5198 | Refuse two part-in-spindle setups on one G43 H register with different stick-outs | [5198-shared-g43-h.md](5198-shared-g43-h.md) |
 | #5417 | DIN/ISO post: NC 340 420 writes G62 P01 only with software option 2 | [5417-itnc420-option2.md](5417-itnc420-option2.md) |
 | #4882 | Path-kernel contributor rules on main | [4882-path-kernel-contributor-rules.md](4882-path-kernel-contributor-rules.md) |
+| #5497 | The Display pill holds Display and four view buttons and never hides; the other view tools are rows of the Display menu | [5497-display-pill.md](5497-display-pill.md) |

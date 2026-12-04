@@ -81,9 +81,14 @@ fn max_rows_height(button: egui::Rect, pane: egui::Rect, chrome: f32) -> f32 {
 /// The least height of the rows: about one row.
 const MIN_ROWS: f32 = 24.0;
 
-/// The three groups. Radios and check boxes carry the check mark of the
+/// The groups, Tools first. Radios and check boxes carry the check mark of the
 /// active entry and its AccessKit checked state.
 fn entries(ui: &mut egui::Ui, state: &mut State, compact: bool) {
+    // The part-moving tools come first (#5497): Move and Rotate are one
+    // open menu away, without a scroll on a low window.
+    ui.strong(GROUP_TOOLS);
+    nav_rows(ui, state, &super::viewport_bar::MENU_TOOLS);
+    ui.separator();
     if compact {
         ui.strong(GROUP_PILL);
         nav_rows(ui, state, &super::viewport_bar::PILL_NAVS[1..]);
@@ -128,9 +133,6 @@ fn entries(ui: &mut egui::Ui, state: &mut State, compact: bool) {
         .on_hover_text("Parallel edges stay parallel. Sizes do not change with distance.");
     ui.separator();
     kept |= quality(ui, state);
-    ui.separator();
-    ui.strong(GROUP_TOOLS);
-    nav_rows(ui, state, &super::viewport_bar::MENU_TOOLS);
     if kept {
         state.persist_view();
     }
@@ -174,6 +176,11 @@ fn nav_rows(ui: &mut egui::Ui, state: &mut State, kinds: &[super::viewport_bar::
         let tip = tooltip(kind, state);
         if ui.selectable_label(is_active(state, kind), label(kind)).on_hover_text(tip).clicked() {
             act(state, kind);
+            // The Move / Rotate controls stand above the pill, where the open
+            // menu would cover them: the menu closes after these two rows.
+            if matches!(kind, super::viewport_bar::Nav::Move | super::viewport_bar::Nav::Rotate) {
+                state.display_menu_open = false;
+            }
         }
     }
 }
