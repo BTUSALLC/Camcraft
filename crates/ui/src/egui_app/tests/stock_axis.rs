@@ -1,10 +1,12 @@
 //! #2576: the Stock page's axis choice - Along Z / X / Y / Custom - lands
 //! the whole turn through one undoable `SetStock`, reads a turned stock
 //! back, and says before any simulation when the simulation cannot cut
-//! the drafted stock. #5271: Fit to Models queues that same `SetStock`
+//! the drafted stock. #5271: Fit to Models queues that same `SetStockPose`
 //! before the fit, so a fit along a drafted-but-unapplied axis runs
 //! along that axis, the draft survives the round-trip, and undo walks
-//! both commands back.
+//! both commands back. #5284 review: the page validates the whole draft
+//! before it queues, so a refused pose or a refused fit queues nothing
+//! and leaves the document unchanged.
 //! Provenance: our own page law over the real shell.
 
 use super::*;
@@ -229,4 +231,64 @@ fn a_fit_with_a_broken_custom_angle_refuses_and_queues_nothing() {
         "stock not set: a turn angle is not a number",
         "the fit refuses with Apply's own refusal"
     );
+}
+
+/// A draft whose shape the `SetStock` construction refuses blocks the
+/// fit: nothing queues, the pose's own refusal shows, and the document
+/// keeps the applied stock - the fit never runs on the old pose and the
+/// refusal is never cleared by a later command (#5284 review, blocker 1).
+#[test]
+fn a_refused_pose_blocks_the_fit() {
+    let mut h = stock_page_with_cylinder();
+    {
+        let s = &mut h.state_mut().state.stock_ui;
+        s.axis = StockAxis::X;
+        s.diameter = 0.0;
+    }
+    h.run_steps(2);
+    h.get_by_label("Fit to Models").click();
+    h.run_steps(1);
+    assert!(h.state().state.pending.is_empty(), "a refused pose queues nothing: {:?}", h.state().state.pending);
+    assert!(
+        h.state().state.status.starts_with("stock not set: invalid parameters: stock parameters must be finite and positive"),
+        "the pose's own refusal shows: {}",
+        h.state().state.status
+    );
+    h.state_mut().state.drain_actions();
+    h.run_steps(3);
+    assert!(
+        same_turn(stock_rot(&h), [0.0, 0.0, 0.0, 1.0]),
+        "the fit never ran on the old pose: {:?}",
+        stock_rot(&h)
+    );
+    match stock_def(&h) {
+        Some(StockShape::Cylinder { diameter: 40.0, height: 100.0 }) => {}
+        other => panic!("the fit left the applied stock alone, got {other:?}"),
+    }
+}
+
+/// A fit with nothing to wrap leaves the document unchanged: nothing
+/// queues, the fit's own refusal shows, no stock entity is created and
+/// no undo entry is left - the pose the fit would have applied first
+/// never lands either (#5284 review, blocker 2).
+#[test]
+fn a_refused_fit_leaves_the_document_unchanged() {
+    let mut h = Harness::builder().with_size(Vec2::new(1280.0, 1000.0)).build_ui_state(frame, ShellUi::blank());
+    h.state_mut().state.ui_target = UiTarget::Stock;
+    h.run_steps(2);
+    assert!(!h.state().state.history.can_undo(), "a fresh document has no history");
+    h.get_by_label("Fit to Models").click();
+    h.run_steps(1);
+    assert!(h.state().state.pending.is_empty(), "a refused fit queues nothing: {:?}", h.state().state.pending);
+    assert_eq!(
+        h.state().state.status,
+        "nothing to fit: no models in the document",
+        "the fit's own refusal shows"
+    );
+    h.state_mut().state.drain_actions();
+    h.run_steps(3);
+    let world = &h.state().state.world;
+    let name = camcraft_app::setup::stock_entity_name(world, camcraft_app::setup::active(world).as_deref());
+    assert!(camcraft_app::model::find_by_name(world, &name).is_none(), "no stock entity was created");
+    assert!(!h.state().state.history.can_undo(), "no undo entry was left behind");
 }
