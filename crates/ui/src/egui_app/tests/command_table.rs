@@ -215,6 +215,16 @@ fn file_and_edit_menus_list_their_groups_in_order() {
         vec![vec!["edit.undo", "edit.redo"], vec!["edit.copy", "edit.paste", "edit.delete"]]
     );
     assert_eq!(groups(panes::Menu::View), vec![vec!["view.panels", "view.theme"], vec!["inspect.frame", "view.projection"]]);
+    // The section submenus sit between group 0 and Generate (menu_body).
+    assert_eq!(
+        groups(panes::Menu::Operation),
+        vec![
+            vec!["setup.setups", "setup.stock", "setup.origin"],
+            vec!["operation.run"],
+            vec!["inspect.simulate", "inspect.paths", "inspect.deviate"],
+        ]
+    );
+    assert_eq!(groups(panes::Menu::Window), vec![vec!["setup.tools"]]);
 }
 
 /// #4498: the File menu shows the dialog rows with "…", and the command

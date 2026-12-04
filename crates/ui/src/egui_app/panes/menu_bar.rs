@@ -87,27 +87,19 @@ pub(super) fn menus(ui: &mut Ui, state: &mut State, pal: &Tokens, list: &[Menu])
     right
 }
 
-/// One open menu: the Operation menu's section submenus first, then the
-/// table's rows for the menu, in table order.
+/// One open menu: the table's rows for the menu, in menu order. The
+/// Operation menu lists its section submenus between its first two groups.
 pub(super) fn menu_body(ui: &mut Ui, state: &mut State, m: Menu, machine: Kind) {
-    if m == Menu::Operation {
-        for (s, kinds) in sections(machine) {
-            let r = ui.menu_button(s.label(), |ui| {
-                for i in kinds {
-                    item(ui, state, Cmd::Create(i));
-                }
-            });
-            // The submenu arrow is not part of the name.
-            let name = s.label();
-            ui.ctx().accesskit_node_builder(r.response.id, |b| b.set_label(name));
-        }
-        ui.separator();
-    }
     // #4498: the table's groups, with a separator between two groups.
     let mut last = None;
     for r in table::menu_rows(m) {
         if last.is_some_and(|g| g != r.group) {
             ui.separator();
+        }
+        // The section submenus sit between the setup rows (group 0) and
+        // Generate (group 1), as one block with Generate.
+        if m == Menu::Operation && r.group == 1 {
+            section_menus(ui, state, machine);
         }
         last = Some(r.group);
         // #4498: the View door's rows are submenus in the View menu.
@@ -119,6 +111,21 @@ pub(super) fn menu_body(ui: &mut Ui, state: &mut State, m: Menu, machine: Kind) 
     }
     if m == Menu::Help {
         super::app_bar::help_rows(ui, state);
+    }
+}
+
+/// #4498: the Operation menu's section submenus, one for each catalog
+/// section the machine can run.
+fn section_menus(ui: &mut Ui, state: &mut State, machine: Kind) {
+    for (s, kinds) in sections(machine) {
+        let r = ui.menu_button(s.label(), |ui| {
+            for i in kinds {
+                item(ui, state, Cmd::Create(i));
+            }
+        });
+        // The submenu arrow is not part of the name.
+        let name = s.label();
+        ui.ctx().accesskit_node_builder(r.response.id, |b| b.set_label(name));
     }
 }
 

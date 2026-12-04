@@ -113,14 +113,36 @@ fn submenu_rows_end_with_an_ellipsis_only_where_they_open_a_dialog() {
     assert!(texts.iter().all(|t| !t.contains("...")), "no row ends with three dots: {texts:?}");
 }
 
-/// Window and Help open with their rows.
+/// The tops of every button with this label (the ribbon's cell has the same
+/// name as a menu row, so a test compares the tops before and after).
+fn tops(h: &H, label: &str) -> Vec<i32> {
+    h.query_all_by_role_and_label(Role::Button, label).map(|n| n.rect().top().round() as i32).collect()
+}
+
+/// Operations lists Setups, Stock, Origin, the section submenus, Generate,
+/// then Simulate, Paths, Deviate, top to bottom; Window lists Tools only.
 #[test]
-fn window_and_help_menus_list_their_rows() {
+fn operations_and_window_menus_list_their_rows_in_order() {
+    let order = ["Setups", "Stock", "Origin", "Milling 2D", "Generate", "Simulate", "Paths", "Deviate"];
     let mut h = shell_harness();
     h.run();
+    let before: Vec<Vec<i32>> = order.iter().map(|r| tops(&h, r)).collect();
+    open_menu(&mut h, "Operations");
+    let ys: Vec<i32> = order
+        .iter()
+        .zip(&before)
+        .map(|(r, b)| tops(&h, r).into_iter().find(|t| !b.contains(t)).unwrap_or_else(|| panic!("no Operations menu row {r:?}")))
+        .collect();
+    assert!(ys.windows(2).all(|w| w[0] < w[1]), "Operations rows run in the decided order: {order:?} at {ys:?}");
+    h.key_press(egui::Key::Escape);
+    h.run_steps(2);
+    let gone = ["Setups", "Stock", "Origin", "Paths", "Simulate", "Deviate"];
+    let before: Vec<Vec<i32>> = gone.iter().map(|r| tops(&h, r)).collect();
+    let tools = tops(&h, "Tools");
     open_menu(&mut h, "Window");
-    for row in ["Setups", "Stock", "Origin", "Tools", "Paths", "Simulate", "Deviate"] {
-        assert!(button(&h, row), "Window row {row:?}");
+    assert!(tops(&h, "Tools").iter().any(|t| !tools.contains(t)), "Window row Tools");
+    for (r, b) in gone.iter().zip(&before) {
+        assert!(tops(&h, r).iter().all(|t| b.contains(t)), "{r:?} is not a Window row");
     }
     h.key_press(egui::Key::Escape);
     h.run_steps(2);
@@ -136,7 +158,7 @@ fn each_menu_reachable_at(width: f32) {
     h.set_size(egui::Vec2::new(width, 768.0));
     h.run_steps(4);
     let bar_bottom = 8.0 + panes::menu_bar_h(&theme::current());
-    let first_rows = [("Edit", "Undo"), ("View", "Panels"), ("Operations", "Milling 2D"), ("Window", "Setups"), ("Help", "Tips")];
+    let first_rows = [("Edit", "Undo"), ("View", "Panels"), ("Operations", "Setups"), ("Window", "Tools"), ("Help", "Tips")];
     let mut through_more = 0;
     for (menu, row) in first_rows {
         let in_bar = h
