@@ -404,11 +404,15 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
         stock_facets = Some(facets);
         stock_aabb = Some(aabb);
         analytic_stock = true;
-        // The carried stock is an enclosing box. Absence of declared stock
-        // still cannot supply the proof required by an air plunge.
-        if crate::setup::stock_entity(world, setup).is_some() {
-            stock_cover_allowance = Some(0.0);
-        }
+        // The box encloses the stock MESHES only (the declared one and the
+        // incoming one), not the true round or the model behind them. Thus
+        // the larger of the two mesh errors bounds the true stock: it is
+        // kept, never zeroed. An unknown bound on either side gives `None`,
+        // and the dive is refused.
+        let incoming = super::contour_stock::allowance(world, carried.origin.as_deref());
+        stock_cover_allowance = stock_cover_allowance
+            .zip(incoming)
+            .map(|(declared, incoming)| declared.max(incoming));
     }
     let carried_overhang = carried.overhang;
     let prior_staged = match &op.params {

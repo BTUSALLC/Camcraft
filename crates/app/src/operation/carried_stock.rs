@@ -61,6 +61,9 @@ const TOL: f64 = 1e-6;
 pub(super) struct Judged {
     /// The box the stock-reading laws judge instead of the declared stock.
     pub stock: Option<(Vec<Triangle>, (Point3, Point3))>,
+    /// The setup whose stock is carried in, named when `stock` is set: the
+    /// box encloses that stock's MESH, so its mesh error still bounds it.
+    pub origin: Option<String>,
     /// Carried material outside the declared stock, judged against the
     /// path once it exists ([`Overhang::note`]).
     pub overhang: Option<Overhang>,
@@ -122,6 +125,7 @@ pub(super) fn judged(world: &World, op_name: &str, setup: Option<&str>, tool_r: 
         ),
         None => (Point3::new(body.0.x, body.0.y, block.0.z), body.1),
     };
+    let incoming = Some(origin.clone()).filter(|o| !o.is_empty());
     let overhang = declared.filter(|d| !holds(*d, body)).map(|declared| Overhang {
         declared,
         body,
@@ -129,7 +133,7 @@ pub(super) fn judged(world: &World, op_name: &str, setup: Option<&str>, tool_r: 
         origin,
         to: setup.unwrap_or_default().to_owned(),
     });
-    Ok(Judged { stock: Some((cube(lo, hi).facets.to_vec(), (lo, hi))), overhang, distrust_prior })
+    Ok(Judged { stock: Some((cube(lo, hi).facets.to_vec(), (lo, hi))), origin: incoming, overhang, distrust_prior })
 }
 
 /// Carried material standing outside the declared stock (#319): the

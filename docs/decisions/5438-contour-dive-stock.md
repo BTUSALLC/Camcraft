@@ -24,7 +24,11 @@ has no mesh error. A cylinder uses `r * (1 - cos(PI / CYLINDER_SEGMENTS))`,
 the largest gap between the true round and an inscribed mesh chord.
 A stock copied from a model uses its known mesh fidelity and recorded chord,
 or the importer's chord cap at full fidelity. Unknown fidelity supplies no
-cover. A carried enclosing box needs no mesh allowance. Missing declared
+cover. A carried enclosing box (#319) keeps the larger of the mesh
+allowances of the declared stock and of the incoming setup's stock, because
+the box encloses their meshes only; an unknown bound on either side supplies
+no cover (dropped: zero allowance for the carried box, which let a dive pass
+between a mesh chord and the true round). Missing declared
 stock still supplies no cover. Rigid frame changes preserve the error bound;
 its XY projection cannot increase the bound.
 This cover is used for Contour only. In `machining2d`, `contour_step::graze`
@@ -67,6 +71,10 @@ conservative result when the allowance is absent or invalid.
 unknown fidelity on a stock copy cannot prove an air plunge.
 `declared_stock_as_operation_source_keeps_air_entry` checks the permitted
 material fallback when the operation's source is the declared stock.
+`carried_rotated_cylinder_keeps_mesh_chord_allowance` and
+`carried_incoming_rotated_cylinder_keeps_its_mesh_chord_allowance` check the
+refusal in a carried setup, for a yawed D300 bar as the declared stock and as
+the incoming stock.
 
 **Considered and dropped.**
 - A sampled footprint, including one with more samples: any fixed sample
