@@ -11,7 +11,7 @@
 // effect is a cam verb, so every world write rides the command
 // history and nothing happens the batch report cannot show.
 
-type OpStatus = "ok" | "stale" | "never";
+type OpStatus = "ok" | "stale" | "never" | "failed";
 
 interface OperationInfo {
   name: string;

@@ -123,7 +123,10 @@ fn start_tip_is_hidden_during_generation_and_returns_afterwards() {
     h.run_steps(3);
     assert!(h.query_by_label("Tip of the day").is_some());
     let (tx, rx) = std::sync::mpsc::channel();
-    h.state_mut().state.gen_jobs.run_with("Contour1", rx);
+    // #4480: a refusal of an operation in the document is recorded on it,
+    // a document change that closes the start page (as a success does).
+    // A job whose operation is gone records nothing, so the page returns.
+    h.state_mut().state.gen_jobs.run_with("Gone1", rx);
     h.run_steps(3);
     assert!(h.query_by_label("Tip of the day").is_none());
     assert!(
