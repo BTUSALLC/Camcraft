@@ -22,7 +22,10 @@ use super::painted;
 use super::op_icons::op_icon;
 use super::tool_icons::tool_icon;
 use super::tree_badges::status_badge;
-use super::tree_state::{RowState, Tone};
+use super::tree_state::{row_state, RowState, Tone};
+#[cfg(test)]
+pub(crate) use super::tree_state::{row_state_glyph, row_tag};
+pub(crate) use super::tree_state::{setup_hint_shown, SETUP_HINT};
 
 /// The tree's collapsible top-level sections.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -316,44 +319,6 @@ fn distinct_tools(state: &State, ops: &[(String, flecs_ecs::prelude::Entity)]) -
     seen.len()
 }
 
-/// The state word of the Browser row, read from the one `OperationState`
-/// word (#5488): no second rule for what a row says. A blocked row shows its
-/// own reason on the hover text.
-pub(crate) fn row_tag(word: crate::operation_state::Word) -> &'static str {
-    use crate::operation_state::Word;
-    match word {
-        Word::Never => "never",
-        Word::Stale => "stale",
-        Word::PostRefused => "refused",
-        Word::Review => "review",
-        Word::UpToDate => "current",
-        Word::Blocked => "blocked",
-    }
-}
-
-/// The glyph beside the state word, from the same `OperationState` word.
-pub(crate) fn row_state_glyph(word: crate::operation_state::Word) -> Icon {
-    use crate::operation_state::Word;
-    match word {
-        Word::Never => Icon::BadgeNever,
-        Word::Stale => Icon::BadgeStale,
-        Word::UpToDate => Icon::BadgeOk,
-        Word::PostRefused | Word::Review | Word::Blocked => Icon::BadgeWarning,
-    }
-}
-
-/// The state column of an operation row (#5498). Only a state that exists is
-/// drawn. The kind and the reason of a refusal ride the hover text.
-pub(crate) fn row_state(word: crate::operation_state::Word, kind: &str, why: Option<&str>) -> RowState {
-    use crate::operation_state::Word;
-    let tone = if matches!(word, Word::Never | Word::UpToDate) { Tone::Quiet } else { Tone::Warn };
-    let hover = match why {
-        Some(why) => format!("{kind}: blocked - {why}"),
-        None => kind.to_owned(),
-    };
-    RowState { word: row_tag(word), glyph: row_state_glyph(word), tone, hover }
-}
-
 /// One operation row: warnings and flow marks in the suffix, the state word
 /// and glyph in the fixed column, the kind and a refusal reason on hover.
 fn op_row(
@@ -408,13 +373,4 @@ fn op_row(
         row.badge = Some(badge);
         row.state = Some(state_col);
     }
-}
-
-/// The setup hint at the foot of the Browser (revD, #5498): shown while the
-/// program has no operation yet.
-pub(crate) const SETUP_HINT: &str = "Setup first: machine, stock and work zero, then the operations in program order.";
-
-/// True while the hint stands: no operation in the program.
-pub(crate) fn setup_hint_shown(state: &State) -> bool {
-    camcraft_app::program_entry::sequence(&state.world).is_empty()
 }
