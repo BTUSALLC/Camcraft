@@ -14,6 +14,7 @@
 pub mod arclen;
 pub mod corner;
 mod corner_finish;
+mod corner_room;
 pub mod laws;
 pub mod lead;
 pub mod lead_plan;

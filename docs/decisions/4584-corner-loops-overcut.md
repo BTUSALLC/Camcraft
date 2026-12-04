@@ -148,3 +148,31 @@
 - Dropped: an upper limit on the corner loop size at the door. It does not
   cover the flat arc, and any number would be a guess. Dropped also: raise
   the sample cap; it moves the limit and does not remove it.
+
+## PR #5068 rework: exact room test (#5450, maintainer: fix inside it)
+
+- Chosen: the room test of a corner loop tests each chord between two
+  samples exactly against the forbidden region (each crossing of a
+  region edge splits the chord; each stretch between two crossings is
+  tested at its middle). The ride onto the loop and off it (`a` to `x`
+  to `b`) is a run of its own, so no chord joins the loop's end to `a`.
+  The arc is sampled so that it stands no more than `FIT_TOL` (0.005 mm,
+  the chord tolerance of `kerf_law`) off its chords. The test lives in
+  `sheet/corner_room.rs` (with the 0.25 mm step and the sample cap), so
+  `corner.rs` stays under 400 lines. Pinned by
+  `sheet::corner_tests::a_fine_kerf_loop_never_passes_over_a_thin_neighbour_between_two_samples`
+  (the audit probe of #5450: kerf 0.2 mm, a 0.06 mm neighbour between two
+  samples; RED on the old test, which laid the 10 mm loop over it).
+- Why: with a fine kerf the grown neighbour can lie wholly between two
+  0.25 mm samples. A step tied to the kerf would still leave a gap for a
+  thinner region; the chord test leaves none.
+- Kept: the 0.25 mm step and the 4096-sample cap stay, so the "too long
+  to test" refusal and its pins do not change.
+- Dropped: wait for #5457 (the exact chord test in `kerf_law`). The
+  maintainer asked for the fix inside this pull request, and the law
+  alone would refuse the whole cut where a shorter loop fits. The two
+  tests are the same geometry; when both are on `main`, one can call the
+  other.
+- Not done here: the room test of the leads (`lead::clear`) samples the
+  same way. It is not probed; `kerf_law` with #5457 judges the laid leads
+  exactly.
