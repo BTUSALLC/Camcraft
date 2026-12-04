@@ -3450,9 +3450,12 @@ impl State {
         self.ai_mcp_inbox = Some(inbox);
     }
 
-    fn reset_ai_document(&mut self) {
+    /// Retire pending work and drafts for the document being replaced.
+    fn reset_document_work(&mut self) {
         self.ai_chat.invalidate_document();
         self.reset_ai_inbox();
+        self.abandon_imports();
+        self.sketch_ui.text = None;
     }
 
     fn project_snapshot_json(&mut self) -> serde_json::Value {
@@ -3569,8 +3572,7 @@ impl State {
             CommandKind::ImportFile(path) => self.import_path(path),
             CommandKind::NewDocument => {
                 self.guided_tool = None;
-                self.reset_ai_document();
-                self.abandon_imports();
+                self.reset_document_work();
                 self.setups_ui.guide = None;
                 self.project_path = None;
                 self.project_read_only = false;
@@ -4928,8 +4930,7 @@ impl State {
         use camcraft_app::commands::{color_vision_of, color_vision_set, theme_set};
         theme_set(&loaded, &theme_of(&self.world));
         color_vision_set(&loaded, color_vision_of(&self.world));
-        self.reset_ai_document();
-        self.abandon_imports();
+        self.reset_document_work();
         self.setups_ui.guide = None;
         self.project_path = None;
         self.project_read_only = false;

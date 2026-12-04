@@ -68,6 +68,46 @@ fn stock_text_disables_without_stock_and_keeps_refused_text_for_correction() {
 }
 
 #[test]
+fn replacing_the_document_drops_the_text_draft_before_the_next_frame() {
+    use crate::file_pick::{PickFor, PickedFile};
+
+    let mut st = ShellUi::blank().state;
+    st.run(CommandKind::CreateSetup {
+        name: Some("Setup1".into()),
+        datum_from: None,
+    });
+    dxf_profile::apply_box_stock(&mut st);
+    st.ui_target = UiTarget::Stock;
+    st.history.mark_clean();
+    let bytes = camcraft_app::project::save_text(&st.world)
+        .expect("save the setup")
+        .into_bytes();
+    let open = CommandKind::OpenPicked(PickedFile {
+        purpose: PickFor::Project,
+        name: "replacement.camproj".into(),
+        bytes: Ok(bytes),
+    });
+    for action in [open, CommandKind::NewDocument] {
+        assert_eq!(
+            camcraft_app::setup::active(&st.world).as_deref(),
+            Some("Setup1")
+        );
+        st.start_text_profile();
+        let draft = st.sketch_ui.text.as_mut().expect("text form open");
+        draft.options.text = "SN-0471".into();
+        draft.picking = true;
+        st.run(action);
+        assert!(
+            st.sketch_ui.text.is_none(),
+            "replacement kept a text draft: {}",
+            st.status
+        );
+        assert!(!st.text_pick_collecting());
+    }
+    assert_eq!(st.status, "new document");
+}
+
+#[test]
 fn stock_text_is_picked_in_stock_coordinates_and_engraves_through_the_operation_page() {
     let mut h = shell_on_stock();
     let tool = "EM-0400-2FL";
