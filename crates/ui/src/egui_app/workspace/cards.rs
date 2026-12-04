@@ -118,14 +118,21 @@ impl<B: PaneBody + ?Sized> TabViewer for Viewer<'_, B> {
 /// sit under the cards and never lag a resize.
 pub(super) fn show<B: PaneBody + ?Sized>(ui: &mut egui::Ui, dock: &mut DockState<Tab>, pal: &Tokens, body: &mut B) {
     let style = card_style(ui.style().as_ref(), pal);
+    let view_bar_hidden = super::fold::side_folded(dock);
     // The ground fills the whole central panel, its margin included.
     ui.painter().rect_filled(ui.clip_rect(), CornerRadius::ZERO, pal.viewport);
     let slot = ui.painter().add(egui::Shape::Noop);
     DockArea::new(&mut *dock)
         .style(style)
         // revD: the fold law hides the view's tab bar while a side pane is
-        // folded (`fold::settle` sets and clears the flag each frame).
-        .hidable_tab_bars(true)
+        // folded (`fold::settle` sets and clears the flag each frame). The
+        // dock only honours the flag, and only then offers its "Hide tab
+        // bar" item; so the item cannot be offered with a bar that no
+        // code of ours would show again: while a side pane is folded the
+        // tab menu is off as a whole (the tab's own X and a drag still
+        // close and move it), and with the panes open the flag is off.
+        .hidable_tab_bars(view_bar_hidden)
+        .tab_context_menus(!view_bar_hidden)
         // No per-area close-all: it is the X that took whole panes away
         // by accident. Tabs keep their own X where closable.
         .show_leaf_close_all_buttons(false)

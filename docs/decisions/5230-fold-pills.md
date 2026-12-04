@@ -26,11 +26,7 @@
   split out with a separator of that width; revD has 0. (2) The tab bar of
   the view is hidden only while a side pane is folded; with the panes
   open the "Viewport" tab bar stays (revD hides it; that is slice 3b,
-  the panel-layout engine move, #5229). (3) The dock's "Hide tab bar"
-  context item now exists on each tab bar; the fold law shows every
-  non-view tab bar again on each frame, so the item has no effect (no
-  way back to the bar exists because the triangle is sized to nothing).
-  (4) The view's top corners are square while its bar is hidden.
+  the panel-layout engine move, #5229). (3) While a side pane is folded the dock's whole tab context menu (Eject, Close tab) is off, because the dock offers its "Hide tab bar" item only together with the flag the fold law sets, and a menu item that does nothing must not show. The tab's own X and a drag still close and move a tab. With the panes open the flag is off and the menu is as before (pinned by `the_dock_hide_tab_bar_item_is_never_offered`). (4) The view's top corners are square while its bar is hidden.
 - The fold stays view state, not a command. A click on the pill unfolds
   the pane and adds nothing to the pending queue or the history. Reason:
   #4483 decided folds are view state (`layout/fold.rs`, pinned by

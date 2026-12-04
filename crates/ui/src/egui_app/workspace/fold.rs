@@ -155,6 +155,16 @@ pub(super) fn is_folded(dock: &DockState<Tab>, tab: &Tab) -> bool {
     find(tree, tab).is_some_and(|i| tree[i].is_collapsed())
 }
 
+/// Whether any side pane of the main area is folded: the view then hides
+/// its tab bar (`settle`).
+pub(super) fn side_folded(dock: &DockState<Tab>) -> bool {
+    side_folded_in(dock.main_surface())
+}
+
+fn side_folded_in(tree: &Tree<Tab>) -> bool {
+    leaves(tree).into_iter().any(|i| tree[i].is_collapsed() && side_of(tree, i).is_some())
+}
+
 /// The fold law, once a frame before the dock lays out: the viewport is
 /// unfolded, each folded side pane is held at chip width (its open share
 /// stored first), and each pane unfolded by the dock's arrow gets its share
@@ -170,7 +180,7 @@ pub(super) fn settle(dock: &mut DockState<Tab>, folds: &mut PaneFolds, pills_fit
     let mut moved = false;
     // revD: while a side pane is folded the view shows no tab bar; the
     // other panes keep theirs (the dock's "hide tab bar" is not offered).
-    let side_folded = leaves(tree).into_iter().any(|i| tree[i].is_collapsed() && side_of(tree, i).is_some());
+    let side_folded = side_folded_in(tree);
     for i in leaves(tree) {
         let is_view = tree[i].iter_tabs().any(|t| matches!(t, Tab::Viewport));
         if tree[i].is_tab_bar_hidden() != (is_view && side_folded) {

@@ -155,6 +155,30 @@ fn the_properties_pill_shows_the_operation_name_without_the_pane_title() {
     assert!(texts_on(&h, b).iter().any(|t| t == "Browser"), "the Browser pill keeps its title");
 }
 
+/// A tab menu item that would do nothing is not offered: the dock's "Hide
+/// tab bar" is never in the tab menu, with the panes open or folded.
+#[test]
+fn the_dock_hide_tab_bar_item_is_never_offered() {
+    let mut h = seeded();
+    let right_click_properties_tab = |h: &mut H| {
+        let r = leaf_rect(&h.state().dock, &Tab::Properties).expect("docked");
+        let at = r.left_top() + Vec2::new(40.0, 10.0);
+        set_pos(h, at);
+        h.run_steps(2);
+        button_at(h, egui::PointerButton::Secondary, at, true);
+        button_at(h, egui::PointerButton::Secondary, at, false);
+        h.run_steps(3);
+    };
+    right_click_properties_tab(&mut h);
+    assert!(h.query_by_label("Eject").is_some(), "control: with the panes open the tab menu opens");
+    assert!(h.query_by_label("Hide tab bar").is_none(), "open panes: no Hide tab bar item");
+    let mut h = seeded();
+    assert!(h.state_mut().dock.fold(&Tab::Browser));
+    h.run_steps(4);
+    right_click_properties_tab(&mut h);
+    assert!(h.query_by_label("Hide tab bar").is_none(), "a folded pane: no Hide tab bar item");
+}
+
 /// The fallback: a view with no room for a pill keeps the pane's chip in
 /// its strip, so the unfold button never goes.
 #[test]
