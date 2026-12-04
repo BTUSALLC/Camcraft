@@ -22,7 +22,8 @@ use super::painted;
 use super::op_icons::op_icon;
 use super::tool_icons::tool_icon;
 use super::tree_badges::status_badge;
-use super::tree_state::{row_state, RowState, Tone};
+pub(crate) use super::tree_state::row_state;
+use super::tree_state::{RowState, Tone};
 #[cfg(test)]
 pub(crate) use super::tree_state::{row_state_glyph, row_tag};
 pub(crate) use super::tree_state::{setup_hint_shown, SETUP_HINT};
