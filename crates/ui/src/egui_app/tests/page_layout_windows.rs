@@ -372,7 +372,7 @@ fn layout_window_settings() {
     assert_window_layout(
         &h,
         title,
-        &["Appearance", "Graphics", "Graphics device", "Tools and import", "AI", "Updates"],
+        &["Appearance", "Graphics", "Graphics device", "Tools and import", "AI", "Updates", "About"],
     );
     assert_window_layout(&h, title, &["Colour theme", "Colour vision", "Reset to defaults"]);
     h.get_by_label("Graphics").click();
@@ -390,4 +390,7 @@ fn layout_window_settings() {
     h.get_by_label("Updates").click();
     h.run_steps(2);
     assert_window_layout(&h, title, &["Check for updates", "Reset to defaults"]);
+    h.get_by_label("About").click();
+    h.run_steps(2);
+    assert_window_layout(&h, title, &["Source commit", crate::build_info::SOURCE_SHA]);
 }
