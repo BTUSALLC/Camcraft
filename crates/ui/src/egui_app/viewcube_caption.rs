@@ -38,11 +38,50 @@ pub(crate) fn view_name(cam: &Camera) -> String {
 }
 
 /// "G54 · Top back right": the active setup's work offset, then the view.
+#[cfg(test)]
 #[must_use]
 pub(crate) fn caption(state: &State, cam: &Camera) -> String {
+    caption_fit(state, cam, f32::INFINITY, |_| 0.0)
+}
+
+/// The caption, cut to `max_w` px as `width_of` measures it: the work
+/// offset name gives way first ("G54.1 P12…"), so the view name stays whole.
+#[must_use]
+pub(crate) fn caption_fit(
+    state: &State,
+    cam: &Camera,
+    max_w: f32,
+    width_of: impl Fn(&str) -> f32,
+) -> String {
     let active = camcraft_app::setup::active(&state.world);
     let wcs = camcraft_app::setup::wcs_name(&state.world, active.as_deref());
-    format!("{wcs} \u{b7} {}", view_name(cam))
+    fit(&wcs, &view_name(cam), max_w, width_of)
+}
+
+fn fit(wcs: &str, view: &str, max_w: f32, width_of: impl Fn(&str) -> f32) -> String {
+    let join = |w: &str| format!("{w} \u{b7} {view}");
+    let full = join(wcs);
+    if width_of(&full) <= max_w {
+        return full;
+    }
+    let chars: Vec<char> = wcs.chars().collect();
+    for keep in (1..chars.len()).rev() {
+        let head: String = chars.iter().take(keep).collect();
+        let cut = join(&format!("{}\u{2026}", head.trim_end()));
+        if width_of(&cut) <= max_w {
+            return cut;
+        }
+    }
+    // Not even one letter fits: the view name alone, cut the same way.
+    let mut v: Vec<char> = view.chars().collect();
+    while v.len() > 1 {
+        v.pop();
+        let s = format!("{}\u{2026}", v.iter().collect::<String>());
+        if width_of(&s) <= max_w {
+            return s;
+        }
+    }
+    "\u{2026}".to_owned()
 }
 
 #[cfg(test)]
@@ -68,5 +107,15 @@ mod tests {
         let state = State::new();
         let wcs = camcraft_app::setup::wcs_name(&state.world, None);
         assert_eq!(caption(&state, &Camera::default()), format!("{wcs} \u{b7} Top back right"));
+    }
+
+    #[test]
+    fn a_long_work_offset_name_is_cut_to_the_space_and_keeps_the_view() {
+        let width = |t: &str| t.chars().count() as f32 * 7.0;
+        let out = fit("G54.1 P12 Fixture plate left", "Bottom front right", 280.0, width);
+        assert!(width(&out) <= 280.0, "{out}");
+        assert!(out.contains('\u{2026}'), "{out}");
+        assert!(out.ends_with("Bottom front right"), "{out}");
+        assert_eq!(fit("G54", "Top", 140.0, width), "G54 \u{b7} Top");
     }
 }

@@ -352,12 +352,19 @@ pub(crate) fn draw(
     }
 
     // #5495: the caption under the disc names the WCS and the view.
+    // Centred on the disc, so it may span twice the room to the pane's
+    // right edge; a longer one is cut.
+    let ink_caption = super::ground_ink::hint_ink(&super::theme::current());
+    let max_w = 2.0 * (DISC_MARGIN_RIGHT + DISC_PX * 0.5);
+    let text = caption::caption_fit(state, cam, max_w, |t| {
+        ui.painter().layout_no_wrap(t.to_owned(), font.clone(), ink_caption).size().x
+    });
     ui.painter().text(
         egui::pos2(h.disc.center().x, h.disc.max.y + 2.0),
         egui::Align2::CENTER_TOP,
-        caption::caption(state, cam),
+        text,
         font.clone(),
-        super::ground_ink::hint_ink(&super::theme::current()),
+        ink_caption,
     );
 
     viewport_bar::draw(ui, h.bar, &h.nav, state, hover);
