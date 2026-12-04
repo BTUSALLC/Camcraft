@@ -16,21 +16,26 @@ for reference, worded "N moves from an earlier run, not current".
 - *Where the record lives.* A separate optional component, not a field of
   `Operation`: every literal and comparison of `Operation` stays as it is,
   and `still_current` of a background generation is unchanged.
-- *The stamp of a background failure.* The error carries no stamp, so the
-  record takes the stamp of the inputs when the failure lands. When the user
-  edited during the run, the record names the newer inputs. This only adds a
-  refusal (never a post of a wrong path), and the next generation clears it.
+- *The stamp of a background failure.* The record takes the stamp that the
+  run read when it staged (`StagedGeneration::inputs_stamp`), and is
+  written only while the operation still has that stamp
+  (`RecordGenerationFailure::for_inputs`). A failure is a record about the
+  inputs that it saw, so a run that fails on old inputs after an edit
+  records nothing for the new inputs (the refusal line still shows). This is
+  the rule of the success path (`still_current`).
 - *Inputs that cannot be stamped* (for example the stock is gone): the
   record holds no stamp and applies while the live stamp is also missing.
 - *The same failure twice* is no new undo step (a dead Ctrl+Z).
 - *Order of words.* The live tool gate ("Blocked") stays before "Failed"
   (the design note: the tool gate is a live check before generation).
 - *Project file.* One optional key `failure` on the operation; no key when
-  there is no record. No `PROJECT_VERSION` step: the absent-field precedent
+  there is no record. No `PROJECT_VERSION` step (the design note's Rule 5
+  asks for one; this PR skips it on purpose, and an ASK to the maintainer
+  is posted on #4480): the absent-field precedent
   of `area`, `coolant` and `after`, so each file without a failure keeps its
   bytes and older files load unchanged. An older reader ignores the key and
-  shows the operation as before; the cache it may then post was made for
-  exactly those inputs, so nothing wrong posts. A spot that is not a finite
+  shows the operation as before; it then reads Stale (the post refuses it) or Ok for
+  the same inputs as its cache, so nothing wrong posts. A spot that is not a finite
   point is refused on load.
 - *MCP.* `get_job` and the operation list say `"status": "failed"` and add
   the key `failure` (message, spot) only for a failed operation. The
