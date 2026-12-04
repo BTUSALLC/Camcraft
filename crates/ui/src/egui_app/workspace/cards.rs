@@ -39,6 +39,14 @@ pub(super) fn card_style(base: &egui::Style, pal: &Tokens) -> DockStyle {
     s.tab_bar.corner_radius = CornerRadius { nw: r, ne: r, sw: 0, se: 0 };
     s.tab.tab_body.corner_radius = CornerRadius { nw: 0, ne: 0, sw: r, se: r };
     s.tab.tab_body.stroke = Stroke::new(1.0, pal.border);
+    // revD: a pane whose tab bar is hidden (the view while a side pane is
+    // folded, `fold::settle`) shows no bar, no drag strip and no "show tab
+    // bar" triangle: the dock's button is sized to nothing.
+    s.buttons.show_tab_bar_size = 0.0;
+    s.buttons.show_tab_bar_hover_expand = 0.0;
+    s.buttons.show_tab_bar_color = Color32::TRANSPARENT;
+    s.buttons.show_tab_bar_active_color = Color32::TRANSPARENT;
+    s.tab.tab_body.hidden_tab_bar_drag_height = Some(0.0);
     s
 }
 
@@ -133,6 +141,7 @@ pub(super) fn ground_of(ui: &egui::Ui) -> Rect {
 /// sit under the cards and never lag a resize.
 pub(super) fn show<B: PaneBody + ?Sized>(ui: &mut egui::Ui, dock: &mut DockState<Tab>, pal: &Tokens, body: &mut B) {
     let style = card_style(ui.style().as_ref(), pal);
+    let view_bar_hidden = super::fold::side_folded(dock);
     // The ground fills the whole central panel, its margin included: the
     // viewport colour, then the 3D view over it (#5354). Painted only, so
     // it takes no pointer: the cards and the viewport pane's own image
@@ -145,6 +154,15 @@ pub(super) fn show<B: PaneBody + ?Sized>(ui: &mut egui::Ui, dock: &mut DockState
     let slot = ui.painter().add(egui::Shape::Noop);
     DockArea::new(&mut *dock)
         .style(style)
+        // revD: the fold law hides the view's tab bar while a side pane is
+        // folded (`fold::settle` sets and clears the flag each frame). The
+        // dock only honours the flag, and only then offers its "Hide tab
+        // bar" item; so the item cannot be offered with a bar that no
+        // code of ours would show again: while a side pane is folded the
+        // tab menu is off as a whole (the tab's own X and a drag still
+        // close and move it), and with the panes open the flag is off.
+        .hidable_tab_bars(view_bar_hidden)
+        .tab_context_menus(!view_bar_hidden)
         // No per-area close-all: it is the X that took whole panes away
         // by accident. Tabs keep their own X where closable.
         .show_leaf_close_all_buttons(false)
@@ -177,6 +195,8 @@ mod tests {
         assert_eq!(s.separator.color_idle, Color32::TRANSPARENT, "the ground shows in the gap");
         assert_eq!(s.main_surface_border_stroke, Stroke::NONE, "no frame round the whole area");
         let r = pal.radius_window;
+        assert_eq!(s.buttons.show_tab_bar_size, 0.0, "no triangle for a hidden tab bar");
+        assert_eq!(s.tab.tab_body.hidden_tab_bar_drag_height, Some(0.0), "no strip for a hidden tab bar");
         assert_eq!(s.tab_bar.corner_radius, CornerRadius { nw: r, ne: r, sw: 0, se: 0 });
         assert_eq!(s.tab.tab_body.corner_radius, CornerRadius { nw: 0, ne: 0, sw: r, se: r });
         let shade = shadow(&pal).color.a();
