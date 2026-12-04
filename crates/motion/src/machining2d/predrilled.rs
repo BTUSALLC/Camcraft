@@ -132,7 +132,7 @@ pub(super) fn unserved(d: Descent, z: f64, m: &Motion) -> Descent {
 pub(super) fn only_restart(e: Point2, z: f64) -> String {
     format!(
         "{PREDRILLED_ONLY_REFUSAL} - the pass start at ({:.3}, {:.3}), Z {z:.3} is in material that the pre-drilled entry \
-         does not reach; one hole serves one piece of the area",
+         does not reach: the path has not cleared the full cutter disc there, and one hole serves one piece of the area",
         e.x, e.y
     )
 }

@@ -25,8 +25,12 @@
      that the note gives without the flag.
   3. The pass link (`ladder_links::pass_link` and the descent without a
      certified area), when the next pass start is in material that the path
-     did not clear. That is a second piece of the area. Without the flag,
-     the pass link plunges, helixes or ramps there.
+     did not clear. That is a second piece of the area, or a lifted pass
+     start whose cutter rim is over stock (for example the closing pass of
+     a Zigzag). Without the flag, the pass link plunges, helixes or ramps
+     there. The proof is the full cutter disc (`plunge_law::disc_cleared`),
+     not the core of the centre-cutting law (rework of the change request
+     of 2026-12-04 on #5477).
 - A file that holds the flag on any operation is saved at the conditional
   project version 92 (`PREDRILLED_ONLY_PROJECT_VERSION`), above v91. A file
   without the flag keeps its version. A reader of v88 to v91 ignores the
@@ -35,8 +39,11 @@
   v92 it refuses the file by its version. This build reads v92 natively
   (`apply.rs`). This is a breaking change of the file format (rework of the
   pre-check of 2026-12-04).
-- With the flag on and a proved hole for each level, the path is the same
-  as without the flag, move for move. Tests pin this in `motion` and `app`.
+- With the flag on and a proved hole for each level, a path that makes no
+  descent into stock is the same as without the flag, move for move. Tests
+  pin this in `motion` and `app` on a Waterline pocket. A Zigzag of the
+  same block lifts to a pass start over uncut stock: with the flag on it is
+  refused by that site.
 - The UI switch "Pre-drilled only" is in the group "Entry positions
   (pre-drilled)". The group hides it while the group is off. When the user
   turns the group off, the draft turns the switch off too, so Apply does
@@ -75,6 +82,15 @@
 - An unconditional step of `PROJECT_VERSION`. Dropped: each file would
   then be refused by older readers, also without the flag. The
   conditional steps v89 to v91 use the same pattern.
+- The core law (`plunge_law::into_solid`) as the proof of the strict pass
+  link. Dropped (#5477 review): it accepts a cut half a radius off the
+  axis, so the rim of the cutter can feed down into stock.
+- Only the exact centre-line proof of `machining3d::reentry`. Dropped: a
+  pass start between two cleared neighbour passes would be refused. The
+  grid proof with a margin covers that case and stays sufficient.
+- To keep the Zigzag stay-down at its closing pass start so that it does
+  not lift. Dropped for this slice: it changes the posted path with the
+  flag off. A refusal is the safe result.
 - A refusal at the post only. Dropped: the generator already has the
   refusal path, and the operation must show the diagnostic when it is
   generated.

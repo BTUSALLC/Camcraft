@@ -210,7 +210,9 @@ pub(super) fn pass_link(b: &mut PathBuilder, lv: &LevelWalk, m: &Motion, cert: O
     // #1449: under "pre-drilled only" no descent into material is a
     // plunge, helix or ramp of the pass link - the operation is refused by
     // name (`approach::refusal` reads the note), and nothing is posted here.
-    if super::predrilled::only(m) && plunge_law::into_solid(b, e, z, mat_top, m.tool_r()) {
+    // The proof is the full cutter disc, not the core law: a column whose
+    // core is cleared can still have its rim over stock (#5477 review).
+    if super::predrilled::only(m) && plunge_law::disc_into_solid(b, e, z, mat_top, m.tool_r()) {
         b.note_once(&super::predrilled::only_restart(e, z));
         return;
     }

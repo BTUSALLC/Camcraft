@@ -159,12 +159,17 @@ fn generate(world: &World, h: &mut History, name: &str) -> Toolpath {
 
 /// The job: the drill (when given) then the pocket; the pocket's path.
 fn job(drill_op: Option<(f64, f64, &str)>, predrilled: bool) -> (World, History, Toolpath) {
+    job_of(drill_op, pocket(predrilled))
+}
+
+/// [`job`] with the pocket's own parameters `p`.
+fn job_of(drill_op: Option<(f64, f64, &str)>, p: OpParams) -> (World, History, Toolpath) {
     let (world, mut h) = world();
     if let Some((tip, r, tool)) = drill_op {
         create(&world, &mut h, "D1", tool, drill(tip, r));
         generate(&world, &mut h, "D1");
     }
-    create(&world, &mut h, "P1", "EM-0400-2FL", pocket(predrilled));
+    create(&world, &mut h, "P1", "EM-0400-2FL", p);
     let t = generate(&world, &mut h, "P1");
     (world, h, t)
 }
@@ -389,6 +394,15 @@ fn only(mut p: OpParams) -> OpParams {
     p
 }
 
+/// The pocket by waterline: each pass start of this block is reached with
+/// no descent into stock, so a served pocket generates under the switch.
+fn waterline(mut p: OpParams) -> OpParams {
+    if let OpParams::Pocket { strategy, .. } = &mut p {
+        *strategy = PocketStrategy::Waterline;
+    }
+    p
+}
+
 /// The refusal of the only-pocket after the drill (when given).
 fn only_refused(drill_op: Option<(f64, f64, &str)>) -> String {
     let (world, mut h) = world();
@@ -396,7 +410,7 @@ fn only_refused(drill_op: Option<(f64, f64, &str)>) -> String {
         create(&world, &mut h, "D1", tool, drill(tip, r));
         generate(&world, &mut h, "D1");
     }
-    create(&world, &mut h, "P1", "EM-0400-2FL", only(pocket(true)));
+    create(&world, &mut h, "P1", "EM-0400-2FL", only(waterline(pocket(true))));
     let why = GenerateOperation::new(&world, "P1").err().map(|e| e.to_string()).unwrap_or_default();
     let e = model::find_by_name(&world, "P1").expect("op");
     assert!(model::toolpath_of(&world, &e).is_none(), "a refused pocket stores no path");
@@ -417,13 +431,25 @@ fn pre_drilled_only_refuses_the_pocket_that_has_no_proved_hole_by_name() {
 }
 
 #[test]
+fn pre_drilled_only_refuses_a_zigzag_pass_start_over_uncut_stock() {
+    // #5477 review: the zigzag lifts to a pass start whose cutter disc is
+    // partly over stock it did not cut. The switch refuses that descent
+    // by its site; nothing is stored to post.
+    let (world, mut h, _) = job(Some((5.0, 3.0, "DR-0600")), true);
+    h.execute(&world, EditOperationParams::new(&world, "P1", only(pocket(true))).expect("edit"));
+    let why = GenerateOperation::new(&world, "P1").err().map(|e| e.to_string()).unwrap_or_default();
+    assert!(why.contains("entry refused: pre-drilled only is on - the pass start at"), "{why}");
+    assert!(why.contains("the path has not cleared the full cutter disc there"), "{why}");
+}
+
+#[test]
 fn pre_drilled_only_keeps_the_plunge_where_the_hole_serves_and_is_an_undoable_edit() {
-    let (world, mut h, plain) = job(Some((5.0, 3.0, "DR-0600")), true);
+    let (world, mut h, plain) = job_of(Some((5.0, 3.0, "DR-0600")), waterline(pocket(true)));
     let read = |w: &World| {
         let e = model::find_by_name(w, "P1").expect("op");
         model::operation_of(w, &e).and_then(|o| o.params.links().map(|l| l.approach.predrilled_only))
     };
-    h.execute(&world, EditOperationParams::new(&world, "P1", only(pocket(true))).expect("edit"));
+    h.execute(&world, EditOperationParams::new(&world, "P1", only(waterline(pocket(true)))).expect("edit"));
     assert_eq!(read(&world), Some(true));
     // The stamp reads the switch: the cached path is stale at once.
     let e = model::find_by_name(&world, "P1").expect("op");
