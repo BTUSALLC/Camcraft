@@ -25,6 +25,7 @@ files. This file, `README.md`, stays.
 | #4500 | The sim replay turns the tilt chain's joint angles (r2, on main's canonical letters) | [4500-sim-joint-angles-r2.md](4500-sim-joint-angles-r2.md) |
 | #3803 | The live-ai lane: ignored provider smoke tests that skip without a key or a server | [3803-live-ai-smoke.md](3803-live-ai-smoke.md) |
 | #4095 | Klartext post: helix as CC + CP IPA IZ DR | [4095-klartext-helix.md](4095-klartext-helix.md) |
+| #4095 | Klartext post: every iTNC 530 release from 340422, flags decide the words | [4095-itnc530-releases.md](4095-itnc530-releases.md) |
 | #5184 | 3D Pocket keeps to its picked faces; a pick that cannot limit it is refused | [5184-pocket3d-picked-faces.md](5184-pocket3d-picked-faces.md) |
 | #5137 | Haas left-hand tap as G74 under M4; `PARAM TapHand` and the `leftHandTapping` flag | [5137-haas-g74.md](5137-haas-g74.md) |
 | #4627 | Separate chord tolerance from cusp height | [4627-chord-tolerance.md](4627-chord-tolerance.md) |
