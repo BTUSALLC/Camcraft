@@ -7,7 +7,7 @@ use crate::operation::types::sel::{lead_sane, FeatureSel};
 
 /// The refusal of pre-drilled entry on a kind that does not read it (#1449).
 pub const PREDRILLED_POCKET_ONLY: &str =
-    "pre-drilled entry is read by the 2D Pocket, the 2D Adaptive and the 3D Pocket only so far - turn it off for this operation kind";
+    "pre-drilled entry is read by the 2D Pocket, the 2D Adaptive, the 3D Pocket and the Slot only so far - turn it off for this operation kind";
 
 /// The refusal of the Adaptive strategy on 2D Pocket (#1517): Adaptive
 /// clearing lives in the 2D Adaptive operation only.
@@ -45,9 +45,12 @@ impl OpParams {
     }
 
     /// Pre-drilled entry asked on a kind other than the 2-D Pocket, the
-    /// 2-D Adaptive (#1449, fourth slice) and the 3D Pocket.
+    /// 2-D Adaptive (#1449, fourth slice), the Slot (third slice) and the 3D Pocket.
     fn predrilled_elsewhere(&self) -> bool {
-        !matches!(self, OpParams::Pocket { .. } | OpParams::Adaptive2D { .. } | OpParams::Pocket3D { .. })
+        !matches!(
+            self,
+            OpParams::Pocket { .. } | OpParams::Adaptive2D { .. } | OpParams::Slot { .. } | OpParams::Pocket3D { .. }
+        )
             && self.links().is_some_and(|l| l.approach.predrilled)
     }
 
