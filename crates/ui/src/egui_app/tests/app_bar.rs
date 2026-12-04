@@ -249,7 +249,8 @@ fn the_document_tab_has_a_close_button_that_asks_before_discarding() {
     // A clean document closes without a prompt.
     h.get_by_role_and_label(Role::Button, panes::CLOSE_TAB).click();
     h.run_steps(3);
-    assert!(h.state().state.unsaved_prompt.is_none(), "a clean document closes without a prompt");
+    let st = &h.state().state;
+    assert!(st.unsaved_prompt.is_none(), "a clean document closes without a prompt; dirty {} status {:?} name {:?}", st.history.is_dirty(), st.status, panes::document_name(st));
     // An edit marks the document as changed: the x asks, and keeps the work.
     create_setup(&mut h);
     assert!(h.state().state.history.is_dirty());
