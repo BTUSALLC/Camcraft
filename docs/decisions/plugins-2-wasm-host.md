@@ -79,7 +79,8 @@ between our crates without a decision"). Imported items: `Package`, `Grant`, `Ef
 `IMPORTER_IMPORTS`, `IMPORTER_EXPORT`, and the WIT file (`crates/plugin/wit`, read by `bindgen!` at build
 time). The caller cannot pass these in: the host must check the approval, the limits and the loss report
 with the same types that wrote them, and the bindings must come from the one WIT file. A change of
-`camcraft-plugin` rebuilds `camcraft-plugin-wasm`; nothing depends on `camcraft-plugin-wasm` yet.
+`camcraft-plugin` rebuilds `camcraft-plugin-wasm`. `camcraft-app` depends on both
+(`docs/decisions/plugins-3-app.md`), so a change of either also rebuilds `app` and `ui`.
 
 **Process file change (flagged).** `xtask/src/plan.rs`: `plugin` and `plugin-wasm` join `ALL_CRATES`,
 `BATCH_CRATES` and `CLIPPY`, so that `cargo xtask gate quick` and `batch` run their tests and clippy

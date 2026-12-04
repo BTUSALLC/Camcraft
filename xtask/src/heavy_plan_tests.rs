@@ -59,8 +59,9 @@ fn reach_follows_the_crate_dependencies() {
     assert_eq!(reach["kernel"], all_but_gpu.collect::<BTreeSet<_>>());
     assert_eq!(reach["gpu"], set(&["gpu", "ui"]));
     assert_eq!(reach["ui-kit"], set(&["ui", "ui-kit"]));
-    assert_eq!(reach["plugin"], set(&["plugin", "plugin-wasm"]));
-    assert_eq!(reach["plugin-wasm"], set(&["plugin-wasm"]));
+    // app imports through the plugins (docs/decisions/plugins-3-app.md), so a plugin change reaches app and ui.
+    assert_eq!(reach["plugin"], set(&["app", "plugin", "plugin-wasm", "ui"]));
+    assert_eq!(reach["plugin-wasm"], set(&["app", "plugin-wasm", "ui"]));
 }
 
 #[test]
