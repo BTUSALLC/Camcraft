@@ -39,8 +39,8 @@ impl RowState {
     }
 
     /// Width of the column: word, gap, glyph. Never zero for a real state.
-    pub(super) fn width(&self, painter: &Painter, font: f32, glyph_px: f32) -> f32 {
-        let word = painter.layout_no_wrap(self.word.to_owned(), FontId::proportional(font), Color32::WHITE);
+    pub(super) fn width(&self, painter: &Painter, pal: &Tokens, font: f32, glyph_px: f32) -> f32 {
+        let word = painter.layout_no_wrap(self.word.to_owned(), FontId::proportional(font), self.ink(pal));
         word.size().x + GAP + glyph_px * GLYPH_SHARE
     }
 
