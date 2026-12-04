@@ -103,6 +103,8 @@ impl KindInfo {
             OpType::Facing | OpType::ProfileRough | OpType::ProfileFinish => PickCapability::Meridian,
             // #3331 slice 2: the nose-insert rides of the outer diameter.
             OpType::Chamfering | OpType::TaperTurning | OpType::MultiPassTurning => PickCapability::Meridian,
+            // #3331 slice 3: the blade kinds, under the blade law.
+            OpType::GrooveRough | OpType::GrooveFinish => PickCapability::Meridian,
             OpType::Threading => PickCapability::NotTaken(PICK_THREAD_LAW),
             // #3325: the end where the pass starts, and where it stops.
             OpType::Slot | OpType::TrochoidalSlot => PickCapability::Ends,
@@ -134,8 +136,6 @@ impl KindInfo {
             | OpType::MultiAxisRough
             | OpType::Flow5D
             | OpType::MultiAxisContour
-            | OpType::GrooveRough
-            | OpType::GrooveFinish
             | OpType::Part
             | OpType::FormTurning
             | OpType::BoringTurning
