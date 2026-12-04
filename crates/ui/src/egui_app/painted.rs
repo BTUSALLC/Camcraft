@@ -115,6 +115,8 @@ pub struct Row {
     pub icon: Option<Icon>,
     /// An op row's status badge (#661), painted small over `icon`.
     pub badge: Option<Icon>,
+    /// The fixed state column at the right of the row (#5498): word and glyph.
+    pub state: Option<super::tree_state::RowState>,
     /// Selection band - the WORLD's selection mirrored, never a local flag.
     pub selected: bool,
     pub hidden: bool,
@@ -216,7 +218,10 @@ pub fn tree(
         // claims the click, not the row.
         let row_resp = ui.interact(rr, ui.scope_id().with(("tree-row", ix)), Sense::click_and_drag());
         row_resp.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Browser: {}", row.label))
+            egui::WidgetInfo::labeled(egui::Role::Button, true, match &row.state {
+                Some(st) => format!("Browser: {}, {}", row.label, st.word),
+                None => format!("Browser: {}", row.label),
+            })
         });
         let eye_rect = if has_eye(row.kind) {
             let er = Rect::from_center_size(
@@ -322,7 +327,9 @@ pub fn tree(
             _ => ink,
         };
         let reserve = if has_eye(row.kind) { eye_reserve } else { pad_x };
-        let max_w = (rr.right() - reserve - (gx + label_dx)).max(0.0);
+        // The state column keeps its room; the name and suffix take the cut.
+        let state_w = row.state.as_ref().map_or(0.0, |st| st.width(painter, font_suffix, glyph_px) + suffix_gap);
+        let max_w = (rr.right() - reserve - state_w - (gx + label_dx)).max(0.0);
         let mut job = LayoutJob {
             wrap: TextWrapping::truncate_at_width(max_w),
             ..LayoutJob::default()
@@ -348,6 +355,12 @@ pub fn tree(
             galley,
             ink,
         );
+        if let Some(st) = &row.state {
+            st.paint(painter, pal, icons, rr.right() - reserve, rr.center().y, font_suffix, glyph_px);
+            if !st.hover.is_empty() {
+                row_resp.clone().on_hover_text(&st.hover);
+            }
+        }
         if row_resp.clicked()
             && hit.eye != Some(ix)
             && hit.radio != Some(ix)
