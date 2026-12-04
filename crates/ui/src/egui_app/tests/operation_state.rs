@@ -8,6 +8,8 @@
 
 use super::pane_fold::{chip_texts, seeded};
 use super::*;
+use crate::egui_app::layout::Tone;
+use crate::egui_app::op_page;
 use crate::operation_state::{OperationState, Word};
 
 const BULLET: &str = "\u{b7}";
@@ -45,7 +47,7 @@ fn all_surfaces_show_the_same_count_and_state_for_the_seed() {
     assert!(line.starts_with("Post refused"), "the band names the refusal: {line}");
     assert!(line.ends_with(&format!("{BULLET} {n} warnings")), "the band's count: {line}");
     assert!(!line.contains("OK"), "{line}");
-    assert_eq!(tone, layout::Tone::Error, "{line}");
+    assert_eq!(tone, Tone::Error, "{line}");
 
     // The Browser row.
     let suffix = browser_row_suffix(&h);
@@ -104,7 +106,7 @@ fn a_clean_operation_still_reads_up_to_date() {
     assert_eq!((os.word, os.warnings), (Word::UpToDate, 0), "{os:?}");
     let (line, tone, _) = op_page::status_text(&h.state().state, "Contour1");
     assert!(line.starts_with("OK"), "{line}");
-    assert_eq!(tone, layout::Tone::Ok);
+    assert_eq!(tone, Tone::Ok);
     assert!(browser_row_suffix(&h).contains("ok") && !browser_row_suffix(&h).contains("REFUSED"));
     fold_both(&mut h);
     let props = chip_texts(&h, &Tab::Properties);

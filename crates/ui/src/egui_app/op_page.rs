@@ -14,7 +14,7 @@
 use egui::{RichText, ScrollArea, Ui};
 
 use camcraft_app::model;
-use camcraft_app::operation::{self, OpStatus};
+use camcraft_app::operation;
 use camcraft_app::schema::Operation;
 use camcraft_app::verify::Warning;
 use crate::operation_state::{OperationState, Word};
