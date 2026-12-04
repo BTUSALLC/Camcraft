@@ -85,15 +85,13 @@ fn exact_incoming_facets(
     let to = crate::setup::def_of(world, &setup)?
         .part_alignment
         .unwrap_or_default();
-    // Reuse the established cover coordinate limit on the inputs too.
+    // Match geometry::geo2d's private COORD_LIMIT, also documented by
+    // geometry::stock_cover::footprint, on the inputs too.
     // Each output below needs only a sign change and two additions; their
     // rounding stays below the existing cover's 0.01 mm outward pad.
-    let bounded = |p: Point3| {
-        p.is_finite()
-            && [p.x, p.y, p.z]
-                .iter()
-                .all(|v| v.abs() < camcraft_geometry::geo2d::COORD_LIMIT)
-    };
+    const COVER_COORD_LIMIT: f64 = 1e12;
+    let bounded =
+        |p: Point3| p.is_finite() && [p.x, p.y, p.z].iter().all(|v| v.abs() < COVER_COORD_LIMIT);
     if !bounded(from.pos) || !bounded(to.pos) {
         return None;
     }
