@@ -1364,6 +1364,11 @@ pub(crate) fn op_streams_by(world: &World, by_post: bool) -> Result<Vec<(String,
         if operation::tool_gate::requests_reverse(&op.params) {
             post::ask_reverse_spindle(&mut records);
         }
+        // #5137: a left-hand tap states its hand; a post that cannot
+        // write a left-hand tapping cycle refuses it by name.
+        if tool.kind == crate::tools::ToolKind::Tap && tool.thread_hand == crate::tools::ThreadHand::Left {
+            post::tap_hand::ask_left(&mut records);
+        }
         if unit.last {
             setup_change::ask(&changes, name, &mut records);
         }
