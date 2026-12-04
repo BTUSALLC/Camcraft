@@ -351,6 +351,15 @@ pub(crate) fn draw(
             .circle_filled(point_screen(cam, h, q), 3.0, super::theme::current().viewport_hover);
     }
 
+    // #5495: the caption under the disc names the WCS and the view.
+    ui.painter().text(
+        egui::pos2(h.disc.center().x, h.disc.max.y + 2.0),
+        egui::Align2::CENTER_TOP,
+        caption::caption(state, cam),
+        font.clone(),
+        super::ground_ink::hint_ink(&super::theme::current()),
+    );
+
     viewport_bar::draw(ui, h.bar, &h.nav, state, hover);
 }
 
@@ -363,3 +372,6 @@ fn label_font(ui: &egui::Ui, font: egui::FontId) -> egui::FontId {
 
 #[path = "viewcube_label.rs"]
 pub(crate) mod label;
+
+#[path = "viewcube_caption.rs"]
+pub(crate) mod caption;
