@@ -116,8 +116,7 @@ fn single_fixture_hits(
 /// The setup selects the steel, which can come from a pattern folder.
 pub(crate) fn live_messages(
     world: &World,
-    op_entity: Option<&flecs_ecs::prelude::Entity>,
-    op: &Operation,
+    (op_entity, op): (Option<&flecs_ecs::prelude::Entity>, &Operation),
     path: &ClPath,
     setup: Option<&str>,
     (turning, fixed): (&[FixtureBox], &[FixtureBox]),

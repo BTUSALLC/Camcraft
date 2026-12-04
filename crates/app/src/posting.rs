@@ -1030,7 +1030,7 @@ pub fn verification_report_by(world: &World, voice: &dyn Fn(Option<&str>) -> pos
 fn fixture_problems(world: &World) -> Vec<String> {
     let mut collisions = Vec::new();
     let Ok(mut problems) = walk_fixtures(world, |name, e, op, path, boxes, meshes, hits| {
-        let messages = crate::fixture_struck::live_messages(world, Some(e), op, path, op.setup.as_deref(), boxes, meshes, &hits);
+        let messages = crate::fixture_struck::live_messages(world, (Some(e), op), path, op.setup.as_deref(), boxes, meshes, &hits);
         collisions.extend(messages.into_iter().map(|message| format!("{name}: {message}")));
     }) else {
         return Vec::new();
