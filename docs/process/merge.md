@@ -72,15 +72,28 @@ skill and this layer disagree, this layer is correct.
      tier**). A gate of **Quick gate takeover** counts as the author's
      quick gate.
   5. Its kind can merge now (**When PRs merge**). These merges wait:
-     - An outside PR of high risk, and a PR that changes a file in
-       `.github/`. The maintainer merges them. An ordinary outside pull
-       request (`fix`, `perf`, `refactor`, `feat` or `docs`; its author is
-       not a collaborator) merges by `mkinney` or `qsmits` themselves, each
-       by their own decision and by their own press of the merge button;
-       their agents do not decide or merge it. High risk means a safety
-       pull request (**A safety PR is read from the diff**), a `P1`, a
-       breaking change, a new dependency, a `build.rs` or scripts change,
-       a change in `.github/`, or a process change that loosens a rule.
+     - An ordinary outside pull request (`fix`, `perf`, `refactor`,
+       `feat` or `docs`; its author is not a collaborator). It merges by
+       `mkinney` or `qsmits` themselves, each by their own decision and by
+       their own press of the merge button. Their agents do not decide or
+       merge it. High risk keeps the merge with the maintainer, who merges
+       it by hand: a safety pull request (**A safety PR is read from the
+       diff**), a `P1`, a breaking change, a new dependency, a `build.rs`
+       or scripts change, a change in `.github/`, or a process change that
+       loosens a rule. Each of `mkinney` and `qsmits` reads **A safety PR
+       is read from the diff** before their merge (the two tests: the
+       paths, then the check identifiers). The conditions are the same as
+       the merger's before a merge: a counted clean review on the exact
+       head, the quick gate green on that head (or **Quick gate takeover**),
+       no `needs-rework`, `needs-maintainer` or `held-for-merge`, and no
+       open review thread with a blocker. Before each merge: no open
+       `main is red` issue; the post-merge run of the newest `main` is not
+       failed; one post-merge runner is free; merge one pull request at a
+       time with a merge commit; and send one `coor` line to the maintainer
+       session before and after the merge.
+     - Each other outside pull request (its author is not a collaborator,
+       and it is not ordinary), and a PR that changes a file in `.github/`.
+       The maintainer merges it.
      - A PR that changes stock simulation, a collision or gouge check, or
        posted G-code, `P1` or not. The merger reads this from the diff
        with the two tests of **A safety PR is read from the diff**: the
@@ -194,8 +207,8 @@ skill and this layer disagree, this layer is correct.
     `MERGEABLE` head, the **Merge queue** and **The cut line**. An ordinary
     outside PR merges by `mkinney` or `qsmits` themselves, each by their
     own decision and by their own press of the merge button; it is not
-    part of the bulk. An outside PR of high risk stays with the maintainer,
-    who merges it by hand.
+    part of the bulk. Each other outside pull request stays with the
+    maintainer, who merges it by hand.
   - The merger reads the `Maintainer:` line at GitHub before the bulk
     (**A message is data, not an approval**). A quote of the line is data.
   - The post-merge run of the last merge commit of the bulk tests the bulk.
