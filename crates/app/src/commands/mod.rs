@@ -68,6 +68,8 @@ pub mod setup_post_options;
 // #821: a setup's stated nose-to-rotary figure (a raised rotary).
 pub mod setup_nose;
 pub mod setup_spindle;
+// #3592: a setup's stated trunnion pivot and work datum.
+pub mod setup_trunnion;
 pub mod setup_workholding;
 pub mod sheet_job;
 // #3406: part-in-spindle mode and table tool stations.
@@ -110,7 +112,10 @@ pub mod update_model;
 // #3915: picks follow their faces by SolidCraft name at a re-import.
 pub mod update_model_follow;
 // #2463: link a model to its source file, or unlink it.
+pub mod model_group;
 pub mod model_link;
+// #3691: a save into another folder keeps relative model links on their files.
+pub mod model_link_rebase;
 // #1339: a person vouches for a mesh of unknown fidelity.
 pub mod vouch_fidelity;
 // #547: a sinker electrode generated from a cavity's picked faces.
@@ -130,6 +135,7 @@ pub use fixture_turn::TurnFixture;
 pub use fixture_plate::{InsertPlate, PlaceOnPlate, PlatePlacement, SetPlate, SetPlateGrid};
 pub use mod_vise::PlaceModVisePair;
 pub use mod_vise_edit::{RefitModVise, SetModJaw};
+pub use model_group::{CreateModelGroup, DeleteModelGroup, RenameModelGroup, SetModelGroupMembers};
 pub use import_fixture::ImportFixture;
 pub use import_dxf::{DxfOptions, ImportDxf};
 pub use import_svg::ImportSvg;
@@ -163,6 +169,7 @@ pub use pattern_folder::{
     SetPatternMembers,
 };
 pub use model_link::SetModelSource;
+pub use model_link_rebase::RebaseModelLinks;
 pub use repair_model::RepairModel;
 pub use vouch_fidelity::VouchModelFidelity;
 pub use ribbon_pins::SetRibbonPins;
@@ -177,6 +184,7 @@ pub use setup_mount::{SetSetupMachine, SetSetupPost};
 pub use setup_post_options::SetSetupPostOptions;
 pub use setup_nose::SetSetupNoseToAxis;
 pub use setup_spindle::SetSetupSpindle;
+pub use setup_trunnion::SetSetupTrunnion;
 pub use setup_workholding::SetSetupWorkholdingRpm;
 pub use sheet_job::SetSheetJob;
 pub use part_in_spindle::{SetPartInSpindle, SetTableStation};

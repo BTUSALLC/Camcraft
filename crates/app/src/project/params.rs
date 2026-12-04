@@ -220,6 +220,13 @@ pub enum ParamsDto {
         /// sketch contours; absent on every pre-v74 file.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         chain_overrides: Vec<ChainOverrideDto>,
+        /// #4303: the radial finish sequence; absent is the single pass
+        /// of every earlier file. A file that holds it says v90.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        finish: Option<ContourFinishDto>,
+        /// #4303: the finish feed override; absent follows `feed`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        finish_feed: Option<f64>,
         #[serde(default, skip_serializing_if = "PathPicksDto::is_empty")]
         picks: PathPicksDto,
     },
@@ -1528,7 +1535,7 @@ pub enum ParamsDto {
     WaterjetProfile(WaterjetDto),
     /// The multi-axis deburr (#1894): appended the same way.
     MultiAxisDeburr(MultiAxisDeburrDto),
-    /// The Transfer hand-off (#4599 b2, declared at v89, conditional): appended, no older file names it.
+    /// The Transfer hand-off (#4599 b2, declared at v92, conditional): appended, no older file names it.
     Transfer(TransferDto),
     /// The Rotary Flow band (#2826, declared at v82): the picked
     /// guide chains' kind - the parallel's shape minus the station

@@ -139,6 +139,13 @@ pub struct StepSource(pub String);
 pub struct ModelSource {
     pub path: String,
     pub sha256: String,
+    /// #3691: the folder that a relative `path` is read against. `None`
+    /// is the folder of the open project file (#3686), which is what each
+    /// loaded or new link means. A save into another folder writes the
+    /// text again and records the folder here, so an undo, a redo or a
+    /// save from another door (live MCP) reads the same file. Never saved:
+    /// the project file holds the text, read against its own folder.
+    pub base: Option<std::path::PathBuf>,
 }
 
 /// The hole of a model imported from a STEP closed shell that meshes open
@@ -516,6 +523,14 @@ pub struct ToolAssembly(pub Vec<AssemblyLink>);
 /// their own work offsets. `None`, the default and every earlier file,
 /// states none. Read through [`crate::part_in_spindle`]; written only by
 /// `SetPartInSpindle`, `SetTableStation` and the project loader.
+/// `trunnion_pivot` and `work_datum` (#3592) are the setup's trunnion
+/// mount: where the AC trunnion's `A` pivot stands on the table for this
+/// setup (machine coordinates, mm; it wins over the machine file's
+/// `A.pivot`), and the point the work offset is set on. `None`, the
+/// default and every earlier file, states none: the machine file's pivot,
+/// the datum on the `C` platter centre. Read through
+/// [`crate::setup_trunnion`]; written only by `SetSetupTrunnion`, the
+/// datum transfer and the project loader.
 /// `order` (#3447) is the setup's place in the program: `CreateSetup`
 /// writes the next number, so a setup added later posts later whatever
 /// its name. `None`, every earlier file, sorts first and by name
@@ -543,6 +558,8 @@ pub struct SetupDef {
     pub workholding_max_rpm: Option<f64>,
     pub sheet_job: Option<crate::sheet_job::SheetJob>,
     pub part_in_spindle: Option<crate::part_in_spindle::PartInSpindle>,
+    pub trunnion_pivot: Option<[f64; 3]>,
+    pub work_datum: Option<crate::setup_trunnion::WorkDatum>,
     pub order: Option<u32>,
     pub spindle: Option<String>,
 }
@@ -684,6 +701,19 @@ pub struct PatternDef {
     pub members: Vec<String>,
     /// 1-based copy numbers left out of the program.
     pub disabled_instances: Vec<u32>,
+}
+
+/// Persistent organisation for ordinary part models. The entity's [`Name`]
+/// is the stable key; the label and member list are document data, not CAM
+/// geometry. A group has one membership owner and no transform of its own.
+#[derive(Component, Debug, Clone, PartialEq, Eq)]
+pub struct ModelGroupDef {
+    /// User-facing Browser label.
+    pub label: String,
+    /// Stable display position among model groups.
+    pub order: u32,
+    /// Member model keys, in Browser order.
+    pub members: Vec<String>,
 }
 
 /// The cached result of generating an operation: the path plus the
@@ -1113,6 +1143,7 @@ pub fn register_schema(world: &World) {
     world.component::<OperationMeta>();
     world.component::<ProgramEntry>();
     world.component::<PatternDef>();
+    world.component::<ModelGroupDef>();
     world.component::<Toolpath>();
     world.component::<Units>();
     world.component::<MachineDef>();

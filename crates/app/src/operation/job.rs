@@ -273,6 +273,13 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
     // The 3+2 wrap (M5.1 B), read through the seam: the same refusal,
     // the same words, at the same statement - one construction site.
     let frame = opframe.checked_frame()?;
+    // #4303: name this unsupported finish form before the general
+    // tilted-selection refusal, for every generation entry point.
+    if matches!(&op.params, OpParams::Contour { finish: Some(_), tilt: Some(_), .. }) {
+        return Err(GenError::Invalid(
+            "the finish sequence cuts picked closed rings only, not a 3+2 tilt; turn the finish sequence off".into(),
+        ));
+    }
     // The one refusal the wrap owes (M5.1 B): a picked selection is
     // read as world geometry by the selection walk - projecting a pick
     // onto a tilted plane is not implemented, and a shadow of the pick
@@ -453,6 +460,8 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
         if turned || predrilled { crate::rest::drills_ahead(world, op_name, setup) } else { Vec::new() };
     let turned_ahead = if turned { crate::rest::turned_ahead(world, op_name, setup) } else { Vec::new() };
     let area = area_ctx(world, op, tool.diameter * 0.5, &material, part_solid);
+    // #5185: a picked 2D Pocket passes its open edges.
+    let picked_region = super::open_edge::past_open_edges(world, op, tool.diameter * 0.5, picked_region);
     let avoid = if op.area.do_not_touch.is_default() {
         None
     } else if let Some(why) = do_not_touch_unsupported(op.params.kind()) {

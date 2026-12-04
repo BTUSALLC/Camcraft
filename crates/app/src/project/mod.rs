@@ -172,6 +172,8 @@ pub use wire_edm_dto::*;
 // #541: the sinker burn's file mirror.
 mod sinker_dto;
 pub use sinker_dto::*;
+mod contour_finish_dto;
+pub use contour_finish_dto::*;
 mod trochoid_dto;
 pub use trochoid_dto::*;
 // #1444: the Slot Undercut's file mirror.
@@ -198,6 +200,8 @@ pub use links::*;
 pub use entity::*;
 mod wire;
 pub use wire::*;
+mod save;
+pub use save::{save, save_text};
 // #3609: a project open read-only refuses a save over its own file.
 mod read_only;
 pub use read_only::refuse_read_only_save;
@@ -212,6 +216,7 @@ pub use component_wire::*;
 mod assembly_wire;
 pub use assembly_wire::{assembly_from_dto, assembly_to_dto, stack_from_dto, LinkDto, MountDto};
 mod apply;
+mod feed_start_settle;
 mod fidelity_migrate;
 mod pocket_adaptive_migrate;
 use apply::*;
@@ -237,7 +242,7 @@ pub use setup_options_dto::SetupPostOptionsDto;
 // #316: setup links (v56), checked before any world write.
 mod setup_links;
 mod part_in_spindle_wire;
-// #4599: the conditional v89 step of the sub-spindle keys.
+// #4599: the conditional v92 step of the sub-spindle keys.
 mod sub_spindle_wire;
 // #368: a tool's modelled body on file (v57).
 mod tool_body_wire;
@@ -245,6 +250,8 @@ pub use tool_body_wire::{body_to_dto, stated_body, HolderRefDto, ToolBodyDto};
 // #155: Pause / Home entries of the operation list.
 mod program_entry_dto;
 // #3012: pattern folders of the operation list.
+mod model_group_dto;
 mod pattern_dto;
+pub use model_group_dto::ModelGroupDto;
 pub use program_entry_dto::ProgramEntryDto;
 pub use pattern_dto::{PatternDto, PatternLayoutDto, PatternOrderDto};

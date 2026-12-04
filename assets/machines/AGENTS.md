@@ -327,6 +327,12 @@ unstated capability into existence.
   A file that states no `urdf` reads as before. `parse_mch_tree` reads
   the block into `MachineTree.urdf` (`UrdfSpec`); `parse_mch` and
   `Machine` do not read it. This reader opens no URDF file.
+  `camcraft-sim check --machine` (#3641) loads the URDF file from the
+  folder of the `.mch` file, and each mesh from the folder of the URDF
+  file. A missing or bad URDF file or mesh refuses (exit 1); it never
+  falls back to a generated model. The machine-part collision is judged
+  on the URDF bodies. The `travel` stays the program limit; a move past
+  a URDF joint `<limit>` fails as "mechanical limits".
 
       "urdf": {
         "file": "cell/mill.urdf",
@@ -387,6 +393,16 @@ unstated capability into existence.
   `manual-retract-top`, or `changer`. The middle value requires the
   physical upper change position before manual tool release. A post
   must verify whether its proposed procedure serves the installation.
+- `tooling.manual_change_verified` (#5258, optional object) states the two
+  installation facts that a `manual-retract-top` sequence depends on:
+  `{ "m92_is_change_position": true, "halts_on_m0": true }`. The first says
+  that the M92 Z datum is the physical upper change position. The second
+  says that the control halts the program on M0. The machine owner states
+  each one after a check at the machine. Both keys are required and both
+  are booleans; another key, a missing key or another type refuses the
+  file by name. Both Heidenhain posts refuse `manual-retract-top` unless
+  both are true, and name each missing flag. The Fehlmann Picomax 55 file
+  states both.
 - `tooling.d_number` (#4143, optional string) is `first-edge` or
   `tool-number`. It tells a post that writes a D word in the tool call
   (the Siemens 840D post) which offset data block to select. Unstated
@@ -466,6 +482,8 @@ ceiling), `spindleMax` rpm, `coolants[]`, `rotaries[]
 - `linearAxes` lists the linear axis letters when the machine states a
   controller identity. It includes additional linear axes, such as W.
 - `toolChangeMode`, when stated, is `manual`, `manual-retract-top` or `changer`.
+- `manualChangeVerified`, when stated, is the `tooling.manual_change_verified`
+  object with its two booleans (`m92_is_change_position`, `halts_on_m0`).
 
 `rtcp` defaults to GEOMETRIC derivation: true iff some rotary states a
 direction that is not the Z column (z² < 0.99·(x²+y²+z²)) AND

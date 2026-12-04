@@ -18,8 +18,11 @@
 pub mod provider;
 // #1947: the tool reference and local prompt, generated from the tool table.
 pub mod catalog;
+pub mod tips;
 mod provider_calls;
 mod fallback;
+// #3425: the system prompt of a Native chat turn.
+mod native_system;
 mod nested_keys;
 mod schema_validation;
 
@@ -60,6 +63,8 @@ mod wire;
 mod live;
 mod model_align_tools;
 mod model_tools;
+// #4596: persistent Browser groups over ordinary part models.
+mod model_group_tools;
 // #1862: DXF profiles placed on a setup's stock.
 mod sketch_tools;
 mod sketch_recipe_tools;
@@ -117,6 +122,8 @@ mod model_link_tools;
 // #1339: vouch for a mesh of unknown fidelity.
 mod vouch_tools;
 mod rotary_tools;
+// #3592: a setup's trunnion pivot and work datum.
+mod trunnion_tools;
 mod thread_infeed_tools;
 mod spindle_tools;
 mod workholding_tools;

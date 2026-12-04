@@ -179,7 +179,8 @@ fn a_two_stage_program_posts_with_the_hand_off_and_the_mirrored_stage_2() {
     // (M204, its M04 sense), never the plain M04 that drives the main spindle.
     let stage_2 = at(&text, "(SUB-SPINDLE SUB - Z MIRRORED BY THE POST - M204 IN MACHINE FRAME)");
     assert!(hand < release && release < stage_2, "hand-off, release, then stage 2:\n{text}");
-    assert!(text[stage_2..].contains("G97 S3000 M204") && text[stage_2..].contains("M205"), "{text}");
+    // S2500: the facing tool's catalog speed (TN-1600-0R8, 2500 rpm since main's f528cf596).
+    assert!(text[stage_2..].contains("G97 S2500 M204") && text[stage_2..].contains("M205"), "{text}");
     assert!(!text[stage_2..].contains(" M04") && !text[stage_2..].lines().any(|l| l == "M05"), "{text}");
     // Second review of #4600: from the clamp to the withdraw the blade leaves the cut in X only;
     // no Z word goes past the cut's own Z toward the receiving spindle's chuck.
