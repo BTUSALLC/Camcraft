@@ -151,7 +151,7 @@ mod issue_2064_pins {
     fn walk_accent_lines(shape: &egui::Shape, accent: egui::Color32, out: &mut Vec<f32>) {
         match shape {
             egui::Shape::LineSegment { points, stroke }
-                if stroke.color == accent && points[0].y < 60.0 && (points[0].y - points[1].y).abs() < 1.0 =>
+                if stroke.color == accent && points[0].y < crate::egui_app::panes::menu_bar_h(&crate::egui_app::theme::Tokens::DARK) + 36.0 && (points[0].y - points[1].y).abs() < 1.0 =>
             {
                 out.push(stroke.width);
             }
@@ -243,9 +243,12 @@ mod issue_2064_pins {
 
         let _t1 = apply_geom(&mut h, "tab_inset", r#""item_spacing_x": 20.0"#);
         let inset_milling = find_text_x(&h, "MILLING");
+        // #655: the built-in spacing is SolidCraft's, so the shift is 20
+        // minus that, not minus the classic 8.
+        let want = 20.0 - crate::egui_app::theme::Tokens::DARK.item_spacing_x;
         assert!(
-            (inset_milling - base_milling - 12.0).abs() <= 1.5,
-            "increasing item_spacing_x from 8 to 20 must shift first tab right by 12px (got {})",
+            (inset_milling - base_milling - want).abs() <= 1.5,
+            "increasing item_spacing_x to 20 must shift first tab right by {want}px (got {})",
             inset_milling - base_milling
         );
 

@@ -18,19 +18,25 @@ non-pocket `OpParams` constructor, and prepares for widening to other 2D
 operations without a wire-shape change. Tracking each level's `lift_mat_top`
 before advancing `WalkState::above` ensures level-to-level lifts use the
 switch height of the level being left rather than the next level below it.
-Gating `.camproj` saves on conditional `RETRACT_FEED_PROJECT_VERSION = 91`
+Gating `.camproj` saves on conditional `RETRACT_FEED_PROJECT_VERSION = 93`
 (while keeping `PROJECT_VERSION = 88` when `retract_feed` is `None`) ensures
 older CamCraft builds refuse files with an explicit retract feed instead of
 silently reverting to rapid retracts, while leaving all ordinary saves
-unchanged. v91 stands above main's conditional v89 (#3592, trunnion mount)
-and v90 (#4303, contour finish), so a v89 or v90 reader refuses a retract-feed
-file; the writer takes the highest step the document needs.
+unchanged. v93 stands above main's conditional v89 (#3592, trunnion mount),
+v90 (#4303, contour finish) and v91 (#4596, model group), so a v89, v90 or
+v91 reader refuses a retract-feed file; the writer takes the highest step the
+document needs.
 
-v91 is not the next ladder number above `PROJECT_VERSION` (88). A later ladder
-step to v89 or v90 would otherwise read a v91 file (the v88 shape plus the key)
-as the new version and skip that step's migrations. A const assert
+The step was v91 until `main` took v91 for model groups (#4596). The takeover
+merge of `main` (2026-12-04) moved it to v93. Dropped: v92, because open PRs
+#5464, #5118 and #4600 already use v92, and a second collision would need one
+more renumber. This build does not know v92 and refuses a v92 file.
+
+v93 is not the next ladder number above `PROJECT_VERSION` (88). A later ladder
+step would otherwise read a v93 file (the v88 shape plus the key) as the new
+version and skip that step's migrations. A const assert
 `PROJECT_VERSION == 88` beside `RETRACT_FEED_PROJECT_VERSION` stops the build
-when the ladder moves, so a person maps v91 again (review of #5217; the class:
+when the ladder moves, so a person maps v93 again (review of #5217; the class:
 a conditional file step that is not the next ladder number).
 
 Level links that stay down (keep-down with ramp or helix to depth) also feed

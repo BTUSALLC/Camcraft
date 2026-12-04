@@ -40,17 +40,15 @@ pub fn ribbon(
         egui::Pos2::new(rect.right(), rect.top() + pal.ribbon_tab_h),
     );
     let tabs_right = ribbon_tabs(ui, state, pal, rect, band);
-    let donate_left = crate::egui_app::donate::draw(ui, state, pal, icons, band);
-    let home_left = crate::egui_app::home::button(ui, state, pal, icons, band, donate_left - pal.item_spacing_x);
-    let settings_left = crate::egui_app::settings_drop::button(ui, state, pal, band, home_left - pal.item_spacing_x);
-    let help_left = crate::egui_app::tips::help_button(ui, state, pal, band, settings_left - pal.item_spacing_x);
+    // #5232: Settings, Home and Donate moved to the application bar; the
+    // update notice keeps the band's right end.
     crate::egui_app::update_notice::draw(
         ui,
         state,
         pal,
         band,
         tabs_right + pal.item_spacing_x,
-        help_left - pal.item_spacing_x,
+        band.right() - pal.item_spacing_x,
     );
     let body = Rect::from_min_max(egui::Pos2::new(rect.left(), band.bottom()), rect.max);
     // The plan is read fresh every frame from the two facts it is a
@@ -114,15 +112,19 @@ pub fn ribbon(
         }
     }
     // Group captions (#948): under each group's cells when they fit the
-    // group's span. A single-door group (Milling 2D, Drilling ...) is one
+    // group's span and its GAP / 2 bleed (ribbon_layout). A single-door group (Milling 2D, Drilling ...) is one
     // narrow cell that already names its section, so its caption is
     // skipped rather than run under the neighbour's.
     let caption_top = body.top() + pal.ribbon_cell_top_gap + pal.cell_h + pal.ribbon_caption_gap;
     for (mid, width, title) in captions {
         painted::caption(ui, mid, width, title, body, pal, caption_top);
     }
+    // The dividers part the cells and stop above the caption row: a
+    // caption may bleed GAP / 2 past its span (ribbon_layout, #659).
+    // `divider` ends its line 4 px above the rect's bottom.
+    let cells_band = Rect::from_min_max(body.min, egui::Pos2::new(body.right(), caption_top + 4.0));
     for dx in dividers {
-        painted::divider(ui.painter(), dx, body, pal);
+        painted::divider(ui.painter(), dx, cells_band, pal);
     }
     section_drop(ui, state, pal, base, &drops, before);
     // The View door's dropdown (layout.rs): the panel toggles and the
@@ -184,7 +186,7 @@ pub fn ribbon(
             egui::Align2::RIGHT_CENTER,
             top,
             egui::FontId::proportional(pal.font_row),
-            pal.text_faint,
+            pal.text_dim,
         );
         if !bottom.is_empty() {
             painter.text(
@@ -192,7 +194,7 @@ pub fn ribbon(
                 egui::Align2::RIGHT_CENTER,
                 bottom,
                 egui::FontId::proportional(pal.font_row),
-                pal.text_faint,
+                pal.text_dim,
             );
         }
     }

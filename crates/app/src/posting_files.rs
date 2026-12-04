@@ -80,6 +80,9 @@ pub const BUILTINS: &[(&str, AssetFile)] = &[
     // #542: the generic ISO-style sinker post; every EDM code is the
     // machine's `edm.codes` (#290 D5). It serves sinker EDMs only.
     ("Sinker EDM (ISO)", AssetFile("sinker-iso.cps")),
+    // #4081: Grbl 1.1 laser mode (S as power, M3 pierce, M4 cut), from the
+    // public Grbl wiki; it serves laser cutters only. Not verified on a control.
+    ("Grbl 1.1 Laser", AssetFile("grbl-laser.cps")),
 ];
 
 /// The built-in machine LIBRARY (M3.3 stage C), checker grammar - the
@@ -156,6 +159,7 @@ pub const MACHINES: &[(&str, AssetFile)] = &[
     // #3038: the 1000x1500 frame, the smaller of the owner's and Ooznest's travel; Estlcam control, so no post is
     // named until #3735 (sources in docs/decisions/3038-workbee-estlcam.md).
     ("Ooznest WorkBee 1000x1500 (Estlcam)", AssetFile("ooznest-workbee-1000x1500.mch")),
+    ("Maxicam S0609", AssetFile("maxicam-s0609.mch")),
     // #3071: hobby router frames from the makers' published figures, on the
     // "Grbl 1.1" post (sources in docs/decisions/3071-hobby-routers.md).
     ("Carbide 3D Shapeoko 5 Pro 4x4", AssetFile("carbide3d-shapeoko-5-pro-4x4.mch")),
@@ -200,6 +204,9 @@ pub const MACHINES: &[(&str, AssetFile)] = &[
     // #1970: an XYZAC table-table trunnion for the Mach4 post; every
     // number is invented and the file says EXAMPLE.
     ("AC trunnion 5-axis (Mach4, example)", AssetFile("ac-trunnion-mach4.mch")),
+    // #4081: the generic Grbl laser cutter template (X and Y; no travel and no
+    // rate invented); names the "Grbl 1.1 Laser" post.
+    ("Grbl laser cutter (template)", AssetFile("grbl-laser.mch")),
 ];
 
 fn post_dir() -> &'static DataFiles {
@@ -406,6 +413,7 @@ fn embedded(kind: &str, file: &str) -> Option<&'static str> {
         ("posts", "sodick-ln2w.cps") => Some(include_str!("../../../assets/posts/sodick-ln2w.cps")),
         ("posts", "g-edm.cps") => Some(include_str!("../../../assets/posts/g-edm.cps")),
         ("posts", "sinker-iso.cps") => Some(include_str!("../../../assets/posts/sinker-iso.cps")),
+        ("posts", "grbl-laser.cps") => Some(include_str!("../../../assets/posts/grbl-laser.cps")),
         ("machines", "vmc.mch") => Some(include_str!("../../../assets/machines/vmc.mch")),
         ("machines", "fehlmann-picomax55.mch") => Some(include_str!("../../../assets/machines/fehlmann-picomax55.mch")),
         ("machines", "tilthead.mch") => Some(include_str!("../../../assets/machines/tilthead.mch")),
@@ -433,6 +441,7 @@ fn embedded(kind: &str, file: &str) -> Option<&'static str> {
         ("machines", "grbl-3axis.mch") => Some(include_str!("../../../assets/machines/grbl-3axis.mch")),
         ("machines", "fluidnc-3040.mch") => Some(include_str!("../../../assets/machines/fluidnc-3040.mch")),
         ("machines", "ooznest-workbee-1000x1500.mch") => Some(include_str!("../../../assets/machines/ooznest-workbee-1000x1500.mch")),
+        ("machines", "maxicam-s0609.mch") => Some(include_str!("../../../assets/machines/maxicam-s0609.mch")),
         ("machines", "carbide3d-shapeoko-5-pro-4x4.mch") => Some(include_str!("../../../assets/machines/carbide3d-shapeoko-5-pro-4x4.mch")),
         ("machines", "carbide3d-shapeoko-5-pro-4x2.mch") => Some(include_str!("../../../assets/machines/carbide3d-shapeoko-5-pro-4x2.mch")),
         ("machines", "carbide3d-shapeoko-5-pro-2x2.mch") => Some(include_str!("../../../assets/machines/carbide3d-shapeoko-5-pro-2x2.mch")),
@@ -470,6 +479,7 @@ fn embedded(kind: &str, file: &str) -> Option<&'static str> {
         ("machines", "agiecut-classic-2s.mch") => Some(include_str!("../../../assets/machines/agiecut-classic-2s.mch")),
         ("machines", "g-edm.mch") => Some(include_str!("../../../assets/machines/g-edm.mch")),
         ("machines", "ac-trunnion-mach4.mch") => Some(include_str!("../../../assets/machines/ac-trunnion-mach4.mch")),
+        ("machines", "grbl-laser.mch") => Some(include_str!("../../../assets/machines/grbl-laser.mch")),
         ("machines", "3axis-vmc.mch") => Some(include_str!("../../../assets/machines/3axis-vmc.mch")),
         _ => None,
     }

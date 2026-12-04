@@ -1,4 +1,4 @@
-//! App, posting, `.camproj` round-trip (conditional v91), MCP, and stock-check
+//! App, posting, `.camproj` round-trip (conditional v93), MCP, and stock-check
 //! integration tests for #4719 (2D Pocket vertical retract feed).
 //!
 //! Provenance: NeoTech/Camcraft#4719; RS-274 / ISO 6983 G1/G0 vertical retract;
@@ -7,7 +7,7 @@
 use serde_json::{Value, json};
 
 use camcraft_app::commands::{
-    AddTool, CreateOperation, EditOperationParams, GenerateOperation, History, ImportModel, SetStock,
+    AddTool, CreateModelGroup, CreateOperation, EditOperationParams, GenerateOperation, History, ImportModel, SetStock,
 };
 use camcraft_app::geometry::{Point3, cube};
 use camcraft_app::links::{Approach, Link, Links};
@@ -15,6 +15,7 @@ use camcraft_app::machining2d::PocketStrategy;
 use camcraft_app::machining3d::Entry3D;
 use camcraft_app::mcp::Server;
 use camcraft_app::model;
+use camcraft_app::model_group;
 use camcraft_app::operation::{self, Height, OpParams, OpStatus, OpType, SrcRef};
 use camcraft_app::posting;
 use camcraft_app::project::{self, NEWEST_PROJECT_VERSION, PROJECT_VERSION, ProjectError, RETRACT_FEED_PROJECT_VERSION};
@@ -137,8 +138,38 @@ fn posted_gcode_emits_fed_vertical_lift_followed_by_rapid() {
     assert!(found_pair, "expected G1 Z... F2540 immediately followed by G0 Z... in posted NC:\n{nc}");
 }
 
+/// #4719 after #4596: a file with a model group (v91) and a retract feed
+/// writes the retract-feed step, the higher one, so that a v91 reader
+/// refuses it. The file opens back with both records.
 #[test]
-fn camproj_roundtrip_uses_conditional_v91_and_keeps_ordinary_v88_when_unset() {
+fn a_retract_feed_with_a_model_group_writes_the_retract_feed_step() {
+    let (world, mut history) = pocket_world();
+    for name in ["Left", "Right"] {
+        let _ = model::spawn(&world, name);
+    }
+    history.execute(
+        &world,
+        CreateModelGroup::new(&world, Some("Parts"), &["Left".to_owned(), "Right".to_owned()]).expect("group"),
+    );
+    history.execute(
+        &world,
+        CreateOperation::new(&world, "P1", "EM-0600-4FL", SrcRef::Entity("boss".into()), pocket_40x30(Some(RF)))
+            .expect("create pocket"),
+    );
+    let text = project::save_text(&world).expect("save");
+    let value: Value = serde_json::from_str(&text).expect("parse");
+    assert_eq!(value["version"].as_u64(), Some(u64::from(RETRACT_FEED_PROJECT_VERSION)));
+    assert!(text.contains("\"model_group\""), "the group is saved: {text}");
+
+    let back = new_world();
+    project::open(&back, &text).expect("open a group and retract-feed file");
+    let ep = model::find_by_name(&back, "P1").expect("P1");
+    assert_eq!(model::operation_of(&back, &ep).expect("op").params, pocket_40x30(Some(RF)));
+    assert_eq!(model_group::groups(&back), model_group::groups(&world));
+}
+
+#[test]
+fn camproj_roundtrip_uses_conditional_v93_and_keeps_ordinary_v88_when_unset() {
     let (world, mut history) = pocket_world();
     let src = SrcRef::Entity("boss".into());
     let p_none = pocket_40x30(None);
@@ -157,7 +188,7 @@ fn camproj_roundtrip_uses_conditional_v91_and_keeps_ordinary_v88_when_unset() {
     let ordinary_val: Value = serde_json::from_str(&ordinary_text).expect("parse ordinary");
     assert_eq!(ordinary_val["version"].as_u64(), Some(u64::from(PROJECT_VERSION)));
 
-    // Setting retract_feed invalidates cached stamp and bumps saved version to RETRACT_FEED_PROJECT_VERSION (91).
+    // Setting retract_feed invalidates cached stamp and bumps saved version to RETRACT_FEED_PROJECT_VERSION (93).
     history.execute(&world, EditOperationParams::new(&world, "P1", p_fed.clone()).expect("edit p1"));
     assert_eq!(operation::status_of(&world, &ep1), OpStatus::Stale);
     history.execute(&world, GenerateOperation::new(&world, "P1").expect("regen p1"));
@@ -169,15 +200,17 @@ fn camproj_roundtrip_uses_conditional_v91_and_keeps_ordinary_v88_when_unset() {
 
     // Reopen preserves retract_feed and fresh status.
     let loaded = new_world();
-    project::open(&loaded, &fed_text).expect("open v91 project");
+    project::open(&loaded, &fed_text).expect("open v93 project");
     let e_loaded = model::find_by_name(&loaded, "P1").expect("P1");
     assert_eq!(model::operation_of(&loaded, &e_loaded).expect("op").params, p_fed);
     assert_eq!(operation::status_of(&loaded, &e_loaded), OpStatus::Ok);
 
-    // v91 stands above main's conditional v89 / v90 steps and is the newest
-    // version this build reads; anything past it stays refused.
+    // v93 stands above main's conditional v89 / v90 / v91 steps and is the
+    // newest version this build reads; anything past it stays refused. v92
+    // is a gap this build does not know (open PRs use it): it is refused too.
+    const { assert!(RETRACT_FEED_PROJECT_VERSION > project::MODEL_GROUP_PROJECT_VERSION) };
     assert_eq!(NEWEST_PROJECT_VERSION, RETRACT_FEED_PROJECT_VERSION);
-    for bad_ver in [NEWEST_PROJECT_VERSION + 1, NEWEST_PROJECT_VERSION + 2] {
+    for bad_ver in [RETRACT_FEED_PROJECT_VERSION - 1, NEWEST_PROJECT_VERSION + 1, NEWEST_PROJECT_VERSION + 2] {
         let mut altered = fed_val.clone();
         altered["version"] = json!(bad_ver);
         let err = project::open(&new_world(), &altered.to_string()).expect_err("bad version refused");
