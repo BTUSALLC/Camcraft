@@ -350,11 +350,14 @@ fn a_pick_on_the_far_side_of_the_axis_is_refused_by_name() {
     says(&why, &["start point", "never folded over"]);
     let why = refusal(&facets, finish(&facets), &exit(pick(-4.6, -9.0)), &law());
     says(&why, &["exit point", "never folded over"]);
-    // Off the path's plane (an offset in Y): it would be turned into the
+    // Out of the lathe's (Z, X) plane (a Y): it would be turned into the
     // plane at its radius, so it is refused too (#5310 review NIT).
     let off = PathPick { xy: Point2::new(9.0, 3.0), z: Some(-5.8) };
     let why = refusal(&facets, finish(&facets), &start(off), &law());
-    says(&why, &["start point", "off the half plane", "never folded over"]);
+    says(&why, &["start point", "out of the lathe's (Z, X) plane", "never folded over"]);
+    // A Y inside the tolerance is the plane.
+    let near_plane = PathPick { xy: Point2::new(9.0, 0.04), z: Some(-5.8) };
+    with_blade_picks(finish(&facets), &facets, None, &start(near_plane), &law()).expect("Y inside the tolerance");
 }
 
 #[test]

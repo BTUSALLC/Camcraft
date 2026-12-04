@@ -175,19 +175,20 @@ pub fn with_blade_picks(
         let (a, b) = (f.station_of(law.window.0), f.station_of(law.window.1));
         (a.min(b), a.max(b))
     };
-    // The path lies in one half plane of the axis; the move is laid at the
-    // pick's station and radius in that half plane. A pick that does not
-    // stand there (on the far side of the axis, or off the plane) would be
-    // folded over to it: refused, never moved.
+    // A turning pick is stated in the lathe's (Z, X) plane, its X the
+    // radius. A negative X stands on the far side of the axis, and a Y off
+    // that plane would be turned into it: each is refused, never folded over.
     let in_plane = |pick: PathPick, p: Sr, what: &str| -> Result<(), String> {
-        let q = crate::geometry::Point3::new(pick.xy.x, pick.xy.y, pick.z.unwrap_or(f64::NAN));
-        let d = f.point(p.1, p.0) - q;
-        let off = d.dot(d).sqrt();
-        if off <= law.tolerance + EPS {
+        if pick.xy.x >= 0.0 && pick.xy.y.abs() <= law.tolerance {
             return Ok(());
         }
+        let why = if pick.xy.x < 0.0 {
+            "has a negative X: it stands on the far side of the axis".to_string()
+        } else {
+            format!("has a Y of {:.3}: it stands out of the lathe's (Z, X) plane", pick.xy.y)
+        };
         Err(format!(
-            "the {what} {} stands {off:.3} mm off the half plane of the path (on the far side of the axis, or out of the lathe's Z, X plane) - a point is never folded over; state it in the path's plane with X as a positive radius, or clear it",
+            "the {what} {} {why} - a point is never folded over; state X as a positive radius and Y as 0, or clear it",
             said(&f, p)
         ))
     };

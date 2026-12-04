@@ -78,9 +78,10 @@ is set), the feed travels along the axis by no more than the tolerance:
 the slant stays in air. The feed is read in pieces of at most the
 tolerance along the axis, each with its whole band and its lowest tip, so
 a contact is never missed; the last tolerance of axial travel is not
-read. A pick that the move would lay somewhere else (the far side of the
-axis, or out of the path's plane by more than the tolerance) is refused,
-never folded over. Pins for the low side of the window and the exit rapid.
+read. A pick with a Y beyond the tolerance (out of the lathe's Z, X
+plane) is refused like a negative X, never folded over. Pins for the low
+side of the window and the exit rapid; each of the four checks was
+switched off once and its pin went red.
 
 **Why.** The window rule alone let a wide window carry a long side cut
 (the review's probe: about 17 mm along the axis at 1 to 2 mm depth). The
@@ -94,3 +95,6 @@ the groove (already cut, in air) valid.
 - The same test on the exit feed: at the exit the window is cut, and the
   window rule already holds the band out of the stock outside it.
 - Refusing every slanted pick: a slant in air is a plain approach.
+- A test of the pick's world point against the laid move: the frame's
+  radial direction is not world X, so it refused each pick; an axis off
+  the origin stays as the review's NIT left it.
