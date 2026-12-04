@@ -75,6 +75,7 @@ mod spindle_row;
 mod kit_review_5268;
 mod stock_size;
 mod dxf_profile;
+mod stock_sketch_edit;
 mod stock_quick_op;
 mod stock_axis;
 mod stock_material;
