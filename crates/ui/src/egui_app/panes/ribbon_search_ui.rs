@@ -50,6 +50,23 @@ pub(in crate::egui_app) fn take_key(ui: &mut Ui, state: &mut State) {
     state.ribbon_view.open_search();
 }
 
+/// The room that the tab row leaves free at the band's right end: the
+/// Fold / Open button (the wider of its two words, so that the tabs do
+/// not jump when it toggles) and the narrowest search field. The tab
+/// row fits its tabs, and its "»" door, left of this room.
+pub(super) fn reserved_width(ui: &Ui, pal: &Tokens, band: Rect) -> f32 {
+    let kt = KitTokens::get();
+    let h = kt.control_height.min((band.height() - 2.0 * kit::CARD_INSET).max(0.0));
+    let gap = pal.item_spacing_x;
+    let font = egui::FontId::proportional(pal.font_label);
+    let word_w = [FOLD_NAME, OPEN_NAME]
+        .into_iter()
+        .map(|w| ui.painter().layout_no_wrap(w.to_owned(), font.clone(), pal.text).size().x)
+        .fold(0.0_f32, f32::max);
+    let fold_w = word_w + pal.font_label * 0.6 + 3.0 * pal.ribbon_tab_pad_x * 0.5;
+    2.0 * gap + fold_w + CommandSearch::compact_width(h)
+}
+
 /// The room that the right end takes: the search field and the Fold
 /// button, from the band's right edge. Returns the left edge of the
 /// cluster, where the update notice must stop.

@@ -61,11 +61,20 @@
    the Model page's Apply in its leaf) had 2 points of room. Under 740
    points the panel drops the group-name row and is 74 points; the tabs,
    the buttons and their labels stay. At revD's 768 the whole card shows.
+8. **Tabs that do not fit go behind a "»" door.** The tab row used to
+   stop at the first tab that did not fit, so the last tabs (Post first)
+   vanished in a narrow window. Now the row keeps the room of a "»"
+   button at its end and lists the tabs left out as rows of a menu; a row
+   is the act of the tab (it selects it). The keys: Escape closes the
+   machine-mode list and the "»" list; Up and Down move through the
+   mode rows (the focus starts on the current mode); Left and Right move
+   between tabs and select them (a click leaves the focus on the tab).
+   Dropped: a scroll of the tab row (a second way to hide tabs).
 
 **Dropped:** the kit's `ribbon::show` with CamCraft SVG masters for every
 command (all ribbon icons would need SVG masters first; #661 keeps the PNG
 set); a stored machine-mode card (#5501); command search and Fold (#5499);
-an overflow menu (#5493); a Simulate tab with new transport commands (Back,
+an overflow menu for the ribbon cells (#5493; the "»" door of item 8 holds tabs only); a Simulate tab with new transport commands (Back,
 Forward, Speed, Collisions, Report): they are not commands today, and the
 Simulate layout is slice 12 of the revD plan.
 

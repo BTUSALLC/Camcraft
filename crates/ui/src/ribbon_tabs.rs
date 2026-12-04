@@ -107,6 +107,9 @@ pub struct RibbonView {
     pub search_focus: bool,
     /// #5499: the highlighted result row of the search.
     pub search_sel: usize,
+    /// The overflow list (the "»" door) of the tabs that do not fit the
+    /// tab row is open.
+    pub tabs_open: bool,
 }
 
 impl RibbonView {

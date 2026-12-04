@@ -110,7 +110,9 @@ pub fn ribbon(
     );
     // #5499: S puts the focus in the command search (no text field typing).
     super::ribbon_search_ui::take_key(ui, state);
-    let tabs_right = tab_row(ui, state, pal, band);
+    // The tabs and their "»" door stop left of the search field and Fold.
+    let right = band.right() - super::ribbon_search_ui::reserved_width(ui, pal, band);
+    let tabs_right = tab_row(ui, state, pal, band, right);
     // #5499: the command search and Fold / Open stand at the band's right.
     let right_left = super::ribbon_search_ui::right_end(ui, state, pal, icons, band, tabs_right + pal.item_spacing_x);
     // #5232: Settings, Home and Donate moved to the application bar; the

@@ -188,3 +188,18 @@ fn the_search_and_fold_stand_at_the_right_of_the_tab_row_at_1366_and_1024() {
         }
     }
 }
+
+#[test]
+fn the_tabs_overflow_door_stays_left_of_the_search_and_fold_in_a_narrow_window() {
+    let mut h = Harness::builder()
+        .with_size(Vec2::new(600.0, 640.0))
+        .build_ui_state(frame, ShellUi::seeded());
+    h.run();
+    let fold = h.get_by_role_and_label(Role::Button, panes::FOLD_NAME).rect();
+    let door = h.get_by_role_and_label(Role::Button, panes::OVERFLOW_NAME).rect();
+    assert!(door.right() <= fold.left(), "the \"»\" door ends before Fold: {door:?} {fold:?}");
+    let hint = super::structural::painted(&h).into_iter().find(|(t, _)| t == "Search commands").map(|(_, p)| p);
+    if let Some(p) = hint {
+        assert!(p.x > door.right() && p.x < fold.left(), "the field stands between the door and Fold ({p:?})");
+    }
+}
