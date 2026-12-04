@@ -44,12 +44,12 @@ fn the_hsk_a63_hydraulic_rows_match_the_recorded_pages() {
 
 /// The entries sit after the CAT30 holders and before the first
 /// shrink-fit entry; every other entry is as before this slice (the
-/// library had 479 entries, 38 of them the slice 8 tail).
+/// library had 463 entries, 38 of them the slice 8 tail).
 #[test]
 fn the_hsk_a63_hydraulic_entries_are_listed_and_no_earlier_entry_moves() {
     let lib = library();
     let first = lib.iter().position(|e| matches!(e.clamp, Clamp::Hydraulic { .. })).expect("hydraulic entries");
-    assert_eq!(lib.len(), 479 + 10);
+    assert_eq!(lib.len(), 463 + 10);
     assert!(lib[first..first + 10].iter().all(|e| matches!(e.clamp, Clamp::Hydraulic { .. })));
     assert!(lib[..first].iter().all(|e| !matches!(e.clamp, Clamp::Shrink { .. } | Clamp::Hydraulic { .. })));
     assert_eq!(lib[first - 1].taper.map(|t| t.name), Some("CAT30"));

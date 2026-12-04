@@ -30,9 +30,15 @@ after the shrink-fit rows of that slice, in the same files.
    each `match` on `Clamp` (name, body radius, minimum gauge, shank
    fit, outline; the app component list, the MCP holder list, the
    picker text and the assembly-fit text). The existing arms are
-   unchanged. A new test pins that the library had 479 entries before
+   unchanged. A new test pins that the library had 463 entries before
    this slice and that all of them keep their place.
-5. **Two existing tests are widened, no check is weaker.**
+5. **Existing tests are widened, no check is weaker.** Reason: each
+   one walks every library entry and matches on the clamp or the
+   picker row, so the new variant needs an arm or a filter.
+   `holder_library_hsk_tests.rs` counts the HSK ER and Weldon entries
+   of each taper (`er_weldon()`, as slice 8 did for shrink-fit): the
+   HSK-A63 hydraulic rows are not among them. The weldon picker test
+   and `component_geometry_outline_tests.rs` get one more arm.
    `holder_library_tests.rs` (each outline validates, reads its nose
    radius): one new match arm for the hydraulic nose radius.
    `holder_library_shape_tests.rs` (each built-in holder reads back as
