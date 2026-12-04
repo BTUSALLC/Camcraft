@@ -103,7 +103,10 @@ const PIECES_MAX: f64 = 4096.0;
 /// its whole band and its lowest tip: a contact is never missed.
 fn side_cut(mat: &Segs, p: Sr, t: Sr, half: f64, tol: f64) -> bool {
     let ds = (t.0 - p.0).abs();
-    if !(ds > tol + EPS) {
+    if !ds.is_finite() {
+        return true;
+    }
+    if ds <= tol + EPS {
         return false;
     }
     let end = (ds - tol) / ds;
