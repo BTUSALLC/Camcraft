@@ -91,6 +91,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         radial,
         mut stock_facets,
         mut stock_aabb,
+        stock_cover_allowance,
         analytic_stock,
         stock_fidelity_known,
         mut section_z,
@@ -685,10 +686,17 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     )));
                 }
             }
-            let stock_footprint = if tool.center_cutting {
+            let stock_footprint = if tool.center_cutting
+                || (stock_facets.is_none() && !matches!(&src, SrcRef::Stock))
+            {
                 None
             } else {
-                camcraft_geometry::geometry::stock_cover::footprint(stock_facets.as_deref(), &m_gen.facets, |s| frame.as_ref().map_or_else(|| s.to_vec(), |f| f.local_facets(s)))
+                camcraft_geometry::geometry::stock_cover::footprint(
+                    stock_facets.as_deref(),
+                    &m_gen.facets,
+                    stock_cover_allowance,
+                    |s| frame.as_ref().map_or_else(|| s.to_vec(), |f| f.local_facets(s)),
+                )
             };
             let cp = ContourParams {
                 tool_diameter: d,

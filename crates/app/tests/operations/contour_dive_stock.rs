@@ -159,60 +159,142 @@ fn dive_whose_disc_overlaps_stock_still_refuses_non_centre_cutting_tool() {
 }
 
 #[test]
-fn without_separate_stock_boss_outline_is_footprint_and_overlap_refuses() {
+fn without_declared_stock_outside_boss_still_refuses() {
     let (world, _h) = setup_world(false);
-    // No separate stock: material.facets is the 80 x 133 boss itself
-    // ([-40, 40] x [-66.5, 66.5]). Lead::Arc { radius: 20.0 } clears it.
-    let ok = generate(&world, Lead::Arc { radius: 20.0 }, Entry3D::Plunge)
-        .expect("dive well outside boss footprint without separate stock succeeds");
-    assert!(!ok.moves.is_empty());
+    for entry in [Entry3D::Plunge, Entry3D::Arc] {
+        let err = generate(&world, Lead::Arc { radius: 20.0 }, entry)
+            .expect_err("without declared stock an outside lead cannot prove an air plunge");
+        assert!(
+            err.contains(CENTER_CUT_REFUSAL),
+            "expected {CENTER_CUT_REFUSAL}, got: {err}"
+        );
+    }
+}
 
-    // Add a wider base flange below the cut band ([-130, 130] x [0, 80]) to the
-    // part: without separate stock, material.facets' XY projection covers the
-    // dive site, so the same non-centre-cutting plunge must be refused.
-    let wide_world = new_world();
-    let mut h2 = History::default();
-    let base = cube(
-        Point3::new(-130.0, -130.0, 0.0),
-        Point3::new(130.0, 130.0, 80.0),
+#[test]
+fn unknown_stock_fidelity_cannot_prove_outside_lead_clearance() {
+    let (world, mut h) = setup_world(false);
+    h.execute(
+        &world,
+        ImportModel::from_mesh(
+            "stock-source",
+            cube(
+                Point3::new(-40.0, -66.5, 0.0),
+                Point3::new(40.0, 66.5, 108.0),
+            ),
+        )
+        .with_fidelity(Some(camcraft_app::model_fidelity::UNKNOWN_MM)),
     );
-    let upper = cube(
-        Point3::new(-40.0, -66.5, 80.0),
-        Point3::new(40.0, 66.5, 108.0),
+    h.execute(
+        &world,
+        SetStock::new(
+            &world,
+            StockShape::FromModel {
+                source: "stock-source".into(),
+            },
+            Location::default(),
+        )
+        .expect("stock copy with unknown fidelity"),
     );
-    let facets: Vec<_> = base
-        .facets
-        .iter()
-        .chain(upper.facets.iter())
-        .copied()
-        .collect();
-    h2.execute(
-        &wide_world,
-        ImportModel::from_mesh("boss", Mesh::from_facets(facets)),
+    let err = generate(&world, Lead::Arc { radius: 20.0 }, Entry3D::Plunge)
+        .expect_err("unknown stock fidelity cannot prove an outside air entry");
+    assert!(
+        err.contains(CENTER_CUT_REFUSAL),
+        "expected {CENTER_CUT_REFUSAL}, got: {err}"
+    );
+}
+
+#[test]
+fn declared_stock_as_operation_source_keeps_air_entry() {
+    let (world, _h) = setup_world(true);
+    let op = Operation {
+        tool: TOOL.into(),
+        src: SrcRef::Stock,
+        params: contour_params(Lead::Arc { radius: 20.0 }, Entry3D::Plunge),
+        stamp: None,
+        setup: None,
+        area: Default::default(),
+        coolant: Default::default(),
+        after: Default::default(),
+        suppressed: false,
+    };
+    let (path, warnings) = operation::generate(&world, &op, "contour")
+        .expect("declared stock used as material still supplies the stock cover");
+    assert!(!path.moves.is_empty());
+    assert!(
+        !warnings.iter().any(|warning| warning.blocks_post()),
+        "{warnings:?}"
+    );
+}
+
+#[test]
+fn true_cylinder_rim_between_mesh_chords_refuses_non_centre_cutting_dive() {
+    let world = new_world();
+    let mut h = History::default();
+    let angle = std::f64::consts::PI / 32.0;
+    let (x, y) = (149.7 * angle.cos(), 149.7 * angle.sin());
+    h.execute(
+        &world,
+        ImportModel::from_mesh(
+            "boss",
+            cube(
+                Point3::new(x - 0.05, y - 0.05, 0.0),
+                Point3::new(x + 0.05, y + 0.05, 108.0),
+            ),
+        ),
+    );
+    h.execute(
+        &world,
+        SetStock::new(
+            &world,
+            StockShape::Cylinder {
+                diameter: 300.0,
+                height: 108.0,
+            },
+            Location::default(),
+        )
+        .expect("cylinder stock"),
     );
     let em = catalog()
         .into_iter()
         .find(|(n, _)| *n == "EM-1000-4FL")
         .map(|(_, t)| t)
         .expect("catalog");
-    let face_mill = Tool {
-        kind: ToolKind::BullNose,
-        diameter: 50.0,
-        corner_r: 4.0,
-        flute_len: 40.0,
-        shank_d: 25.0,
+    let tool = Tool {
+        diameter: 0.1,
+        shank_d: 0.1,
         center_cutting: false,
         ..em
     };
-    h2.execute(
-        &wide_world,
-        AddTool::new(&wide_world, TOOL, face_mill).expect("tool"),
+    h.execute(
+        &world,
+        AddTool::new(&world, TOOL, tool).expect("small non-centre-cutting tool"),
     );
-
-    let err = generate(&wide_world, Lead::Arc { radius: 20.0 }, Entry3D::Plunge)
-        .expect_err("dive over wider part footprint without separate stock must refuse");
+    let mut params = contour_params(Lead::None, Entry3D::Plunge);
+    if let OpParams::Contour {
+        stock_to_leave,
+        tolerance,
+        ..
+    } = &mut params
+    {
+        *stock_to_leave = 0.0;
+        *tolerance = 0.001;
+    }
+    let op = Operation {
+        tool: TOOL.into(),
+        src: SrcRef::Entity("boss".into()),
+        params,
+        stamp: None,
+        setup: None,
+        area: Default::default(),
+        coolant: Default::default(),
+        after: Default::default(),
+        suppressed: false,
+    };
+    let err = operation::generate(&world, &op, "contour")
+        .expect_err("a tool over true round stock cannot plunge through the mesh chord gap");
     assert!(
-        err.contains(CENTER_CUT_REFUSAL),
+        err.to_string().contains(CENTER_CUT_REFUSAL),
         "expected {CENTER_CUT_REFUSAL}, got: {err}"
     );
 }
