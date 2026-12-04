@@ -126,7 +126,8 @@ pub(crate) const NAVS: [Nav; NAV_COUNT] = [
 #[must_use]
 pub(crate) fn bar_rect(pane: egui::Rect) -> egui::Rect {
     let room = (pane.width() - 2.0 * SIDE).max(BAR_MIN_W);
-    let rows = rows(room);
+    // One row whenever it fits (the common case); else the wrap.
+    let rows = if room >= BAR_W { vec![NAVS.to_vec()] } else { rows(room) };
     let w = rows.iter().map(|r| row_width(r)).fold(0.0_f32, f32::max);
     let h = rows.len() as f32 * (NAV_PX + NAV_GAP) - NAV_GAP + 2.0 * PAD;
     let min = egui::pos2(pane.center().x - w * 0.5, pane.max.y - BOTTOM_MARGIN - h);
