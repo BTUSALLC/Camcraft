@@ -92,7 +92,7 @@ fn a_click_on_the_pill_unfolds_the_card_without_a_command() {
 
 /// The selection version and the camera angles: what a press that also
 /// reached the view under the pill would change.
-fn view_facts(h: &H) -> (u64, f32, f32) {
+fn view_facts(h: &H) -> (u64, f64, f64) {
     let st = &h.state().state;
     (st.selection_version, st.cam.yaw, st.cam.pitch)
 }
