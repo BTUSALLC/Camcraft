@@ -38,6 +38,19 @@ use super::theme::Tokens;
 /// pane that draws this frame, inside that pane's card.
 pub(crate) trait PaneBody {
     fn draw(&mut self, ui: &mut egui::Ui, tab: &Tab);
+
+    /// The picture that is the ground under the cards (#5354): the 3D
+    /// view's target, drawn over the whole of `ground_of`. `None` keeps
+    /// the plain viewport colour.
+    fn ground(&self) -> Option<egui::TextureId> {
+        None
+    }
+}
+
+/// The workspace ground in `ui` (the central panel, its margin included):
+/// the area the 3D view covers under the cards (#5354).
+pub(crate) fn ground_of(ui: &egui::Ui) -> Rect {
+    cards::ground_of(ui)
 }
 
 /// One pane of the main area as the last frame laid it out: its active

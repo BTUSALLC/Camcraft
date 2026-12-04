@@ -38,10 +38,32 @@ fn every_overlay_ink_clears_3_to_1_on_the_light_viewport() {
 fn the_light_palette_move_inks_clear_3_to_1() {
     let p = &Semantic::OFF_LIGHT_GROUND;
     let ground = Tokens::LIGHT.viewport;
-    for (name, c) in [("feed", p.feed), ("rapid", p.rapid), ("plunge", p.plunge)] {
+    for (name, c) in [("feed", p.feed), ("rapid", p.rapid), ("plunge", p.plunge), ("arrow", p.arrow)] {
         let r = contrast::ratio(ink(c), ground);
         assert!(r >= GRAPHIC, "{name} on the light viewport reads {r:.2}:1, under {GRAPHIC}:1");
     }
+}
+
+/// #2261: the direction arrows wear a second colour in every set: it
+/// clears 3:1 on its own viewport ground and stands apart from the feed
+/// it sits on for normal vision too (the remaps hold it for their eyes
+/// through `must_distinguish`). The house set is the teal the maintainer
+/// asked for.
+#[test]
+fn every_arrow_ink_reads_on_its_ground_and_apart_from_the_feed() {
+    for light in [false, true] {
+        let ground = if light { Tokens::LIGHT.viewport } else { Tokens::DARK.viewport };
+        for mode in [ColorVision::Off, ColorVision::Protan, ColorVision::Deutan, ColorVision::Tritan] {
+            let p = palette_for(mode, light);
+            let r = contrast::ratio(ink(p.arrow), ground);
+            assert!(r >= GRAPHIC, "{mode:?} light {light}: the arrow reads {r:.2}:1");
+            let wide = |c: [f32; 3]| [f64::from(c[0]), f64::from(c[1]), f64::from(c[2])];
+            let d = cvd::seen_apart(wide(p.arrow), wide(p.feed), ColorVision::Off);
+            assert!(d >= MIN_DE00, "{mode:?} light {light}: arrow/feed CIEDE2000 {d:.1}");
+        }
+    }
+    assert_eq!(Semantic::OFF.arrow, [0.10, 0.78, 0.82], "teal on the dark ground");
+    assert_eq!(Semantic::OFF_LIGHT_GROUND.arrow, [0.00, 0.42, 0.47], "deep teal on the light ground");
 }
 
 #[test]
@@ -74,16 +96,26 @@ fn a_dimmed_path_fades_toward_a_light_ground_and_darkens_on_a_dark_one() {
     assert!(faded[0] > faded[1] + 0.2, "the faded red is still red: {faded:?}");
 }
 
+/// Relative luminance of an ink, for "darker than" between surfaces.
+fn lum(c: Color32) -> f64 {
+    contrast::luma(c)
+}
+
 #[test]
 fn the_light_cube_sits_a_step_under_the_viewport_with_darker_edges() {
     let k = cube_ink(true);
     let ground = Tokens::LIGHT.viewport;
-    let brightest = k.face_base + k.face_span;
-    assert!(brightest < f32::from(ground.r().min(ground.g()).min(ground.b())), "faces darker than the ground");
-    assert!(f32::from(k.edge.r()) < k.face_base, "edges darker than the faces");
+    assert!(lum(k.face_lit) < lum(ground), "faces darker than the ground");
+    assert_ne!(k.face_hover, k.face_lit, "a hovered face is not the lit face");
+    assert!(lum(k.face_shade) < lum(k.face_lit), "the shaded face darker than the lit one");
+    assert!(lum(k.edge) < lum(k.face_shade), "edges darker than the faces");
     for (what, c) in [("label", k.label), ("hint", k.hint), ("glyph", k.glyph_off)] {
-        let r = contrast::ratio(c, Color32::from_gray(k.button));
+        let r = contrast::ratio(c, k.button);
         assert!(r >= GRAPHIC, "{what} on the light cube button reads {r:.2}:1");
+    }
+    for face in [k.face_shade, k.face_lit, k.face_hover] {
+        let r = contrast::ratio(k.label, face);
+        assert!(r >= GRAPHIC, "the label on a light face reads {r:.2}:1");
     }
     let r = contrast::ratio(k.hint, ground);
     assert!(r >= contrast::BODY, "the corner hint reads {r:.2}:1 on the light viewport");
@@ -93,14 +125,36 @@ fn the_light_cube_sits_a_step_under_the_viewport_with_darker_edges() {
 }
 
 #[test]
-fn the_dark_cube_keeps_its_greys() {
-    let k = cube_ink(false);
-    assert_eq!((k.face_base, k.face_span, k.hover_lift, k.button), (46.0, 46.0, 52, 46));
+fn the_dark_cube_wears_the_kit_surfaces_and_keeps_its_inks() {
+    // #5425: the surfaces are the kit's tokens; the inks stay the cube
+    // keys of the token table, byte for byte.
+    let (k, t) = (cube_ink(false), Tokens::DARK);
+    assert_eq!(k.disc, t.ink, "the kit's navigation card");
+    assert_eq!(k.rim, super::theme::with_alpha(t.border, super::ground_ink::DARK_RIM_ALPHA), "a quiet rim");
+    assert_eq!((k.face_shade, k.face_lit, k.face_hover), (t.ink_alt, t.border, t.selection_bg));
+    assert_eq!((k.button, k.button_hover), (t.field_bg, t.field_hover), "kit control fills");
     assert_eq!(k.edge, Color32::from_white_alpha(170));
     assert_eq!(k.label, Color32::from_white_alpha(230));
     assert_eq!(k.hint, Color32::from_white_alpha(200));
     assert_eq!(k.marker, [Color32::from_gray(225), Color32::from_gray(240), Color32::WHITE]);
     assert!(!k.outline_buttons);
+    for face in [k.face_shade, k.face_lit, k.face_hover] {
+        let r = contrast::ratio(k.label, face);
+        assert!(r >= GRAPHIC, "the label on a dark face reads {r:.2}:1");
+    }
+    assert!(lum(k.face_shade) < lum(k.face_lit), "the shaded face darker than the lit one");
+    assert_ne!(k.face_hover, k.face_lit, "a hovered face is not the lit face");
+    assert_ne!(k.face_hover, k.face_shade, "a hovered face is not the shaded face");
+    assert!(contrast::ratio(k.edge, k.face_lit) >= GRAPHIC, "dark edges read on the lit face");
+    assert!(contrast::ratio(k.edge, k.face_shade) >= GRAPHIC, "dark edges read on the shaded face");
+}
+
+#[test]
+fn the_dark_disc_is_darker_than_the_viewport_ground() {
+    let k = cube_ink(false);
+    assert!(lum(k.disc) < lum(Tokens::DARK.viewport), "the dark disc sits under the ground");
+    let l = cube_ink(true);
+    assert!(lum(l.disc) > lum(Tokens::LIGHT.viewport), "the light disc is paler than its ground");
 }
 
 #[test]
