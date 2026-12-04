@@ -35,3 +35,4 @@ files. This file, `README.md`, stays.
 | #5258 | Heidenhain posts: a verified manual tool change is machine-file data | [5258-manual-change-verified.md](5258-manual-change-verified.md) |
 | #5198 | Refuse two part-in-spindle setups on one G43 H register with different stick-outs | [5198-shared-g43-h.md](5198-shared-g43-h.md) |
 | #5417 | DIN/ISO post: NC 340 420 writes G62 P01 only with software option 2 | [5417-itnc420-option2.md](5417-itnc420-option2.md) |
+| #5441 | A DXF profile in a 3+2 setup lies on the setup's own top plane | [5441-dxf-3plus2-plane.md](5441-dxf-3plus2-plane.md) |
