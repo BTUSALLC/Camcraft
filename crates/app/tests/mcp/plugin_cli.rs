@@ -75,6 +75,31 @@ fn the_cli_reviews_installs_approves_and_imports_into_a_saved_project() {
 }
 
 #[test]
+fn an_import_does_not_save_over_a_file_that_exists() {
+    // `--save` names a new project: a file there already is refused by name, before the plugin runs,
+    // and keeps its bytes.
+    let dir = tempfile::tempdir().expect("temp dir");
+    let plugins = dir.path().join("plugins");
+    let pkg = package(&dir.path().join("src"), &manifest(&["stl"]), &writes(&box_stl(dir.path())));
+    let pkg = pkg.to_str().expect("utf-8 path");
+    let (_, check) = answer(&cli(&plugins, &["check", pkg]));
+    let hash = check["hash"].as_str().expect("hash").to_owned();
+    assert_eq!(answer(&cli(&plugins, &["install", pkg])).0, 0);
+    assert_eq!(answer(&cli(&plugins, &["approve", ID, "--hash", &hash])).0, 0);
+
+    let project = dir.path().join("part.camproj");
+    std::fs::write(&project, "the user's own project\n").expect("write");
+    let file = mesh_file(dir.path());
+    let o = cli(
+        &plugins,
+        &["import", &format!("{ID}.mesh"), file.to_str().expect("utf-8 path"), "--save", project.to_str().expect("utf-8 path")],
+    );
+    assert_eq!(answer(&o).0, 1, "a refusal: {}", stderr(&o));
+    assert!(stderr(&o).contains("exists already"), "{}", stderr(&o));
+    assert_eq!(std::fs::read_to_string(&project).expect("read"), "the user's own project\n", "the file is kept");
+}
+
+#[test]
 fn a_wrong_command_line_is_exit_2() {
     let dir = tempfile::tempdir().expect("temp dir");
     let plugins = dir.path().join("plugins");

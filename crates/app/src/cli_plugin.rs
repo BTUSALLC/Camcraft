@@ -39,7 +39,7 @@ OPTIONS:
     --input-folder        approve: let the plugin read the files next to the file
     --options <json>      import: the options object of the entry (default {})
     --name <model>        import: the name of the new model (default the file's stem)
-    --save <project>      import: save the document as this .camproj project
+    --save <project>      import: save the document as this new .camproj project (an existing file is refused)
     -h, --help            print this usage and exit 0
 
 The answer is JSON on stdout; a refusal is one line on stderr.
@@ -110,12 +110,22 @@ fn import(target: &str, file: &str, flags: &Flags) -> Result<Result<Value, Strin
     {
         return Err(format!("--save takes a .camproj project, not {}", path.display()));
     }
+    // `--save` names a new project: a file there already is never replaced. Checked before the plugin
+    // runs and again before the save, as a run can take minutes.
+    let new_file = |path: &Path| -> Result<(), String> {
+        match std::fs::symlink_metadata(path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            _ => Err(format!("{} exists already; --save writes a new project, so give another name", path.display())),
+        }
+    };
     let run = || -> Result<Value, String> {
+        save.as_deref().map_or(Ok(()), new_file)?;
         let root = folder()?;
         let mut env = Env::fresh();
         let req = PluginImport { plugin: id, entry, path: Path::new(file), options, name: flags.value("--name") };
         let mut out = plugin::import_with_plugin(&mut env, &root, &req)?;
         if let Some(path) = &save {
+            new_file(path)?;
             crate::project::save(&env.world, path).map_err(|e| format!("the project was not saved: {e}"))?;
             out["saved"] = json!(path.display().to_string());
         }
