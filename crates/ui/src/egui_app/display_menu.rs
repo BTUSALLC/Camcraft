@@ -110,11 +110,9 @@ fn entries(ui: &mut egui::Ui, state: &mut State, compact: bool) {
     let width = ui.available_width().max(MODE_W);
     super::layout::kit_dropdown(ui, MODE_DROPDOWN, &mut pick, &names, width).on_hover_text(state.display.tooltip());
     let mut kept = false;
-    if pick != before {
-        if let Some(&mode) = DisplayMode::ALL.get(pick) {
-            state.display = mode;
-            kept = true;
-        }
+    if let Some(&mode) = DisplayMode::ALL.get(pick).filter(|_| pick != before) {
+        state.display = mode;
+        kept = true;
     }
     ui.separator();
     ui.strong(GROUP_LOOK_AT);

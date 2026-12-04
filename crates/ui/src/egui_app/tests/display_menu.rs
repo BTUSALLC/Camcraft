@@ -29,22 +29,6 @@ fn checked(h: &Harness<'static, ShellUi>, label: &str) -> Option<Toggled> {
     h.get_by_label(label).accesskit_node().toggled()
 }
 
-/// The mode drop-down of the open menu: it shows the current mode as its value.
-fn mode_combo<'a>(h: &'a Harness<'static, ShellUi>) -> egui_kittest::Node<'a> {
-    let now = h.state().state.display.label();
-    h.query_all_by(|n| n.role() == egui::accesskit::Role::ComboBox && n.value().as_deref() == Some(now))
-        .next()
-        .expect("the display-mode drop-down shows the current mode")
-}
-
-/// Open the drop-down and pick `mode` from its list, as a user does.
-fn pick_mode(h: &mut Harness<'static, ShellUi>, mode: DisplayMode) {
-    mode_combo(h).click();
-    h.run_steps(3);
-    h.query_all_by_label(mode.label()).last().expect("the mode is in the list").click();
-    h.run_steps(3);
-}
-
 #[test]
 fn the_display_button_opens_and_closes_the_menu_and_the_labels_exist() {
     let mut h = open_menu();

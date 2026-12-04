@@ -114,13 +114,13 @@ fn wireframe_disables_the_two_switches_and_keeps_their_values() {
     assert!(!disabled(&h, menu::GROUND_SHADOW) && !disabled(&h, menu::AMBIENT_OCCLUSION));
     // Both wireframe modes, "Wireframe, see-through" (#2636) included.
     for mode in [DisplayMode::Wireframe, DisplayMode::WireframeSeeThrough] {
-        press(&mut h, mode.label());
+        pick_mode(&mut h, mode);
         assert!(disabled(&h, menu::GROUND_SHADOW), "{mode:?} draws no shadow, and the menu says so");
         assert!(disabled(&h, menu::AMBIENT_OCCLUSION), "{mode:?} draws no lit face, and the menu says so");
         assert_eq!(switches(&h), (true, true), "the values stay for the next shaded mode");
         assert_eq!(checked(&h, menu::GROUND_SHADOW), Some(Toggled::True));
     }
-    press(&mut h, DisplayMode::Shaded.label());
+    pick_mode(&mut h, DisplayMode::Shaded);
     assert!(!disabled(&h, menu::GROUND_SHADOW) && !disabled(&h, menu::AMBIENT_OCCLUSION));
 }
 
