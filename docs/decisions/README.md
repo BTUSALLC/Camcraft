@@ -23,6 +23,7 @@ files. This file, `README.md`, stays.
 |---|---|---|
 | #4498 | The menu bar is the revD set (File, Edit, View, Operations, Window, Help) from the command table | [4498-menu-bar.md](4498-menu-bar.md) |
 | #5425 | The view cube in the kit look; face labels printed on their faces as a mapped glyph mesh | [5425-view-cube.md](5425-view-cube.md) |
+| #5468 | Path kernel rule states the two missing points of decision D2 | [5468-path-kernel-d2-points.md](5468-path-kernel-d2-points.md) |
 | #1690 | The gate builds without sccache when its server does not answer | [1690-sccache-fallback.md](1690-sccache-fallback.md) |
 | #4500 | The sim replay turns the tilt chain's joint angles (r2, on main's canonical letters) | [4500-sim-joint-angles-r2.md](4500-sim-joint-angles-r2.md) |
 | #3803 | The live-ai lane: ignored provider smoke tests that skip without a key or a server | [3803-live-ai-smoke.md](3803-live-ai-smoke.md) |
