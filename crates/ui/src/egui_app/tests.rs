@@ -354,6 +354,8 @@ mod import_outward;
 mod ribbon_accesskit;
 // #4484: the one command table, the menu bar and its layout test.
 mod command_table;
+// #4498: the revD menu set, View > Panels and Theme, the overflow.
+mod menu_set;
 // #5232: the kit's application bar, its document tab and quick actions.
 mod app_bar;
 // #1946: native AI chat dock panel, worker, Inbox::channel MCP dispatch, and offline UI tests.
