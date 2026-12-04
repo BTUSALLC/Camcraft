@@ -29,6 +29,22 @@ fn checked(h: &Harness<'static, ShellUi>, label: &str) -> Option<Toggled> {
     h.get_by_label(label).accesskit_node().toggled()
 }
 
+/// The mode drop-down of the open menu: it shows the current mode as its value.
+fn mode_combo<'a>(h: &'a Harness<'static, ShellUi>) -> egui_kittest::Node<'a> {
+    let now = h.state().state.display.label();
+    h.query_all_by(|n| n.role() == egui::accesskit::Role::ComboBox && n.value().as_deref() == Some(now))
+        .next()
+        .expect("the display-mode drop-down shows the current mode")
+}
+
+/// Open the drop-down and pick `mode` from its list, as a user does.
+fn pick_mode(h: &mut Harness<'static, ShellUi>, mode: DisplayMode) {
+    mode_combo(h).click();
+    h.run_steps(3);
+    h.query_all_by_label(mode.label()).last().expect("the mode is in the list").click();
+    h.run_steps(3);
+}
+
 #[test]
 fn the_display_button_opens_and_closes_the_menu_and_the_labels_exist() {
     let mut h = open_menu();
@@ -75,23 +91,6 @@ fn move_and_rotate_head_the_menu_and_a_press_closes_it() {
     h.run();
     assert!(h.state().state.move_handles, "the Move row has the button's effect");
     assert!(!h.state().state.display_menu_open, "the menu closes, the controls panel is free");
-}
-
-#[test]
-fn each_display_mode_entry_sets_the_mode_and_shows_the_check() {
-    let mut h = open_menu();
-    assert_eq!(checked(&h, "Shaded, with edges"), Some(Toggled::True), "the default mode is checked");
-    for mode in [DisplayMode::Shaded, DisplayMode::Wireframe, DisplayMode::ShadedHiddenEdges, DisplayMode::ShadedEdges] {
-        h.get_by_label(mode.label()).click();
-        h.run_steps(2);
-        assert_eq!(h.state().state.display, mode, "{:?} sets its mode", mode.label());
-        for other in DisplayMode::ALL {
-            let want = if other == mode { Toggled::True } else { Toggled::False };
-            assert_eq!(checked(&h, other.label()), Some(want), "check of {:?} in {mode:?}", other.label());
-        }
-        assert!(h.state().state.display_menu_open, "a choice keeps the menu open");
-    }
-    assert!(h.state().state.pending.is_empty(), "a display mode is view state, never a command");
 }
 
 #[test]
@@ -265,8 +264,7 @@ fn the_display_mode_and_the_grid_are_kept_in_the_view_file() {
     h.run();
     let p = hud(h.state()).nav_rect(viewcube::Nav::Display).center();
     click_viewport(&mut h, p);
-    h.get_by_label("Shaded, with hidden edges").click();
-    h.run_steps(2);
+    pick_mode(&mut h, DisplayMode::ShadedHiddenEdges);
     h.get_by_label(menu::SHOW_GRID).click();
     h.run_steps(2);
     let (prefs, note) = view::load(&file);
@@ -293,36 +291,31 @@ fn the_display_mode_and_the_grid_are_kept_in_the_view_file() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The Display mode group is ONE kit drop-down: opening it lists the five
-/// modes, and a pick of each sets `state.display`, keeps the menu open and
-/// reaches the view file path (`persist_view`). Same state as the old radios.
+/// The Display mode group is ONE kit drop-down: it shows the current mode
+/// (the default is checked at the start), and a pick of each mode from its
+/// list sets `state.display`, keeps the menu open and queues no command.
 #[test]
 fn the_display_mode_drop_down_sets_each_mode() {
     let mut h = open_menu();
-    for target in DisplayMode::ALL {
-        h.get_by_role(egui::accesskit::Role::ComboBox).click();
-        h.run_steps(3);
-        for m in DisplayMode::ALL {
-            assert!(h.query_all_by_label(m.label()).next().is_some(), "{:?} is in the list", m.label());
-        }
-        h.query_all_by_label(target.label()).last().expect("entry").click();
-        h.run_steps(3);
-        assert_eq!(h.state().state.display, target, "the pick sets the mode");
+    assert_eq!(mode_combo(&h).value().as_deref(), Some("Shaded, with edges"), "the default mode shows");
+    for mode in [DisplayMode::Shaded, DisplayMode::Wireframe, DisplayMode::ShadedHiddenEdges, DisplayMode::WireframeSeeThrough, DisplayMode::ShadedEdges] {
+        pick_mode(&mut h, mode);
+        assert_eq!(h.state().state.display, mode, "{:?} sets its mode", mode.label());
+        assert_eq!(mode_combo(&h).value().as_deref(), Some(mode.label()), "the drop-down shows {:?}", mode.label());
         assert!(h.state().state.display_menu_open, "a pick keeps the menu open");
-        assert!(h.state().state.pending.is_empty(), "never a command");
     }
+    assert!(h.state().state.pending.is_empty(), "a display mode is view state, never a command");
 }
 
-/// The drop-down is reachable from the keyboard: it takes focus by Tab, and
-/// Enter opens its list.
+/// The drop-down is reachable from the keyboard: it takes focus, and Enter
+/// opens its list.
 #[test]
 fn the_display_mode_drop_down_is_keyboard_reachable() {
     let mut h = open_menu();
-    let combo = h.get_by_role(egui::accesskit::Role::ComboBox);
-    combo.focus();
+    mode_combo(&h).focus();
     h.run_steps(2);
-    assert!(h.get_by_role(egui::accesskit::Role::ComboBox).is_focused(), "the drop-down can hold focus");
+    assert!(mode_combo(&h).is_focused(), "the drop-down can hold focus");
     h.key_press(egui::Key::Enter);
     h.run_steps(3);
-    assert!(h.query_all_by_label(DisplayMode::ALL[1].label()).next().is_some(), "Enter opens the list");
+    assert!(h.query_all_by_label(DisplayMode::Shaded.label()).next().is_some(), "Enter opens the list");
 }

@@ -336,6 +336,10 @@ fn layout_window_display_menu() {
         "Orthographic view",
     ]);
     assert_stack_in(&h, pane, "Display menu", &anchors);
+    // #5497: the mode is one drop-down, to save rows. Report the rows that
+    // still need a scroll at 1366 x 768 (the last row below the pane's room).
+    let last_row = h.get_by_label("Ambient occlusion").rect();
+    eprintln!("MENU-FIT 1366x768: last row bottom {} button top {} pane top {}", last_row.bottom(), button.top(), pane.top());
     // The rows below the Tools group scroll into view.
     for _ in 0..4 {
         h.get_by_label("Grid").scroll_down();
