@@ -9,7 +9,7 @@ use egui_kittest::kittest::NodeT;
 
 use super::*;
 
-const PROFILE: &str = "Text SN-0471";
+const PROFILE: &str = "Text L-7";
 
 fn shell_on_stock() -> Harness<'static, ShellUi> {
     let mut shell = ShellUi::blank();
@@ -129,7 +129,7 @@ fn stock_text_is_picked_in_stock_coordinates_and_engraves_through_the_operation_
     }
     h.run_steps(2);
     press(&mut h, "Add text…");
-    enter_text(&mut h, "SN-0471");
+    enter_text(&mut h, "L-7");
     super::untouched_fields::type_digits(&mut h, "Cap height", 0, "0.2");
     super::untouched_fields::type_digits(&mut h, "Letter spacing", 0, "0.02");
     super::untouched_fields::type_digits(&mut h, "Angle (deg)", 0, "30");
