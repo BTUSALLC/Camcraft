@@ -355,7 +355,7 @@ fn header_notes_use_each_shipped_dialect_and_keep_the_full_surface_bound() {
 #[test]
 fn g_edm_comments_hold_no_real_time_character() {
     let cps = read("assets/posts/g-edm.cps");
-    let m = json!({ "model": "G-EDM! ~Wire", "kind": "wire_edm", "edm": { "awt": false } });
+    let m = json!({ "name": "G-EDM! ~Wire", "kind": "wire_edm", "edm": { "awt": false } });
     let p = |name: &str, value: serde_json::Value| cnc::Record::Param { name: name.into(), value };
     let mv = cnc::MoveRec {
         kind: MoveKind::Feed, x: -20.0, y: 0.0, z: 0.0,
