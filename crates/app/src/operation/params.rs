@@ -169,6 +169,8 @@ impl OpParams {
                             None => 0,
                             Some(ChainSide::Inside) => 1,
                             Some(ChainSide::Outside) => 2,
+                            Some(ChainSide::Left) => 3,
+                            Some(ChainSide::Right) => 4,
                         });
                         h.write_u8(u8::from(o.reverse));
                     }
@@ -369,7 +371,7 @@ impl OpParams {
             | OpParams::SinkerBurn { .. }
             | OpParams::SinkerSideBurn { .. }
             | OpParams::SlotUndercut { .. }
-            | OpParams::PlasmaProfile { .. } | OpParams::WaterjetProfile { .. } => self.stamp_cutting(world, setup, src, h),
+            | OpParams::PlasmaProfile { .. } | OpParams::WaterjetProfile { .. } | OpParams::LaserProfile { .. } => self.stamp_cutting(world, setup, src, h),
         }
         self.stamp_links(h);
         self.stamp_picks(h);
@@ -380,6 +382,7 @@ mod digest;
 mod mill2d;
 mod mill3d;
 mod multiaxis;
+mod multiaxis_pocket;
 mod turning;
 mod holes;
 mod cutting;

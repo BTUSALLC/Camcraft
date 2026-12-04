@@ -49,6 +49,13 @@ pub(super) fn open_run_ride(
 ) -> Result<(Vec<Point2>, String), GenError> {
     p.validate()?;
     let run = simple(pts)?;
+    if let Some(q) = p.picks.start.first().map(|k| k.xy) {
+        return Err(GenError::Invalid(format!(
+            "start point ({:.3}, {:.3}): the part open run has no proved source endpoint mapping; \
+             clear the start point",
+            q.x, q.y
+        )));
+    }
     let zs = p.levels()?;
     let mut levels: Vec<(f64, Region)> = Vec::with_capacity(zs.len());
     for &z in &zs {
@@ -59,6 +66,9 @@ pub(super) fn open_run_ride(
         }
     }
     let Some(material_left) = material_side(&run, &levels, &PART_WORDS)? else {
+        if !levels.is_empty() {
+            clear_of_part(&run, p.tool_diameter * 0.5, &levels)?;
+        }
         return Ok((
             run,
             "contour: no part material beside the open run at any level - the tool centre rides its line".into(),
@@ -85,8 +95,8 @@ pub(super) fn open_run_ride(
 }
 
 /// Contour along the open run `pts`, the tool on the run's air side read
-/// from `section`. A run with no part material beside it at any level is
-/// ridden on its own line (nothing is there to cut), and the path says so.
+/// from `section`. If no level has material beside the run and the tool
+/// clears the part, the tool rides the run's line and the path says so.
 pub fn contour_open_run(pts: &[Point2], p: &ContourParams, section: &SectionAt) -> Result<Toolpath, GenError> {
     let (ride, note) = open_run_ride(pts, p, section)?;
     let mut path = contour_along_chain(&ride, p)?;

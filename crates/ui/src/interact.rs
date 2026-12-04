@@ -108,6 +108,7 @@ pub fn op_pick_locked(state: &State) -> bool {
         && !state.wcs_ui.pick_circle
         && !crate::wcs_pick::collecting(state)
         && !crate::plane_pick::collecting(state)
+        && !crate::model_align_pick::collecting(state)
         && !crate::axis_pick::collecting(state)
         && !crate::start_exit_pick::collecting(state)
 }
@@ -1000,6 +1001,7 @@ pub(crate) fn collect_overlay(state: &State) -> Vec<[f32; 6]> {
     out.extend(time("scene/overlay.height_planes", || height_plane_lines(state)));
     // #1863: the active setup's DXF profiles on its stock top.
     out.extend(time("scene/overlay.sketches", || crate::sketch_overlay::sketch_lines(state)));
+    out.extend(time("scene/overlay.radial_rings", || crate::radial_view::ring_lines(state)));
     out.extend(time("scene/overlay.envelope", || crate::work_envelope::overlay_lines(state)));
     out.extend(time("scene/overlay.selection_features", || selection_feature_lines(state)).iter().copied());
     capped(out)
@@ -1145,7 +1147,7 @@ pub(crate) fn region_lines(state: &State) -> Vec<[f32; 6]> {
         }
         // Centerline runs: open polylines, no closing chord - the run's
         // ends are where the path stops, and the outline says so.
-        for run in operation::chains_of(&state.world, &op) {
+        for run in crate::frame_memo::chains_of(&state.world, &name, &op) {
             for w in run.windows(2) {
                 let a = Point3::new(w[0].x, w[0].y, z);
                 let b = Point3::new(w[1].x, w[1].y, z);
@@ -1189,7 +1191,7 @@ pub(crate) fn shown_regions(state: &State) -> Vec<(f64, Option<Region>, Option<u
             )
         });
         if let Some(z) = z
-            && (region.is_some() || !operation::chains_of(&state.world, &op).is_empty())
+            && (region.is_some() || !crate::frame_memo::chains_of(&state.world, &name, &op).is_empty())
         {
             out.push((z, region, fill_id));
         }
@@ -1385,7 +1387,7 @@ pub(crate) fn height_planes(state: &State) -> Vec<HeightPlane> {
         | operation::OpParams::Probe { .. }
         | operation::OpParams::PlasmaProfile(_)
         // The jet travels at its clearance plane only too (#1883).
-        | operation::OpParams::WaterjetProfile(_)
+        | operation::OpParams::WaterjetProfile(_) | operation::OpParams::LaserProfile(_)
         // The wire never lifts out of the work (#532): no hop plane.
         | operation::OpParams::WireContour(_) => None,
         // The electrode retracts to its approach plane only (#541).
@@ -1524,6 +1526,8 @@ pub(crate) fn height_planes(state: &State) -> Vec<HeightPlane> {
         | operation::OpParams::PlasmaProfile(operation::PlasmaOp { top_z, bottom_z, .. })
         // The sheet the jet cuts through (#1883).
         | operation::OpParams::WaterjetProfile(operation::WaterjetOp { top_z, bottom_z, .. })
+        // The sheet the beam cuts through (#4081).
+        | operation::OpParams::LaserProfile(operation::LaserOp { top_z, bottom_z, .. })
         // The workpiece the wire cuts through: its two programmed
         // planes (#532).
         | operation::OpParams::WireContour(operation::WireContourOp { top_z, bottom_z, .. })
@@ -1734,6 +1738,11 @@ pub(crate) fn shown_picks(state: &State) -> Vec<GeoSel> {
     }
     if let Some(draft) = state.plane_pick.as_ref().filter(|d| d.picking) {
         return draft.picks.clone();
+    }
+    // #4565: the Model page's face, while its draft collects (the
+    // preview moves the model; the fill in `align_pick_viz` follows it).
+    if crate::model_align_pick::collecting(state) {
+        return crate::model_align_pick::shown_picks(state).unwrap_or_default();
     }
     // #555: the three-points draft's picks.
     if let Some(d) = &state.points_pick {

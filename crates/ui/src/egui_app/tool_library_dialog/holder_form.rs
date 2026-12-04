@@ -1,14 +1,16 @@
 //! #4338 (U12 of #3663): the holder form of the tool library window - a
 //! user holder of the document with its name, its machine side (the
 //! spindle taper), its tool side (the clamp and the shank range it
-//! clamps) and its shape (gauge length, largest and nose diameter) as
-//! inputs, the drawing to scale with the spindle nose and the shank range,
-//! and the tools that use it. The values are the window's own draft
+//! clamps) and its shape (gauge length, body and nose diameter) as
+//! inputs, the holder's largest diameter as the drawing states it
+//! (#4455), the drawing to scale with the spindle nose and the shank
+//! range, and the tools that use it. The values are the window's own draft
 //! (`ComponentDraft::shape`); only the footer's Apply lands them, as one
 //! undoable `EditDocumentComponent` that derives each of those tools again
 //! in the same undo step - or refuses by name, and changes nothing, when a
 //! tool no longer fits. The outline is the holder library's outline of the
-//! values (`HolderShape::geometry`): never smaller than the steel.
+//! values (`HolderShape::component`): never smaller than the steel, and
+//! refused when it would read back as other values (#4455).
 //! Frame cost (`crates/ui/AGENTS.md`): the check of the draft is kept for
 //! its shape (`checks`); the drawing is `holder_drawing`'s.
 //! Provenance: our own form over our own holder shape and component
@@ -22,8 +24,10 @@ use camcraft_app::component::{ADAPTIVE_PORT, ToolComponent};
 use camcraft_app::component_geometry::ComponentGeometry;
 use camcraft_app::holder_library::{ER_SIZES, HolderEntry, HolderShape, ShapeClamp, tapers};
 
-use super::component_edit::{close, current};
+use super::component_edit::{changed, close, current, open};
 use crate::state::{ComponentAction, ComponentDraft, ErrorScope, State};
+
+pub(in crate::egui_app) mod rail;
 
 /// The field labels (their AccessKit names).
 pub(crate) const NAME: &str = "Name";
@@ -32,13 +36,20 @@ pub(crate) const CLAMP: &str = "Clamp";
 pub(crate) const FROM: &str = "Clamps from";
 pub(crate) const TO: &str = "Clamps to";
 pub(crate) const GAUGE: &str = "Gauge length";
+/// The holder's largest diameter, flange included: read-only, the
+/// drawing's value (#4455).
 pub(crate) const LARGEST: &str = "Largest diameter";
+/// The widest steel of the body below the flange.
+pub(crate) const BODY: &str = "Body diameter";
 pub(crate) const NOSE: &str = "Nose diameter";
 pub(crate) const EDIT_OUTLINE: &str = "Edit outline…";
 pub(crate) const IMPORT_STEP: &str = "Import model (STEP)…";
 /// Why the outline buttons are not offered yet.
 pub(crate) const NO_OUTLINE: &str = "an outline edit and a STEP import follow in #4390";
+pub(crate) const SWITCH_DIRTY: &str =
+    "Apply the changes or use Cancel to discard them before opening another holder or tool.";
 const FIELDS_W: f32 = 380.0;
+const DRAWING_MIN_W: f32 = 200.0;
 const WELDON: &str = "Weldon side lock";
 const SHRINK: &str = "shrink fit";
 
@@ -69,7 +80,7 @@ fn check(shape: &HolderShape) -> Checked {
             return out.clone();
         }
         CHECKS.with(|c| c.set(c.get().saturating_add(1)));
-        let out = shape.geometry(ADAPTIVE_PORT).and_then(|g| Ok((shape.entry()?, g))).map_err(|e| e.to_string());
+        let out = shape.component(ADAPTIVE_PORT).and_then(|(_, g)| Ok((shape.entry()?, g))).map_err(|e| e.to_string());
         *k = Some((*shape, out.clone()));
         out
     })
@@ -111,6 +122,13 @@ pub(crate) fn refusal(state: &mut State) -> Option<String> {
     }
 }
 
+/// The largest diameter (mm) of the holder that `shape` draws, flange
+/// included: the value the drawing states, `None` while the values are
+/// refused (#4455).
+pub(crate) fn largest(shape: &HolderShape) -> Option<f64> {
+    check(shape).ok().map(|(e, _)| super::holder_drawing::largest_d(&e))
+}
+
 /// The tools whose component stack uses the open holder.
 pub(crate) fn users(state: &mut State) -> Vec<String> {
     current(state).map(|(_, _, _, users)| users).unwrap_or_default()
@@ -129,8 +147,7 @@ pub(super) fn apply(state: &mut State) {
         return;
     }
     let built = shape
-        .kind()
-        .and_then(|kind| Ok((kind, shape.geometry(ADAPTIVE_PORT)?)))
+        .component(ADAPTIVE_PORT)
         .map_err(|e| e.to_string())
         .and_then(|(kind, geometry)| Ok((ToolComponent::new(&d.id, d.name.trim(), kind).map_err(|e| e.to_string())?, geometry)));
     match built {
@@ -160,7 +177,7 @@ fn number(ui: &mut Ui, label: &str, v: &mut f64, enabled: bool, why: &str) -> bo
 }
 
 pub(super) fn draw(ui: &mut Ui, state: &mut State) {
-    let Some((mut d, _row, _, users)) = current(state) else {
+    let Some((mut d, row, _, users)) = current(state) else {
         // Deleted (or undone) under the form: back to the list.
         close(state);
         return;
@@ -170,16 +187,29 @@ pub(super) fn draw(ui: &mut Ui, state: &mut State) {
         return;
     };
     let mut open_tool = None;
+    if d != crate::state::draft_of(&row) {
+        ui.weak(SWITCH_DIRTY);
+    }
     if let Some(msg) = state.error_for(ErrorScope::Tool).map(str::to_owned) {
         super::super::error_text::error_text(ui, super::super::colorvision::text_inks(ui, &state.world).error, &msg);
     }
     let h = ui.available_height().min(ui.ctx().viewport_rect().height() * 0.7 - 140.0).max(200.0);
+    let rail_width = super::rail_w(ui.available_width());
     let checked = check(&s);
-    ui.horizontal_top(|ui| {
+    let largest_d = largest(&s);
+    let picked = ui.horizontal_top(|ui| {
+        let picked = ui
+            .vertical(|ui| {
+                ui.set_width(rail_width);
+                rail::draw(ui, state, &d.id, h)
+            })
+            .inner;
+        ui.separator();
+        let fields_width = (ui.available_width() - DRAWING_MIN_W - 24.0).clamp(280.0, FIELDS_W);
         ui.vertical(|ui| {
-            ui.set_width(FIELDS_W);
+            ui.set_width(fields_width);
             egui::ScrollArea::vertical().id_salt("tool_library_holder_form").max_height(h).show(ui, |ui| {
-                fields(ui, &mut d.name, &mut s);
+                fields(ui, &mut d.name, &mut s, largest_d);
                 if let Err(why) = &checked {
                     super::super::error_text::error_text(ui, super::super::colorvision::text_inks(ui, &state.world).error, why);
                 }
@@ -202,7 +232,7 @@ pub(super) fn draw(ui: &mut Ui, state: &mut State) {
         ui.separator();
         ui.vertical(|ui| {
             ui.weak("to scale · mm");
-            let size = Vec2::new(ui.available_width().max(200.0), (h - 24.0).max(180.0));
+            let size = Vec2::new(ui.available_width().max(DRAWING_MIN_W), (h - 24.0).max(180.0));
             match &checked {
                 Ok((entry, _)) => super::holder_drawing::outline(ui, entry, s.clamps(), size, camcraft_app::units::Unit::Millimeters, true),
                 Err(_) => {
@@ -210,19 +240,38 @@ pub(super) fn draw(ui: &mut Ui, state: &mut State) {
                 }
             }
         });
-    });
+        picked
+    })
+    .inner;
     d.shape = Some(s);
     if let Some(v) = state.tool_library.as_mut() {
         v.component_edit = Some(d);
     }
-    if let Some(name) = open_tool {
-        close(state);
-        state.open_tool_in_library(&name);
+    // Store field edits before checking the draft, including edits made
+    // in the same frame as the pick. Apply or the existing Cancel is explicit.
+    if (picked.is_some() || open_tool.is_some()) && changed(state) {
+        return;
+    }
+    match picked {
+        Some(rail::Pick::User(id)) => {
+            state.open_holder_in_library(None);
+            open(state, &id);
+        }
+        Some(rail::Pick::BuiltIn(name)) => {
+            close(state);
+            state.open_holder_in_library(Some(&name));
+        }
+        None => {
+            if let Some(name) = open_tool {
+                close(state);
+                state.open_tool_in_library(&name);
+            }
+        }
     }
 }
 
 /// The name and the three sections; a change lands in the draft only.
-fn fields(ui: &mut Ui, name: &mut String, s: &mut HolderShape) {
+fn fields(ui: &mut Ui, name: &mut String, s: &mut HolderShape, largest_d: Option<f64>) {
     egui::Grid::new("tool_library_holder_name").num_columns(2).show(ui, |ui| {
         let l = ui.label(NAME);
         ui.add(egui::TextEdit::singleline(name).desired_width(220.0)).labelled_by(l.id);
@@ -270,11 +319,21 @@ fn fields(ui: &mut Ui, name: &mut String, s: &mut HolderShape) {
     egui::Grid::new("tool_library_holder_shape").num_columns(3).show(ui, |ui| {
         number(ui, GAUGE, &mut s.gauge_len, true, "");
         let shrink = s.clamp == ShapeClamp::Shrink;
-        number(ui, LARGEST, &mut s.largest_d, shrink, "an ER or Weldon body is as wide as its nose: edit the nose diameter");
+        number(ui, BODY, &mut s.largest_d, shrink, "an ER or Weldon body is as wide as its nose: edit the nose diameter");
         if number(ui, NOSE, &mut s.nose_d, true, "") && !shrink {
             s.largest_d = s.nose_d;
         }
+        // The outline's widest section, as the drawing states it.
+        ui.label(LARGEST);
+        ui.label(largest_d.map_or_else(|| "-".to_owned(), largest_text)).on_hover_text("the flange or the body, whichever is wider");
+        ui.weak("mm");
+        ui.end_row();
     });
+}
+
+/// The largest diameter as the form shows it.
+pub(crate) fn largest_text(d: f64) -> String {
+    format!("{d:.2}")
 }
 
 /// A new clamp keeps what still applies: a bore keeps its size (a new one

@@ -23,8 +23,11 @@ pub mod import_model;
 pub mod import_dxf;
 pub mod import_svg;
 pub mod move_sketch;
+// #4581: move chains of a profile to a layer, split a profile into parts.
+pub mod sketch_edit;
 // #2679: typed text placed as a profile of engraving strokes.
 pub mod insert_text;
+pub mod sketch_recipe;
 // #3072: typed text in an outline font placed as a profile of closed shapes.
 pub mod insert_outline_text;
 // #339 slice 6: a fixture library entry placed into a setup.
@@ -34,6 +37,7 @@ pub mod profile_fixture;
 pub mod load_machine;
 // #561: locate the part in a fixture (or the fixture on the part) by mates.
 pub mod locate;
+pub mod align_model;
 pub mod move_model;
 pub mod operation;
 pub mod post;
@@ -65,6 +69,10 @@ pub mod setup_post_options;
 pub mod setup_nose;
 pub mod setup_workholding;
 pub mod sheet_job;
+// #3406: part-in-spindle mode and table tool stations.
+pub mod part_in_spindle;
+// #3196: face a block to height from numbers, one undo step.
+pub mod face_to_size;
 // #316: a setup placed relative to another (flip / turn presets).
 pub mod setup_relative;
 // #320: a setup's stock source.
@@ -83,8 +91,12 @@ pub mod tool;
 // #368: a tool's modelled body.
 pub mod tool_body;
 pub mod tool_assembly;
+// #4339: standalone tools converted to component stacks in one step.
+pub mod tool_convert;
 // #3645: the undoable pull of a user library component.
 pub mod component_sync;
+// #4389: holder files - export, and the import as one undo step.
+pub mod holder_file;
 // #93 slice 2: a milling tool's drawn cutter outline.
 pub mod tool_cutter;
 // #300: a tool library file imported as one undo unit.
@@ -122,10 +134,13 @@ pub use import_model::ImportModel;
 pub use insert_text::{InsertText, TextOptions};
 pub use insert_outline_text::{InsertOutlineText, OutlineTextOptions};
 pub use move_sketch::MoveSketch;
+pub use sketch_edit::{MoveChainsToLayer, SplitSketch};
+pub use sketch_recipe::{AddQuickOp, CreateSketchRecipe, EditSketchRecipe, RecipePlacement};
 pub use insert_fixture::InsertFixture;
 pub use profile_fixture::{DeriveFixtureProfile, InsertProfileFixture, SetFixtureProfile};
 pub use load_machine::LoadMachine;
 pub use locate::{Locate, LocateFixture, LocatePart};
+pub use align_model::AlignModelToZPlane;
 pub use move_model::MoveModel;
 pub use operation::{
     ApplyCutRecipe, ChangeOperationKind, ClearToolpath, CreateOperation, DeleteOperation, EditOperationLinks,
@@ -160,6 +175,8 @@ pub use setup_post_options::SetSetupPostOptions;
 pub use setup_nose::SetSetupNoseToAxis;
 pub use setup_workholding::SetSetupWorkholdingRpm;
 pub use sheet_job::SetSheetJob;
+pub use part_in_spindle::{SetPartInSpindle, SetTableStation};
+pub use face_to_size::{FaceToSize, FaceToSizeSpec};
 pub use setup_relative::SetSetupRelative;
 pub use setup_stock::SetSetupStockSource;
 pub use set_units::SetUnits;
@@ -168,10 +185,12 @@ pub use color_vision::{color_vision_of, color_vision_set};
 pub use set_wcs::{BoxPoint, OriginAt, SetWcsOrigin, place_setup_origin};
 pub use wcs_circle::SetWcsAtCircleCentre;
 pub use set_wcs_flip::SetWcsFlip;
-pub use tool::{AddTool, ChangeTool, DeleteTool, HolderPick};
+pub use tool::{AddTool, ChangeTool, DeleteTool, DuplicateTool, HolderPick, RenameTool};
 pub use tool_body::{LatheBodySpec, SetToolBody, ToolBodySpec};
 pub use tool_assembly::{DeleteDocumentComponent, EditDocumentComponent, SetToolAssembly, UpsertDocumentComponent};
 pub use component_sync::SyncDocumentComponent;
+pub use holder_file::{ImportHolders, export_holders};
+pub use tool_convert::ConvertToComponents;
 pub use tool_cutter::{ReshapeTool, SetToolCutter};
 pub use tool_import::{ImportMode, ImportReport, ImportTools};
 pub use electrode::ElectrodeFromFaces;

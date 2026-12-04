@@ -1,5 +1,5 @@
 {
-  "version": 83,
+  "version": 85,
   "machine": {
     "path": "built-in: Lathe",
     "machine": {
@@ -3408,7 +3408,7 @@
             "plunge_feed": 50.0
           }
         },
-        "stamp": 12334639264638303272,
+        "stamp": 9788346268109391140,
         "cache": {
           "moves": [
             {

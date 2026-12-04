@@ -37,15 +37,15 @@ const TOOLS: &[Tool] = &[
     Tool { name: "export_tool_library", description: "Write the document's tools to a CamCraft library (.camtools), a Tormach PathPilot tool table (.csv), or a Hurco WinMax tool library (.TCM), detected from path or chosen with format. units (mm or inch) applies to controller tables and defaults to document units. Refuses a document with no tools, an unwriteable path, or a tool that cannot fit the target table.", schema: s_library, run: export_tool_library },
     Tool { name: "import_tool_library", description: "Import a CamCraft library (.camtools/.json), Tormach PathPilot tool table (.csv), or Hurco WinMax tool library (.TCM) as one undo step. format (default auto) overrides detection; units (mm or inch) applies to controller tables and defaults to document units. mode add (default): skips an identical tool, renames a clashing name; update: updates matching names in place; replace: removes absent tools unless used. holders (default true) takes holders from .camtools files. Malformed rows, unsupported Hurco tool types, or tool-number clashes refuse by name.", schema: s_import_library, run: import_tool_library },
     Tool { name: "set_stock", description: "Set the active setup's stock: a box, a cylinder, or a copy of a model, through the undoable SetStock. Optional axis (z, x or y) or angles_deg {yaw, pitch, roll} turns it; the simulation refuses a stock tilted off the axes, by name.", schema: s_stock, run: super::stock_tools::set_stock },
-    Tool { name: "add_operation", description: "Add an operation of a kind (see list_operation_types) with a tool, on the stock, a model or a placed DXF profile (2D milling, plasma, waterjet and wire EDM kinds only; a kind that needs a solid model refuses a profile by name), seeded with the kind's defaults and an optional params patch. Not generated until generate runs.", schema: s_add_op, run: edit::add_operation },
+    Tool { name: "add_operation", description: "Add an operation of a kind (see list_operation_types) with a tool, on the stock, a model or a placed DXF profile (2D milling, plasma, waterjet, laser and wire EDM kinds only; a kind that needs a solid model refuses a profile by name), seeded with the kind's defaults and an optional params patch. Not generated until generate runs.", schema: s_add_op, run: edit::add_operation },
     Tool { name: "edit_operation", description: "Patch an operation's parameters: the given fields replace the current ones (JSON merge patch over the kind's fields; null clears an optional field). One undo step.", schema: s_edit_op, run: edit::edit_operation },
     Tool { name: "detect_holes", description: "Fill a Drill, Bore or Thread operation's hole list from its source model's holes (the app's Detect holes button); a Thread operation whose params say external: true gets the model's upright round bosses instead. A Bore operation leaves out holes wider than its tool's ring clears without a core (3 x tool diameter + 2 x stock to leave) and names each in `skipped`. A Drill operation keeps a hole wider than its Drill-kind drill (a pilot is valid) and names each in `undersize`; its toolpath then carries a `drill_undersize` warning per such hole that does not hold the post. One undo step.", schema: s_name, run: edit::detect_holes },
     Tool { name: "detect_pockets", description: "A model's recognised pockets and slots (closed or open pockets, straight slots with open, round or square ends): boundary, floor and top Z, depth, tightest inside corner, slot width and open sides. With create, adds the operation that machines one of them (a Pocket over its floor, or a Slot along its centreline). One undo step.", schema: pockets::s_detect_pockets, run: pockets::detect_pockets },
     Tool { name: "delete_operation", description: "Delete an operation and its cached toolpath.", schema: s_name, run: edit::delete_operation },
     Tool { name: "set_tool", description: "Assign a document tool to an operation (the tool must suit the operation's kind).", schema: s_set_tool, run: edit::set_tool },
-    Tool { name: "list_features", description: "A model's, fixture's, or DXF profile's pickable features with stable ids: faces, edge chains, welded smooth faces and vertices on models, or sketch chains and layers on DXF profiles, in world coordinates.", schema: pick::s_list_features, run: features::list_features },
+    Tool { name: "list_features", description: "List pickable model, fixture or DXF features in world coordinates; open-chain Left/Right looks from drawn_start to drawn_end, flipped by Reverse; start/end stay canonical.", schema: pick::s_list_features, run: features::list_features },
     Tool { name: "get_operation_geometry", description: "What an operation machines: its source (stock, a model, a DXF profile, or picked features), per-chain overrides, its area controls, and what the picks resolve to.", schema: pick::s_op, run: pick::get_operation_geometry },
-    Tool { name: "set_operation_geometry", description: "Set the features an operation machines (faces, edge chains, loops, or DXF sketch chains and layers with optional per-chain side and direction overrides) by list_features ids. One undo step; undo restores the previous source.", schema: pick::s_set_geometry, run: pick::set_operation_geometry },
+    Tool { name: "set_operation_geometry", description: "Set picks by list_features ids, with per-chain overrides; open Left/Right looks from drawn_start to drawn_end, flipped by Reverse. Undo restores the previous source.", schema: pick::s_set_geometry, run: pick::set_operation_geometry },
     Tool { name: "set_operation_area", description: "Replace an operation's area controls (containment, offset, outer_offset, corner, extension, extra include/exclude boundaries, open boundary). One undo step.", schema: area::s_set_area, run: area::set_operation_area },
     Tool { name: "get_operation_do_not_touch", description: "Read an operation's 'Do not touch' protected faces/edges and standoff clearance (mm).", schema: pick::s_op, run: do_not_touch::get_operation_do_not_touch },
     Tool { name: "set_operation_do_not_touch", description: "Set protected faces or edge chains (plus standoff clearance, mm) that 2D Contour, 2D Pocket, Trace, 2D Offset, 2D Adaptive, 3D Pocket, Face, 3D Finish and Engrave paths must stay clear of across flutes, shank, and holder. Refuses unsupported operation kinds, vertex picks, and overlap with the machining selection. One undo step.", schema: do_not_touch::s_set_do_not_touch, run: do_not_touch::set_operation_do_not_touch },
@@ -53,7 +53,7 @@ const TOOLS: &[Tool] = &[
     Tool { name: "redo", description: "Redo the last undone change.", schema: s_empty, run: edit::redo },
     Tool { name: "generate", description: "Generate toolpaths: one named operation (always regenerated) or, with no name, every operation that is not current when reached in program order, including operations made stale by earlier generations in this call. A refusal stops the call and names the operation.", schema: s_opt_name, run: generate },
     Tool { name: "verify", description: "Verify the job without posting: per-operation status and findings (op, move index, kind, message, whether it blocks the post) plus the program-level post gate. \"ok\" is true only when the post would write: every operation fresh, the gate passed, and no operation's own warning blocking the post (those operations are listed under \"held_by\").", schema: s_opt_name, run: job::verify },
-    Tool { name: "post", description: "Post the program to an NC file through a post processor (a built-in name or a .cps path; default the document's own). Returns the written files, or refuses with the reasons. between_setups chooses what the program does at a setup change (pause by default).", schema: s_post, run: post },
+    Tool { name: "post", description: "Post the program to an NC file through a post processor (a built-in name or a .cps path; default the document's own). Returns the written files, or refuses with the reasons. between_setups chooses what the program does at a setup change (pause by default).", schema: s_post, run: super::post_tools::post },
     Tool { name: "render_stock", description: "Render the program's simulated stock as a PNG (an image content block), painted by deviation class (clean, rest, gouge, unjudged), optionally with the toolpath over it; plus rest and gouge volume and the bounds of the stock and the rest. Generate first.", schema: render::schema, run: render::render_stock },
 ];
 
@@ -72,6 +72,7 @@ pub(super) fn all() -> impl Iterator<Item = &'static Tool> {
         .chain(super::wcs_tools::TOOLS)
         .chain(super::wcs_flip_tools::TOOLS)
         .chain(super::model_tools::TOOLS)
+        .chain(super::model_align_tools::TOOLS)
         .chain(super::model_link_tools::TOOLS)
         .chain(super::vouch_tools::TOOLS)
         .chain(super::vise_tools::TOOLS)
@@ -88,14 +89,21 @@ pub(super) fn all() -> impl Iterator<Item = &'static Tool> {
         .chain(super::thread_infeed_tools::TOOLS)
         .chain(super::workholding_tools::TOOLS)
         .chain(super::sheet_job_tools::TOOLS)
+        .chain(super::setup_guide_tools::TOOLS)
+        .chain(super::part_in_spindle_tools::TOOLS)
+        .chain(super::face_to_size_tools::TOOLS)
         .chain(super::order_tools::TOOLS)
         .chain(super::pattern_tools::TOOLS)
+        .chain(super::hole_pattern_tools::TOOLS)
         .chain(super::sinker_tools::TOOLS)
         .chain(super::machine_tools::TOOLS)
         .chain(super::tool_number_tools::TOOLS)
+        .chain(super::tool_duplicate::TOOLS)
+        .chain(super::tool_rename::TOOLS)
         .chain(super::agie_inspection::TOOLS)
-        .chain(super::post_options_tools::TOOLS)
+        .chain(super::post_tools::all())
         .chain(super::sketch_tools::TOOLS)
+        .chain(super::sketch_recipe_tools::TOOLS)
         .chain(super::svg_tools::TOOLS)
         .chain(super::outline_text_tools::TOOLS)
         .chain(super::holder_dxf_tools::TOOLS)
@@ -103,11 +111,9 @@ pub(super) fn all() -> impl Iterator<Item = &'static Tool> {
         .chain(super::component_tools::all())
 }
 
-/// The `tools/list` rows.
+/// The `tools/list` rows (#4445: with the `outputSchema` of a fixed answer).
 pub(super) fn list() -> Vec<Value> {
-    all()
-        .map(|t| json!({ "name": t.name, "description": t.description, "inputSchema": (t.schema)() }))
-        .collect()
+    all().map(super::output_schemas::row).collect()
 }
 
 /// Run one tool by name. An unknown name is a refusal like any other.
@@ -126,6 +132,10 @@ pub(crate) fn call(env: &mut Env, name: &str, args: &Value) -> Result<Value, Str
         if known.is_none_or(|k| !k.contains_key(key)) {
             return Err(format!("{name}: unknown argument \"{key}\""));
         }
+    }
+    // #4783: the same law for the nested objects whose keys the schema lists.
+    if let Some(why) = super::nested_keys::unlisted(&schema, args, "") {
+        return Err(format!("{name}: {why}"));
     }
     (tool.run)(env, map).map_err(|e| format!("{name}: {e}"))
 }
@@ -221,55 +231,6 @@ fn generate(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
     let args = opt_str(a, "name")?.map(|n| vec![json!(n)]).unwrap_or_default();
     let ops = api::v_generate(env, args)?;
     Ok(json!({ "generated": ops }))
-}
-
-fn post(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
-    let to = req_str(a, "output")?;
-    // #1532: the between-setups choice, set first as its own undo step.
-    if let Some(word) = opt_str(a, "between_setups")? {
-        set_between_setups(env, word)?;
-    }
-    let mut opts = json!({ "to": to });
-    if let Some(p) = opt_str(a, "post")? {
-        opts["cps"] = json!(p);
-    }
-    let mut out = api::v_post(env, vec![opts])?;
-    // #388: a program over several mounts names its files itself;
-    // otherwise what v_post itself reports as written, not the path asked for.
-    if out.get("files").is_none() {
-        out["files"] = json!([out.get("path").cloned().unwrap_or_else(|| json!(to))]);
-    }
-    Ok(out)
-}
-
-/// Set the program's between-setups choice (#1532) where the program
-/// reads it: the active setup's own post options when it owns them, else
-/// the document's - through the undoable command, one undo step; the
-/// current choice again changes nothing.
-fn set_between_setups(env: &mut Env, word: &str) -> Result<(), String> {
-    use crate::schema::{BetweenSetups, PostOptions};
-    let want = BetweenSetups::from_word(word).ok_or_else(|| {
-        let words: Vec<&str> = BetweenSetups::ALL.iter().map(|b| b.word()).collect();
-        format!("unknown between_setups '{word}' - one of: {}", words.join(", "))
-    })?;
-    let active = crate::setup::active(&env.world);
-    if let Some(name) = active.as_deref()
-        && let Some(own) = crate::setup_post_options::own(&env.world, Some(name))
-    {
-        if own.between_setups != want {
-            let next = PostOptions { between_setups: want, ..own };
-            let cmd = crate::commands::SetSetupPostOptions::new(&env.world, name, Some(next)).map_err(|e| e.to_string())?;
-            env.history.execute(&env.world, cmd);
-        }
-        return Ok(());
-    }
-    let doc = crate::setup_post_options::document(&env.world);
-    if doc.between_setups != want {
-        let next = PostOptions { between_setups: want, ..doc };
-        let cmd = crate::commands::SetPostOptions::new(&env.world, next).map_err(|e| e.to_string())?;
-        env.history.execute(&env.world, cmd);
-    }
-    Ok(())
 }
 
 // ---- input schemas ----------------------------------------------------
@@ -412,6 +373,9 @@ fn s_edit_op() -> Value {
     // #3329: the region kinds, whose start is the descent place of each level.
     let region: Vec<&str> = crate::operation::KindInfo::ALL.iter().filter(|k| k.pick() == crate::operation::PickCapability::Region).map(|k| k.label).collect();
     let params = format!("{params} Region picks, taken by {}: each level's first pass starts at its point nearest the start pick (a ring is re-seated there, a zigzag row chain starts at its nearer end) and the descent rides the entry rule; the last pass ends at its point nearest the exit pick; the X and Y are read; refused under Adaptive and with Rest roughing.", region.join(", "));
+    let params = format!(
+        "{params} Trochoidal Slot picks select the nearest authored end in model X and Y. The start chooses the bore and the exit chooses the opposite cap. An exit pick alone puts the bore at the other end."
+    );
     obj(
         json!({
             "name": { "type": "string", "description": "Operation name (key or label)." },

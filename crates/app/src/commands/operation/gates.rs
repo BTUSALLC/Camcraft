@@ -151,6 +151,10 @@ pub(super) fn check_tool(world: &World, tool: &str) -> Result<(), CommandError> 
 /// and the refusal names both sides by name.
 pub(super) fn family_gate(world: &World, context: Option<&str>, params: &OpParams) -> Result<(), CommandError> {
     use crate::operation::Family;
+    // #3406: a part-in-spindle setup on a mill has its own door.
+    if let Some(verdict) = crate::part_in_spindle::door(world, context, params) {
+        return verdict.map_err(CommandError::Invalid);
+    }
     let info = params.kind().info();
     let family = info.family();
     // #388: the machine of the setup the op lives in - the active one
@@ -170,11 +174,10 @@ pub(super) fn family_gate(world: &World, context: Option<&str>, params: &OpParam
             family.work(),
         )));
     }
-    // #4081: a laser cutter cuts only laser work; no laser operation
-    // ships before the Laser Profile slice, so each kind is refused here.
+    // #4081: a laser cutter cuts only laser work (a Laser Profile).
     if machine == crate::machine::Kind::Laser {
         return Err(CommandError::Invalid(format!(
-            "a {} operation is {} work; the setup's machine is a laser cutter, which cuts only laser operations",
+            "a {} operation is {} work; the setup's machine is a laser cutter, which cuts only laser operations (a Laser Profile)",
             params.kind(),
             family.work(),
         )));
@@ -209,6 +212,14 @@ pub(super) fn family_gate(world: &World, context: Option<&str>, params: &OpParam
     if family == Family::Waterjet {
         return Err(CommandError::Invalid(format!(
             "a {} operation is waterjet work; {clause} - mount a waterjet first",
+            params.kind(),
+        )));
+    }
+    // #4081: laser work needs a laser cutter - no mill-turn carries a
+    // beam.
+    if family == Family::Laser {
+        return Err(CommandError::Invalid(format!(
+            "a {} operation is laser cutting work; {clause} - mount a laser cutter first",
             params.kind(),
         )));
     }
@@ -256,6 +267,7 @@ pub(super) fn tool_gate(world: &World, params: &OpParams, tool: &str) -> Result<
         return Err(CommandError::Invalid(msg));
     }
     thread_gate(world, params, tool)?;
+    operation::plasma_op::torch_gate(world, params, tool).map_err(CommandError::Invalid)?;
     rest_gate(world, params, tool)
 }
 
@@ -343,6 +355,23 @@ pub(super) fn heights_gate(
         return Err(CommandError::Invalid(why));
     }
     Ok(())
+}
+
+/// The rotary radial door (#2774): a clearance or retract radius that stands
+/// inside the stock's or the part's own radius about the fitted axis is
+/// refused when the parameters are made or edited, in the generator's own
+/// words. Open for every other kind and for a rotary op that still uses the
+/// Z planes; the generator's own law stays the backstop.
+pub(super) fn rotary_radial_gate(
+    world: &World,
+    setup: Option<&str>,
+    src: &SrcRef,
+    params: &OpParams,
+) -> Result<(), CommandError> {
+    match operation::radial_gate(world, setup, src, params) {
+        Some(why) => Err(CommandError::Invalid(why)),
+        None => Ok(()),
+    }
 }
 
 /// The flat-area door: a pocket-family selection that collapses to a

@@ -178,8 +178,8 @@ Protected items stay highlighted while the operation is selected.
 | Heights | Top Z / Bottom Z | model top / model bottom: the first ring's plane and the last level's |
 | Heights | Hop below clearance (Retract Z) | off |
 | Passes | Pattern | Parallel |
-| Passes | Tolerance | 0.05 |
-| Passes | Stepover | Auto: from tolerance and tool by the scallop law |
+| Passes | Cusp height | 0.05 |
+| Passes | Stepover | Auto: from cusp height and tool by the scallop law |
 | Passes | Minimum step | Auto |
 | Passes | Ramp between lines / Ramp ring entries | off / off |
 | Passes | Ramp angle (when ramping) | 45° |
@@ -202,8 +202,15 @@ the Jump link. Straight therefore does not guarantee a continuous feed
 across every gap. This choice applies to the raster runs; geodesic rings
 keep their hops. Older projects keep Jump.
 
+With **Hop below clearance (Retract Z)** on, a link between two rings at
+the same level travels at the retract height. CamCraft checks that link
+against the model with the swept ball. If the link would touch the model,
+it travels at the clearance height instead. Only the height of that link
+changes. A link that clears the model keeps the retract height. The
+descent to the next ring is checked from the height that the link uses.
+
 There is no stepdown: the levels drop by 2 x sqrt(tool radius x
-tolerance), so the cusp under the ball stays within the tolerance.
+Cusp height), so the cusp under the ball stays within the Cusp height.
 
 ![CamCraft 3D parallel finishing passes flowing smoothly over a spherical dome with a ball-nose cutter](../../../images/guide/op-3d-finish-parallel.png)
 
@@ -349,7 +356,7 @@ A STEP model imported coarser than the importer promises is marked as
 reduced fidelity. 3D Pocket and 3D Finish are still checked against it,
 with their tolerances tightened by how much coarser it is: stricter, never
 looser. When the excess uses up a whole tolerance (for 3D Finish, its own
-Tolerance), the post refuses the operation: "model '...' was imported too
+Cusp height), the post refuses the operation: "model '...' was imported too
 coarsely to verify; re-import with a larger STEP facet budget". Deburr's
 checks do not read the excess yet, so it is refused on any reduced-
 fidelity model: "... this kind of operation cannot be verified against it;

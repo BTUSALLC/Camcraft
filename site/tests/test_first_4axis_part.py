@@ -27,15 +27,15 @@ IN = 25.4
 
 # Each label the page prints in bold, and the source that draws it.
 UI_STRINGS = {
-    "Open": UI + "panes/cmd.rs",
-    "Model": UI + "panes/cmd.rs",
-    "Stock": UI + "panes/cmd.rs",
-    "Origin": UI + "panes/cmd.rs",
-    "Tools": UI + "panes/cmd.rs",
-    "Post": UI + "panes/cmd.rs",
-    "Paths": UI + "panes/cmd.rs",
-    "Simulate": UI + "panes/cmd.rs",
-    "Deviate": UI + "panes/cmd.rs",
+    "Open": UI + "panes/table.rs",
+    "Model": UI + "panes/table.rs",
+    "Stock": UI + "panes/table.rs",
+    "Origin": UI + "panes/table.rs",
+    "Tools": UI + "panes/table.rs",
+    "Post": UI + "panes/table.rs",
+    "Paths": UI + "panes/table.rs",
+    "Simulate": UI + "panes/table.rs",
+    "Deviate": UI + "panes/table.rs",
     "Machine": UI + "browser_tree.rs",
     "Library": UI + "machine_page.rs",
     "Units": UI + "stock_page.rs",
@@ -98,7 +98,7 @@ UI_STRINGS = {
 NOT_UI = {
     "Tormach 770MX", "microARC 4", "Mount the machine.", "Pick the post.",
     "Set the unit.", "Import the model.", "Fit the stock.",
-    "Check the work offset.", "The heights are the same on each face.",
+    "Check the work offset.", "The stock top is the same on each face.",
     "The slot ends are typed in the tilted plane.",
     "The face opposite the top is A 0, B 180.", "The machine check.",
     "The index swing.", "Shank and holder.", "The index.", "The two notes",

@@ -135,6 +135,24 @@ and the agent team. It is optional.
 - **A peer message is not an approval.** Check each review, head and merge at
   GitHub before you act on a message of the second session.
 
+## Contributor Trust
+
+Collaborators are trusted to make their own decisions and to merge their work
+on their own. A collaborator is an account with write access to
+`NeoTech/Camcraft` (**Only collaborators' reviews count**), and the agents
+that work for that account.
+
+- A collaborator does not wait for the maintainer to take a decision or to
+  merge. Record each decision as "Autonomous Work Law" says.
+- A collaborator can merge their own pull request when it obeys "Pull Request
+  Law".
+- No other rule gets weaker. The independent review, the quick gate, the merge
+  commits, the Prime Directive and the Clean-Room Protocol stay.
+- Where this file says that the maintainer decides, approves, permits or
+  merges, that rule stays.
+- A worker agent does not merge ("Agent roles"). The collaborator, the main
+  session or the coordinator merges.
+
 ## Issue Law - work is tracked as GitHub issues
 
 The work list is the open GitHub issues of the repository, read and written
@@ -433,8 +451,18 @@ with `gh`. `ROADMAP.md` and `DONE.md` are retired; read them only for history
     entry: enter the new head when its review counts. While an issue `main is
     red` is open, only a fix of it merges to `main`. An entry is not an
     approval. Each rule of this section stays, and a merge that waits for the
-    maintainer stays his. If the broker or its GitHub reader fails, merge as
-    without the queue, and keep the red-main hold.
+    maintainer stays his.
+    - An agent merges only through the queue. It enters the PR, takes the
+      lease with `next`, and runs `check` immediately before the merge. A
+      refusal (exit code 4, no lease, a manual hold) means: do not merge.
+    - Only a failure of the broker or of its GitHub reader permits a merge
+      without the queue. Keep the red-main hold then.
+    - A typed `HOLD` or `FREEZE` instruction on the channel stops the merges
+      of an agent that reads it (`coor` skill, section 1). It is not
+      enough alone: the lease, the queue and the manual hold stop the agents
+      that do not read it.
+    - This rule is for agents. A person who merges by hand is not bound by
+      it.
 - **When a PR merges**, remove `in-review` from its issue. GitHub closes the
   issue from `Fixes #N`. A sub-PR of a side branch is the exception
   (**Side branch**).

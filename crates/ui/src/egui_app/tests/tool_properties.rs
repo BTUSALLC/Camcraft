@@ -80,7 +80,7 @@ fn selected_tool_settings_live_in_properties_without_the_catalog() {
     let diameter = h.get_by_label("6.000 mm").rect();
     assert!(diameter.min.x > properties_x && diameter.max.x <= 1280.0, "the summary belongs to Properties");
     assert_eq!(props_spins(&h), 0, "the summary has no number field");
-    for label in ["New tool…", crate::egui_app::tool_library_dialog::list_header::IMPORT, "Import tool holders", "Support features"] {
+    for label in ["New tool…", crate::egui_app::tool_library_dialog::list_header::IMPORT, "Support features"] {
         assert!(h.query_by_label(label).is_none(), "catalog control {label:?} must not occupy Properties");
     }
     assert_eq!(h.state().state.ui_target, UiTarget::Tool(TOOL.into()));
@@ -151,7 +151,7 @@ fn tools_ribbon_opens_the_tool_library_window_without_retargeting_properties() {
     assert_eq!(h.state().state.ui_target, before, "opening the catalog preserves the Properties subject");
     assert!(painted(&h).iter().any(|(t, _)| t == "Tool library"), "the window's title is painted");
     assert!(h.query_by_label("Catalog").is_some(), "the catalog is visible");
-    // #4335: "Import tool holders" stands in the Import… menu.
+    // #4335: the Import… menu holds the import choices.
     assert_eq!(h.get_by_label(crate::egui_app::tool_library_dialog::list_header::IMPORT).accesskit_node().role(), egui::accesskit::Role::Button);
     assert_eq!(h.get_by_label("New tool…").accesskit_node().role(), egui::accesskit::Role::Button);
     // #3892: the library is its own window now, not a dock tab.

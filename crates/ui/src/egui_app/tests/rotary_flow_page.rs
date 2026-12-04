@@ -1,7 +1,7 @@
 //! #2827, the property panel: the Rotary Flow band's Passes tab draws
 //! the stated rotation axis group (#2772's editor), the stepover row,
 //! the pose trio worded off the radial (`rotary_axis_editor`) and the
-//! tolerance row - and the guide hint says the picked edge chains span
+//! cusp height row - and the guide hint says the picked edge chains span
 //! the band. Asserted structurally per crates/ui/AGENTS.md: labels,
 //! roles, enabled state, painted text. No pixels; the release PNGs stay
 //! unchanged.
@@ -83,19 +83,19 @@ fn the_flow_passes_tab_draws_the_axis_group_the_band_rows_and_the_guide_hint() {
     // The stated rotation axis group, armed and off like the twins'.
     assert!(h.query_by_label("Stated rotation axis").is_some(), "the axis group is drawn");
     // The band rows are named and editable.
-    for label in ["Stepover", "Tool lead angle", "Tool lag angle", "Max tilt", "Tolerance"] {
+    for label in ["Stepover", "Link style", "Tool lead angle", "Tool lag angle", "Max tilt", "Cusp height"] {
         let row = h.get_by_role_and_label(egui::accesskit::Role::Label, label);
         assert!(!row.accesskit_node().is_disabled(), "{label} is enabled");
     }
     h.get_by_label("Stepover");
     let spin = h.query_all_by(|n| n.role() == Role::SpinButton).count();
     // Stepover is Auto by default (no spin), so 4: the pose trio and the
-    // tolerance row.
+    // cusp height row.
     assert!(spin >= 4, "the number rows draw spin buttons: {spin}");
     // The guide hint rides the preceding row's hover, like every hint.
     h.ctx
         .style_mut_of(h.ctx.theme(), |s| s.interaction.tooltip_delay = 0.0);
-    h.hover_at(h.get_by_role_and_label(egui::accesskit::Role::Label, "Tolerance").rect().center());
+    h.hover_at(h.get_by_role_and_label(egui::accesskit::Role::Label, "Cusp height").rect().center());
     h.run_steps(2);
     let texts = painted_texts(&h);
     assert!(
@@ -190,6 +190,32 @@ fn the_retract_hop_seeds_a_radius_below_the_clearance_radius() {
     let st = h.state_mut();
     assert!(st.history.undo(&st.world), "Apply must add an undoable command");
     assert_eq!(live_retract(h.state()), None, "one undo restores the open band");
+}
+
+/// #5090 review F2: the Link style row is named on the Passes tab and
+/// its combo writes back into the draft - deleting the row, or a
+/// write-back that never lands, goes red here.
+#[test]
+fn the_link_style_row_draws_and_writes_spiral_back_into_the_draft() {
+    let mut h = page(opened_flow());
+    h.run();
+    h.get_by_role_and_label(egui::accesskit::Role::Label, "Link style");
+    // The combo reads Lift, and choosing Spiral writes the style into
+    // the draft (the Lift -> Spiral write-back the kernel's link law
+    // reads).
+    let combo = h.get_by(|n| n.role() == Role::ComboBox && n.value().as_deref() == Some("Lift"));
+    combo.click();
+    h.run_steps(2);
+    h.get_by_label("Spiral").click();
+    h.run_steps(2);
+    match &h.state().op_ui.params {
+        OpParams::RotaryFlow { link_style, .. } => assert_eq!(
+            *link_style,
+            camcraft_app::multiaxis::RotaryLinkStyle::Spiral,
+            "choosing Spiral must write the style back into the draft"
+        ),
+        _ => panic!("the draft is not a Rotary Flow"),
+    }
 }
 
 #[test]

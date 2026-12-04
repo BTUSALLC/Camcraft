@@ -6,7 +6,8 @@
 //! the holder derive again in that step, and undo gives both back; an edit
 //! that breaks a tool's fit is refused by name and changes nothing; a
 //! built-in holder opens read-only with "Copy as user holder"; New holder
-//! and Duplicate make user holders.
+//! and Duplicate make user holders. #4457: the form's taper rail opens
+//! holders without dropping an unapplied draft.
 //! Gate map: covers ui::egui_app::tool_library_dialog, ui::state.
 //! Provenance: our own structural tests over the AccessKit tree and the
 //! command history; no HSMWorks material involved.
@@ -24,12 +25,16 @@ use super::tool_library_components::{A, B, INSERT, done, fly, insert, lib_dir, s
 use super::tool_library_editor::{H, click_window_button, library_window};
 use super::*;
 use crate::egui_app::tool_library_dialog::{HOLDERS_PAGE, frame, holder_drawing, holder_form, holders};
-use crate::state::{ComponentDraft, ErrorScope};
+use crate::state::{ComponentDraft, ErrorScope, State};
 
 const ID: &str = "user:holder:Shrink 20";
+pub(super) const OTHER_ID: &str = "user:holder:Second holder";
+pub(super) const BUILTIN_ROW: &str = "BT40 ER32 (built-in)";
 
-fn shrink20() -> HolderShape {
-    HolderShape { taper: BT40, clamp: ShapeClamp::Shrink, bore: 20.0, gauge_len: 80.0, nose_d: 32.0, largest_d: 44.0 }
+/// #4455: a gauge length at which the outline shows the Ø44 body (at 80
+/// mm the flange envelope covers it, and the form does not edit it).
+pub(super) fn shrink20() -> HolderShape {
+    HolderShape { taper: BT40, clamp: ShapeClamp::Shrink, bore: 20.0, gauge_len: 120.0, nose_d: 32.0, largest_d: 44.0 }
 }
 
 fn cutter() -> Tool {
@@ -45,7 +50,7 @@ fn on(parent: usize, port: Option<&str>) -> Option<Mount> {
 
 /// The user holder `Shrink 20` (a shape the form edits), two cutter bodies
 /// with a Ø20 shank, the insert, and the tools A and B stacked on them.
-fn holder_shop(h: &mut H) {
+pub(super) fn holder_shop(h: &mut H) {
     let st = &mut h.state_mut().state;
     let s = shrink20();
     let holder = ToolComponent::new(ID, "Shrink 20", s.kind().expect("codes")).expect("holder");
@@ -69,20 +74,20 @@ fn holder_shop(h: &mut H) {
     h.run_steps(2);
 }
 
-fn open_holders(h: &mut H) {
+pub(super) fn open_holders(h: &mut H) {
     h.get_by_role_and_label(Role::Button, "Tools").click();
     h.run_steps(2);
     click_window_button(h, HOLDERS_PAGE);
 }
 
-fn set_filter(h: &mut H, text: &str) {
+pub(super) fn set_filter(h: &mut H, text: &str) {
     if let Some(v) = h.state_mut().state.tool_library.as_mut() {
         v.holders.filter = text.to_owned();
     }
     h.run_steps(2);
 }
 
-fn draft(h: &mut H, f: impl FnOnce(&mut ComponentDraft)) {
+pub(super) fn draft(h: &mut H, f: impl FnOnce(&mut ComponentDraft)) {
     if let Some(d) = h.state_mut().state.tool_library.as_mut().and_then(|v| v.component_edit.as_mut()) {
         f(d);
     }
@@ -152,17 +157,19 @@ fn a_still_frame_searches_reads_and_checks_nothing() {
     assert!(crate::state::holder_searches() > s, "a new text searches again");
     click_window_button(&mut h, "Shrink 20");
     assert!(shows(&h, holder_form::NOSE), "the user holder opens in the form");
-    let (r, c, b) = (crate::state::shape_reads(), holder_form::checks(), holder_drawing::builds());
+    let (r, c, b, groups) = (crate::state::shape_reads(), holder_form::checks(), holder_drawing::builds(), State::holder_group_builds());
     h.run_steps(4);
     assert_eq!(crate::state::shape_reads(), r, "a still frame reads no shape");
     assert_eq!(holder_form::checks(), c, "a still frame checks nothing");
     assert_eq!(holder_drawing::builds(), b, "a still frame builds no drawing");
+    assert_eq!(State::holder_group_builds(), groups, "a still frame does not group the holders again");
     draft(&mut h, |d| {
         if let Some(s) = d.shape.as_mut() {
-            s.gauge_len = 90.0;
+            s.gauge_len = 130.0;
         }
     });
     assert!(holder_form::checks() > c && holder_drawing::builds() > b, "a new value checks and draws again");
+    assert_eq!(State::holder_group_builds(), groups, "the rail reads the applied holders");
 }
 
 /// Each field of the form, on its own: lands on Apply as one undo step,
@@ -175,7 +182,7 @@ fn each_holder_field_lands_in_one_step_with_its_tools_and_undoes() {
     open_holders(&mut h);
     set_filter(&mut h, "shrink 20");
     click_window_button(&mut h, "Shrink 20");
-    for l in [holder_form::NAME, holder_form::TAPER, holder_form::CLAMP, holder_form::FROM, holder_form::TO, holder_form::GAUGE, holder_form::LARGEST, holder_form::NOSE] {
+    for l in [holder_form::NAME, holder_form::TAPER, holder_form::CLAMP, holder_form::FROM, holder_form::TO, holder_form::GAUGE, holder_form::BODY, holder_form::LARGEST, holder_form::NOSE] {
         assert!(shows(&h, l), "the form has the field {l}");
     }
     assert!(shows(&h, A) && shows(&h, B), "the form lists the tools that use the holder");
@@ -183,8 +190,8 @@ fn each_holder_field_lands_in_one_step_with_its_tools_and_undoes() {
     let edits: [(&str, Edit, bool); 5] = [
         ("name", |n, _| *n = "Shrink 20 long".into(), false),
         ("taper", |_, s| s.taper = CAT40, true),
-        ("gauge length", |_, s| s.gauge_len = 95.0, true),
-        ("largest diameter", |_, s| s.largest_d = 36.0, true),
+        ("gauge length", |_, s| s.gauge_len = 130.0, true),
+        ("body diameter", |_, s| s.largest_d = 36.0, true),
         ("nose diameter", |_, s| s.nose_d = 36.0, true),
     ];
     for (what, edit, tools_change) in edits {
@@ -270,7 +277,6 @@ fn an_edit_that_breaks_a_tools_fit_is_refused_by_name() {
     draft(&mut h, |d| {
         if let Some(s) = d.shape.as_mut() {
             s.bore = 16.0;
-            s.nose_d = 28.0;
         }
     });
     click_window_button(&mut h, frame::APPLY);

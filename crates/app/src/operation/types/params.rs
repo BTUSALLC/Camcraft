@@ -4,10 +4,11 @@ use crate::drilling::{CycleChoice, Hole};
 use crate::finishing3d;
 use crate::geo2d::Point2;
 use crate::links::Links;
-use crate::machining2d::{FaceHoles, Lead, PocketStrategy, RestParams, Side};
+use crate::machining2d::{BoreStrategy, FaceHoles, Lead, PocketStrategy, RestParams, Side};
 use crate::machining3d::Entry3D;
+use crate::multiaxis::RotaryLinkStyle;
 
-use super::height::Height;
+use super::height::{Height, RadialHeight};
 use super::sel::{GeoSel, OpType};
 
 /// The 3+2 index of a planar operation (M5.1 stage B): the tool holds
@@ -405,6 +406,10 @@ pub enum OpParams {
         feed: f64,
         plunge_feed: f64,
         climb: bool,
+        /// #5084: how pass k reaches pass k + 1 inside a band - the
+        /// retract hop (`Lift`, the default) or the surface-riding
+        /// spiral ramp (`Spiral`).
+        link_style: RotaryLinkStyle,
         lead_deg: f64,
         lag_deg: f64,
         max_tilt_deg: f64,
@@ -709,6 +714,15 @@ pub enum OpParams {
         /// together, and it is what the envelope verdict measures
         /// against.
         tolerance: f64,
+        /// The chord tolerance, mm (#4627): the largest error a fitted
+        /// line or arc may leave against the model - the 2D tolerance's
+        /// grammar. `None` (every older file, and every op at Auto) rides
+        /// the cusp height's own quarter split, byte for byte, as if this
+        /// field had never arrived; a stated value authors the march's
+        /// chord bisection and the ring arcs alone, while the cusp height
+        /// still authors the pass spacing and the verdict budget. See
+        /// [`camcraft_motion::finishing3d::chord_budget`].
+        chord_tolerance: Option<f64>,
         clearance_z: Height,
         /// Hop plane between rings of one level; `None` hops to
         /// clearance, like the pocket family.
@@ -880,6 +894,15 @@ pub enum OpParams {
         /// resolution and the arc-fit chord, and it is what the
         /// envelope verdict measures against.
         tolerance: f64,
+        /// The chord tolerance, mm (#4627): the largest error a fitted
+        /// line or arc may leave against the model - the 2D tolerance's
+        /// grammar. `None` (every older file, and every op at Auto) rides
+        /// the cusp height's own quarter split, byte for byte, as if this
+        /// field had never arrived; a stated value authors the march's
+        /// chord bisection and the ring arcs alone, while the cusp height
+        /// still authors the pass spacing and the verdict budget. See
+        /// [`camcraft_motion::finishing3d::chord_budget`].
+        chord_tolerance: Option<f64>,
         clearance_z: Height,
         /// Hop plane between rings of one level; `None` hops to
         /// clearance, like the pocket family.
@@ -914,6 +937,15 @@ pub enum OpParams {
     /// decision, RECOMMENDED.md).
     Parallel5D {
         tolerance: f64,
+        /// The chord tolerance, mm (#4627): the largest error a fitted
+        /// line or arc may leave against the model - the 2D tolerance's
+        /// grammar. `None` (every older file, and every op at Auto) rides
+        /// the cusp height's own quarter split, byte for byte, as if this
+        /// field had never arrived; a stated value authors the march's
+        /// chord bisection and the ring arcs alone, while the cusp height
+        /// still authors the pass spacing and the verdict budget. See
+        /// [`camcraft_motion::finishing3d::chord_budget`].
+        chord_tolerance: Option<f64>,
         /// Raster line spacing, mm; `None` follows the stepover
         /// cos-law from the tolerance instead.
         stepover: Option<f64>,
@@ -943,6 +975,15 @@ pub enum OpParams {
     /// refuses by name and points at the kind that speaks for it.
     Swarf {
         tolerance: f64,
+        /// The chord tolerance, mm (#4627): the largest error a fitted
+        /// line or arc may leave against the model - the 2D tolerance's
+        /// grammar. `None` (every older file, and every op at Auto) rides
+        /// the cusp height's own quarter split, byte for byte, as if this
+        /// field had never arrived; a stated value authors the march's
+        /// chord bisection and the ring arcs alone, while the cusp height
+        /// still authors the pass spacing and the verdict budget. See
+        /// [`camcraft_motion::finishing3d::chord_budget`].
+        chord_tolerance: Option<f64>,
         /// Spacing ACROSS the ruling, mm; `None` follows the stepover
         /// cos-law from the tolerance instead.
         stepover: Option<f64>,
@@ -966,6 +1007,15 @@ pub enum OpParams {
     /// previous pass, so a wrong pass count cannot hide a gouge.
     AdvancedSwarf {
         tolerance: f64,
+        /// The chord tolerance, mm (#4627): the largest error a fitted
+        /// line or arc may leave against the model - the 2D tolerance's
+        /// grammar. `None` (every older file, and every op at Auto) rides
+        /// the cusp height's own quarter split, byte for byte, as if this
+        /// field had never arrived; a stated value authors the march's
+        /// chord bisection and the ring arcs alone, while the cusp height
+        /// still authors the pass spacing and the verdict budget. See
+        /// [`camcraft_motion::finishing3d::chord_budget`].
+        chord_tolerance: Option<f64>,
         stepover: Option<f64>,
         clearance_z: Height,
         retract_z: Option<Height>,
@@ -999,10 +1049,28 @@ pub enum OpParams {
     /// silent fall back to the free fit.
     RotaryContour {
         tolerance: f64,
+        /// The chord tolerance, mm (#4627): the largest error a fitted
+        /// line or arc may leave against the model - the 2D tolerance's
+        /// grammar. `None` (every older file, and every op at Auto) rides
+        /// the cusp height's own quarter split, byte for byte, as if this
+        /// field had never arrived; a stated value authors the march's
+        /// chord bisection and the ring arcs alone, while the cusp height
+        /// still authors the pass spacing and the verdict budget. See
+        /// [`camcraft_motion::finishing3d::chord_budget`].
+        chord_tolerance: Option<f64>,
         clearance_z: Height,
         retract_z: Option<Height>,
         top_z: Height,
         bottom_z: Height,
+        /// #2774: radii about the fitted axis. `Some` makes the rotary
+        /// heights cylinders - the tool keeps its distance from the axis
+        /// all the way round - and the axial `*_z` fields stay inert for
+        /// the rapid planes. `None` in every one keeps the Z-plane law,
+        /// byte for byte.
+        clearance_r: Option<RadialHeight>,
+        retract_r: Option<RadialHeight>,
+        top_r: Option<RadialHeight>,
+        bottom_r: Option<RadialHeight>,
         feed: f64,
         plunge_feed: f64,
         climb: bool,
@@ -1029,6 +1097,15 @@ pub enum OpParams {
     /// Rotary Contour by name.
     RotaryParallel {
         tolerance: f64,
+        /// The chord tolerance, mm (#4627): the largest error a fitted
+        /// line or arc may leave against the model - the 2D tolerance's
+        /// grammar. `None` (every older file, and every op at Auto) rides
+        /// the cusp height's own quarter split, byte for byte, as if this
+        /// field had never arrived; a stated value authors the march's
+        /// chord bisection and the ring arcs alone, while the cusp height
+        /// still authors the pass spacing and the verdict budget. See
+        /// [`camcraft_motion::finishing3d::chord_budget`].
+        chord_tolerance: Option<f64>,
         /// Spacing around the bar, mm; `None` follows the stepover
         /// cos-law from the tolerance instead.
         stepover: Option<f64>,
@@ -1036,6 +1113,13 @@ pub enum OpParams {
         retract_z: Option<Height>,
         top_z: Height,
         bottom_z: Height,
+        /// #2774: radii about the fitted axis, read as the clearance and
+        /// retract cylinders and the cut band when `Some`. `None` keeps
+        /// the Z-plane law exactly.
+        clearance_r: Option<RadialHeight>,
+        retract_r: Option<RadialHeight>,
+        top_r: Option<RadialHeight>,
+        bottom_r: Option<RadialHeight>,
         feed: f64,
         plunge_feed: f64,
         climb: bool,
@@ -1067,6 +1151,12 @@ pub enum OpParams {
         clearance_z: Height,
         top_z: Height,
         bottom_z: Height,
+        /// #2774: the clearance cylinder and the cut band's top about
+        /// the fitted axis, when `Some`. No `retract_r`: the kernel
+        /// names its own rapids plane by design. No `bottom_r`: the
+        /// rho ladder's floor is the part's own skin.
+        clearance_r: Option<RadialHeight>,
+        top_r: Option<RadialHeight>,
         /// Radial infeed per wrap level, mm.
         stepdown: f64,
         feed: f64,
@@ -1135,6 +1225,15 @@ pub enum OpParams {
     /// like the parallel raster and nothing is ever left uncovered.
     Flow5D {
         tolerance: f64,
+        /// The chord tolerance, mm (#4627): the largest error a fitted
+        /// line or arc may leave against the model - the 2D tolerance's
+        /// grammar. `None` (every older file, and every op at Auto) rides
+        /// the cusp height's own quarter split, byte for byte, as if this
+        /// field had never arrived; a stated value authors the march's
+        /// chord bisection and the ring arcs alone, while the cusp height
+        /// still authors the pass spacing and the verdict budget. See
+        /// [`camcraft_motion::finishing3d::chord_budget`].
+        chord_tolerance: Option<f64>,
         /// Line spacing across the field, mm; `None` follows the
         /// stepover cos-law from the tolerance, the raster's law.
         stepover: Option<f64>,
@@ -1462,6 +1561,9 @@ pub enum OpParams {
         /// before the option posted; checked at generation against the
         /// stock bottom, refused by name below it.
         break_through: Option<f64>,
+        /// Rings (the level ladder, every file before #2830) or one
+        /// helix per hole. A helical bore reads `stepdown` as its pitch.
+        strategy: BoreStrategy,
         /// Where each level's rings start (#3360): the shared pass-order
         /// parameter. `Auto` is every earlier file, byte for byte.
         pass_start: crate::machining2d::PassStart,
@@ -1551,6 +1653,10 @@ pub enum OpParams {
     /// with an abrasive jet - kerf offset, leads, tabs as uncut gaps and
     /// inner-before-outer order (see [`crate::waterjet`]).
     WaterjetProfile(super::waterjet::WaterjetOp),
+    /// Laser profile (#4081): 2D through-cuts of the picked contours
+    /// with a laser beam - the waterjet's sheet laws under the laser's
+    /// voice, with the beam power (see [`crate::laser`]).
+    LaserProfile(super::laser::LaserOp),
     /// Wire EDM contour (#532): one closed profile cut by a vertical
     /// wire at the kerf offset of the machine's condition, on a stated
     /// punch / die side, from a stated start hole (see
@@ -1617,6 +1723,7 @@ impl OpParams {
             OpParams::Probe { .. } => OpType::Probe,
             OpParams::PlasmaProfile(_) => OpType::PlasmaProfile,
             OpParams::WaterjetProfile(_) => OpType::WaterjetProfile,
+            OpParams::LaserProfile(_) => OpType::LaserProfile,
             OpParams::WireContour(_) => OpType::WireContour,
             OpParams::SinkerBurn(_) => OpType::SinkerBurn,
             OpParams::SinkerSideBurn(_) => OpType::SinkerSideBurn,
@@ -1649,7 +1756,7 @@ impl OpParams {
             // The probe touches along the machine's axes (#108); the
             // torch stands vertical over a flat plate (#670); the
             // trochoid carries no index (#220 slice 1).
-            OpParams::Probe { .. } | OpParams::PlasmaProfile(_) | OpParams::WaterjetProfile(_) | OpParams::TrochoidalSlot { .. } => None,
+            OpParams::Probe { .. } | OpParams::PlasmaProfile(_) | OpParams::WaterjetProfile(_) | OpParams::LaserProfile(_) | OpParams::TrochoidalSlot { .. } => None,
             // The wire stands vertical (#532): a taper is a pose per
             // move (#290 D2, #536), never a 3+2 index.
             OpParams::WireContour(_) => None,
@@ -1732,6 +1839,7 @@ impl OpParams {
         match self {
             OpParams::PlasmaProfile(p) => p.clearance_z,
             OpParams::WaterjetProfile(p) => p.clearance_z,
+            OpParams::LaserProfile(p) => p.clearance_z,
             // A wire has no rapids plane (#532): it never lifts out of
             // the work; its travel plane is the workpiece's top.
             OpParams::WireContour(p) => p.top_z,
@@ -1797,6 +1905,7 @@ impl OpParams {
             // The plasma contours are drawn on the plate's top (#670).
             OpParams::PlasmaProfile(p) => p.top_z,
             OpParams::WaterjetProfile(p) => p.top_z,
+            OpParams::LaserProfile(p) => p.top_z,
             // The wire's profile is drawn on the workpiece's top (#532).
             OpParams::WireContour(p) => p.top_z,
             // The electrode enters at the work top (#541).
@@ -1883,6 +1992,11 @@ impl OpParams {
                 f(p.bottom_z);
             }
             OpParams::WaterjetProfile(p) => {
+                f(p.clearance_z);
+                f(p.top_z);
+                f(p.bottom_z);
+            }
+            OpParams::LaserProfile(p) => {
                 f(p.clearance_z);
                 f(p.top_z);
                 f(p.bottom_z);

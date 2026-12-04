@@ -109,6 +109,11 @@ pub struct Tokens {
     pub tool_note: Color32,
     pub tool_dim: Color32,
     pub thumb_flute: Color32,
+    /// #4452: the 3D tool preview's parts - the cutting part (flutes),
+    /// the shank and the holder - each shaded by its facet's light.
+    pub tool_model_flute: Color32,
+    pub tool_model_shank: Color32,
+    pub tool_model_holder: Color32,
     pub bad_ink: Color32,
     pub warn_ink: Color32,
     pub mount_axis: Color32,
@@ -245,7 +250,7 @@ impl Tokens {
             handle_shade: _, handle_text: _, pick_rim: _,
             cube_edge: _, cube_label: _, cube_glyph_on: _, cube_glyph_off: _, viewport_hint: _, marker_stem: _, marker_ring: _, marker_dot: _, axis_x: _, axis_y: _, axis_z: _, viewport_hover: _,
             overlay_panel: _, overlay_edge: _, overlay_text: _, overlay_track: _, drop_veil: _, empty_hint: _, pick_halo: _, plate_hole: _, plate_dowel: _, gcode_line: _,
-            tool_ground: _, tool_axis: _, tool_grid: _, tool_flute: _, tool_shank: _, tool_body: _, tool_edge: _, tool_holder: _, tool_note: _, tool_dim: _, thumb_flute: _, bad_ink: _, warn_ink: _, mount_axis: _, mount_radial: _, mount_tip: _, mount_origin: _, mount_hint: _,
+            tool_ground: _, tool_axis: _, tool_grid: _, tool_flute: _, tool_shank: _, tool_body: _, tool_edge: _, tool_holder: _, tool_note: _, tool_dim: _, thumb_flute: _, tool_model_flute: _, tool_model_shank: _, tool_model_holder: _, bad_ink: _, warn_ink: _, mount_axis: _, mount_radial: _, mount_tip: _, mount_origin: _, mount_hint: _,
             close_hover: _, close_ink: _,
             radius_widget, radius_window, radius_menu,
             item_spacing_x: _, item_spacing_y: _,
@@ -302,16 +307,21 @@ impl Tokens {
         v.widgets.hovered.fg_stroke = Stroke::new(1.0, contrast::on_fill(hover));
         v.widgets.hovered.corner_radius = r;
         v.widgets.active.bg_fill = field_active;
-        v.widgets.active.weak_bg_fill = accent_hover;
+        // #4655: egui 0.36 reads strong text (`ui.strong`, `.strong()`)
+        // from the pressed ink, so that ink must read on every panel,
+        // not only on the pressed fill. The pressed fill is therefore
+        // the pressed FIELD fill, where the body text reads (10:1 dark,
+        // 13:1 light); the accent stays on its outline. Before, the
+        // fill was the hover accent with black ink: strong text drew
+        // black on the dark panels (1.6:1, #4612, #4537), and button
+        // labels (always `text`, the override) read 2.7:1 when pressed.
+        v.widgets.active.weak_bg_fill = field_active;
         v.widgets.active.bg_stroke = Stroke::new(1.0, accent_hover);
-        // The active (pressed) fill is the HOVER accent, one step
-        // lighter - and there white only reads 3.8:1 on dark's blue.
-        // The derivation picks black (5.5:1): pressed chrome is
-        // momentary, readable chrome is the point. The first tables
-        // hand-typed white here; the arithmetic now overrules the
-        // habit, which is exactly what M6.1 D exists to do.
-        v.widgets.active.fg_stroke = Stroke::new(1.0, contrast::on_fill(accent_hover));
+        v.widgets.active.fg_stroke = Stroke::new(1.0, text);
         v.widgets.active.corner_radius = r;
+        // #4538: the text cursor is the body text ink. egui's dark
+        // default (a pale blue) vanished on the light theme's white field.
+        v.text_cursor.stroke = Stroke::new(2.0, text);
         v.widgets.open.bg_fill = field_bg;
         if light {
             (v.widgets.open.weak_bg_fill, v.widgets.open.fg_stroke) = (ink_alt, Stroke::new(1.0, text));
