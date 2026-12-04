@@ -300,7 +300,7 @@ fn the_display_mode_and_the_grid_are_kept_in_the_view_file() {
 fn the_display_mode_drop_down_sets_each_mode() {
     let mut h = open_menu();
     for target in DisplayMode::ALL {
-        h.get_by_role(egui_kittest::kittest::Role::ComboBox).click();
+        h.get_by_role(egui::accesskit::Role::ComboBox).click();
         h.run_steps(3);
         for m in DisplayMode::ALL {
             assert!(h.query_all_by_label(m.label()).next().is_some(), "{:?} is in the list", m.label());
@@ -318,10 +318,10 @@ fn the_display_mode_drop_down_sets_each_mode() {
 #[test]
 fn the_display_mode_drop_down_is_keyboard_reachable() {
     let mut h = open_menu();
-    let combo = h.get_by_role(egui_kittest::kittest::Role::ComboBox);
+    let combo = h.get_by_role(egui::accesskit::Role::ComboBox);
     combo.focus();
     h.run_steps(2);
-    assert!(h.get_by_role(egui_kittest::kittest::Role::ComboBox).is_focused(), "the drop-down can hold focus");
+    assert!(h.get_by_role(egui::accesskit::Role::ComboBox).is_focused(), "the drop-down can hold focus");
     h.key_press(egui::Key::Enter);
     h.run_steps(3);
     assert!(h.query_all_by_label(DisplayMode::ALL[1].label()).next().is_some(), "Enter opens the list");

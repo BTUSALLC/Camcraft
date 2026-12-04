@@ -60,7 +60,7 @@ pub(crate) fn draw(ui: &egui::Ui, state: &mut State, button: egui::Rect, pane: e
     let chrome = frame.total_margin().sum().y;
     let room = max_rows_height(button, pane, chrome);
     // A click in the mode drop-down's list is not a click away from the menu.
-    let popup_before = ui.memory(|m| m.any_popup_open());
+    let popup_before = egui::Popup::is_any_open(ui.ctx());
     let area = egui::Area::new(egui::Id::unique("viewport-display-menu"))
         .order(egui::Order::Foreground)
         .pivot(egui::Align2::CENTER_BOTTOM)
@@ -73,7 +73,7 @@ pub(crate) fn draw(ui: &egui::Ui, state: &mut State, button: egui::Rect, pane: e
         });
     let on_button = ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| button.contains(p));
     let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
-    let popup = popup_before || ui.memory(|m| m.any_popup_open());
+    let popup = popup_before || egui::Popup::is_any_open(ui.ctx());
     if escape || (area.response.clicked_elsewhere() && !on_button && !popup) {
         state.display_menu_open = false;
     }
