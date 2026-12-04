@@ -127,12 +127,14 @@ pub(super) fn proved_holes(drills: &[DrillAhead], tool_r: f64, prior: Option<&De
 /// names each ladder variant that does not read holes yet, with whether
 /// the operation runs it: the first that runs is named on the path and
 /// no hole is handed over, so that ladder keeps its asked entry.
-pub(super) fn rough3d(
+/// `prior` is read only when the proof runs: off, or on a ladder that
+/// does not read holes, the program ahead is never replayed.
+pub(super) fn rough3d<'a>(
     on: bool,
     unread: &[(bool, &str)],
     drills: &[DrillAhead],
     tool_r: f64,
-    prior: Option<&Dexel>,
+    prior: impl FnOnce() -> Option<&'a Dexel>,
     posed: bool,
 ) -> (Vec<PreHole>, Vec<String>) {
     if !on {
@@ -141,7 +143,7 @@ pub(super) fn rough3d(
     if let Some((_, what)) = unread.iter().find(|(runs, _)| *runs) {
         return (Vec::new(), vec![format!("entry: pre-drilled entry is not read with {what} on the 3D Pocket yet - the asked entry stands")]);
     }
-    proved_holes(drills, tool_r, prior, posed)
+    proved_holes(drills, tool_r, prior(), posed)
 }
 
 /// The notes laid on the generated path, each once.
