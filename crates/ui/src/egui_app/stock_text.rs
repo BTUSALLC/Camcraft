@@ -6,8 +6,8 @@ use egui::Ui;
 use crate::pick_collectors::{self, Collector};
 use crate::state::{CommandKind, State};
 
-use super::fields::{num_valid, numeric};
-use super::layout::{CTRL_W, button, button_enabled, drag_row, note, prop_row, text_row};
+use super::fields::{num_plain_valid, num_valid};
+use super::layout::{CTRL_W, button, button_enabled, note, prop_row, text_row};
 use super::pick_button::pick_button;
 
 pub(super) fn text_form(ui: &mut Ui, state: &mut State, stock_top: Result<bool, &'static str>) {
@@ -47,13 +47,7 @@ pub(super) fn text_form(ui: &mut Ui, state: &mut State, stock_top: Result<bool, 
         valid &= prop_row(ui, label, |ui| num_valid(ui, u, value));
     }
     valid &= prop_row(ui, "Angle (deg)", |ui| {
-        let field = drag_row(
-            ui,
-            &mut options.angle_deg,
-            numeric::UNBOUNDED,
-            numeric::Field::new(0.1),
-        );
-        !numeric::refused(ui, field.id)
+        num_plain_valid(ui, &mut options.angle_deg)
     });
     let picking = draft.picking;
     let can_insert = valid && disabled_help.is_none() && !options.text.trim().is_empty();
