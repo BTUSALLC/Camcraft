@@ -102,6 +102,7 @@ mod program_units;
 mod gcode_viewer;
 mod first_setup;
 mod guided_setup;
+mod guided_setup_layout;
 mod work_envelope;
 // #2632: the operator-side arrow and text of the work envelope.
 mod operator_side;
@@ -129,6 +130,8 @@ mod page_layout_1366;
 mod page_layout_shell;
 // #5354: the 3D view under the cards, and the pointer routing over it.
 mod view_under_cards;
+// #5230: the setup page layout checks, split from page_layout.rs.
+mod page_layout_setup;
 mod pocket_climb;
 // #4601: Contour Feeds -> Climb milling through the kit checkbox.
 mod contour_climb;

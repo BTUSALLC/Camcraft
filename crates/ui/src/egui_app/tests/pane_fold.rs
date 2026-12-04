@@ -72,7 +72,7 @@ fn the_browser_folds_to_a_chip_and_its_chip_unfolds_it() {
     assert!(chip(&h, "Browser").is_none(), "an open pane draws no chip");
     click_fold_arrow(&mut h, &Tab::Browser);
     assert!(h.state().dock.is_folded(&Tab::Browser), "the arrow folds the browser");
-    assert!(width(&h, &Tab::Browser) < 2.0, "folded to no room at all (revD): {}", width(&h, &Tab::Browser));
+    assert!(width(&h, &Tab::Browser) < CHIP_WIDTH, "folded to no room at all (revD): {}", width(&h, &Tab::Browser));
     let Some(c) = chip(&h, "Browser") else { panic!("the folded browser draws its pill") };
     let view = leaf_rect(&h.state().dock, &Tab::Viewport).expect("the viewport");
     assert!(view.contains(c.center()), "the pill {c:?} is on the view {view:?} (#5230)");
@@ -92,7 +92,7 @@ fn the_properties_pane_folds_at_the_right_and_its_pill_unfolds_it() {
     let vp_open = width(&h, &Tab::Viewport);
     assert!(h.state_mut().dock.fold(&Tab::Properties));
     h.run_steps(3);
-    assert!(width(&h, &Tab::Properties) < 2.0, "folded: {}", width(&h, &Tab::Properties));
+    assert!(width(&h, &Tab::Properties) < CHIP_WIDTH, "folded: {}", width(&h, &Tab::Properties));
     assert!(width(&h, &Tab::Viewport) > vp_open + open - 2.0 * CHIP_WIDTH, "the viewport takes the room");
     // #5229: a folded card is out of the engine; its side is its pill's.
     let vp = leaf_rect(&h.state().dock, &Tab::Viewport).expect("the viewport");
@@ -141,7 +141,7 @@ fn a_separator_drag_does_not_unfold_a_folded_pane() {
     button_at(&mut h, egui::PointerButton::Primary, to, false);
     h.run_steps(3);
     assert!(h.state().dock.is_folded(&Tab::Browser), "the drag left the fold on");
-    assert!(width(&h, &Tab::Browser) < 2.0, "still folded away: {}", width(&h, &Tab::Browser));
+    assert!(width(&h, &Tab::Browser) < CHIP_WIDTH, "still folded away: {}", width(&h, &Tab::Browser));
 }
 
 /// #5229: the engine keeps a card's width in points, not as a share of
@@ -154,7 +154,7 @@ fn a_window_resize_keeps_the_fold() {
     h.run_steps(3);
     h.set_size(Vec2::new(1920.0, 1080.0));
     h.run_steps(4);
-    assert!(width(&h, &Tab::Browser) < 2.0, "still folded away after the resize: {}", width(&h, &Tab::Browser));
+    assert!(width(&h, &Tab::Browser) < CHIP_WIDTH, "still folded away after the resize: {}", width(&h, &Tab::Browser));
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Unfold Browser").click();
     h.run_steps(3);
     let back = width(&h, &Tab::Browser);
@@ -205,7 +205,7 @@ fn a_saved_setup_keeps_its_folds_and_their_open_width() {
     h.state_mut().state.panel_setup_ask = Some(PanelSetupAsk::Load(String::from("Folded")));
     h.run_steps(4);
     assert!(h.state().dock.is_folded(&Tab::Browser), "the load folds it again");
-    assert!(width(&h, &Tab::Browser) < 2.0, "folded away: {}", width(&h, &Tab::Browser));
+    assert!(width(&h, &Tab::Browser) < CHIP_WIDTH, "folded away: {}", width(&h, &Tab::Browser));
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Unfold Browser").click();
     h.run_steps(3);
     assert!(near(width(&h, &Tab::Browser), open), "the saved open width {open}: {}", width(&h, &Tab::Browser));

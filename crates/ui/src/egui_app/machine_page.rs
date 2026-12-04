@@ -131,21 +131,23 @@ fn library_row(ui: &mut Ui, state: &mut State, path: &str) {
             // cap, a long label grows the row to the left, out of the pane,
             // and each row under it follows.
             let cell = ui.available_width().max(0.0);
-            let combo = egui::ComboBox::from_id_salt("machine_library").width(cell).truncate();
-            let cb = combo.selected_text(text.clone()).show_ui(ui, |ui| {
-                for (i, group) in [&mine, &shipped].into_iter().enumerate() {
-                    if i == 1 && !mine.is_empty() && !shipped.is_empty() {
-                        ui.separator();
-                    }
-                    for e in group {
-                        let on = current.is_some_and(|c| c.source == e.source);
-                        let r = ui.add_enabled(e.is_valid(), egui::Button::selectable(on, library_label(e)));
-                        if r.clicked() && !on {
-                            pick = Some(e.source.clone());
-                        }
-                    }
+            let mut items = Vec::new();
+            let mut sources = Vec::new();
+            for (i, group) in [&mine, &shipped].into_iter().enumerate() {
+                for (k, e) in group.iter().enumerate() {
+                    let on = current.is_some_and(|c| c.source == e.source);
+                    let mut it = super::layout::SearchItem::new(library_label(e), on);
+                    it.enabled = e.is_valid();
+                    it.sep_before = i == 1 && k == 0 && !mine.is_empty();
+                    items.push(it);
+                    sources.push((on, e.source.clone()));
                 }
-            });
+            }
+            let (resp, chosen) = super::layout::searchable_combo(ui, "machine_library", &text, cell, &items);
+            if let Some((on, src)) = chosen.and_then(|i| sources.get(i)) && !on {
+                pick = Some(src.clone());
+            }
+            let cb = egui::InnerResponse::new((), resp);
             // Opening the list reads the folder again: a file saved outside
             // the app shows up without a remount. Keep (never overwrite)
             // the `true` the Refresh button just set.
