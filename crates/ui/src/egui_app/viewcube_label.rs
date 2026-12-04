@@ -161,13 +161,24 @@ pub(crate) fn draw(
     let (hw, hh) = (f64::from(size.x) * s * 0.5, f64::from(size.y) * s * 0.5);
     if let Some(q) = label_quad(cam, h, face, hw, hh) {
         let tex = ui.ctx().fonts(|f| f.font_image_size());
-        ui.painter().add(egui::Shape::mesh(label_mesh(&galley, q, tex)));
-        #[cfg(test)]
-        ui.ctx().data_mut(|d| {
-            d.get_temp_mut_or_default::<Printed>(printed_id())
-                .push((text.to_owned(), q[0] + (q[2] - q[0]) * 0.5));
-        });
+        put(ui, label_mesh(&galley, q, tex), text, q);
     }
+}
+
+/// Paint a label's mesh and, in tests, record it as printed. An empty
+/// mesh paints nothing, so it is not a printed label.
+fn put(ui: &egui::Ui, mesh: egui::Mesh, text: &str, q: [egui::Pos2; 4]) {
+    if mesh.vertices.is_empty() {
+        return;
+    }
+    ui.painter().add(egui::Shape::mesh(mesh));
+    #[cfg(test)]
+    ui.ctx().data_mut(|d| {
+        d.get_temp_mut_or_default::<Printed>(printed_id())
+            .push((text.to_owned(), q[0] + (q[2] - q[0]) * 0.5));
+    });
+    #[cfg(not(test))]
+    let _ = (text, q);
 }
 
 /// Test seam: the labels the last cube draw printed, each with the

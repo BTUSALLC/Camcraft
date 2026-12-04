@@ -29,8 +29,16 @@
 - *A caption under the cube ("G54 · Top front right").* It is new behaviour (the view name and the work offset), and the compass slice of the revD plan owns it.
 
 **Known limit.**
-- The UVs are normalized with the atlas size at the time the label is laid out. When the font atlas grows later in the same frame, the label samples wrong texels for that one frame, and the next frame is correct. egui text has the same limit, because it is tessellated at the end of the frame.
+- The UVs are normalized with the atlas size at the time the label is laid out. When the font atlas grows later in the same frame, the label samples wrong texels for that one frame, and the next frame is correct. egui's own text does not share this limit: it normalizes the UVs at tessellation, at the end of the frame, when the atlas size is final.
 
 **Cost to change.**
 - The map and the reading frames are in one module of about 150 lines.
 - The surface tokens are one function, `ground_ink::cube_ink_on`.
+
+## Disc geometry (pre-review round)
+
+- The disc is its own box (`Hud::disc`, 92 px, 24 px from the right and 16 px from the top), inside the unchanged pick footprint `CUBE_PX` (`Hud::cube`), so the pick law tests and the hud layout law pass untouched.
+- The cube is centred on the disc, and its circumscribed circle is 0.8 of the disc radius, so no corner reaches the rim in any of the 26 snap views. `SNAP` is in cube units and stays; the edge band is about 3 px wide at this size.
+- The disc has its own margins. `MARGIN` stays the ribbon's.
+- The dark rim is the border token at a lower alpha (`DARK_RIM_ALPHA`), as the quiet rim of revD.
+- Recommended and taken: no caption and no axis-colour dots in this PR (new behaviour, the compass slice owns them).

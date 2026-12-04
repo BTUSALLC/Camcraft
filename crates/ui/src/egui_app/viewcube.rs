@@ -40,6 +40,17 @@ use crate::viewport::Camera;
 pub(crate) const CUBE_PX: f32 = 108.0;
 const MARGIN: f32 = 10.0;
 
+/// The navigation disc the cube sits on, drawn inside the pick footprint
+/// (`CUBE_PX`): about 92 px across, 24 px from the pane's right edge and
+/// 16 px from its top (#5425, the revD widget). The margins are the
+/// disc's own; `MARGIN` stays the ribbon's.
+pub(crate) const DISC_PX: f32 = 92.0;
+const DISC_MARGIN_RIGHT: f32 = 24.0;
+const DISC_MARGIN_TOP: f32 = 16.0;
+/// The cube's circumscribed circle as a share of the disc's radius: a
+/// corner never reaches the rim, whatever the view.
+const CUBE_FILL: f32 = 0.8;
+
 /// How close (in cube half-units - the cube spans [-1,1]^3) a ray's
 /// entry coordinate must come to a face to count as riding that
 /// feature: a ~12 px-wide edge band on the default cube, wide enough to
@@ -90,7 +101,10 @@ pub(crate) fn min_width() -> f32 {
 }
 
 pub(crate) struct Hud {
+    /// The pick footprint: a click outside it never reaches the cube.
     pub cube: egui::Rect,
+    /// The painted disc's box, inside `cube`; the cube is centred on it.
+    pub disc: egui::Rect,
     /// The bottom control ribbon (`viewport_bar`), grey background.
     pub bar: egui::Rect,
     nav: Vec<(Nav, egui::Rect)>,
@@ -119,11 +133,15 @@ impl Hud {
             egui::pos2(pane.max.x - MARGIN - CUBE_PX, pane.min.y + MARGIN),
             egui::vec2(CUBE_PX, CUBE_PX),
         );
+        let disc = egui::Rect::from_min_size(
+            egui::pos2(pane.max.x - DISC_MARGIN_RIGHT - DISC_PX, pane.min.y + DISC_MARGIN_TOP),
+            egui::vec2(DISC_PX, DISC_PX),
+        );
         let base = viewport_bar::bar_rect(pane);
         let bar = viewport_bar::panel_rect(pane, expanded);
         let nav = viewport_bar::buttons(base);
         let controls = expanded.then(|| viewport_bar::controls_rect(bar));
-        Some(Hud { cube, bar, nav, controls })
+        Some(Hud { cube, disc, bar, nav, controls })
     }
 
     #[must_use]
@@ -150,12 +168,13 @@ impl Hud {
 
     /// Cube center and px-per-cube-unit scale, shared by painter and
     /// pick: a cube-unit point q projects to
-    /// `center + vec2(dot(q, right), -dot(q, up)) * scale`. A corner
-    /// (|q| = 3 coordinates at 1) then spans the rect edge to corner -
-    /// the sqrt(3) is exactly that fit.
+    /// `center + vec2(dot(q, right), -dot(q, up)) * scale`. A corner is
+    /// at most sqrt(3) units from the centre in any view, so the fit
+    /// puts the cube's circumscribed circle at `CUBE_FILL` of the
+    /// disc's radius.
     #[must_use]
     fn frame(&self) -> (egui::Pos2, f32) {
-        (self.cube.center(), self.cube.width() * 0.5 / 3.0f32.sqrt())
+        (self.disc.center(), self.disc.width() * 0.5 * CUBE_FILL / 3.0f32.sqrt())
     }
 }
 
@@ -291,10 +310,10 @@ pub(crate) fn draw(
     let ink = super::ground_ink::cube();
     let stroke = egui::Stroke::new(1.0, ink.edge);
     // The kit's navigation card: a panel disc the cube's silhouette never
-    // leaves (a corner sits exactly on the rect's half-width).
+    // touches (its circumscribed circle is `CUBE_FILL` of the radius).
     ui.painter().circle(
-        h.cube.center(),
-        h.cube.width() * 0.5,
+        h.disc.center(),
+        h.disc.width() * 0.5,
         ink.disc,
         egui::Stroke::new(1.0, ink.rim),
     );

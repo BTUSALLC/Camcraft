@@ -120,7 +120,7 @@ pub fn cube_ink_on(t: &theme::Tokens, light: bool) -> CubeInk {
     let (face_shade, face_lit) = if light { (t.border, t.ink_alt) } else { (t.ink_alt, t.border) };
     CubeInk {
         disc: t.ink,
-        rim: t.border,
+        rim: if light { t.border } else { theme::with_alpha(t.border, DARK_RIM_ALPHA) },
         face_shade,
         face_lit,
         face_hover: t.selection_bg,
@@ -137,6 +137,9 @@ pub fn cube_ink_on(t: &theme::Tokens, light: bool) -> CubeInk {
         triad: [t.axis_x, t.axis_y, t.axis_z],
     }
 }
+
+/// The dark rim's alpha: a quiet line, not a bright ring (revD).
+pub(crate) const DARK_RIM_ALPHA: u8 = 150;
 
 /// The opacity of the nav ribbon's panel ground over the 3D view.
 const BAR_ALPHA: u8 = 235;

@@ -5,7 +5,7 @@
 //! than the minimum draws none.
 //! Provenance: our own tests over our own cube geometry.
 
-use super::{MIN_LABEL_PX, drawn_height, drawn_width, label_mesh, label_quad};
+use super::{MIN_LABEL_PX, drawn_height, drawn_width, forget, label_mesh, label_quad, printed, put};
 use crate::egui_app::viewcube::Hud;
 use crate::viewport::Camera;
 
@@ -54,7 +54,7 @@ fn a_quarter_turn_about_the_view_axis_turns_the_label_a_quarter_turn() {
     // Each corner of the drawn outline is the turned corner: rotate the
     // first outline a quarter turn about the cube centre and it lands
     // on the second (either sense of the turn).
-    let c = hud().cube.center();
+    let c = hud().disc.center();
     let rot = |p: egui::Pos2, s: f32| {
         let d = p - c;
         c + egui::vec2(-s * d.y, s * d.x)
@@ -158,4 +158,62 @@ fn the_label_mesh_lands_inside_its_drawn_outline() {
     // No renderer takes the font atlas upload here; drop it on purpose.
     out.textures_delta.clear();
     assert!(checked);
+}
+
+#[test]
+fn an_empty_mesh_records_no_printed_label() {
+    let ctx = egui::Context::default();
+    let q = quad(&facing([0.0, -1.0, 0.0]), FRONT);
+    let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+        forget(ui.ctx());
+        put(ui, egui::Mesh::default(), "FRONT", q);
+        assert!(printed(ui.ctx()).is_empty(), "nothing was painted, nothing is printed");
+        let mut one = egui::Mesh::default();
+        one.add_colored_rect(egui::Rect::from_min_size(q[0], egui::vec2(4.0, 4.0)), egui::Color32::WHITE);
+        put(ui, one, "FRONT", q);
+        assert_eq!(printed(ui.ctx()).len(), 1, "a mesh with vertices is recorded");
+    });
+    out.textures_delta.clear();
+}
+
+#[test]
+fn the_disc_is_92_px_across_inside_the_pick_footprint_with_its_own_margins() {
+    let pane = egui::Rect::from_min_max(egui::pos2(300.0, 100.0), egui::pos2(1200.0, 700.0));
+    let h = Hud::new(pane).expect("room");
+    assert!((h.disc.width() - 92.0).abs() < 1e-3 && (h.disc.height() - 92.0).abs() < 1e-3);
+    assert!(h.cube.contains(h.disc.min) && h.cube.contains(h.disc.max), "the pick footprint holds the disc");
+    let (right, top) = (pane.max.x - h.disc.max.x, h.disc.min.y - pane.min.y);
+    assert!((24.0..=31.0).contains(&right), "{right} px from the right edge");
+    assert!((16.0..=24.0).contains(&top), "{top} px from the top");
+}
+
+#[test]
+fn the_cube_corners_stay_inside_the_rim_at_every_snap() {
+    let h = hud();
+    let (c, r) = (h.disc.center(), h.disc.width() * 0.5);
+    let mut dirs = Vec::new();
+    for x in [-1.0, 0.0, 1.0] {
+        for y in [-1.0, 0.0, 1.0] {
+            for z in [-1.0, 0.0, 1.0] {
+                let l: f64 = x * x + y * y + z * z;
+                if l > 0.0 {
+                    let l = l.sqrt();
+                    dirs.push([x / l, y / l, z / l]);
+                }
+            }
+        }
+    }
+    assert_eq!(dirs.len(), 26, "the 26 snaps");
+    for d in dirs {
+        let cam = facing(d);
+        for x in [-1.0, 1.0] {
+            for y in [-1.0, 1.0] {
+                for z in [-1.0, 1.0] {
+                    let p = crate::egui_app::viewcube::point_screen(&cam, &h, [x, y, z]);
+                    let dist = (p - c).length();
+                    assert!(dist <= 0.8 * r + 0.01, "corner {x},{y},{z} of snap {d:?} is {dist:.1} px out of {r}");
+                }
+            }
+        }
+    }
 }
