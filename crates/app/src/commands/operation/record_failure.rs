@@ -1,0 +1,77 @@
+//! Record a failed generation on its operation (#4480), as one undo step.
+//!
+//! Provenance: our own domain model (design note of #4480), following the
+//! same command pattern as the generate/clear siblings.
+
+use flecs_ecs::prelude::{ComponentId, World};
+
+use crate::commands::{Command, CommandError};
+use crate::model;
+use crate::operation::{self, GenFailure};
+
+/// Write why a generation failed, with the stamp of the inputs it read.
+/// The old cache and stamp stay as they are: the record makes the
+/// operation read `Failed` (never current) while the inputs keep that
+/// stamp. Undo puts the earlier record (usually none) back.
+pub struct RecordGenerationFailure {
+    name: String,
+    prev: Option<GenFailure>,
+    next: GenFailure,
+}
+
+/// The refusal in the generator's words, without the generic prefix.
+fn reason(err: &CommandError) -> String {
+    match err {
+        CommandError::Machining(msg)
+        | CommandError::MachiningAt { msg, .. }
+        | CommandError::MachiningGhost { msg, .. } => msg.clone(),
+        other => other.to_string(),
+    }
+}
+
+impl RecordGenerationFailure {
+    /// The record for the refusal `err` of the generation of `name`.
+    /// Refused when `name` is no operation, or when the same record is
+    /// already stored (an undo step that changes nothing is a dead Ctrl+Z).
+    pub fn new(world: &World, name: &str, err: &CommandError) -> Result<Self, CommandError> {
+        let Some(entity) = model::find_by_name(world, name) else {
+            return Err(CommandError::NotFound(name.to_string()));
+        };
+        let op = model::operation_of(world, &entity)
+            .ok_or_else(|| CommandError::Invalid(format!("'{name}' is not an operation")))?;
+        let next = GenFailure {
+            stamp: operation::op_stamp(world, &op, name),
+            message: reason(err),
+            at: err.location().map(|p| [p.x, p.y, p.z]),
+        };
+        let prev = operation::failure_of(world, &entity);
+        if prev.as_ref() == Some(&next) {
+            return Err(CommandError::Invalid(format!("'{name}' already records this failure")));
+        }
+        Ok(Self { name: name.to_string(), prev, next })
+    }
+}
+
+impl Command for RecordGenerationFailure {
+    fn apply(&self, world: &World) {
+        let Some(entity) = model::find_by_name(world, &self.name) else {
+            return; // gone underneath us; nothing to record
+        };
+        entity.entity_view(world).set(self.next.clone());
+    }
+
+    fn invert(&self, world: &World) {
+        let Some(entity) = model::find_by_name(world, &self.name) else {
+            return;
+        };
+        match &self.prev {
+            Some(f) => {
+                entity.entity_view(world).set(f.clone());
+            }
+            // Data components are removed by id (the value form is for tags).
+            None => {
+                entity.entity_view(world).remove(GenFailure::entity_id(world));
+            }
+        }
+    }
+}

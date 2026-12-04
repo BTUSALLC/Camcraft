@@ -566,6 +566,7 @@ pub(crate) fn st_str(s: OpStatus) -> &'static str {
         OpStatus::Ok => "ok",
         OpStatus::Stale => "stale",
         OpStatus::Never => "never",
+        OpStatus::Failed => "failed",
     }
 }
 

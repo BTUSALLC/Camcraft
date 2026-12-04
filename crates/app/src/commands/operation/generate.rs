@@ -18,6 +18,8 @@ pub struct GenerateOperation {
     name: String,
     prev_operation: Operation,
     prev_cache: Option<Toolpath>,
+    /// #4480: a success removes the failure record; undo puts it back.
+    prev_failure: Option<operation::GenFailure>,
     next_operation: Operation,
     output: Toolpath,
 }
@@ -33,6 +35,7 @@ struct Staged {
     name: String,
     prev_operation: Operation,
     prev_cache: Option<Toolpath>,
+    prev_failure: Option<operation::GenFailure>,
     job: operation::GenJob,
     stamp: Option<operation::GenStamp>,
 }
@@ -71,6 +74,7 @@ fn stage_generation(world: &World, name: &str) -> Result<Staged, CommandError> {
         name: name.to_string(),
         prev_operation,
         prev_cache,
+        prev_failure: operation::failure_of(world, &entity),
         job,
         stamp,
     })
@@ -93,6 +97,7 @@ impl Staged {
             name: self.name,
             prev_operation: self.prev_operation,
             prev_cache: self.prev_cache,
+            prev_failure: self.prev_failure,
             next_operation,
             output: Toolpath::new(path, warnings),
         })
@@ -163,6 +168,7 @@ impl Command for GenerateOperation {
         entity
             .entity_view(world)
             .set(self.output.clone());
+        entity.entity_view(world).remove(operation::GenFailure::entity_id(world));
     }
 
     fn invert(&self, world: &World) {
@@ -170,6 +176,14 @@ impl Command for GenerateOperation {
             return;
         };
         entity.entity_view(world).set(self.prev_operation.clone());
+        match &self.prev_failure {
+            Some(f) => {
+                entity.entity_view(world).set(f.clone());
+            }
+            None => {
+                entity.entity_view(world).remove(operation::GenFailure::entity_id(world));
+            }
+        }
         match &self.prev_cache {
             Some(cache) => {
                 entity.entity_view(world).set(cache.clone());

@@ -87,6 +87,11 @@ pub(super) fn previous_ops_refusal(world: &World, name: &str, setup: Option<&str
                     "{head}: the toolpath of operation '{n}' ahead is stale - regenerate the program in order"
                 ));
             }
+            OpStatus::Failed => {
+                return Some(format!(
+                    "{head}: the last generation of operation '{n}' ahead failed - fix it and generate the program in order"
+                ));
+            }
         }
     }
     None

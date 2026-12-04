@@ -324,6 +324,7 @@ fn op_row(
         operation::OpStatus::Ok if op_state.word == crate::operation_state::Word::PostRefused => "POST REFUSED",
         operation::OpStatus::Ok => "ok",
         operation::OpStatus::Stale => "STALE",
+        operation::OpStatus::Failed => "FAILED",
     };
     let warns = op_state.warnings;
     let warn_text = match op_state.warning_count_text() {
@@ -348,7 +349,11 @@ fn op_row(
     let badge = status_badge(status, problem.is_some() || !review.is_empty() || op_state.word == crate::operation_state::Word::PostRefused, warns);
     let suffix = match problem {
         Some(why) => format!("{kind}{review}  BLOCKED{warn_text}{flow}  {why}"),
-        None => format!("{kind}{review}  {tag}{warn_text}{flow}"),
+        // #4480: a failed op names its reason, as a blocked one does.
+        None => match &op_state.failure {
+            Some(why) => format!("{kind}{review}  {tag}{warn_text}{flow}  {why}"),
+            None => format!("{kind}{review}  {tag}{warn_text}{flow}"),
+        },
     };
     let hidden = state.hidden_paths.iter().any(|p| p == name);
     let selected = matches!(t, UiTarget::Operation(n) if n == name);

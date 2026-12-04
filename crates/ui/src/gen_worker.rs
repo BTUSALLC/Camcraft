@@ -12,7 +12,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex};
 
 use camcraft_app::clock::Instant;
-use camcraft_app::commands::{CommandError, GenerateOperation, StagedGeneration};
+use camcraft_app::commands::{CommandError, GenerateOperation, RecordGenerationFailure, StagedGeneration};
 use camcraft_app::model;
 use flecs_ecs::prelude::Entity;
 
@@ -259,6 +259,16 @@ impl State {
                 };
             }
             Err(err) => {
+                // #4480: the failure goes on the operation, as one undo
+                // step, so every surface reads Failed until an input
+                // changes or a generation succeeds. No record when the
+                // operation is gone or already records this failure.
+                // First, so that the refusal below is taken against the
+                // document with the record (it would retire otherwise).
+                if let Ok(record) = RecordGenerationFailure::new(&self.world, name, &err) {
+                    self.history.execute(&self.world, record);
+                    self.doc_version += 1;
+                }
                 self.refuse(ErrorScope::Operation, format!("generate failed: {err}"));
                 // #261 part 2: where the generator refused, if it said.
                 self.feedback_at = err.location().map(|p| [p.x, p.y, p.z]);
