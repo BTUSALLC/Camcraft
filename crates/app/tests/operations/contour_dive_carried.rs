@@ -14,8 +14,8 @@ use flecs_ecs::prelude::World;
 
 use camcraft_app::cl::{MoveKind, Toolpath};
 use camcraft_app::commands::{
-    AddTool, CreateOperation, CreateSetup, GenerateOperation, History, ImportModel,
-    SetSetupStockSource, SetStock, SetWcsOrigin,
+    AddTool, AlignPartToSetup, CreateOperation, CreateSetup, GenerateOperation, History,
+    ImportModel, MoveModel, SetSetupStockSource, SetStock, SetWcsOrigin,
 };
 use camcraft_app::geometry::{Point3, cube, quat_from_yaw};
 use camcraft_app::machining2d::Lead;
@@ -31,7 +31,7 @@ use camcraft_motion::approach::CENTER_CUT_REFUSAL;
 use super::contour_dive_stock::{TOOL, contour_params};
 
 /// A 20 x 20 x 108 block at the origin.
-fn small_block() -> (StockShape, Location) {
+pub(super) fn small_block() -> (StockShape, Location) {
     (square(20.0), Location::default())
 }
 
@@ -73,7 +73,7 @@ fn carried_dive(
 }
 
 /// [`carried_dive`], with `place` run on Setup2 once its stock is declared.
-fn carried_dive_in(
+pub(super) fn carried_dive_in(
     first: (StockShape, Location),
     second: (StockShape, Location),
     prepare: impl FnOnce(&World, &mut History),
@@ -190,7 +190,7 @@ fn carried_dive_in(
 
 /// The refusal of a carried dive. A path that generates fails the test with
 /// its reading: the first feed move down and the warnings.
-fn refusal(outcome: Result<(Toolpath, Vec<String>), String>, why: &str) -> String {
+pub(super) fn refusal(outcome: Result<(Toolpath, Vec<String>), String>, why: &str) -> String {
     match outcome {
         Err(e) => e,
         Ok((path, warnings)) => {
@@ -212,7 +212,7 @@ fn refusal(outcome: Result<(Toolpath, Vec<String>), String>, why: &str) -> Strin
     }
 }
 
-fn assert_centre_cut_refusal(err: &str) {
+pub(super) fn assert_centre_cut_refusal(err: &str) {
     assert!(
         err.contains(CENTER_CUT_REFUSAL),
         "expected {CENTER_CUT_REFUSAL}, got: {err}"
@@ -336,8 +336,14 @@ fn carried_block_turns_with_a_yawed_wcs() {
 /// declared box that both end before X149.5, with no mesh error.
 #[test]
 fn carried_box_inside_declared_box_keeps_the_air_dive() {
-    let (path, warnings) = carried_dive(small_block(), (square(299.0), Location::default()), |_, _| {})
-        .unwrap_or_else(|e| panic!("a dive clear of the declared box and the incoming block must generate, got: {e}"));
+    let (path, warnings) = carried_dive(
+        small_block(),
+        (square(299.0), Location::default()),
+        |_, _| {},
+    )
+    .unwrap_or_else(|e| {
+        panic!("a dive clear of the declared box and the incoming block must generate, got: {e}")
+    });
     assert!(!path.moves.is_empty());
     assert!(warnings.is_empty(), "{warnings:?}");
 }

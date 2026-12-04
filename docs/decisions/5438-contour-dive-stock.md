@@ -36,7 +36,8 @@ bound of the incoming stock on every carried path (third review).
 origin block, carried through the turns) also on its paths that substitute
 nothing. `contour_stock::carried_cover` gives the job the facets that the
 cover hulls: the judged stock (the enclosing box, else the mesh of the
-declared stock) and the uncut incoming block. The allowance is the larger
+declared stock), the simulated incoming block, and the physical incoming
+bound described below. The allowance is the larger
 mesh error of the declared stock and of the origin stock. An unknown mesh
 error on either side, or a declared stock without a mesh, supplies no cover.
 The facets ride beside `stock_facets` and turn with them into the frame of a
@@ -44,6 +45,23 @@ yawed WCS (`WcsYaw::enter_facets`). They are read by the Contour cover only:
 the stock that the other laws judge (#319) is not changed. Missing declared
 stock still supplies no cover. Rigid frame changes preserve the error bound;
 its XY projection cannot increase the bound.
+The fourth review found that a simulated lattice block is not a physical
+clearance bound. The simulation accepts a near-quarter rotation by rounding
+its coefficients. At a distant stock location, this can move a face by more
+than the cover margin. The Contour cover therefore also reads the original
+stock bounds and the two stored setup placements. Both raw rotations must
+be exact signed axis permutations. The placements and original stock bounds
+must stay inside the existing geometry coordinate limit. The point mapping
+then uses a sign change and two additions, bounded by the existing 0.01 mm
+outward margin. The mapped origin box joins the facets used for the cover.
+It does not use the simulated block as its physical proof.
+
+An approximate rotation, a missing setup or stock record, or an invalid
+bound gives no cover. The existing `CENTER_CUT_REFUSAL` then blocks the dive.
+This can refuse a legal air dive with an approximate setup rotation. It
+preserves air entries whose declared and incoming stock have valid bounds.
+The shared carried simulation and the other stock laws are unchanged.
+
 This cover is used for Contour only. In `machining2d`, `contour_step::graze`
 (with `descent_dive::feed_down_over`), `contour_link::guard`, and
 `contour_chain::plunge_open_chain` allow a non-centre-cutting dive when
@@ -82,6 +100,12 @@ so a yawed declared box "held" an incoming block that stands beside it. The
 uncut block with the origin mesh error is a proven bound in both cases, and
 it does not depend on which path `judged` takes.
 
+The fourth review used a 297.8 x 20 x 108 mm box at Y1,000,000,000 mm.
+A -9e-10 rad Z rotation and a -1,000,000,000 mm Y translation put the
+physical face at X149.800, while the lattice face was X148.900. The planner
+generated a non-centre-cutting plunge at X149.789 with no warning. The raw
+rotation test rejects this clearance proof before a path can be generated.
+
 **Regression pins.** `without_declared_stock_outside_boss_still_refuses`
 checks both plunge and arc entry without declared stock.
 `true_cylinder_rim_between_mesh_chords_refuses_non_centre_cutting_dive`
@@ -109,6 +133,10 @@ yawed declared box hold the incoming block, the box does not),
 into the generator frame) and
 `carried_box_inside_declared_box_keeps_the_air_dive` (a dive in real air
 beside both stocks still generates).
+
+The fourth-review pin is
+`near_lattice_carry_must_keep_the_exact_incoming_face_for_dive_proof`.
+It expects the centre-cutting refusal for the distant incoming face.
 
 **Considered and dropped.**
 - A sampled footprint, including one with more samples: any fixed sample
@@ -145,6 +173,13 @@ beside both stocks still generates).
   centre-cutting.
 - Refusing each non-centre-cutting dive in a carried setup: safe, but it
   drops the air entry also where both stocks are proven clear.
+- Treating the lattice rotation tolerance as a stock-clearance tolerance:
+  its spatial error grows with the distance from the origin.
+- Mapping arbitrary accepted rotations without a proven arithmetic bound:
+  a finite result alone does not prove that rounding stays inside the cover
+  margin. Exact signed rotations and bounded inputs give a smaller proof.
+- Changing the shared carried simulation for this Contour fix: the cover
+  can refuse an unproved dive without changing its other consumers.
 - Not changed here: the carried overhang note of #319 still reads mesh
   bounds. A feed move (not a dive) that cuts the true round outside a
   declared box that holds its mesh gets no note, as on `main`.

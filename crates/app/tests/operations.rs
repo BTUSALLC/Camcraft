@@ -34,6 +34,8 @@ mod slot_round_floor;
 mod contour_dive_stock;
 #[path = "operations/contour_dive_carried.rs"]
 mod contour_dive_carried;
+#[path = "operations/contour_dive_carry_precision.rs"]
+mod contour_dive_carry_precision;
 // #1449 (third slice): the Slot's pre-drilled entry.
 #[path = "operations/predrilled_slot.rs"]
 mod predrilled_slot;
