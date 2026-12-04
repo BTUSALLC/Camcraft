@@ -1,13 +1,19 @@
 //! M1.1 acceptance: save/load round-trips are byte-identical; a wrong
 //! version or corrupt file is a clean error.
 //!
-//! Gate map (M4.4): covers app::commands, motion::drilling, motion::finishing3d, app::geometry, app::machine, post::machine, motion::machining2d, motion::machining3d, app::model, app::operation, app::posting, app::project, app::schema, app::setup, geometry::geometry::stock, tools::tools, app::units, app::world.
+//! Gate map (M4.4): covers app::commands, motion::drilling, motion::finishing3d, app::geometry, app::machine, post::machine, motion::machining2d, motion::machining3d, app::model, app::model_group, app::operation, app::posting, app::project, app::schema, app::setup, geometry::geometry::stock, tools::tools, app::units, app::world.
 //! #4779 (`project_roundtrip/`): a corrupt row is refused on open, by
 //! name, before any world write (`row_checks`); covers app::project
 //! (apply, row_checks, validate).
 
+#[path = "project_roundtrip/model_groups.rs"]
+mod model_groups;
+
 #[path = "project_roundtrip/row_checks.rs"]
 mod row_checks;
+// #4303: the 2D Contour finish records and their conditional version step.
+#[path = "project_roundtrip/contour_finish.rs"]
+mod contour_finish;
 
 use std::path::PathBuf;
 
@@ -497,6 +503,8 @@ fn arc_move_round_trips() {
                 blend_turns: false, blend_radius: None,
                 links: camcraft_app::links::Links::PLANAR,
                 chain_overrides: Vec::new(),
+                finish: None,
+                finish_feed: None,
                 picks: Default::default(),
             },
         )
@@ -1180,6 +1188,8 @@ fn a_selection_round_trips_and_stays_ok() {
         blend_turns: false, blend_radius: None,
         links: camcraft_app::links::Links::PLANAR,
         chain_overrides: Vec::new(),
+        finish: None,
+        finish_feed: None,
         picks: Default::default(),
     };
     history.execute(
@@ -2694,6 +2704,8 @@ fn level_link_choice_round_trips_and_the_default_writes_no_key() {
             blend_turns: false, blend_radius: None,
             links,
             chain_overrides: Vec::new(),
+            finish: None,
+            finish_feed: None,
             picks: Default::default(),
         };
         history.execute(
@@ -2784,6 +2796,8 @@ fn side_choice_round_trips_and_a_hand_edited_inside_refuses_at_generate() {
                 blend_turns: false, blend_radius: None,
                 links: camcraft_app::links::Links::PLANAR,
                 chain_overrides: Vec::new(),
+                finish: None,
+                finish_feed: None,
                 picks: Default::default(),
             },
         )
@@ -2860,6 +2874,8 @@ fn side_choice_round_trips_and_a_hand_edited_inside_refuses_at_generate() {
                 blend_turns: false, blend_radius: None,
                 links: camcraft_app::links::Links::PLANAR,
                 chain_overrides: Vec::new(),
+                finish: None,
+                finish_feed: None,
                 picks: Default::default(),
             },
         )

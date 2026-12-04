@@ -14,8 +14,14 @@ use egui_kittest::kittest::NodeT;
 
 use super::*;
 
+#[path = "structural/tips.rs"]
+mod tips;
+
 #[path = "structural/corner_relief.rs"]
 mod corner_relief;
+
+#[path = "structural/pocket_fit.rs"]
+mod pocket_fit;
 
 #[path = "structural/finish3d_direction.rs"]
 mod finish3d_direction;
@@ -41,7 +47,9 @@ mod donate;
 #[path = "structural/ops_count.rs"]
 mod ops_count;
 
-/// Every painted text of the last frame with its top-left, in paint order.
+/// Every painted text of the last frame with its top-left, in paint order,
+/// then the view cube's face labels with the centre of each printed box
+/// (#5425: a label printed on its face is a glyph mesh, not a text shape).
 pub(super) fn painted(h: &Harness<'static, ShellUi>) -> Vec<(String, egui::Pos2)> {
     fn walk(shape: &egui::Shape, out: &mut Vec<(String, egui::Pos2)>) {
         match shape {
@@ -54,6 +62,7 @@ pub(super) fn painted(h: &Harness<'static, ShellUi>) -> Vec<(String, egui::Pos2)
     for s in &h.output().shapes {
         walk(&s.shape, &mut out);
     }
+    out.extend(crate::egui_app::viewcube::label::printed(&h.ctx));
     out
 }
 
@@ -160,6 +169,43 @@ fn shell_structure_dark() {
     let fill = harness.ctx.global_style().visuals.panel_fill;
     assert_eq!(fill, theme::Tokens::DARK.ink, "egui's visuals follow the dark table");
     assert_shell_skeleton(&harness);
+}
+
+#[test]
+fn shell_structure_model_group() {
+    let _g = snapshot_guard();
+    let mut harness = shell_harness();
+    harness
+        .state_mut()
+        .state
+        .pending
+        .push_back(CommandKind::ModelGroup(crate::state::ModelGroupAction::Create {
+            label: None,
+            members: vec!["Block".into()],
+        }));
+    harness.run_steps(5);
+    for label in [
+        "Model Group: ModelGroup1",
+        "Stable key: ModelGroup1",
+        "Rename group",
+        "1 member(s)",
+        "Add models…",
+        "Delete group (keep models)",
+    ] {
+        assert!(
+            harness.query_by_label(label).is_some(),
+            "model-group page has {label:?}"
+        );
+    }
+    let texts = painted(&harness);
+    assert!(
+        texts.iter().any(|(text, _)| text == "ModelGroup1"),
+        "the Browser paints the group label",
+    );
+    assert!(
+        texts.iter().any(|(text, _)| text == "Block"),
+        "the expanded group paints its member",
+    );
 }
 
 /// `egui_app_light.png`'s intent: the light column lands through the
@@ -333,9 +379,7 @@ fn setup_page_alignment_rows_structure() {
     let pane = h
         .state()
         .dock
-        .iter_leaves()
-        .find(|(_, l)| l.tabs.contains(&Tab::Properties))
-        .map(|(_, l)| l.viewport)
+        .body_of(&Tab::Properties)
         .expect("the properties leaf");
     assert!(pane.width() > 100.0 && pane.width() < 640.0, "the pane is the narrow right leaf: {pane:?}");
     for label in ["+Y by Two points", "Pick +Y edge", "Flip +Y", "+X by Two points", "Pick +X edge", "Flip +X", "Place origin"] {
