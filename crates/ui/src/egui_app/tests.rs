@@ -71,6 +71,7 @@ mod selection_frame_cost;
 mod generate_progress;
 mod frame_cost_caches;
 mod frame_cost_probe;
+mod display_mode_pick;
 mod pick_mode;
 mod spindle_row;
 mod kit_review_5268;
@@ -623,22 +624,6 @@ fn open_view_menu(harness: &mut Harness<'static, ShellUi>) {
     harness.run_steps(3);
 }
 
-/// The mode drop-down of the open menu: it shows the current mode as its value.
-pub(super) fn mode_combo<'a>(h: &'a Harness<'static, ShellUi>) -> egui_kittest::Node<'a> {
-    let now = h.state().state.display.label();
-    h.query_all_by(|n| n.role() == egui::accesskit::Role::ComboBox && n.value().as_deref() == Some(now))
-        .next()
-        .expect("the display-mode drop-down shows the current mode")
-}
-
-/// Open the drop-down and pick `mode` from its list, as a user does.
-pub(super) fn pick_mode(h: &mut Harness<'static, ShellUi>, mode: crate::state::DisplayMode) {
-    mode_combo(h).click();
-    h.run_steps(3);
-    h.query_all_by_label(mode.label()).last().expect("the mode is in the list").click();
-    h.run_steps(3);
-}
-
 /// Port of the spike's `click_toggles_view_state` (M-b's browser pane):
 /// the global view toggles are immediate UI state (AGENTS.md: not
 /// undoable), reached here through a real pointer event, not a poke.
@@ -656,7 +641,7 @@ fn click_toggles_view_state() {
     assert_eq!(harness.state().state.display, crate::state::DisplayMode::ShadedEdges);
     let p = hud(harness.state()).nav_rect(viewcube::Nav::Display).center();
     click_viewport(&mut harness, p);
-    pick_mode(&mut harness, crate::state::DisplayMode::Wireframe);
+    display_mode_pick::pick_mode(&mut harness, crate::state::DisplayMode::Wireframe);
     assert_eq!(harness.state().state.display, crate::state::DisplayMode::Wireframe);
     assert!(harness.state().state.pending.is_empty(), "a view toggle queues nothing");
 }

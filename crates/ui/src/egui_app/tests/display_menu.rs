@@ -7,6 +7,7 @@
 
 use egui_kittest::kittest::{NodeT, Queryable};
 
+use super::display_mode_pick::{mode_combo, pick_mode};
 use super::*;
 use crate::egui_app::display_menu as menu;
 use crate::state::DisplayMode;

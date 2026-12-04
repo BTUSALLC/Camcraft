@@ -13,8 +13,7 @@
 //! Gate map: covers ui::display_mode, ui::egui_app::display_menu,
 //! ui::feature_click, ui::state_view.
 
-use egui_kittest::kittest::{NodeT, Queryable};
-
+use super::display_mode_pick::{mode_combo, pick_mode};
 use super::one_pick_rule::{op_click, over_a_hidden_edge};
 use super::*;
 use crate::state::DisplayMode;
