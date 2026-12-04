@@ -54,3 +54,16 @@ each pick.
 **Cost to change later.** Small. The lens is one module. A later engine
 (#5229) calls `workspace::ground_of` and `PaneBody::ground` in its own
 `show`.
+
+**Review fix: one lens decision for each frame.** The review of head
+`bbaf36dff` found that the 3D frame and the viewport pane decided the lens
+apart. A ground wider than the device's texture limit then got the plain
+projection while the pane showed the lens crop, so a pick hit another
+place than the one seen. Now `view_lens::settle` decides the lens one time,
+right after the target is sized, from the rects that sized it. The 3D pass
+(`frame_of`) and the pane's crop (`crop_of`) both read that one value
+(`State::view_cut`). `view_pass::limit_extent` shrinks both sides by one
+factor, so a clamped target keeps the ground's aspect and keeps the lens.
+Dropped: a pane crop that tests the target's aspect on its own (two
+decisions again), and the old clamp of each side alone (it changes the
+aspect).

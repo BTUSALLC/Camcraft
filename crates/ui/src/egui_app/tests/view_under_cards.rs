@@ -83,7 +83,10 @@ fn the_view_is_the_ground_under_the_cards() {
     assert!(view_lens::lens(sh.state.viewport_rect, sh.state.ground_rect).is_some(), "the view has its lens");
     let points = view_lens::target_points(sh.state.viewport_rect, sh.state.ground_rect, sh.viewport_points);
     assert_eq!(points, [ground.width(), ground.height()], "the target is made for the ground");
-    let uv = view_lens::uv(sh.state.viewport_rect, sh.state.ground_rect);
+    let extent = super::super::view_pass::target_extent(points, 1.0);
+    let cut = view_lens::decide(sh.state.viewport_rect, sh.state.ground_rect, extent);
+    assert!(cut.has_lens(), "the target made for the ground takes the lens");
+    let uv = view_lens::uv(cut);
     assert!(uv.min.x > 0.0 && uv.max.x < 1.0 && uv.min.y > 0.0 && uv.max.y <= 1.0, "the view's part: {uv:?}");
 }
 
@@ -112,6 +115,18 @@ fn a_click_in_the_visible_view_picks_as_before() {
     assert!(slab_selected(&h), "the click in the view selects the slab");
 }
 
+/// The shell harness with its 3D target cleared to the theme's viewport
+/// ground (the token the 3D pass clears to), so a pixel of the ground
+/// compares with that token, not with a colour literal.
+fn ground_harness() -> (Harness<'static, ShellUi>, egui::Color32) {
+    let ground = theme::current().viewport;
+    let mut h = shell_harness();
+    let img = ColorImage::new([8, 8], vec![ground; 64]);
+    let tex = h.ctx.load_texture("egui-viewport", img, TextureOptions::NEAREST);
+    h.state_mut().viewport_tex = Some(tex);
+    (h, ground)
+}
+
 /// The colour of one pixel of a rendered frame (1 pt = 1 px here).
 fn px(img: &egui::ColorImage, x: f32, y: f32) -> egui::Color32 {
     img.pixels[(y as usize) * img.width() + x as usize]
@@ -120,13 +135,14 @@ fn px(img: &egui::ColorImage, x: f32, y: f32) -> egui::Color32 {
 /// #5354 (mockup check): the 6 pt gap between a card and the view, and the
 /// viewport's own margin beside it, show the ground and nothing else at
 /// rest: no separator bar, no card-coloured strip, no edge line. The
-/// harness ground is one flat colour: the margin equals it, and the gap
-/// is it or darker (the side card's soft shadow), never lighter.
+/// harness ground is one flat colour, the theme's viewport token: the
+/// margin equals it, and the gap is it or darker (the side card's soft
+/// shadow), never lighter.
 #[test]
 fn the_separator_draws_nothing_in_the_gap_at_rest() {
     let _gpu = crate::headless_gpu::gpu_guard();
     let _g = snapshot_guard();
-    let mut h = shell_harness();
+    let (mut h, ground) = ground_harness();
     h.run_steps(4);
     let cards = h.state().dock.rects();
     let card = |t: Tab| cards.iter().find(|c| c.tab == t).expect("pane").clone();
@@ -138,7 +154,6 @@ fn the_separator_draws_nothing_in_the_gap_at_rest() {
         [img.width() as usize, img.height() as usize],
         img.as_raw(),
     );
-    let ground = egui::Color32::from_rgb(24, 26, 31);
     let y = view.body.center().y;
     // From the left card's edge to the view's image: gap, then the margin.
     let (from, to) = (left.card.max.x + 1.0, h.state().state.viewport_rect.0[0] - 1.0);
@@ -164,7 +179,7 @@ fn the_separator_draws_nothing_in_the_gap_at_rest() {
 fn the_separator_draws_on_hover() {
     let _gpu = crate::headless_gpu::gpu_guard();
     let _g = snapshot_guard();
-    let mut h = shell_harness();
+    let (mut h, ground) = ground_harness();
     h.run_steps(4);
     let cards = h.state().dock.rects();
     let left = cards.iter().find(|c| c.tab == Tab::Browser).expect("Browser").card;
@@ -177,5 +192,5 @@ fn the_separator_draws_on_hover() {
         [img.width() as usize, img.height() as usize],
         img.as_raw(),
     );
-    assert_ne!(px(&img, at.x.floor(), at.y.floor()), egui::Color32::from_rgb(24, 26, 31), "the hovered separator draws");
+    assert_ne!(px(&img, at.x.floor(), at.y.floor()), ground, "the hovered separator draws");
 }

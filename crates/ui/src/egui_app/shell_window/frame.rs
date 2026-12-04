@@ -121,6 +121,8 @@ impl Shell {
                 tex_id,
             );
         }
+        // #5354 review: the frame's ONE lens decision, for the target as sized.
+        super::super::view_lens::settle(state, view.extent());
 
         // Icons decode once, on the first frame that reaches this point -
         // the GPU-backed one. The deltas they queue ride the drain below

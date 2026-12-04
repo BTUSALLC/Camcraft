@@ -445,7 +445,9 @@ fn viewport_panel(
     // the visible view's part of it, and the one widget that takes the
     // view's pointer (a card over the ground takes its own).
     let at = egui::Rect::from_min_size(ui.cursor().min, avail);
-    let uv = super::view_lens::uv((parr(at.min), parr(at.max)), state.ground_rect);
+    // The crop is the frame's one lens decision (`State::view_cut`), the
+    // same one the 3D pass draws by: the part shown is the part drawn.
+    let uv = super::view_lens::crop_of(state);
     let resp = ui.put(
         at,
         egui::Image::from_texture(egui::load::SizedTexture::new(tex, avail))

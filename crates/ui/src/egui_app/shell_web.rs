@@ -234,6 +234,8 @@ impl eframe::App for WebShell {
                 self.view_tex,
             );
         }
+        // #5354 review: the frame's ONE lens decision, for the target as sized.
+        super::view_lens::settle(&mut self.state, self.view.extent());
         if self.icons.is_none() {
             self.icons = Some(icons::IconSet::load(ui.ctx()));
         }
