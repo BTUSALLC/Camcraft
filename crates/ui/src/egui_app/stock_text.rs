@@ -7,7 +7,7 @@ use crate::pick_collectors::{self, Collector};
 use crate::state::{CommandKind, State};
 
 use super::fields::{num_plain_valid, num_valid};
-use super::layout::{CTRL_W, button, button_enabled, note, prop_row, text_row};
+use super::layout::{CTRL_W, button, button_enabled, keep_scroll_gutter, note, prop_row, text_row};
 use super::pick_button::pick_button;
 
 pub(super) fn text_form(ui: &mut Ui, state: &mut State, stock_top: Result<bool, &'static str>) {
@@ -35,20 +35,29 @@ pub(super) fn text_form(ui: &mut Ui, state: &mut State, stock_top: Result<bool, 
         draft.picking = false;
     }
     let options = &mut draft.options;
-    text_row(ui, "Text", &mut options.text, "stock_text", CTRL_W)
-        .on_hover_text("Capital letters, digits, spaces and - _ . : / # + = ( )");
-    let mut valid = true;
-    for (label, value) in [
-        ("Cap height", &mut options.height),
-        ("Letter spacing", &mut options.letter_spacing),
-        ("Stock X", &mut options.x),
-        ("Stock Y", &mut options.y),
-    ] {
-        valid &= prop_row(ui, label, |ui| num_valid(ui, u, value));
-    }
-    valid &= prop_row(ui, "Angle (deg)", |ui| {
-        num_plain_valid(ui, &mut options.angle_deg)
-    });
+    let valid = ui
+        .scope(|ui| {
+            // The scroll area can grow its content width beyond the visible pane.
+            let visible_width = (ui.clip_rect().right() - ui.cursor().left()).max(0.0);
+            ui.set_max_width(ui.available_width().min(visible_width));
+            keep_scroll_gutter(ui, 0.0);
+            text_row(ui, "Text", &mut options.text, "stock_text", CTRL_W)
+                .on_hover_text("Capital letters, digits, spaces and - _ . : / # + = ( )");
+            let mut valid = true;
+            for (label, value) in [
+                ("Cap height", &mut options.height),
+                ("Letter spacing", &mut options.letter_spacing),
+                ("Stock X", &mut options.x),
+                ("Stock Y", &mut options.y),
+            ] {
+                valid &= prop_row(ui, label, |ui| num_valid(ui, u, value));
+            }
+            valid
+                & prop_row(ui, "Angle (deg)", |ui| {
+                    num_plain_valid(ui, &mut options.angle_deg)
+                })
+        })
+        .inner;
     let picking = draft.picking;
     let can_insert = valid && disabled_help.is_none() && !options.text.trim().is_empty();
     if let Some(why) = disabled_help {
