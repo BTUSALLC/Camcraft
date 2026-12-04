@@ -34,6 +34,7 @@ use super::colour_scan::count;
 /// a theme, with the reason.
 #[rustfmt::skip]
 const ALLOWED: &[(&str, usize, &str)] = &[
+    ("egui_app/panes/app_bar.rs", 2, "keep: white ink on the accent Donate pill, and the untinted multiplier of the logo image (#5232)"),
     ("egui_app/theme/verdict.rs", 15, "keep: the verdict palette table (#1120: ours, held to the colour-vision gate, no theme key)"),
     ("egui_app/viewport_layout.rs", 1, "keep: the colour only measures text, it is not drawn"),
 ];
