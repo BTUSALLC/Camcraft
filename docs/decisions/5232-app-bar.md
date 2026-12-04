@@ -15,8 +15,8 @@
   document tab in the space that the kit leaves for the document tabs.
   The tab shows the project file name, or "Untitled", with `*` for unsaved
   changes.
-- At the right: the Donate pill, Settings, Help and the kit's report
-  button, named "Feedback" (icon only).
+- At the right: the Donate pill, Settings, Help (a menu with Tips and User
+  guide) and the kit's report button, named "Feedback" (icon only).
 
 Each click goes to the path that it used before. Menu rows and quick
 actions run `run_direct`. Home and Settings toggle their view state. Donate
@@ -24,26 +24,28 @@ opens the same link through `browser_open`. Feedback opens the existing
 Report an issue window. Help opens the user guide folder on GitHub. The bar
 adds no command.
 
-The bar keeps exactly the height of the menu bar before it (one control
-row), not the kit's 34-point title bar. With 34 points the Machine page
-buttons did not fit at 720 px.
-
-Review of the screenshots: a first head made the bar at least as tall as
-the kit's 26-point items. That took 4 points from each page, and at
-1366x768 the Boundary row of the 2D Contour and 2D Pocket pages went under
-the page footer. Now the bar is the old height again. The kit's items
-centre on the bar, and the panel clips them to it. The items that the app
-draws itself (the quick actions, the document tab) take the bar's height.
-Dropped: a smaller ribbon to win the 4 points back (it changes every
-page's ribbon), and kit items of our own size (the kit sets them).
+The bar is 36 points tall with 13 point menu type, as the revD mockup
+shows. The menu bar before it was 24 points, and the kit's own title bar is
+34. The 12 extra points are given back below the bar, so that no page loses
+a row: the cards no longer have a margin above them (the ribbon keeps its
+own 4-point bottom gap) and have a 4-point margin below (it was 8; the sides
+keep 8), and the operation page keeps 112 points for its action bar (it was
+120; the bar needs about 80, with room for an error line). The Machine page
+buttons, the Model page and the Boundary row of the 2D Contour and 2D Pocket
+pages at 1366x768 keep their places.
 `layout_window_app_bar_keeps_the_menu_bar_height` pins the height and the
-Boundary row.
+Boundary row; its checks are not loosened. The ribbon tab test reads the
+bar height now, because its search for the tab underline had the old bar
+height as a literal (60).
+Dropped: a smaller ribbon to win the points back (the ribbon is pinned at 88
+or more and it changes every page), a bar of the old 24 points (the mockup
+shows 36), and kit items of our own size (the kit sets them).
 
 The kit paints the name and the pill label in its semibold face. A context
 without that face (a bare test harness) gets the mark and an unlabelled
 pill, not a panic.
 
-Home, Donate and Settings left the ribbon's top band. The update notice
+Home, Donate, Settings and Help left the ribbon's top band. The update notice
 keeps the band's right end.
 
 **Why:** the issue asks for the kit component, the same commands, a new
@@ -71,9 +73,12 @@ space, before the one document tab.
 - Keep the Tabler `home` and `heart` PNG slots. Nothing draws them now, and
   each asset in `assets/ui/` must be drawn, so the two slots, their PNG and
   SVG files and their notices are removed.
-- A Help menu. CamCraft has no help pages in the app; one link is enough
-  until it has them.
+- Help as one link only (the first head). Kit PR 5 (#5413) gave the bar's
+  Help control a menu with Tips and User guide, and removed the Help door
+  from the ribbon's top band. The Help control in this bar is now that menu:
+  Tips opens the Tips window and User guide opens the user guide folder, the
+  same paths that the band door used. No command is added.
 
 **Cost to change later:** small. The bar is one module and its helper.
-Another document tab needs the kit `TabStrip`. A Help menu replaces the
-link in the `BarAction::Help` arm.
+Another document tab needs the kit `TabStrip`. A new Help row is one more
+entry in the Help menu.
