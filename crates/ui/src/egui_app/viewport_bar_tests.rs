@@ -219,9 +219,14 @@ fn every_bottom_toolbar_button_explains_its_action_on_hover() {
 
 #[test]
 fn bottom_toolbar_does_not_show_tooltips_outside_or_when_hover_is_suppressed() {
+    // The Display button paints its own word; that is no tooltip.
+    let quiet = |text: String, kind: Nav| {
+        let word = if kind == Nav::Display { DISPLAY_WORD } else { "" };
+        text.trim() == word
+    };
     for kind in NAVS {
-        assert!(hover_text(kind, true, true).is_empty(), "{kind:?}: pointer outside toolbar");
-        assert!(hover_text(kind, false, false).is_empty(), "{kind:?}: hover suppressed during drag");
+        assert!(quiet(hover_text(kind, true, true), kind), "{kind:?}: pointer outside toolbar");
+        assert!(quiet(hover_text(kind, false, false), kind), "{kind:?}: hover suppressed during drag");
     }
 }
 
