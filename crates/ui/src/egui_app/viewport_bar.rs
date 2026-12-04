@@ -81,7 +81,9 @@ pub(crate) enum Nav {
     Display,
     /// Draw every cached path, not just the selected op's.
     Paths,
-    /// The dimmed world origin axes.
+    /// The dimmed world origin axes. No pill button since #5497: the Display
+    /// menu has its row ("Origin axes"); the kind keeps its act and label.
+    #[cfg_attr(not(test), allow(dead_code))]
     Axes,
     /// Viewport picks may reach the far side of the part (#692). Off by
     /// default; when on, a click sends `through: true`.
@@ -92,7 +94,9 @@ pub(crate) enum Nav {
     /// Rotate mode (#2047): the selected part wears turn rings that turn
     /// it about an axis through its centre. Off by default.
     Rotate,
-    /// Perspective <-> Orthographic, the View door's radios' twin.
+    /// Perspective <-> Orthographic, the View door's radios' twin. No pill
+    /// button since #5497: the Display menu has the two radios.
+    #[cfg_attr(not(test), allow(dead_code))]
     Projection,
     /// Latch the drag onto the orbit tool whatever the button.
     Orbit,
