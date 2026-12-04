@@ -83,7 +83,7 @@ fn the_card_is_wide_enough_for_name_and_value() {
     let p = pane(900.0, 600.0);
     let pill = viewport_bar::bar_rect(p);
     let rows = [(egui::vec2(60.0, 13.0), egui::vec2(50.0, 13.0))];
-    let card = card_rect(p, egui::vec2(20.0, 13.0), &rows, None, pill).expect("room");
+    let card = card_rect(p, p.top() + TOP_INSET, egui::vec2(20.0, 13.0), &rows, None, pill).expect("room");
     assert!(card.width() >= 60.0 + 50.0 + 2.0 * PAD + SWATCH, "{card:?}");
 }
 
