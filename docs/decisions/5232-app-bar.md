@@ -74,9 +74,13 @@ glyph stays a gear (the kit has no sliders glyph), and the logo stays our
 PNG at 20 points (neither the kit nor `assets/` has the outlined
 rounded-square mark of revD).
 
-The quick actions are no longer in the kit's quick slots, so the kit's
-overflow menu does not list them at a narrow width: the app row clips (the
-tab shrinks first, then Home and the quick actions are left out).
+The app row (`panes/app_bar_row.rs`) has its own overflow, as the kit has for
+its items. When the room between File and the right controls is too small,
+the row drops its parts from the right (the tab first, then Home, Redo, Undo,
+Save, then the last menus) into a "More" menu. "More" lists the dropped menus
+as submenus and the dropped quick actions and Home as rows with the same
+commands. Tests: `the_app_bar_keeps_every_control_reachable_at_900_px` and
+`..._at_700_px`.
 
 Home, Donate, Settings and Help left the ribbon's top band. The update notice
 keeps the band's right end.

@@ -301,6 +301,7 @@ fn narrow_bar_keeps_every_control_reachable(width: f32) {
     };
     let missing: Vec<(String, String)> = row_controls().into_iter().filter(|(bar, _)| !in_bar(&h, bar)).collect();
     if missing.is_empty() {
+        assert!(width > 700.0, "at {width} px the row must overflow into More");
         return;
     }
     assert!(in_bar(&h, panes::MORE), "{width} px: {missing:?} are not in the bar and there is no More button");
