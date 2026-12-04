@@ -22,6 +22,7 @@ files. This file, `README.md`, stays.
 | Issue | Decision | File |
 |---|---|---|
 | #5425 | The view cube in the kit look; face labels printed on their faces as a mapped glyph mesh | [5425-view-cube.md](5425-view-cube.md) |
+| #1690 | The gate builds without sccache when its server does not answer | [1690-sccache-fallback.md](1690-sccache-fallback.md) |
 | #4500 | The sim replay turns the tilt chain's joint angles (r2, on main's canonical letters) | [4500-sim-joint-angles-r2.md](4500-sim-joint-angles-r2.md) |
 | #3803 | The live-ai lane: ignored provider smoke tests that skip without a key or a server | [3803-live-ai-smoke.md](3803-live-ai-smoke.md) |
 | #4095 | Klartext post: helix as CC + CP IPA IZ DR | [4095-klartext-helix.md](4095-klartext-helix.md) |
@@ -32,3 +33,4 @@ files. This file, `README.md`, stays.
 | #5228 | Workspace layout seam; panes draw as cards over the view ground | [5228-floating-frame.md](5228-floating-frame.md) |
 | #5258 | Heidenhain posts: a verified manual tool change is machine-file data | [5258-manual-change-verified.md](5258-manual-change-verified.md) |
 | #5198 | Refuse two part-in-spindle setups on one G43 H register with different stick-outs | [5198-shared-g43-h.md](5198-shared-g43-h.md) |
+| #5417 | DIN/ISO post: NC 340 420 writes G62 P01 only with software option 2 | [5417-itnc420-option2.md](5417-itnc420-option2.md) |
