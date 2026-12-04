@@ -108,11 +108,12 @@ pub(crate) fn shell_layout(
     // The View door's checkmarks read the dock as it stands; a toggle the
     // door files lands right after the ribbon, before the dock lays out.
     dock.settle(state);
-    // #4484: the menu bar over the ribbon, read from the same command table.
+    // #4484: the menus over the ribbon, read from the same command table;
+    // #5232: in the kit's application bar.
     egui::Panel::top("menu_bar")
         .frame(egui::Frame::NONE)
         .exact_size(panes::menu_bar_h(&pal))
-        .show(ui, |ui| panes::menu_bar(ui, &mut *state, &pal));
+        .show(ui, |ui| panes::app_bar(ui, &mut *state, &pal, icons));
     egui::Panel::top("ribbon")
         .frame(egui::Frame::NONE)
         .exact_size(theme::ribbon_h(&pal))
@@ -146,7 +147,12 @@ pub(crate) fn shell_layout(
         crate::locate_pick::disarm(state);
     }
     state.locate_form_drawn = false;
-    egui::CentralPanel::default().show(ui, |ui| {
+    // #5232: the application bar is 36 points tall, the old menu bar was 24.
+    // The cards give the 12 points back at the panel's margin: none above
+    // them (the ribbon's own bottom gap stays) and 4 below, so no page loses
+    // a row. The sides keep their 8.
+    let central = egui::Frame::central_panel(ui.style()).inner_margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 4 });
+    egui::CentralPanel::default().frame(central).show(ui, |ui| {
         // #2384: the start page stands in for the dock while it is up.
         if super::home::is_open(state) {
             super::home::page(ui, state, &pal);
@@ -1011,6 +1017,8 @@ pub(crate) mod headless {
         let scene = world::collect(&state);
         view.set_document(&device, &queue, &scene.parts);
         view.set_overlay(&device, &queue, &scene.overlay.flat());
+        view.set_arrows(&device, &queue, &scene.arrows.flat());
+        view.set_marks(&device, &queue, &scene.marks.flat());
 
         let (w, h) = view.extent();
         let mvp = cam.mvp(f64::from(w.max(1)) / f64::from(h.max(1)));
