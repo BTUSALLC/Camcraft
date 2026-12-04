@@ -10,13 +10,7 @@ use super::fields::{num_plain_valid, num_valid};
 use super::layout::{CTRL_W, button, button_enabled, keep_scroll_gutter, note, prop_row, text_row};
 use super::pick_button::pick_button;
 
-pub(super) fn text_form(ui: &mut Ui, state: &mut State, stock_top: Result<bool, &'static str>) {
-    let _span = crate::frame_cost::span("ui/stock.text_form");
-    let disabled_help = match stock_top {
-        Ok(true) => None,
-        Ok(false) => Some("Make a stock first to place text on its top face."),
-        Err(why) => Some(why),
-    };
+pub(super) fn text_button(ui: &mut Ui, state: &mut State, disabled_help: Option<&str>) {
     if state.sketch_ui.text.is_none() {
         let add = button_enabled(ui, disabled_help.is_none(), "Add text…");
         if let Some(why) = disabled_help {
@@ -27,10 +21,15 @@ pub(super) fn text_form(ui: &mut Ui, state: &mut State, stock_top: Result<bool, 
         {
             state.start_text_profile();
         }
-        return;
     }
+}
+
+pub(super) fn text_form(ui: &mut Ui, state: &mut State, disabled_help: Option<&str>) {
+    let _span = crate::frame_cost::span("ui/stock.text_form");
     let u = state.units();
-    let draft = state.sketch_ui.text.as_mut().expect("open text form");
+    let Some(draft) = &mut state.sketch_ui.text else {
+        return;
+    };
     if disabled_help.is_some() {
         draft.picking = false;
     }
