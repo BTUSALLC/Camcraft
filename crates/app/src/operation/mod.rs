@@ -275,6 +275,7 @@ mod plunge_solid;
 mod predrilled_entry;
 pub mod rest_op;
 pub use rest_op::REST_PREDRILLED;
+pub use predrilled_entry::{PREDRILLED_ONLY_NEEDS_ENTRY, PREDRILLED_ONLY_POCKET_ONLY};
 #[cfg(test)]
 mod rest_op_tests;
 #[cfg(test)]

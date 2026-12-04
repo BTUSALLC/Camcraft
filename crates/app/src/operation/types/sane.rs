@@ -76,6 +76,9 @@ impl OpParams {
         if self.predrilled_elsewhere() {
             return Some(PREDRILLED_POCKET_ONLY.into());
         }
+        if let Some(why) = self.predrilled_only_refusal() {
+            return Some(why.into());
+        }
         if let Some(why) = self.arc_turn_refusal() {
             return Some(why.into());
         }
@@ -169,7 +172,7 @@ impl OpParams {
         let links_ok = self.links_sane();
         // #1449: pre-drilled entry is read by the 2-D Pocket only - set
         // on another kind it would be a silently dropped choice.
-        let links_ok = links_ok && !self.predrilled_elsewhere();
+        let links_ok = links_ok && !self.predrilled_elsewhere() && self.predrilled_only_refusal().is_none();
         // #1733: the corner-arc radius and the method that refuses it.
         let links_ok = links_ok && self.arc_turn_refusal().is_none();
         // #1489: a rest group the generator would refuse.

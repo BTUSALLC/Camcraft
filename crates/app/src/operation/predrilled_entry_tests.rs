@@ -95,3 +95,31 @@ fn a_posed_pocket_and_no_drill_are_named() {
     let (holes, notes) = proved_holes(&[], 2.0, Some(&g), false);
     assert!(holes.is_empty() && notes.iter().any(|n| n.contains("no drilling operation ahead")), "{notes:?}");
 }
+
+#[test]
+fn pre_drilled_only_with_no_proved_hole_is_refused_with_each_reason() {
+    use super::predrilled_entry::only_refusal;
+    use crate::links::Approach;
+    let only = Approach { predrilled: true, predrilled_only: true, ..Approach::DEFAULT };
+    let g = grid(Some((2.0, 5.0)));
+    // A drill too narrow: the refusal carries the numbers, and no word
+    // of an entry that "stands".
+    let (holes, notes) = proved_holes(&[drill(2.0, 5.0)], 2.0, Some(&g), false);
+    let why = only_refusal(&only, &holes, &notes).unwrap_or_default();
+    assert!(why.starts_with(camcraft_motion::approach::PREDRILLED_ONLY_REFUSAL), "{why}");
+    assert!(why.contains("the drilled hole at (0.000, 0.000) is 4.000 mm across - under the 4.200 mm"), "{why}");
+    assert!(!why.contains("stands") && !why.contains("not used"), "{why}");
+    // No drill, and a posed pocket.
+    let (holes, notes) = proved_holes(&[], 2.0, Some(&g), false);
+    assert!(only_refusal(&only, &holes, &notes).is_some_and(|w| w.contains("no drilling operation ahead")));
+    let (holes, notes) = proved_holes(&[drill(3.0, 5.0)], 2.0, Some(&g), true);
+    assert!(only_refusal(&only, &holes, &notes).is_some_and(|w| w.contains("3+2")));
+    // A proved hole, or the choice off: the generator judges the levels.
+    let g = grid(Some((3.0, 5.0)));
+    let (holes, notes) = proved_holes(&[drill(3.0, 5.0)], 2.0, Some(&g), false);
+    assert_eq!(only_refusal(&only, &holes, &notes), None);
+    let plain = Approach { predrilled: true, ..Approach::DEFAULT };
+    assert_eq!(only_refusal(&plain, &[], &["entry: x".to_string()]), None);
+    let alone = Approach { predrilled_only: true, ..Approach::DEFAULT };
+    assert_eq!(only_refusal(&alone, &[], &[]), None, "the door refuses the switch alone, not the generator");
+}

@@ -6,10 +6,14 @@
 //! shallower than a level keeps the asked helix there, said by name; the
 //! posted program carries the straight plunge at the hole centre. The
 //! flag is an ordinary parameter edit (undoable) and an MCP field.
+//! "Pre-drilled only" keeps no asked entry: a pocket, a level or a piece
+//! of the area that no proved hole serves is refused by name, and no
+//! path is stored.
 //!
 //! Gate map (#1449): covers app::operation (predrilled_entry, the Pocket
-//! arm of generate, job's drills ahead, the stamp's 0xC7 byte, sane's
-//! pocket-only refusal), app::project (approach DTO), app::mcp (edit).
+//! arm of generate, job's drills ahead, the stamp's 0xC7 and 0xCF bytes,
+//! sane's pocket-only refusals), app::project (approach DTO), app::mcp
+//! (edit).
 //! Provenance: our own fixtures; no vendor material consulted.
 
 use flecs_ecs::prelude::World;
@@ -341,4 +345,87 @@ fn mcp_sets_and_undoes_the_flag() {
     let (err, _) = call("add_operation", json!({ "kind": "adaptive", "tool": "EM-0400-2FL", "source": "part", "name": "A",
         "params": { "links": { "approach": { "predrilled": true } } } }));
     assert!(err, "an adaptive cannot carry pre-drilled entry yet");
+    // "Pre-drilled only" (#1449): the pair is set and read back; alone it is refused.
+    let (err, body) = call("edit_operation", json!({ "name": "P", "params": { "links": { "approach": { "predrilled_only": true } } } }));
+    assert!(err && body.to_string().contains("pre-drilled only needs pre-drilled entry"), "{body}");
+    let both = json!({ "links": { "approach": { "predrilled": true, "predrilled_only": true } } });
+    let (err, body) = call("edit_operation", json!({ "name": "P", "params": both }));
+    assert!(!err, "{body}");
+    assert_eq!(body["params"].pointer("/pocket/links/approach/predrilled_only"), Some(&json!(true)), "{body}");
+    let (err, body) = call("undo", json!({}));
+    assert!(!err, "{body}");
+    let (_, job) = call("get_job", json!({}));
+    assert!(!job.to_string().contains("predrilled"), "undone: {job}");
+}
+
+// --- "Pre-drilled only" (#1449): no proved hole, no entry - the pocket
+// is refused by name and nothing is stored to post.
+
+fn only(mut p: OpParams) -> OpParams {
+    if let Some(l) = p.links_mut() {
+        l.approach.predrilled_only = true;
+    }
+    p
+}
+
+/// The refusal of the only-pocket after the drill (when given).
+fn only_refused(drill_op: Option<(f64, f64, &str)>) -> String {
+    let (world, mut h) = world();
+    if let Some((tip, r, tool)) = drill_op {
+        create(&world, &mut h, "D1", tool, drill(tip, r));
+        generate(&world, &mut h, "D1");
+    }
+    create(&world, &mut h, "P1", "EM-0400-2FL", only(pocket(true)));
+    let why = GenerateOperation::new(&world, "P1").err().map(|e| e.to_string()).unwrap_or_default();
+    let e = model::find_by_name(&world, "P1").expect("op");
+    assert!(model::toolpath_of(&world, &e).is_none(), "a refused pocket stores no path");
+    why
+}
+
+#[test]
+fn pre_drilled_only_refuses_the_pocket_that_has_no_proved_hole_by_name() {
+    let said = "entry refused: pre-drilled only is on";
+    let why = only_refused(None);
+    assert!(why.contains(said) && why.contains("no drilling operation ahead"), "{why}");
+    let why = only_refused(Some((9.0, 2.0, "DR-0400")));
+    assert!(why.contains(said) && why.contains("is 4.000 mm across - under the 4.200 mm the 4.000 mm tool needs"), "{why}");
+    // Tip at Z 14: the Z 16 level has its hole, the floor level has none.
+    let why = only_refused(Some((14.0, 3.0, "DR-0600")));
+    assert!(why.contains(said) && why.contains("the level at Z 12.000 has no pre-drilled entry"), "{why}");
+    assert!(why.contains("above this level at Z 12.000"), "{why}");
+}
+
+#[test]
+fn pre_drilled_only_keeps_the_plunge_where_the_hole_serves_and_is_an_undoable_edit() {
+    let (world, mut h, plain) = job(Some((5.0, 3.0, "DR-0600")), true);
+    let read = |w: &World| {
+        let e = model::find_by_name(w, "P1").expect("op");
+        model::operation_of(w, &e).and_then(|o| o.params.links().map(|l| l.approach.predrilled_only))
+    };
+    h.execute(&world, EditOperationParams::new(&world, "P1", only(pocket(true))).expect("edit"));
+    assert_eq!(read(&world), Some(true));
+    // The stamp reads the switch: the cached path is stale at once.
+    let e = model::find_by_name(&world, "P1").expect("op");
+    assert_eq!(camcraft_app::operation::status_of(&world, &e), camcraft_app::operation::OpStatus::Stale);
+    let strict = generate(&world, &mut h, "P1");
+    assert_eq!(strict.moves, plain.moves, "the hole serves every level: the same path");
+    assert_eq!(centre_plunges(&strict), vec![16.0, FLOOR]);
+    // The file keeps it; undo and redo move it.
+    let p = model::operation_of(&world, &e).expect("op").params;
+    let back = camcraft_app::project::params_from_json(&camcraft_app::project::params_to_json(&p)).expect("round trip");
+    assert_eq!(back.links().map(|l| l.approach.predrilled_only), Some(true));
+    h.undo(&world);
+    h.undo(&world);
+    assert_eq!(read(&world), Some(false));
+    h.redo(&world);
+    assert_eq!(read(&world), Some(true));
+    // Alone, or on another kind, the switch is refused at the door.
+    let why = EditOperationParams::new(&world, "P1", only(pocket(false))).err().map(|e| e.to_string()).unwrap_or_default();
+    assert!(why.contains(camcraft_app::operation::PREDRILLED_ONLY_NEEDS_ENTRY), "{why}");
+    let off = only(camcraft_app::operation::seed_params(kind_of("Adaptive2D")));
+    let why = CreateOperation::new(&world, "A1", "EM-0400-2FL", SrcRef::Entity("block".into()), off)
+        .err()
+        .map(|e| e.to_string())
+        .unwrap_or_default();
+    assert!(why.contains(camcraft_app::operation::PREDRILLED_ONLY_POCKET_ONLY), "{why}");
 }
