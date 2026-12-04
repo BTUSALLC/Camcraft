@@ -127,3 +127,25 @@ fn plasma_mcp_suppresses_one_automatic_tab_undoably_and_posts_the_rest() {
     assert!(generated.contains("suppressed tab 1 at X0.000 Y0.000 names no automatic tab"), "{generated}");
     std::fs::remove_dir_all(dir).expect("clean temporary files");
 }
+
+/// #5169: an empty list clears the suppressions (and the overrides) in one
+/// undo step, although the project form leaves out an empty list; an
+/// unknown key in the tabs stays refused by name.
+#[test]
+fn plasma_mcp_clears_the_suppressed_tabs_with_an_empty_list() {
+    let dir = tmp_dir("tabs-suppress-clear");
+    let mut c = plasma_job(&dir);
+    c.ok("edit_operation", json!({ "name": "Plasma1", "params": auto_tabs() }));
+    let four = c.params();
+    c.ok("edit_operation", json!({ "name": "Plasma1", "params": { "tabs": { "suppress": [[0.0, -20.0]] } } }));
+    let one = c.params();
+    c.ok("edit_operation", json!({ "name": "Plasma1", "params": { "tabs": { "suppress": [] } } }));
+    assert_eq!(c.params(), four, "an empty list clears the suppression");
+    c.ok("undo", json!({}));
+    assert_eq!(c.params(), one, "one undo step brings the suppression back");
+    c.ok("edit_operation", json!({ "name": "Plasma1", "params": { "tabs": { "suppress": [], "overrides": [] } } }));
+    assert_eq!(c.params(), four, "{}", c.params());
+    let why = c.refused("edit_operation", json!({ "name": "Plasma1", "params": { "tabs": { "suppressed": [] } } }));
+    assert!(why.contains("unknown field tabs.suppressed"), "{why}");
+    std::fs::remove_dir_all(dir).expect("clean temporary files");
+}
