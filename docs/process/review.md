@@ -197,10 +197,11 @@ skill and this layer disagree, this layer is correct.
     who posts the clean counted review of the later head, or the merger,
     resolves the thread with one reply that names that review. The merger
     resolves each other review thread immediately before the merge.
-  - An ordinary outside pull request (a `fix`, `perf`, `refactor`, `feat`
-    or `docs`; its author is not a collaborator) merges by `mkinney` or
-    `qsmits` themselves, each by their own decision and by their own press
-    of the merge button; their agents do not decide or merge it. The
+  - An ordinary outside pull request and not high risk (a `fix`, `perf`,
+    `refactor`, `feat` or `docs`; its author is not a collaborator) merges
+    by `mkinney` or `qsmits` themselves, each by their own decision and by
+    their own press of the merge button; their agents do not decide or
+    merge it. The
     maintainer approves and merges by hand each other PR of an account that
     is not a collaborator.
   - The rules in force are those of the base branch. A reviewer never loads
