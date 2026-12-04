@@ -19,6 +19,13 @@ that turn. The module law says "a setup's part alignment does not move
 it"; taking the XY origin from the stock before the alignment keeps that
 law, and the drawing keeps its XY against the setup datum.
 
+**XY origin.** The profile XY is the stock origin before the alignment,
+read in the setup frame (the document-frame stock origin). It was checked
+only for a part centred at XY 0 and turned about its centre, where that
+origin is the identity. For an off-centre part it is the document origin in
+the setup frame, not tied to the part; move the profile with
+`move_dxf_profile`.
+
 **Considered and dropped.**
 - The XY of the turned stock origin: it moves with the turn (Y -25 in the
   reproduction), so a line drawn at Y 0 lands at the edge of the stock.
@@ -27,4 +34,4 @@ law, and the drawing keeps its XY against the setup datum.
   tilted box or laid cylinder already is.
 
 **Cost to change later.** One function, `sketch::turned_model_face`;
-the pinning tests are in `crates/app/tests/sketch_3plus2.rs`.
+the pinning tests are in `crates/app/tests/contour_dxf_sketch/sketch_3plus2.rs`.

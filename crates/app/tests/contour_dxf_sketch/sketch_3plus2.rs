@@ -12,11 +12,11 @@
 //! Provenance: our own placement law (issue 5441); standard rigid-body
 //! math. No vendor material.
 
-use flecs_ecs::prelude::World;
+use flecs_ecs::prelude::*;
 
-use camcraft_app::commands::{AlignPartToSetup, CreateSetup, DxfOptions, History, ImportDxf, ImportModel, SetStock};
+use camcraft_app::commands::{AlignPartToSetup, CreateSetup, DxfOptions, History, ImportDxf, ImportModel, ImportSvg, SetStock};
 use camcraft_app::geometry::{Point3, cube, quat_rotate_point, transform_point};
-use camcraft_app::schema::Location;
+use camcraft_app::schema::{Facets, Location};
 use camcraft_app::sketch;
 use camcraft_app::stock::StockShape;
 use camcraft_app::units::Unit;
@@ -111,4 +111,34 @@ fn a_dxf_with_no_setup_plane_is_refused_by_name() {
     assert_eq!(sketch::stock_face(&tilted, None), Err(sketch::NO_TOP_FACE));
     let refused = ImportDxf::from_bytes(&tilted, None, "fence.dxf", FENCE, &opts("F"));
     assert!(matches!(&refused, Err(e) if e.to_string().contains("no flat top face")), "tilt refused by name");
+}
+
+/// A model stock turned by its alignment but with no mesh left has no top
+/// to place on: refused with `NO_STOCK_TOP`, not "no stock".
+#[test]
+fn a_dxf_on_a_turned_stock_with_no_mesh_is_refused_as_no_stock_top() {
+    let world = two_setups(true);
+    let stock = camcraft_app::setup::stock_entity(&world, Some("Setup2")).expect("Setup2 has a stock");
+    stock.entity_view(&world).remove(Facets::id());
+    assert_eq!(sketch::stock_face(&world, Some("Setup2")), Err(sketch::NO_STOCK_TOP));
+    let refused = ImportDxf::from_bytes(&world, Some("Setup2"), "fence.dxf", FENCE, &opts("F"));
+    assert!(matches!(&refused, Err(e) if e.to_string().contains("no finite top")), "no top refused by name");
+}
+
+/// The SVG import names the real reason when the stock has no flat top
+/// face (a tilted model stock), not "has no stock".
+#[test]
+fn an_svg_on_a_tilted_stock_names_the_missing_top_face() {
+    let tilted = new_world();
+    let mut h = History::default();
+    h.execute(&tilted, ImportModel::from_mesh("Part", cube(Point3::new(0.0, 0.0, 0.0), Point3::new(10.0, 10.0, 10.0))));
+    let half = (-45.0_f64).to_radians() / 2.0;
+    let at = Location { pos: Point3::ZERO, rot: [half.sin(), 0.0, 0.0, half.cos()] };
+    h.execute(&tilted, SetStock::new(&tilted, StockShape::FromModel { source: "Part".into() }, at).expect("tilted stock"));
+    let svg = b"<svg xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0 L10 0\"/></svg>";
+    let refused = ImportSvg::from_bytes(&tilted, None, "a.svg", svg, &opts("S"));
+    assert!(
+        matches!(&refused, Err(e) if e.to_string().contains("no flat top face") && !e.to_string().contains("has no stock")),
+        "the SVG refusal names the top face: {refused:?}"
+    );
 }
