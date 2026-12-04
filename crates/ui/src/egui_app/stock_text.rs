@@ -72,12 +72,10 @@ pub(super) fn text_form(ui: &mut Ui, state: &mut State, disabled_help: Option<&s
             } else {
                 state.status = "Stopped picking the text position.".into();
             }
-            state
-                .sketch_ui
-                .text
-                .as_mut()
-                .expect("open text form")
-                .picking = !picking;
+            let Some(draft) = state.sketch_ui.text.as_mut() else {
+                return;
+            };
+            draft.picking = !picking;
         }
         if state.text_pick_collecting() {
             note(ui, "Click the top face of the stock to set X and Y.");
@@ -85,7 +83,9 @@ pub(super) fn text_form(ui: &mut Ui, state: &mut State, disabled_help: Option<&s
     }
     ui.horizontal(|ui| {
         if button_enabled(ui, can_insert, "Insert text").clicked() {
-            let draft = state.sketch_ui.text.as_mut().expect("open text form");
+            let Some(draft) = state.sketch_ui.text.as_mut() else {
+                return;
+            };
             draft.picking = false;
             state.pending.push_back(CommandKind::InsertTextProfile {
                 setup: draft.setup.clone(),
