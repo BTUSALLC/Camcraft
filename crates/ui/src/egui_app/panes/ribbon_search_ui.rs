@@ -35,7 +35,8 @@ pub(in crate::egui_app) fn take_key(ui: &mut Ui, state: &mut State) {
     if state.ribbon_view.search_open {
         return;
     }
-    let typing = ui.memory(|m| m.focused().is_some());
+    // A focused tab (a click leaves the focus there) is not a text field.
+    let typing = ui.memory(|m| m.focused().is_some()) && !super::mode_tabs::tab_has_focus(ui, state);
     if typing {
         return;
     }

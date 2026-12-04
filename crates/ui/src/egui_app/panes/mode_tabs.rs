@@ -148,6 +148,20 @@ pub(super) fn tab_row(ui: &mut Ui, state: &mut State, pal: &Tokens, band: Rect, 
     x
 }
 
+/// A workflow tab or the "»" door has the keyboard focus (a click leaves
+/// the focus on the tab so that the arrow keys go on from it). The focus
+/// is on a button, not in a text field (#5499: `S` still opens the
+/// search then).
+pub(super) fn tab_has_focus(ui: &Ui, state: &State) -> bool {
+    let Some(focused) = ui.memory(|m| m.focused()) else {
+        return false;
+    };
+    let scope = ui.scope_id();
+    let machine = camcraft_app::machine::kind_of(&state.world);
+    focused == scope.with("ribbon-tabs-overflow")
+        || tabs_for(machine).iter().any(|t| focused == scope.with(("ribbon-work-tab", t.id())))
+}
+
 /// The width of the "»" door at the end of the tab row.
 const OVERFLOW_W: f32 = 30.0;
 

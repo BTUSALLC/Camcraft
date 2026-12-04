@@ -203,3 +203,15 @@ fn the_tabs_overflow_door_stays_left_of_the_search_and_fold_in_a_narrow_window()
         assert!(p.x > door.right() && p.x < fold.left(), "the field stands between the door and Fold ({p:?})");
     }
 }
+
+#[test]
+fn s_opens_the_search_while_a_workflow_tab_holds_the_focus() {
+    let mut h = shell();
+    h.get_by_role_and_label(Role::Tab, "2D").click();
+    h.run_steps(3);
+    assert!(h.ctx.memory(|m| m.focused().is_some()), "the clicked tab holds the focus");
+    h.key_press(egui::Key::S);
+    h.run_steps(3);
+    assert!(h.state().state.ribbon_view.search_open, "S opens the search from a focused tab");
+    assert!(h.state().state.ribbon_view.search.is_empty(), "the S itself is not typed");
+}
