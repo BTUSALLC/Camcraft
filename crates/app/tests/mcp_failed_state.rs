@@ -122,7 +122,9 @@ fn assert_failure_rows(rows: &Value, from: &str) {
     let failed = row(rows, "Face1");
     assert_eq!(failed["status"], json!("failed"), "{from}: {failed}");
     assert_eq!(failed["failure"]["message"], json!(WHY), "{from}: {failed}");
-    assert_eq!(failed["failure"]["at"], json!([1.0, 2.0, 3.0]), "{from}: {failed}");
+    // A script's numbers come back as JSON numbers of either form.
+    let at: Vec<f64> = failed["failure"]["at"].as_array().map_or(Vec::new(), |a| a.iter().filter_map(Value::as_f64).collect());
+    assert_eq!(at, vec![1.0, 2.0, 3.0], "{from}: {failed}");
     let fine = row(rows, "Face2");
     assert_eq!(fine["status"], json!("ok"), "{from}: {fine}");
     assert!(fine.get("failure").is_none(), "{from}: {fine}");
