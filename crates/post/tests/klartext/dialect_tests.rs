@@ -37,7 +37,7 @@ fn the_dialect_resolver_decides_the_klartext_profile() {
         (
             "iTNC 530",
             "340420-03",
-            "controller profile itnc-340420 (iTNC 530 NC 340420-03) does not confirm cycle 247 as a preset-table row, which this post writes",
+            "controller profile itnc-340420 (iTNC 530 NC 340420-03) does not confirm cycle 247 as a preset-table row, the name text of cycle 247, which this post writes",
         ),
         (
             "TNC 410",
