@@ -50,7 +50,7 @@ fn the_key_lists_only_the_move_kinds_of_the_shown_paths() {
     let mut state = state_with_kinds(&[MoveKind::Rapid, MoveKind::Plunge, MoveKind::Feed]);
     select(&mut state, Some("Face1"));
     assert_eq!(kinds(&state), [MoveKind::Feed, MoveKind::Plunge, MoveKind::Rapid], "key order, not path order");
-    state.hidden_paths.insert("Face1".into());
+    state.hidden_paths.push("Face1".into());
     assert!(kinds(&state).is_empty(), "a hidden path shows no key");
     state.hidden_paths.clear();
     select(&mut state, None);
