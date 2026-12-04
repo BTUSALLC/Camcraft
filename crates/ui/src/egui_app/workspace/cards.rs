@@ -68,3 +68,22 @@ pub(super) fn show<B: PaneBody + ?Sized>(ui: &mut egui::Ui, engine: &mut Engine,
     let painted = prepared.and_then(|()| engine.paint(ui, body));
     (room, painted)
 }
+
+/// The shadow under the ribbon card (#5500): its blur width and how far it
+/// drops. The panel cards' own shadow is the kit's (#5229).
+const SHADOW_BLUR: u8 = 10;
+const SHADOW_DROP: i8 = 2;
+/// How much of the handle shade a card shadow keeps: the shade is made
+/// for a sharp edge under a handle, a card's blur wants less of it.
+const SHADOW_SHARE: f32 = 0.35;
+
+/// The shadow under the ribbon card (#5500). The colour is the theme's
+/// handle shade, the one shadow ink that each theme table already holds.
+pub(crate) fn shadow(pal: &Tokens) -> egui::epaint::Shadow {
+    egui::epaint::Shadow {
+        offset: [0, SHADOW_DROP],
+        blur: SHADOW_BLUR,
+        spread: 0,
+        color: pal.handle_shade.gamma_multiply(SHADOW_SHARE),
+    }
+}

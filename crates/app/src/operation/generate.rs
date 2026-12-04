@@ -1054,6 +1054,11 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     blend_radius: *blend_radius,
             };
             pp.validate()?;
+            // #1449: a typed entry point joins the proved holes on the
+            // user's choice "the hole exists", or refuses by name.
+            let (holes, hole_notes) =
+                super::predrilled_typed::with_typed(holes, hole_notes, &pp.links.approach, d, &region, frame.is_some())
+                    .map_err(GenError::Invalid)?;
             let (relieved_region, zones) = super::corner_relief::check_op_relief(
                 &region,
                 &super::corner_relief::JobReliefCtx {
@@ -1120,6 +1125,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 path = pocket(&pp)?;
             }
             super::predrilled_entry::say(&mut path, hole_notes);
+            // #1449: a typed hole that ends above the deepest cut.
+            super::predrilled_typed::deep_enough(&pp.links.approach, &path).map_err(GenError::Invalid)?;
             // #3354: rest machining walks its own rest areas, not the
             // pocket's rings; it says so by name, never drops the choice
             // silently (the Zigzag rows say it in the planner).
@@ -2855,7 +2862,22 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             if let Some(why) = super::slot_floor::refusal(&tool_name, &tool, Some(*width), *floor_radius) {
                 return Err(GenError::Invalid(why));
             }
-            let path = if *floor_radius > 0.0 { machining2d::slot_round(ea, eb, &sp, *floor_radius)? } else { machining2d::slot(ea, eb, &sp)? };
+            // #1449: the holes the program ahead proves open, when asked;
+            // the round floor's centre-line rows keep their own entry.
+            let (holes, mut hole_notes) = if lk.approach.predrilled {
+                super::predrilled_entry::proved_holes(&drills_ahead, d * 0.5, verify_prior.get(), frame.is_some())
+            } else {
+                (Vec::new(), Vec::new())
+            };
+            let mut path = if *floor_radius > 0.0 {
+                if lk.approach.predrilled {
+                    hole_notes.push(super::predrilled_entry::ROUND_FLOOR_NOTE.to_string());
+                }
+                machining2d::slot_round(ea, eb, &sp, *floor_radius)?
+            } else {
+                machining2d::slot_drilled(ea, eb, &sp, &holes)?
+            };
+            super::predrilled_entry::say(&mut path, hole_notes);
             let region = region_for_job(
                     &mut picked_region,
                     &mut section_z,

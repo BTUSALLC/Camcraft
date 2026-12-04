@@ -33,6 +33,7 @@ pub(crate) use test_hooks::{old_setup, Chrome, PaneSnapshot, Side};
 #[cfg(test)]
 pub(crate) use cards::CARD_GAP;
 pub(crate) use fold::PaneFold;
+pub(crate) use cards::shadow as card_shadow;
 #[cfg(test)]
 pub(crate) use places::closeable;
 
