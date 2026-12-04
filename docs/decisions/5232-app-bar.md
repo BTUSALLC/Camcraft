@@ -21,7 +21,7 @@
 Each click goes to the path that it used before. Menu rows and quick
 actions run `run_direct`. Home and Settings toggle their view state. Donate
 opens the same link through `browser_open`. Feedback opens the existing
-Report an issue window. Help opens the user guide folder on GitHub. The bar
+Report an issue window. Help is a menu with Tips and User guide. The bar
 adds no command.
 
 The bar is 36 points tall with 13 point menu type, as the revD mockup
