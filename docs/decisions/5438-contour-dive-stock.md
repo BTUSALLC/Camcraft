@@ -28,7 +28,20 @@ cover. A carried enclosing box (#319) keeps the larger of the mesh
 allowances of the declared stock and of the incoming setup's stock, because
 the box encloses their meshes only; an unknown bound on either side supplies
 no cover (dropped: zero allowance for the carried box, which let a dive pass
-between a mesh chord and the true round). Missing declared
+between a mesh chord and the true round).
+
+In a setup that is entered with carried stock, the cover holds a proven
+bound of the incoming stock on every carried path (third review).
+`carried_stock::judged` returns `Incoming` (the origin setup and the uncut
+origin block, carried through the turns) also on its paths that substitute
+nothing. `contour_stock::carried_cover` gives the job the facets that the
+cover hulls: the judged stock (the enclosing box, else the mesh of the
+declared stock) and the uncut incoming block. The allowance is the larger
+mesh error of the declared stock and of the origin stock. An unknown mesh
+error on either side, or a declared stock without a mesh, supplies no cover.
+The facets ride beside `stock_facets` and turn with them into the frame of a
+yawed WCS (`WcsYaw::enter_facets`). They are read by the Contour cover only:
+the stock that the other laws judge (#319) is not changed. Missing declared
 stock still supplies no cover. Rigid frame changes preserve the error bound;
 its XY projection cannot increase the bound.
 This cover is used for Contour only. In `machining2d`, `contour_step::graze`
@@ -59,6 +72,16 @@ stands inside the true bar between its vertices. The maintainer required
 both gaps to be closed before a new safety review. The earlier part fallback
 and fixed rounding margin alone are therefore replaced by the choices above.
 
+The third review found that the carried rule covered the substitution path
+only. Where the declared box holds the bounds of the incoming MESH,
+`judged` substitutes nothing, and the cover was the declared box alone with
+its own allowance of 0. Mesh bounds do not prove where the true stock ends:
+a yawed D300 bar has its mesh inside a 299 mm box and its true rim outside
+it. The same containment test reads the world bounds of the declared box,
+so a yawed declared box "held" an incoming block that stands beside it. The
+uncut block with the origin mesh error is a proven bound in both cases, and
+it does not depend on which path `judged` takes.
+
 **Regression pins.** `without_declared_stock_outside_boss_still_refuses`
 checks both plunge and arc entry without declared stock.
 `true_cylinder_rim_between_mesh_chords_refuses_non_centre_cutting_dive`
@@ -75,6 +98,17 @@ material fallback when the operation's source is the declared stock.
 `carried_incoming_rotated_cylinder_keeps_its_mesh_chord_allowance` check the
 refusal in a carried setup, for a yawed D300 bar as the declared stock and as
 the incoming stock.
+The pins of the third review are in `operations/contour_dive_carried.rs`:
+`carried_true_round_past_covering_declared_box_refuses` (the reviewer's
+case: yawed D300 bar carried into a 299 mm declared box),
+`carried_unknown_incoming_fidelity_inside_declared_box_refuses` (an incoming
+stock copy of unknown fidelity inside the declared box),
+`carried_block_beside_yawed_declared_box_refuses` (the world bounds of a
+yawed declared box hold the incoming block, the box does not),
+`carried_block_turns_with_a_yawed_wcs` (the incoming block follows the stock
+into the generator frame) and
+`carried_box_inside_declared_box_keeps_the_air_dive` (a dive in real air
+beside both stocks still generates).
 
 **Considered and dropped.**
 - A sampled footprint, including one with more samples: any fixed sample
@@ -96,6 +130,24 @@ the incoming stock.
   which calls `plunge_law::guard` unconditionally, and `contour_link::guard` /
   `contour_chain::plunge_open_chain` are separate axial-dive doors that must
   follow the same stock clearance rule.
+
+- Growing the bounds inside `judged` by the incoming mesh error and
+  substituting the enclosing box when the declared box does not hold them:
+  it changes the stock that the rapid, entry and overhang laws of #319
+  judge, and the note on each carried round bar. The cover is the only
+  reader that needs the bound, so the bound goes to the cover only.
+- The carried BODY (what the earlier cuts leave) as the incoming bound: it
+  is read from a grid cut out of the mesh. A cut that ends at a mesh chord
+  removes the grid columns there and can leave the true stock outside the
+  chord, so the body grown by the mesh error is not a proven bound. The
+  uncut block is. The cost: a dive into the room that an earlier setup cut
+  free, inside the uncut block, is refused for a tool that is not
+  centre-cutting.
+- Refusing each non-centre-cutting dive in a carried setup: safe, but it
+  drops the air entry also where both stocks are proven clear.
+- Not changed here: the carried overhang note of #319 still reads mesh
+  bounds. A feed move (not a dive) that cuts the true round outside a
+  declared box that holds its mesh gets no note, as on `main`.
 
 **Cost to change later.** One public field on `ContourParams` and one helper
 (`over_stock`) shared by the three plunge-guard doors in `machining2d`.

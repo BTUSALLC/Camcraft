@@ -92,6 +92,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         mut stock_facets,
         mut stock_aabb,
         stock_cover_allowance,
+        mut stock_cover_carried,
         analytic_stock,
         stock_fidelity_known,
         mut section_z,
@@ -333,6 +334,10 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         None => None,
     };
     let was_yaw = yaw_ctx.is_some();
+    // #5438: the carried dive cover rides into `W_gen` with the stock.
+    if let (Some((yw, _)), Some(cover)) = (&yaw_ctx, &mut stock_cover_carried) {
+        *cover = yw.enter_facets(cover);
+    }
 
     // Source stock, when it is not the source itself: the swarf column
     // around a smaller model. The world reads that chose it rode into
@@ -686,13 +691,16 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     )));
                 }
             }
+            // #5438: in a setup entered with carried stock the cover also
+            // holds the uncut incoming block (`contour_stock::carried_cover`).
+            let cover_stock = stock_cover_carried.as_deref().or(stock_facets.as_deref());
             let stock_footprint = if tool.center_cutting
-                || (stock_facets.is_none() && !matches!(&src, SrcRef::Stock))
+                || (cover_stock.is_none() && !matches!(&src, SrcRef::Stock))
             {
                 None
             } else {
                 camcraft_geometry::geometry::stock_cover::footprint(
-                    stock_facets.as_deref(),
+                    cover_stock,
                     &m_gen.facets,
                     stock_cover_allowance,
                     |s| frame.as_ref().map_or_else(|| s.to_vec(), |f| f.local_facets(s)),

@@ -14,22 +14,18 @@
 use flecs_ecs::prelude::World;
 
 use camcraft_app::cl::Toolpath;
-use camcraft_app::commands::{
-    AddTool, CreateOperation, CreateSetup, GenerateOperation, History, ImportModel,
-    SetSetupStockSource, SetStock,
-};
-use camcraft_app::geometry::{Mesh, Point3, cube, quat_from_yaw};
+use camcraft_app::commands::{AddTool, History, ImportModel, SetStock};
+use camcraft_app::geometry::{Mesh, Point3, cube};
 use camcraft_app::machining2d::{Lead, Side};
 use camcraft_app::machining3d::Entry3D;
 use camcraft_app::operation::{self, Height, OpParams, SrcRef};
 use camcraft_app::schema::{Location, Operation};
-use camcraft_app::setup_stock::StockSource;
 use camcraft_app::stock::StockShape;
 use camcraft_app::tools::{Tool, ToolKind, catalog};
 use camcraft_app::world::new_world;
 use camcraft_motion::approach::CENTER_CUT_REFUSAL;
 
-const TOOL: &str = "FM-D50-R4";
+pub(super) const TOOL: &str = "FM-D50-R4";
 
 /// 101 x 151 x 108 box stock (`[-50.5, 50.5] x [-75.5, 75.5] x [0, 108]`)
 /// around an 80 x 133 boss (`[-40, 40] x [-66.5, 66.5] x [0, 108]`) with a
@@ -79,7 +75,7 @@ fn add_face_mill(world: &World, h: &mut History) {
     h.execute(world, AddTool::new(world, TOOL, face_mill).expect("tool"));
 }
 
-fn contour_params(lead: Lead, entry: Entry3D) -> OpParams {
+pub(super) fn contour_params(lead: Lead, entry: Entry3D) -> OpParams {
     OpParams::Contour {
         stock_to_leave: 0.3,
         clearance_z: Height::fixed(118.0),
@@ -299,168 +295,6 @@ fn true_cylinder_rim_between_mesh_chords_refuses_non_centre_cutting_dive() {
         .expect_err("a tool over true round stock cannot plunge through the mesh chord gap");
     assert!(
         err.to_string().contains(CENTER_CUT_REFUSAL),
-        "expected {CENTER_CUT_REFUSAL}, got: {err}"
-    );
-}
-
-/// A 20 x 20 x 108 block at the origin.
-fn small_block() -> StockShape {
-    StockShape::Box {
-        dx: 20.0,
-        dy: 20.0,
-        dz: 108.0,
-    }
-}
-
-/// A D300 bar yawed half a mesh segment, so the flat of a chord faces +X:
-/// its mesh ends at X149.28, the true bar at X150.
-fn yawed_bar() -> (StockShape, Location) {
-    (
-        StockShape::Cylinder {
-            diameter: 300.0,
-            height: 108.0,
-        },
-        Location {
-            rot: quat_from_yaw(std::f64::consts::PI / 32.0),
-            ..Default::default()
-        },
-    )
-}
-
-/// Review of #5461: Setup1 holds `first`, faced once. Setup2 takes the
-/// stock that Setup1 leaves and declares `second`. A D0.1 tool that is not
-/// centre-cutting contours a boss at X149.7 in Setup2; its dive at X149.79
-/// is outside the carried enclosing box of both fixtures here.
-/// Returns the refusal, or `None` when the path generates.
-fn carried_dive_refusal(
-    first: (StockShape, Location),
-    second: (StockShape, Location),
-) -> Option<String> {
-    let world = new_world();
-    let mut h = History::default();
-    h.execute(
-        &world,
-        ImportModel::from_mesh(
-            "boss",
-            cube(
-                Point3::new(149.65, -0.05, 0.0),
-                Point3::new(149.75, 0.05, 108.0),
-            ),
-        ),
-    );
-    h.execute(
-        &world,
-        SetStock::new(&world, first.0, first.1).expect("stock of Setup1"),
-    );
-    h.execute(
-        &world,
-        CreateSetup::new(&world, None, None).expect("Setup1"),
-    );
-    // One cut in Setup1, so that the chain of Setup2 crosses a carried boundary.
-    let (em_name, em) = catalog()
-        .into_iter()
-        .find(|(n, _)| *n == "EM-1000-4FL")
-        .expect("catalog");
-    h.execute(
-        &world,
-        AddTool::new(&world, em_name, em.clone()).expect("end mill"),
-    );
-    let face = OpParams::Face {
-        holes: Default::default(),
-        tilt: None,
-        blend_turns: false,
-        blend_radius: None,
-        stepover: 4.0,
-        clearance_z: Height::fixed(120.0),
-        cut_z: Height::fixed(107.0),
-        top_z: None,
-        stepdown: None,
-        feed: 1200.0,
-        plunge_feed: 300.0,
-        climb: true,
-        picks: Default::default(),
-    };
-    h.execute(
-        &world,
-        CreateOperation::new(&world, "Face1", em_name, SrcRef::Stock, face).expect("face"),
-    );
-    h.execute(
-        &world,
-        GenerateOperation::new(&world, "Face1").expect("generate the face"),
-    );
-    h.execute(
-        &world,
-        CreateSetup::new(&world, None, Some("Setup1")).expect("Setup2"),
-    );
-    h.execute(
-        &world,
-        SetSetupStockSource::new(&world, "Setup2", StockSource::FromPrevious)
-            .expect("Setup2 takes the stock that Setup1 leaves"),
-    );
-    h.execute(
-        &world,
-        SetStock::new(&world, second.0, second.1).expect("declared stock of Setup2"),
-    );
-    let tool = Tool {
-        diameter: 0.1,
-        shank_d: 0.1,
-        center_cutting: false,
-        ..em
-    };
-    h.execute(
-        &world,
-        AddTool::new(&world, TOOL, tool).expect("small non-centre-cutting tool"),
-    );
-    let mut params = contour_params(Lead::None, Entry3D::Plunge);
-    if let OpParams::Contour {
-        stock_to_leave,
-        tolerance,
-        ..
-    } = &mut params
-    {
-        *stock_to_leave = 0.0;
-        *tolerance = 0.001;
-    }
-    let src = SrcRef::Entity("boss".into());
-    h.execute(
-        &world,
-        CreateOperation::new(&world, "contour", TOOL, src.clone(), params.clone())
-            .expect("the contour of Setup2"),
-    );
-    let op = Operation {
-        tool: TOOL.into(),
-        src,
-        params,
-        stamp: None,
-        setup: Some("Setup2".into()),
-        area: Default::default(),
-        coolant: Default::default(),
-        after: Default::default(),
-        suppressed: false,
-    };
-    operation::generate(&world, &op, "contour")
-        .err()
-        .map(|e| e.to_string())
-}
-
-#[test]
-fn carried_rotated_cylinder_keeps_mesh_chord_allowance() {
-    let err = carried_dive_refusal((small_block(), Location::default()), yawed_bar()).expect(
-        "a carried enclosing box cannot prove air between a mesh chord and the true round stock",
-    );
-    assert!(
-        err.contains(CENTER_CUT_REFUSAL),
-        "expected {CENTER_CUT_REFUSAL}, got: {err}"
-    );
-}
-
-#[test]
-fn carried_incoming_rotated_cylinder_keeps_its_mesh_chord_allowance() {
-    let err = carried_dive_refusal(yawed_bar(), (small_block(), Location::default())).expect(
-        "a box around the incoming mesh cannot prove air inside the true incoming round stock",
-    );
-    assert!(
-        err.contains(CENTER_CUT_REFUSAL),
         "expected {CENTER_CUT_REFUSAL}, got: {err}"
     );
 }

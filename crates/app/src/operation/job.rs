@@ -54,6 +54,10 @@ pub struct GenJob {
     pub(super) stock_aabb: Option<(Point3, Point3)>,
     /// Declared stock mesh error; None cannot prove an axial drop is in air.
     pub(super) stock_cover_allowance: Option<f64>,
+    /// A contour in a setup entered with carried stock (#5438): the facets
+    /// its dive cover hulls in place of `stock_facets` - the judged stock
+    /// and the uncut incoming block, in the frame of `stock_facets`.
+    pub(super) stock_cover_carried: Option<Vec<Triangle>>,
     // Sampled mesh stock can miss narrow features; only analytic stock credits this advisory.
     pub(super) analytic_stock: bool,
     /// #1091 review: the stock's mesh fidelity is known (`model_fidelity::stock_fidelity_known`).
@@ -400,19 +404,22 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
     // #319: where the carried body stands outside the declared stock,
     // every stock-reading law judges the box enclosing both.
     let carried = super::carried_stock::judged(world, op_name, setup, tool.diameter * 0.5)?;
+    // #5438: on EVERY carried path the contour's dive cover holds the
+    // uncut incoming block and keeps the larger mesh error of the declared
+    // and the incoming stock - also where the declared box holds the
+    // incoming mesh and nothing is substituted. An unknown bound gives no
+    // allowance, and the dive is refused.
+    let mut stock_cover_carried = None;
+    if let Some(incoming) = &carried.incoming {
+        let judged = carried.stock.as_ref().map(|(facets, _)| facets.as_slice());
+        let (facets, allowance) = super::contour_stock::carried_cover(world, setup, incoming, judged, stock_cover_allowance);
+        stock_cover_allowance = allowance;
+        stock_cover_carried = facets.filter(|_| matches!(op.params, OpParams::Contour { .. }));
+    }
     if let Some((facets, aabb)) = carried.stock {
         stock_facets = Some(facets);
         stock_aabb = Some(aabb);
         analytic_stock = true;
-        // The box encloses the stock MESHES only (the declared one and the
-        // incoming one), not the true round or the model behind them. Thus
-        // the larger of the two mesh errors bounds the true stock: it is
-        // kept, never zeroed. An unknown bound on either side gives `None`,
-        // and the dive is refused.
-        let incoming = super::contour_stock::allowance(world, carried.origin.as_deref());
-        stock_cover_allowance = stock_cover_allowance
-            .zip(incoming)
-            .map(|(declared, incoming)| declared.max(incoming));
     }
     let carried_overhang = carried.overhang;
     let prior_staged = match &op.params {
@@ -565,8 +572,9 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
         stock_facets,
         stock_aabb,
         stock_cover_allowance,
+        stock_cover_carried,
         analytic_stock,
-        stock_fidelity_known: crate::model_fidelity::stock_fidelity_known(world, setup),
+        stock_fidelity_known:crate::model_fidelity::stock_fidelity_known(world, setup),
         section_z,
         picked_region,
         contour_sel,
