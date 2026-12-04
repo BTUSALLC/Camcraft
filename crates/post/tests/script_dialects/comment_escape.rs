@@ -351,3 +351,34 @@ fn header_notes_use_each_shipped_dialect_and_keep_the_full_surface_bound() {
     assert_eq!(native_refusals, 1, "the native Agie dispatcher refused the notes");
     assert_eq!(text_posts, shipped.len() - native_refusals, "every shipped text post writes both notes: {shipped:?}");
 }
+
+#[test]
+fn g_edm_comments_hold_no_real_time_character() {
+    let cps = read("assets/posts/g-edm.cps");
+    let m = json!({ "model": "G-EDM! ~Wire", "kind": "wire_edm", "edm": { "awt": false } });
+    let p = |name: &str, value: serde_json::Value| cnc::Record::Param { name: name.into(), value };
+    let mv = cnc::MoveRec {
+        kind: MoveKind::Feed, x: -20.0, y: 0.0, z: 0.0,
+        feed: None, center: None, ccw: false, plane: Default::default(), abc: None,
+    };
+    let records = vec![
+        p("StartX", json!(-30.0)), p("StartY", json!(0.0)),
+        p("OperationName", json!("Op! ~1")), p("OperationKind", json!("Wire! ~Contour")),
+        p("SetupName", json!("Set! ~up")), p("WireSide", json!("Punch! ~Side")),
+        p("EdmCondition", json!("R1! ~rough")),
+        cnc::Record::Section { begin: true }, cnc::Record::Move(mv), cnc::Record::Section { begin: false },
+    ];
+    let id = ProgramId { notes: vec!["Note! ~check".into()], ..Default::default() };
+    let out = engine::run_program_with(&cps, &m, &cnc::serialize(&records), &json!({}), &id).expect("posts");
+    assert!(out.warnings.is_empty(), "{:?}", out.warnings);
+    for l in out.program.lines() {
+        assert_paren_line("g-edm", l);
+        assert!(!l.contains('!') && !l.contains('~'), "g-edm real-time char in {l:?}");
+    }
+    for expected in [
+        "(G-EDM Wire)", "(Note check)", "(Op 1 - Wire Contour)", "(SETUP Set up)",
+        "(SIDE PUNCH SIDE - KERF IN THE PATH)", "(CONDITION R1 rough - SET ITS POWER AT THE CONTROLLER)",
+    ] {
+        assert!(out.program.contains(expected), "missing {expected:?} in:\n{}", out.program);
+    }
+}
