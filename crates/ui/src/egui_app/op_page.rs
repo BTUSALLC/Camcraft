@@ -34,7 +34,7 @@ use super::theme::Tokens;
 pub(crate) const REFUSAL_LINK_HINT: &str = "show where the operation was refused in the viewport";
 
 /// Room the action bar (and the line above it) keeps under the scroll.
-const BAR_RESERVE: f32 = 120.0;
+const BAR_RESERVE: f32 = 112.0;
 
 /// The empty state of the properties pane when nothing is targeted and
 /// nothing is selected (M9.1): the kind comes from the button you

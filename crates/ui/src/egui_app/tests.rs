@@ -345,6 +345,8 @@ mod import_outward;
 mod ribbon_accesskit;
 // #4484: the one command table, the menu bar and its layout test.
 mod command_table;
+// #5232: the kit's application bar, its document tab and quick actions.
+mod app_bar;
 // #1946: native AI chat dock panel, worker, Inbox::channel MCP dispatch, and offline UI tests.
 mod ai_chat;
 // #2011: EDM tool visibility matches selectable machine kinds.

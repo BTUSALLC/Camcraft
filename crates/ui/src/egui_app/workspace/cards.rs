@@ -17,7 +17,7 @@ use crate::egui_app::shell::Tab;
 use crate::egui_app::theme::Tokens;
 
 /// The gap between two cards. The gap to the window edge, the ribbon and
-/// the status strip is the central panel's own margin (8 pt), so the cards
+/// the status strip is the central panel's own margin (8 pt at the sides, 0 above and 4 below since #5232), so the cards
 /// take no height and no outer width from the panes.
 pub(crate) const CARD_GAP: f32 = 6.0;
 /// The shadow under a side card: its blur width and how far it drops.
