@@ -265,6 +265,24 @@ fn planning_linked_updates_keeps_derived_stock_and_project_bytes_unchanged() {
 }
 
 #[test]
+fn fileless_imports_do_not_resolve_linked_file_identity() {
+    let dir = Dir::new("duplicate-fileless-import");
+    let (world, _history) = imported(&dir);
+    let before = camcraft_app::project::save_text(&world).expect("save before planning");
+    let mut parsed = ImportModel::new(&dir.part()).expect("parse");
+    parsed.source = None;
+    let missing = dir.0.join("missing.step");
+
+    let plan = LinkedModelUpdate::new(&world, &parsed, &missing, None)
+        .expect("fileless import does not inspect the stated path");
+    assert!(plan.is_none());
+    assert_eq!(
+        camcraft_app::project::save_text(&world).expect("save after planning"),
+        before
+    );
+}
+
+#[test]
 fn linked_updates_keep_every_followed_pick_and_review_line_through_undo_redo() {
     let dir = Dir::new("duplicate-follow-composition");
     let world = camcraft_app::world::new_world();

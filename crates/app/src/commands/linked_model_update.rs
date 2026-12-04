@@ -26,25 +26,24 @@ impl LinkedModelUpdate {
         path: &Path,
         project: Option<&Path>,
     ) -> Result<Option<Self>, CommandError> {
-        let links = crate::model_source::linked_models_at(world, path, project).map_err(|error| {
+        let Some(source) = import.source.as_ref() else {
+            return Ok(None);
+        };
+        let links = crate::model_source::linked_models_at(
+            world,
+            Path::new(&source.path),
+            project,
+        )
+        .map_err(|error| {
             CommandError::Invalid(format!(
                 "cannot resolve linked model path {}: {error}",
-                path.display()
+                source.path
             ))
         })?;
         if links.is_empty() {
             return Ok(None);
         }
-        let digest = import
-            .source
-            .as_ref()
-            .map(|source| source.sha256.clone())
-            .ok_or_else(|| {
-                CommandError::Invalid(format!(
-                    "cannot update linked models from {}: the import has no file digest",
-                    path.display()
-                ))
-            })?;
+        let digest = source.sha256.clone();
         let mut names = Vec::with_capacity(links.len());
         let mut summaries = Vec::with_capacity(links.len());
         let mut picks = Vec::new();
