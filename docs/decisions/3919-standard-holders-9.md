@@ -53,8 +53,9 @@ Article numbers are those of the maker's catalogue (Hoffmann Group,
 GARANT "Slim hydraulic chuck Master Chuck, HSK-A 63 short", DIN 69893 /
 ISO 12164-1 interface). Each row was read from the product page of that
 article on 4 Dec 2026, at
-`https://www.hoffmann-group.com/US/en/hus/p/<article without the space, dash before the size>`
-(for example `.../p/307502-12`). D1 is the clamping diameter, D2 the
+`https://www.hoffmann-group.com/US/en/hus/p/307502-<D1>` (for example
+`.../p/307502-12`; the pages for 6 and 8 mm are `307502-6` and `307502-8`).
+D1 is the clamping diameter, D2 the
 tool-side diameter, D the external diameter, A the gauge length.
 
 | Article | Taper | D1 | D2 | D | A |
