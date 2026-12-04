@@ -67,11 +67,6 @@ const WALL_RIM: f64 = 0.1;
 const REST_DEPTH_PER_R: f64 = 0.5;
 /// Below this (mm^2) rest material is noise of the chorded offsets.
 const REST_AREA_MIN: f64 = 1e-3;
-/// How far past the uncut floor (in cutter radii plus the stock to
-/// leave) the width of a notch is sought. Under `REST_DEPTH_PER_R`.
-const WIDTH_SEEK_PER_R: f64 = 0.25;
-/// Bisection steps for a notch's width: the error is `cap / 2^14`.
-const WIDTH_STEPS: usize = 14;
 /// #5181: shallow rest whose picked boundary turns inward this much
 /// (radians, 135 degrees) is the end of a notch, not a corner's cusp:
 /// between the 96 degrees of the sharpest corner the depth law passes
@@ -80,6 +75,19 @@ const NOTCH_TURN: f64 = 0.75 * std::f64::consts::PI;
 /// How near (mm) a vertex of the picked boundary is to a piece of rest
 /// to count as in it: the vertex lies on the piece's edge.
 const VERTEX_NEAR: f64 = 0.01;
+/// How far (mm) past an edge of the picked floor a probe tells a wall
+/// (outside the grown floor) from an open edge (the air it grows into).
+const EDGE_PROBE: f64 = 0.02;
+/// A cutter this much (mm) narrower than the tool that clears a piece
+/// of shallow rest makes it a notch: under it, the rest is the chords
+/// of a round end a little wider than the tool.
+const WIDTH_SLACK: f64 = 0.02;
+/// The share of a corner's cusp a narrower cutter may still leave in a
+/// piece of rest when it enters the piece (`fit_width`).
+const FIT_SHARE: f64 = 0.5;
+/// Bisection steps for the width of a shallow notch: the error is
+/// `reach / 2^10`.
+const FIT_STEPS: usize = 10;
 
 /// `picked` (the selection region of `op`) grown past its open edges
 /// for a tool of radius `tool_r`; `picked` itself where the law stands
@@ -182,18 +190,25 @@ pub(super) fn refuse_narrow_notch(picked: &Region, grown: &Region, tool_r: f64, 
         return Ok(());
     }
     let deep = left.difference(&sweep.offset(REST_DEPTH_PER_R * reach)?)?;
-    let notch = if deep.area().abs() >= REST_AREA_MIN {
-        connected_to(&left, &deep)?
+    let (notch, width) = if deep.area().abs() >= REST_AREA_MIN {
+        let mut notch = Region::empty();
+        for piece in rest_pieces(&left)? {
+            if piece.intersect(&deep)?.area().abs() >= REST_AREA_MIN {
+                notch = notch.union(&piece)?;
+            }
+        }
+        let width = fit_width(grown, &notch, reach)?;
+        (notch, width)
     } else {
-        // Shallow rest: a corner's cusp, or the end of a notch that is
-        // short or only a little narrower than the tool (PR #5293 audit:
-        // 2.8 x 1.6 with 3 mm leaves 0.66 mm, under the depth above).
-        match notch_ends(picked, &left)? {
-            Some(n) => n,
+        // Shallow rest: a corner's cusp, the chords of a round end, or
+        // the end of a notch that is short or only a little narrower than
+        // the tool (PR #5293 audit: 2.8 x 1.6 with 3 mm leaves 0.66 mm,
+        // under the depth above).
+        match notch_ends(picked, grown, &left, reach)? {
+            Some(found) => found,
             None => return Ok(()),
         }
     };
-    let width = 2.0 * widest(picked, &notch, reach)?;
     let stock = if leave > 0.0 { format!(" with {leave:.3} mm of stock to leave on each side") } else { String::new() };
     Err(GenError::Invalid(format!(
         "an open notch of the picked floor is about {width:.1} mm wide, narrower than the {:.3} mm tool{stock}: the cutter cannot enter it and would leave {:.2} mm^2 of the floor uncut - use a smaller tool, or leave the notch out of the selection",
@@ -202,41 +217,76 @@ pub(super) fn refuse_narrow_notch(picked: &Region, grown: &Region, tool_r: f64, 
     )))
 }
 
-/// #5181: the pieces of the rest `left` that hold the end of a notch,
-/// or `None`. A piece holds a notch's end when the picked boundary
-/// inside it turns inward by `NOTCH_TURN` or more in sum: the two walls
-/// of a notch and its end (square, round or slanted) turn 180 degrees,
-/// a single inside corner that the depth law passes (84 degrees or
-/// wider) turns 96 degrees at most.
-fn notch_ends(picked: &Region, left: &Region) -> Result<Option<Region>, GenError> {
+/// #5181: the pieces of the rest `left` that are the end of a notch
+/// narrower than the cutter, with the notch's width (mm), or `None`.
+/// Two tests, both needed (the review of PR #5293 on head 552a108e6):
+/// - shape: the walls of the picked floor inside the piece turn inward
+///   by `NOTCH_TURN` or more in sum. The two walls of a notch and its
+///   end (square, round or slanted) turn 180 degrees; a single inside
+///   corner that the depth law passes (84 degrees or wider) turns 96
+///   degrees at most. A turn onto an open edge is not a wall's turn: the
+///   floor goes on into the air there (`wall_turn`).
+/// - width: the widest cutter that enters the piece (`fit_width`) is
+///   narrower than this one by more than `WIDTH_SLACK`. The rest of the
+///   chords of a round end a little wider than the tool goes with a
+///   cutter a hair smaller, and is no notch.
+fn notch_ends(picked: &Region, grown: &Region, left: &Region, reach: f64) -> Result<Option<(Region, f64)>, GenError> {
     let mut found = Region::empty();
-    for piece in left.loops() {
-        // A negative loop is a hole of the rest, not a piece.
-        if piece.area() < REST_AREA_MIN {
+    let mut width = f64::INFINITY;
+    for piece in rest_pieces(left)? {
+        if piece.area().abs() < REST_AREA_MIN {
             continue;
         }
-        let piece = Region::new(vec![piece.clone()])?;
         let near = piece.offset(VERTEX_NEAR)?;
-        if inward_turn(picked, &near) >= NOTCH_TURN {
+        if wall_turn(picked, grown, &near) < NOTCH_TURN {
+            continue;
+        }
+        let fit = fit_width(grown, &piece, reach)?;
+        if fit < 2.0 * reach - WIDTH_SLACK {
             found = found.union(&piece)?;
+            width = width.min(fit);
         }
     }
-    Ok((!found.is_empty()).then_some(found))
+    Ok((!found.is_empty() && width.is_finite()).then_some((found, width)))
 }
 
-/// The sum (radians) of the inward turns of the boundary of `picked`
-/// at its vertices inside `near`. The loops of a region keep the floor
-/// on their left (outer loops CCW, holes CW), so a left turn is a corner
+/// The pieces of the rest `region`, each an outer loop with its holes.
+/// A boolean result can hold a loop that touches itself (PR #5293
+/// review: 3.3 x 2.0 with 3 mm); `Region::from_slices` reads it as the
+/// lobes it bounds, where `Region::new` would refuse it as a sketch.
+fn rest_pieces(region: &Region) -> Result<Vec<Region>, GenError> {
+    let mut pieces = Vec::new();
+    for outer in region.loops().iter().filter(|l| l.is_ccw()) {
+        let shell = Region::from_slices(vec![outer.clone()])?;
+        pieces.push(region.intersect(&shell)?);
+    }
+    Ok(pieces)
+}
+
+/// The sum (radians) of the inward turns of the walls of `picked` at
+/// its vertices inside `near`. The loops of a region keep the floor on
+/// their left (outer loops CCW, holes CW), so a left turn is a corner
 /// that a round cutter cannot fill; a right turn (round an island) is
-/// not counted.
-fn inward_turn(picked: &Region, near: &Region) -> f64 {
+/// not counted. A vertex counts only where both its edges are walls:
+/// the floor's side of an open edge lies in `grown` (air).
+fn wall_turn(picked: &Region, grown: &Region, near: &Region) -> f64 {
+    let wall = |a: Point2, b: Point2| {
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let len = dx.hypot(dy);
+        if !(len.is_finite() && len > 0.0) {
+            return false;
+        }
+        // Just off the edge on its right: outside the picked floor.
+        let probe = Point2::new(0.5 * (a.x + b.x) + EDGE_PROBE * dy / len, 0.5 * (a.y + b.y) - EDGE_PROBE * dx / len);
+        !grown.contains(probe)
+    };
     let mut sum = 0.0;
     for l in picked.loops() {
         let p = l.points();
         let n = p.len();
         for i in 0..n {
             let (a, b, c) = (p[(i + n - 1) % n], p[i], p[(i + 1) % n]);
-            if !near.contains(b) {
+            if !near.contains(b) || !wall(a, b) || !wall(b, c) {
                 continue;
             }
             let (ux, uy, vx, vy) = (b.x - a.x, b.y - a.y, c.x - b.x, c.y - b.y);
@@ -249,22 +299,28 @@ fn inward_turn(picked: &Region, near: &Region) -> f64 {
     sum
 }
 
-/// The radius (mm, at most `cap`) of the widest disk inside `picked`
-/// whose centre lies in `notch` or within `WIDTH_SEEK_PER_R` of `cap`
-/// off it (the widest disk of a round end has its centre at the edge of
-/// the sweep), by bisection.
-fn widest(picked: &Region, notch: &Region, cap: f64) -> Result<f64, GenError> {
-    let notch = notch.offset(WIDTH_SEEK_PER_R * cap)?;
-    let (mut lo, mut hi) = (0.0, cap);
-    for _ in 0..WIDTH_STEPS {
+/// The width (mm, at most `2 * reach`) of the widest cutter that enters
+/// the rest `piece` of `grown`, by bisection on its radius `r`: the
+/// cutter enters where the rest it leaves in `piece` is at most
+/// `FIT_SHARE` of the rest a corner would leave, `(r / reach)^2` of
+/// `piece` (a corner's cusp scales with the cutter; the end of a notch
+/// is gone once the cutter fits between its walls). So a corner reads
+/// as the full width, and a notch reads as its own width.
+fn fit_width(grown: &Region, piece: &Region, reach: f64) -> Result<f64, GenError> {
+    let whole = piece.area().abs();
+    let (mut lo, mut hi) = (0.0, reach);
+    for _ in 0..FIT_STEPS {
         let mid = 0.5 * (lo + hi);
-        if picked.offset(-mid)?.intersect(&notch)?.area().abs() > 0.0 {
+        let sweep = grown.offset(-mid)?.offset(mid)?;
+        let rest = piece.difference(&sweep)?.area().abs();
+        let scale = mid / reach;
+        if rest <= FIT_SHARE * scale * scale * whole {
             lo = mid;
         } else {
             hi = mid;
         }
     }
-    Ok(lo)
+    Ok(2.0 * lo)
 }
 
 /// All the part material of `facets` standing above each of `planes`.

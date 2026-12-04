@@ -146,18 +146,40 @@ fn an_open_notch_narrower_than_the_tool_is_refused_by_name() {
 /// never silent).
 #[test]
 fn a_short_open_notch_narrower_than_the_tool_is_refused_by_name() {
-    for reach in [1.6, 1.45] {
-        let (world, p) = notch_world_at(2.8, reach);
+    for (w, reach) in [(2.8, 1.6), (2.8, 1.45), (2.9, 1.6), (2.7, 1.6)] {
+        let (world, p) = notch_world_at(w, reach);
         for kind in [OpType::Pocket, OpType::Pocket3D] {
             match cut(&world, &notch_op(&world, &p, kind)) {
                 Ok((moves, warnings, notes)) => {
-                    panic!("{kind:?} 2.8 x {reach}: the rest of a notch the tool cannot enter is never left silently: {} moves, warnings {warnings:?}, notes {notes:?}", moves.len())
+                    panic!("{kind:?} {w} x {reach}: the rest of a notch the tool cannot enter is never left silently: {} moves, warnings {warnings:?}, notes {notes:?}", moves.len())
                 }
                 Err(e) => {
-                    assert!(e.contains("open notch"), "{kind:?} 2.8 x {reach}: the refusal names the notch: {e}");
-                    assert!(e.contains("narrower than the 3.000 mm tool"), "{kind:?} 2.8 x {reach}: and the tool: {e}");
+                    assert!(e.contains("open notch"), "{kind:?} {w} x {reach}: the refusal names the notch: {e}");
+                    assert!(e.contains("narrower than the 3.000 mm tool"), "{kind:?} {w} x {reach}: and the tool: {e}");
+                    // The width said is the notch's own, to 0.1 mm or
+                    // so (the review of PR #5293 on head 552a108e6).
+                    let said = e.split(" mm wide").next().and_then(|s| s.rsplit(' ').next()).and_then(|s| s.parse::<f64>().ok());
+                    assert!(said.is_some_and(|s| (w - 0.2..=w + 0.05).contains(&s)), "{kind:?} {w} x {reach}: the notch width: {e}");
                 }
             }
+        }
+    }
+}
+
+/// Short notches a little wider than the 3 mm tool (the review of PR
+/// #5293 on head 552a108e6): the tool enters, so 2D and 3D Pocket cut
+/// them with no refusal, no error and no warning. The tool's cusps at
+/// the mouth corners and the chords of the round end are not the end of
+/// a notch the tool cannot enter, and a rest piece that touches itself
+/// (3.3 x 2.0) is no error.
+#[test]
+fn a_short_open_notch_a_little_wider_than_the_tool_is_cut() {
+    for (w, reach) in [(3.1, 1.6), (3.1, 1.7), (3.5, 1.8), (3.5, 1.9), (3.3, 2.0), (3.3, 1.7), (3.3, 1.8), (3.5, 2.0), (3.5, 2.7)] {
+        let (world, p) = notch_world_at(w, reach);
+        for kind in [OpType::Pocket, OpType::Pocket3D] {
+            let (moves, warnings, _notes) = cut(&world, &notch_op(&world, &p, kind)).unwrap_or_else(|e| panic!("{kind:?} {w} x {reach}: the 3 mm tool fits: {e}"));
+            assert!(warnings.is_empty(), "{kind:?} {w} x {reach}: {warnings:?}");
+            assert!(moves.iter().any(|m| m.kind != MoveKind::Rapid && (m.to.z - FLOOR).abs() < 1e-6), "{kind:?} {w} x {reach}: a pass on the floor");
         }
     }
 }

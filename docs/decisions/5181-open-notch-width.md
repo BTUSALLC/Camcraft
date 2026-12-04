@@ -98,3 +98,50 @@ the notch shape).
 
 **Cost to change later.** `NOTCH_TURN` and `VERTEX_NEAR` in
 `open_edge.rs`; one call in `refuse_narrow_notch`.
+
+### Rework 4: a short notch a little wider than the tool (PR #5293 review)
+
+**Chosen.** The review of head `552a108e6` found false refusals: on short
+U notches a little wider than the 3 mm tool (3.1 x 1.6/1.7, 3.5 x
+1.8/1.9) the mouth-corner turn of the picked floor plus the first chords
+of the round end summed to 135 degrees, so the cusp was read as a notch
+end. 3.3 x 2.0 failed with `loop crosses itself`: a rest piece of the
+boolean result touched itself, and `Region::new` refused it. Now a piece
+of shallow rest is a notch end only when both hold:
+- shape: the walls inside it turn 135 degrees or more; a vertex counts
+  only where both its edges are walls (a probe `EDGE_PROBE` off the edge
+  lies outside `grown`), so the turn onto an open edge (the mouth) does
+  not count (`wall_turn`);
+- width: the widest cutter that enters the piece (`fit_width`) is
+  narrower than the tool by more than `WIDTH_SLACK` (0.02 mm). A cutter
+  enters where the rest it leaves in the piece is at most `FIT_SHARE`
+  (0.5) of what a corner would leave, `(r / reach)^2` of the piece: a
+  corner's cusp scales with the cutter, a notch end is gone once the
+  cutter fits between its walls.
+The refusal states `fit_width` as the notch width, for the deep rest too
+(the earlier width read the notch's reach for a short notch: 2.7 x 1.6
+said "1.6 mm wide"). Rest pieces are built with `Region::from_slices`,
+which reads a loop that touches itself as its lobes (`rest_pieces`).
+Pins: `a_short_open_notch_a_little_wider_than_the_tool_is_cut` (2D and
+3D: 3.1 x 1.6/1.7, 3.5 x 1.8/1.9/2.0/2.7, 3.3 x 1.7/1.8/2.0: no
+refusal, no error, no warning) and
+`a_short_open_notch_narrower_than_the_tool_is_refused_by_name` (now
+also 2.9 x 1.6 and 2.7 x 1.6, and the width said within 0.2 mm). A
+sweep of 2.5 to 3.6 mm widths and 1.3 to 4 mm reaches refused every
+notch under 3 mm with its own width and cut every one over 3 mm with
+0 warnings.
+
+**Why.** The reviewer's direction: test by width, not by the turn sum
+alone. The width test alone would refuse a filleted inside corner with
+a radius under the tool, so the turn test stays as the shape filter. The
+scaled share makes the width independent of how much of a corner's cusp
+is in the piece.
+
+**Dropped.** Reading a piece that `Region::new` refuses as "no notch
+end" (it could let a real narrow notch pass silently). The width of the
+largest disk in the picked floor near the piece (`widest`, removed): the
+picked floor ends at the mouth, so a cusp at the mouth read as 0.8 mm and
+a short notch read as its reach.
+
+**Cost to change later.** `EDGE_PROBE`, `WIDTH_SLACK`, `FIT_SHARE` and
+`FIT_STEPS` in `open_edge.rs`; `notch_ends` and `fit_width`.
