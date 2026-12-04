@@ -123,7 +123,7 @@ fn tops(h: &H, label: &str) -> Vec<i32> {
 /// then Simulate, Paths, Deviate, top to bottom; Window lists Tools only.
 #[test]
 fn operations_and_window_menus_list_their_rows_in_order() {
-    let order = ["Setups", "Stock", "Origin", "Milling 2D", "Generate", "Simulate", "Paths", "Deviate"];
+    let order = ["Setups", "Stock", "Origin", "Milling 2D", panes::GENERATE_NAME, "Simulate", "Paths", "Deviate"];
     let mut h = shell_harness();
     h.run();
     let before: Vec<Vec<i32>> = order.iter().map(|r| tops(&h, r)).collect();
