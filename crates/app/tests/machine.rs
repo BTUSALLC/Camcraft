@@ -76,6 +76,9 @@ mod ac_trunnion_mount;
 // #1970: the editor's trunnion fields and sheet rows.
 #[path = "machine/trunnion_fields.rs"]
 mod trunnion_fields;
+// #4500: the tilt-head replay turns the chain's joint angles.
+#[path = "machine/tilt_replay.rs"]
+mod tilt_replay;
 
 fn catalog_tool(name: &str) -> camcraft_app::tools::Tool {
     catalog()

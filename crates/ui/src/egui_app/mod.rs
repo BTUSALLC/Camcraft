@@ -87,6 +87,8 @@ mod icons;
 mod op_icons;
 mod tool_icons;
 mod layout;
+// #5228: the workspace layout seam - the only home of the dock engine.
+pub(crate) mod workspace;
 mod load_field;
 mod pass_start_row;
 // #2339: the Panel setups window (save, load and delete dock arrangements).
@@ -245,6 +247,7 @@ mod deburr_page;
 mod mill2d_more_page;
 mod vcarve_page;
 mod mill2d_page;
+mod contour_finish_rows;
 // #1815: 2D Pocket's "Rest machining" group on the Passes tab.
 mod rest_pocket_page;
 mod mill3d_page;
@@ -274,12 +277,16 @@ mod file_drop;
 mod setup_file_drop;
 mod gen_overlay;
 // #343: the browser tree, split from panes (rows / pane / operation menu).
-mod browser_tree;
+pub(crate) mod browser_tree;
 // #155: Pause / Home entry rows and their menu.
+mod browser_models;
 mod tree_entry;
 mod browser_pane;
 mod tree_menu;
 pub(crate) mod fixture_menu;
+mod model_group_menu;
+mod model_group_page;
+mod tree_disclosure;
 // #339 slice 6: the fixture library's Save / Insert dialogs.
 pub(crate) mod fixture_library_dialog;
 pub(crate) mod fixture_vise_dialog;
@@ -378,6 +385,8 @@ mod after_op_tests;
 mod program_info_tests;
 #[cfg(test)]
 mod post_dialog_tests;
+#[cfg(test)]
+mod post_dialog_overflow_tests;
 #[cfg(test)]
 mod setup_post_gap_tests;
 #[cfg(test)]
