@@ -18,8 +18,11 @@ use camcraft_app::{fixture, model, project};
 
 const IN: f64 = 25.4;
 
-/// The issue's table: id, vise, L x H x T (in), bolt centres (in), screw.
-const TABLE: [(&str, &str, [f64; 3], Option<f64>, Option<&str>); 9] = [
+/// One row of the issue's table: id, vise, L x H x T (in), bolt centres (in), screw.
+type Row = (&'static str, &'static str, [f64; 3], Option<f64>, Option<&'static str>);
+
+/// The issue's table.
+const TABLE: [Row; 9] = [
     ("4in-4x2x1", "4 in", [4.0, 2.0, 1.0], Some(2.5), Some("3/8 in")),
     ("4in-4x1.5x1", "4 in", [4.0, 1.5, 1.0], None, None),
     ("5in-5.2x2x1", "5 in", [5.2, 2.0, 1.0], Some(3.125), Some("3/8 in or M10")),
