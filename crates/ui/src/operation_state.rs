@@ -38,16 +38,23 @@ pub struct OperationState {
     pub warnings: usize,
     /// How many of them stop the post.
     pub refusing: usize,
+    /// Entry notes of the path (not warnings; they make the word "Review").
+    pub notes: usize,
 }
 
 impl OperationState {
     /// Read the operation `e` of `w`.
     #[must_use]
     pub fn of(w: &World, e: &Entity) -> Self {
-        let (moves, warnings, refusing) = model::with_toolpath(w, e, |tp| {
-            (tp.path.len(), tp.warnings.len(), tp.warnings.iter().filter(|x| x.blocks_post()).count())
+        let (moves, warnings, refusing, notes) = model::with_toolpath(w, e, |tp| {
+            (
+                tp.path.len(),
+                tp.warnings.len(),
+                tp.warnings.iter().filter(|x| x.blocks_post()).count(),
+                crate::egui_app::approach_page::entry_status_lines(&tp.path.notes).len(),
+            )
         })
-        .unwrap_or((0, 0, 0));
+        .unwrap_or((0, 0, 0, 0));
         let blocked = operation::tool_gate::tool_problem_of(w, e);
         let word = if blocked.is_some() {
             Word::Blocked
@@ -56,11 +63,11 @@ impl OperationState {
                 OpStatus::Never => Word::Never,
                 OpStatus::Stale => Word::Stale,
                 OpStatus::Ok if refusing > 0 => Word::PostRefused,
-                OpStatus::Ok if warnings > 0 => Word::Review,
+                OpStatus::Ok if warnings > 0 || notes > 0 => Word::Review,
                 OpStatus::Ok => Word::UpToDate,
             }
         };
-        Self { word, blocked, moves, warnings, refusing }
+        Self { word, blocked, moves, warnings, refusing, notes }
     }
 
     /// "93 warnings", "1 warning", or empty without any.

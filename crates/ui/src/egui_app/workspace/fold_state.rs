@@ -72,7 +72,11 @@ pub(crate) fn properties_state(state: &State) -> Option<ChipState> {
         Word::Blocked => chip(ChipTone::Attention, "Blocked", st.blocked.clone().unwrap_or_default()),
         Word::UpToDate => chip(ChipTone::Ok, "Up to date", ""),
         Word::PostRefused => chip(ChipTone::Attention, format!("Post refused \u{b7} {count}"), st.refusal_line().unwrap_or_default()),
-        Word::Review => chip(ChipTone::Attention, format!("Review \u{b7} {count}"), ""),
+        Word::Review => chip(
+            ChipTone::Attention,
+            if count.is_empty() { "Review".to_owned() } else { format!("Review \u{b7} {count}") },
+            "",
+        ),
         Word::Stale => chip(
             ChipTone::Attention,
             "Needs regenerate",
