@@ -120,7 +120,7 @@ fn more_menu(ui: &mut Ui, state: &mut State, skin: &theme::AppBar, bar: Rect, x:
             if !hidden.is_empty() {
                 ui.separator();
             }
-            for (i, q) in QUICK.iter().enumerate().skip(ctrls) {
+            for q in QUICK.iter().skip(ctrls) {
                 if ui.add_enabled(enabled(q.cmd, state), Button::new(q.name)).clicked() {
                     run_direct(q.cmd, state);
                 }
