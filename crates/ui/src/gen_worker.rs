@@ -245,17 +245,10 @@ impl State {
                 let unit = self.units();
                 // #5488: the count and the refusal come from the one operation state.
                 let os = model::find_by_name(&self.world, name).map(|e| crate::operation_state::OperationState::of(&self.world, &e));
-                self.status = match cache {
-                    Some(tp) => {
-                        let n = os.as_ref().map_or(tp.warnings.len(), |o| o.warnings);
-                        let mut s = tp.path.status_summary(name, n, unit);
-                        if let Some(o) = os.as_ref().filter(|o| o.refusing > 0) {
-                            let count = format!("{n} warning(s)");
-                            s = s.replacen(&count, &format!("{count}, {} stop the post", o.refusing), 1);
-                        }
-                        s
-                    }
-                    None => format!("generated {name}"),
+                self.status = match (cache, os) {
+                    (Some(tp), Some(o)) => tp.path.status_summary_with(name, &o.status_warnings_text(), unit),
+                    (Some(tp), None) => tp.path.status_summary(name, tp.warnings.len(), unit),
+                    (None, _) => format!("generated {name}"),
                 };
             }
             Err(err) => {

@@ -90,6 +90,14 @@ impl OperationState {
         }
     }
 
+    /// The warning part of the status line after a generation, built from the
+    /// fields: "93 warning(s)", or "93 warning(s), 92 stop the post".
+    #[must_use]
+    pub fn status_warnings_text(&self) -> String {
+        let count = format!("{} warning(s)", self.warnings);
+        if self.refusing > 0 { format!("{count}, {} stop the post", self.refusing) } else { count }
+    }
+
     /// The explanation of a refusal: how many of the warnings stop the post.
     #[must_use]
     pub fn refusal_line(&self) -> Option<String> {

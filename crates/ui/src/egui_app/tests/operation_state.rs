@@ -70,6 +70,9 @@ fn all_surfaces_show_the_same_count_and_state_for_the_seed() {
     let status = h.state().state.status.clone();
     assert!(status.contains(&format!("{n} warning(s)")), "the status line's count: {status}");
     assert!(status.contains("stop the post"), "the status line names the refusal: {status}");
+    // Built from the state's own fields, not patched into the summary text.
+    assert!(status.contains(&os.status_warnings_text()), "the status line carries the state's own text: {status}");
+    assert_eq!(os.status_warnings_text(), format!("{n} warning(s), {} stop the post", os.refusing));
 }
 
 #[test]
@@ -152,10 +155,9 @@ fn a_successful_generate_clears_the_failed_state() {
     assert_eq!((os.word, os.failure), (Word::PostRefused, None), "the seed's own state again");
 }
 
-#[test]
-fn a_clean_operation_still_reads_up_to_date() {
-    let mut h = seeded();
-    // A shallow cut (5 mm into a 15 mm flute) raises no collision warning.
+/// Edit the seed's Contour1 to a shallow cut that raises no collision
+/// warning, and generate it.
+fn generate_shallow(h: &mut pane_fold::H) {
     let shallow = {
         let st = &h.state().state;
         let e = model::find_by_name(&st.world, "Contour1").expect("the seed's op");
@@ -172,6 +174,41 @@ fn a_clean_operation_still_reads_up_to_date() {
     q.push_back(CommandKind::EditOperationParams { name: "Contour1".into(), params: shallow });
     q.push_back(CommandKind::GenerateOperation("Contour1".into()));
     h.run_steps(4);
+}
+
+#[test]
+fn an_advisory_only_operation_reads_review_in_band_pill_and_row() {
+    use camcraft_app::schema::Toolpath;
+    use camcraft_app::verify::Warning;
+    let mut h = seeded();
+    generate_shallow(&mut h);
+    // One advisory warning (it does not stop the post) on the clean path.
+    {
+        let w = &h.state().state.world;
+        let e = model::find_by_name(w, "Contour1").expect("op");
+        let tp = model::toolpath_of(w, &e).expect("generated");
+        let warn = Warning::FluteShort { at: 0, flute_mm: 10.0, depth_mm: 12.0 };
+        assert!(!warn.blocks_post(), "FluteShort is advisory");
+        e.entity_view(w).set(Toolpath::new(tp.path.clone(), vec![warn]));
+    }
+    h.run_steps(2);
+    let os = contour_state(&h);
+    assert_eq!((os.word, os.warnings, os.refusing), (Word::Review, 1, 0), "{os:?}");
+    let (line, tone, _) = op_page::status_text(&h.state().state, "Contour1");
+    assert!(line.starts_with("Review") && line.ends_with(&format!("{BULLET} 1 warning")), "band: {line}");
+    assert_eq!(tone, Tone::Warn, "{line}");
+    let suffix = browser_row_suffix(&h);
+    assert!(suffix.contains("Review") && suffix.contains("1 warning"), "row: {suffix}");
+    assert!(!suffix.contains("ok") && !suffix.contains("REFUSED"), "row: {suffix}");
+    fold_both(&mut h);
+    let props = chip_texts(&h, &Tab::Properties);
+    assert!(props.iter().any(|t| t.contains("Review")), "pill: {props:?}");
+}
+
+#[test]
+fn a_clean_operation_still_reads_up_to_date() {
+    let mut h = seeded();
+    generate_shallow(&mut h);
     let os = contour_state(&h);
     assert_eq!((os.word, os.warnings), (Word::UpToDate, 0), "{os:?}");
     let (line, tone, _) = op_page::status_text(&h.state().state, "Contour1");

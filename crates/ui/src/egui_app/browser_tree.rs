@@ -298,6 +298,22 @@ fn distinct_tools(state: &State, ops: &[(String, flecs_ecs::prelude::Entity)]) -
     seen.len()
 }
 
+/// The state word of the Browser row, read from the one `OperationState`
+/// word (#5488): no second rule for what a row says. A blocked row shows its
+/// own BLOCKED text with the reason, so its tag is unused.
+pub(crate) fn row_tag(word: crate::operation_state::Word) -> &'static str {
+    use crate::operation_state::Word;
+    match word {
+        Word::Never => "never",
+        Word::Stale => "STALE",
+        Word::PostRefused => "POST REFUSED",
+        Word::Failed => "FAILED",
+        Word::Review => "Review",
+        Word::UpToDate => "ok",
+        Word::Blocked => "BLOCKED",
+    }
+}
+
 /// One operation row: kind, generation tag, warnings, flow marks, and a
 /// BLOCKED reason when the tool law refuses it.
 fn op_row(
@@ -319,13 +335,7 @@ fn op_row(
     // The one operation state (#5488): the same count and word as the band.
     let op_state = crate::operation_state::OperationState::of(w, entity);
     let status = operation::status_of(w, entity);
-    let tag = match status {
-        operation::OpStatus::Never => "never",
-        operation::OpStatus::Ok if op_state.word == crate::operation_state::Word::PostRefused => "POST REFUSED",
-        operation::OpStatus::Ok => "ok",
-        operation::OpStatus::Stale => "STALE",
-        operation::OpStatus::Failed => "FAILED",
-    };
+    let tag = row_tag(op_state.word);
     let warns = op_state.warnings;
     let warn_text = match op_state.warning_count_text() {
         t if t.is_empty() => t,
