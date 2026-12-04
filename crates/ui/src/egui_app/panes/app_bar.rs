@@ -25,7 +25,6 @@ use crate::state::State;
 
 use super::app_bar_doc::{QUICK, divider, doc_tab, home_button, quick_actions};
 use super::menu_bar::{MENU_GAP, MENU_PAD, menu_body, menus};
-use super::run::run_direct;
 use super::table::Menu;
 
 /// The app's name beside its mark.
