@@ -38,6 +38,10 @@ pub(crate) const LOOK_AT_PLANE: &str = "Look at a work plane";
 pub(crate) const GROUND_SHADOW: &str = "Ground shadow";
 pub(crate) const AMBIENT_OCCLUSION: &str = "Ambient occlusion";
 
+/// The id of the display-mode drop-down, and its least width.
+pub(crate) const MODE_DROPDOWN: &str = "viewport-display-mode";
+const MODE_W: f32 = 180.0;
+
 /// The gap between the menu and the button that opened it.
 const GAP: f32 = 8.0;
 
@@ -55,6 +59,8 @@ pub(crate) fn draw(ui: &egui::Ui, state: &mut State, button: egui::Rect, pane: e
     let frame = egui::Frame::popup(ui.style());
     let chrome = frame.total_margin().sum().y;
     let room = max_rows_height(button, pane, chrome);
+    // A click in the mode drop-down's list is not a click away from the menu.
+    let popup_before = ui.memory(|m| m.any_popup_open());
     let area = egui::Area::new(egui::Id::unique("viewport-display-menu"))
         .order(egui::Order::Foreground)
         .pivot(egui::Align2::CENTER_BOTTOM)
@@ -67,7 +73,8 @@ pub(crate) fn draw(ui: &egui::Ui, state: &mut State, button: egui::Rect, pane: e
         });
     let on_button = ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| button.contains(p));
     let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
-    if escape || (area.response.clicked_elsewhere() && !on_button) {
+    let popup = popup_before || ui.memory(|m| m.any_popup_open());
+    if escape || (area.response.clicked_elsewhere() && !on_button && !popup) {
         state.display_menu_open = false;
     }
 }
@@ -95,12 +102,19 @@ fn entries(ui: &mut egui::Ui, state: &mut State, compact: bool) {
         ui.separator();
     }
     ui.strong(GROUP_MODE);
+    // One drop-down instead of five radio rows: the menu keeps its height
+    // for the Tools group at 1366 x 768. Same state field, same modes.
+    let names: Vec<&str> = DisplayMode::ALL.iter().map(|m| m.label()).collect();
+    let mut pick = DisplayMode::ALL.iter().position(|m| *m == state.display).unwrap_or(0);
+    let before = pick;
+    let width = ui.available_width().max(MODE_W);
+    super::layout::kit_dropdown(ui, MODE_DROPDOWN, &mut pick, &names, width).on_hover_text(state.display.tooltip());
     let mut kept = false;
-    for mode in DisplayMode::ALL {
-        kept |= ui
-            .radio_value(&mut state.display, mode, mode.label())
-            .on_hover_text(mode.tooltip())
-            .changed();
+    if pick != before {
+        if let Some(&mode) = DisplayMode::ALL.get(pick) {
+            state.display = mode;
+            kept = true;
+        }
     }
     ui.separator();
     ui.strong(GROUP_LOOK_AT);

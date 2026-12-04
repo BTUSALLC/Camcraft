@@ -326,11 +326,6 @@ fn layout_window_display_menu() {
     let mut anchors: Vec<&str> = tools.to_vec();
     anchors.extend([
         "Display mode",
-        "Shaded, with edges",
-        "Shaded",
-        "Wireframe",
-        "Wireframe, see-through",
-        "Shaded, with hidden edges",
         "Look at",
         "Look at a face",
         "Look at a work plane",

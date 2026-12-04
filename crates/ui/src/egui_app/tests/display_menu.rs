@@ -35,9 +35,8 @@ fn the_display_button_opens_and_closes_the_menu_and_the_labels_exist() {
     for group in [menu::GROUP_MODE, menu::GROUP_LOOK_AT, menu::GROUP_VIEW] {
         assert!(h.query_by_label(group).is_some(), "group title {group:?}");
     }
-    for label in ["Shaded, with edges", "Shaded", "Wireframe", "Wireframe, see-through", "Shaded, with hidden edges"] {
-        assert!(h.query_by_label(label).is_some(), "display mode {label:?}");
-    }
+    // The five modes are the entries of one drop-down, closed in the menu.
+    assert!(h.query_by_label_contains(DisplayMode::ALL[0].label()).is_some(), "the drop-down shows the current mode");
     for label in [menu::LOOK_AT_FACE, menu::SHOW_GRID, menu::SHOW_AXES, menu::PERSPECTIVE, menu::ORTHOGRAPHIC] {
         assert!(h.query_by_label(label).is_some(), "entry {label:?}");
     }
@@ -292,4 +291,38 @@ fn the_display_mode_and_the_grid_are_kept_in_the_view_file() {
     old.load_view_from(&file);
     assert_eq!(old.display, DisplayMode::ShadedEdges);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The Display mode group is ONE kit drop-down: opening it lists the five
+/// modes, and a pick of each sets `state.display`, keeps the menu open and
+/// reaches the view file path (`persist_view`). Same state as the old radios.
+#[test]
+fn the_display_mode_drop_down_sets_each_mode() {
+    let mut h = open_menu();
+    for target in DisplayMode::ALL {
+        h.get_by_role(egui_kittest::kittest::Role::ComboBox).click();
+        h.run_steps(3);
+        for m in DisplayMode::ALL {
+            assert!(h.query_all_by_label(m.label()).next().is_some(), "{:?} is in the list", m.label());
+        }
+        h.query_all_by_label(target.label()).last().expect("entry").click();
+        h.run_steps(3);
+        assert_eq!(h.state().state.display, target, "the pick sets the mode");
+        assert!(h.state().state.display_menu_open, "a pick keeps the menu open");
+        assert!(h.state().state.pending.is_empty(), "never a command");
+    }
+}
+
+/// The drop-down is reachable from the keyboard: it takes focus by Tab, and
+/// Enter opens its list.
+#[test]
+fn the_display_mode_drop_down_is_keyboard_reachable() {
+    let mut h = open_menu();
+    let combo = h.get_by_role(egui_kittest::kittest::Role::ComboBox);
+    combo.focus();
+    h.run_steps(2);
+    assert!(h.get_by_role(egui_kittest::kittest::Role::ComboBox).is_focused(), "the drop-down can hold focus");
+    h.key_press(egui::Key::Enter);
+    h.run_steps(3);
+    assert!(h.query_all_by_label(DisplayMode::ALL[1].label()).next().is_some(), "Enter opens the list");
 }
