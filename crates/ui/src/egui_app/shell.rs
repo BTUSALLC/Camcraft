@@ -1022,7 +1022,7 @@ fn paint_height_labels(
 
 #[test]
 fn height_labels_fit_near_the_bottom_at_fractional_scale() {
-    use egui::{Color32, FontId, Rect, Shape, pos2};
+    use egui::{FontId, Rect, Shape, pos2};
 
     let ctx = egui::Context::default();
     ctx.set_pixels_per_point(1.25);
@@ -1031,7 +1031,8 @@ fn height_labels_fit_near_the_bottom_at_fractional_scale() {
     let names = ["Clearance", "Retract", "Top", "Bottom"];
     let input = egui::RawInput { screen_rect: Some(pane), ..Default::default() };
     let mut output = ctx.run_ui(input, |ui| {
-        let labels = names.into_iter().map(|name| (pos2(25.0, 500.0), Color32::WHITE, name));
+        let text_color = ui.visuals().text_color();
+        let labels = names.into_iter().map(|name| (pos2(25.0, 500.0), text_color, name));
         let painter = ui.ctx().layer_painter(egui::LayerId::background());
         paint_height_labels(&painter, pane, &FontId::proportional(11.25), [Some(blocker), None], labels);
     });
