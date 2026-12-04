@@ -75,6 +75,7 @@ mod spindle_row;
 mod kit_review_5268;
 mod stock_size;
 mod dxf_profile;
+mod stock_sketch_edit;
 mod stock_quick_op;
 mod stock_axis;
 mod stock_material;
@@ -94,6 +95,8 @@ mod machines_pane;
 mod machines_edit;
 mod machines_axis_chain;
 mod machine_wire_edm;
+mod machine_editor_names;
+mod tool_library_names;
 mod unsaved;
 mod post_refusal;
 #[cfg(not(target_arch = "wasm32"))]
@@ -351,6 +354,8 @@ mod import_outward;
 mod ribbon_accesskit;
 // #4484: the one command table, the menu bar and its layout test.
 mod command_table;
+// #5232: the kit's application bar, its document tab and quick actions.
+mod app_bar;
 // #1946: native AI chat dock panel, worker, Inbox::channel MCP dispatch, and offline UI tests.
 mod ai_chat;
 // #2011: EDM tool visibility matches selectable machine kinds.

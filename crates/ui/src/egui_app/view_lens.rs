@@ -122,6 +122,7 @@ pub(crate) fn decide(view: Span, ground: Span, extent: (u32, u32)) -> Cut {
     Cut(Some((view, ground)))
 }
 
+#[cfg(test)]
 impl Cut {
     /// Is the lens taken this frame?
     #[cfg_attr(not(test), allow(dead_code))]

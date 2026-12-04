@@ -1,7 +1,7 @@
 ## #5231 - Viewport overlays (revD slice 5)
 
 **What was decided.**
-- The Display pill is the existing bottom ribbon with round ends and a
+- The Display pill is the existing bottom ribbon, a kit card with revD's corner radius (8), and a
   `Toolbar` node named "Display pill". It keeps all thirteen buttons, in
   the same order and with the same effects. The Display menu button still
   flips `display_menu_open`, as before.
@@ -54,6 +54,8 @@ command is needed (root AGENTS.md, "Everything Is a Command").
   call, named `ui/viewport.heights_key` for the frame-cost probe. A shared
   cache for the two readers is a follow-up.
 
-**Cost to change later.** Low. The pill radius is `viewport_bar::pill_radius`,
+**Cost to change later.** Low. The pill radius is `viewport_bar::pill_radius` (8),
 the hint row is `viewport_bar::HINT_ROW`, and the card is one module
 (`egui_app/heights_key.rs`). The card's top is `fold_pill::below_left_pill`; `TOP_INSET` is the open-layout value.
+
+Display pill: matches revD - opaque kit card ground (`ink.bar`, panel ground) and a 1 px border rim, as the revD-1/2 crops show; but the corners were round ends (radius = half the height) and revD has small corners (about 8 px). Changed to radius 8 (`BAR_RADIUS`) always, so the pill matches revD. No colour literal was added. Dropped: round ends (the mockup does not show them).

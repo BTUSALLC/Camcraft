@@ -17,7 +17,7 @@ use crate::egui_app::theme::Tokens;
 
 /// The gap between two cards, and between a card and the view's room. The
 /// gap to the window edge, the ribbon and the status strip is the central
-/// panel's own margin.
+/// panel's own margin (8 pt at the sides, 0 above and 4 below since #5232).
 pub(crate) const CARD_GAP: f32 = 6.0;
 
 /// The ground of the workspace in `ui`: the whole central panel.
