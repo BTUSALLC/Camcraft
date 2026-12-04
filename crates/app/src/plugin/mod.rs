@@ -6,11 +6,8 @@
 //! Provenance: CamCraft's plugin design (docs/decisions/plugins-3-app.md); the folder rule is the one of
 //! the user machines folder (`machine::store`, #287); the platforms' published per-user data locations.
 
-mod folder;
-mod grants;
 mod import;
 mod manage;
-mod review;
 
 use std::ffi::OsString;
 use std::path::PathBuf;

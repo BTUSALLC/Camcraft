@@ -3,8 +3,12 @@
 No issue number yet. This file gets the number of its issue before the PR opens.
 
 **What was decided.** `camcraft-app` installs, approves, lists and removes WebAssembly importer plugins,
-and imports a model with an approved plugin into the document. The code is in `crates/app/src/plugin/`
-(`folder`, `grants`, `manage`, `review`, `import`). The CLI lane `camcraft-cli plugin`
+and imports a model with an approved plugin into the document. The app's code is in
+`crates/app/src/plugin/` (`manage`, `import`): the CLI and MCP adapter, and the import into the
+document. The disk work that touches no document is in `camcraft-plugin` (`folder`: the read and the
+install copy of a package folder; `grants`: the approval files; `review`: the install review), which
+builds for every target; the grant file is saved with the app's `machine::store::write_atomic`, passed
+in. The CLI lane `camcraft-cli plugin`
 (`crates/app/src/cli_plugin.rs`) and the MCP tools (`crates/app/src/mcp/plugin_tools.rs`) call the same
 functions. The package types are in `camcraft-plugin` (docs/decisions/plugins-1-types.md), and the run
 is in `camcraft-plugin-wasm` (docs/decisions/plugins-2-wasm-host.md).
@@ -74,9 +78,10 @@ is in `camcraft-plugin-wasm` (docs/decisions/plugins-2-wasm-host.md).
 **New edges between our crates.** AGENTS.md "No new dependency between our crates without a decision".
 
 - `camcraft-app -> camcraft-plugin` (all targets). Imported items: `Package`, `Grant`, `LimitGrant`,
-  `PluginError`, `Version`, `ModelFormat` (with `sniff`), `Drawable`, `Limits`, `MAX_MANIFEST_BYTES`,
-  `MAX_COMPONENT_BYTES`, `is_plugin_id`, `parse_manifest`. The caller cannot pass these in: the app must
-  read the manifest, the grant and the hash with the same types that the host checks them with.
+  `PluginError`, `Version`, `ModelFormat` (with `sniff`), `read_package`, `left_out`, `installed_dir`,
+  `install_copy`, `read_grant`, `write_grant`, `remove_grant`, `review`, `review_limits`. The caller
+  cannot pass these in: the app must read the manifest, the grant and the hash with the same types that
+  the host checks them with.
 - `camcraft-app -> camcraft-plugin-wasm` (a target dependency for `cfg(not(target_arch = "wasm32"))`
   only, so the browser build links no wasmtime). Imported items: `run_importer`, `check_component`,
   `FileSource`, `RunControl`, `LogLevel` (and `ImportOutput` as the result of `run_importer`). The run

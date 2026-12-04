@@ -4,11 +4,11 @@
 //! Provenance: CamCraft's plugin design (docs/decisions/plugins-3-app.md); the review fields follow the
 //! manifest fields of docs/decisions/plugins-1-types.md.
 
-use camcraft_plugin::{Drawable, Limits, Package};
+use crate::{Drawable, Limits, Package};
 use serde_json::{Value, json};
 
 /// The review of `package`. `left_out` names the files of the source folder that an install does not copy.
-pub(crate) fn review(package: &Package, left_out: &[String]) -> Value {
+pub fn review(package: &Package, left_out: &[String]) -> Value {
     let m = &package.manifest;
     let entries: Vec<Value> = m
         .runtime
@@ -40,7 +40,7 @@ pub(crate) fn review(package: &Package, left_out: &[String]) -> Value {
         "capabilities": m.granted_capabilities().iter().map(ToString::to_string).collect::<Vec<_>>(),
         "entries": entries,
         "permissions": { "network": false, "input_folder": m.runtime.permissions.input_folder },
-        "limits": limits(&m.runtime.limits),
+        "limits": review_limits(&m.runtime.limits),
     });
     if let Some(min) = m.min_host_version {
         out["min_host_version"] = json!(min.to_string());
@@ -52,7 +52,7 @@ pub(crate) fn review(package: &Package, left_out: &[String]) -> Value {
 }
 
 /// The five run limits by their manifest names.
-pub(crate) fn limits(limits: &Limits) -> Value {
+pub fn review_limits(limits: &Limits) -> Value {
     let mut out = serde_json::Map::new();
     for limit in Limits::RUN {
         out.insert(limit.name().to_string(), json!(limits.get(limit).unwrap_or(0)));

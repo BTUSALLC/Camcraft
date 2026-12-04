@@ -50,7 +50,7 @@ mod native {
     use crate::commands::ImportModel;
     use crate::geometry::import::MAX_FILE_BYTES;
     use crate::model;
-    use crate::plugin::grants::read_grant;
+    use camcraft_plugin::read_grant;
     use crate::plugin::manage::installed;
     use crate::plugin::refusal;
     use crate::script::Env;

@@ -9,9 +9,7 @@ use std::path::Path;
 use camcraft_plugin::{Grant, LimitGrant, Package, PluginError, Version};
 use serde_json::{Value, json};
 
-use super::folder::{installed_dir, install_copy, left_out, read_package};
-use super::grants::{read_grant, remove_grant, write_grant};
-use super::review::{limits, review};
+use camcraft_plugin::{install_copy, installed_dir, left_out, read_grant, read_package, remove_grant, review, review_limits, write_grant};
 use super::{desktop_only, refusal};
 
 /// The checks of a package before it is installed: the manifest, the CamCraft version that it needs and
@@ -71,11 +69,11 @@ pub fn approve(root: &Path, id: &str, hash: &str, limits_grant: LimitGrant, inpu
     }
     let grant = Grant { plugin_id: id.to_string(), approved_hash: hash.to_string(), limits: limits_grant, input_folder };
     let effective = grant.effective(&package).map_err(refusal)?;
-    let path = write_grant(root, &grant)?;
+    let path = write_grant(root, &grant, crate::machine::store::write_atomic)?;
     Ok(json!({
         "plugin": id,
         "approved_hash": hash,
-        "limits": limits(&effective.limits),
+        "limits": review_limits(&effective.limits),
         "input_folder": effective.input_folder,
         "approval_file": path.display().to_string(),
     }))
