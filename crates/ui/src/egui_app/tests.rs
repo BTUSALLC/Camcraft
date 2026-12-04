@@ -133,6 +133,8 @@ mod page_layout_1366;
 mod page_layout_shell;
 // #5354: the 3D view under the cards, and the pointer routing over it.
 mod view_under_cards;
+// UX review 4 Dec (#5229 panel host): the Properties card body scrolls, the Display strip stays.
+mod small_screens;
 // #5230: the setup page layout checks, split from page_layout.rs.
 mod page_layout_setup;
 mod pocket_climb;

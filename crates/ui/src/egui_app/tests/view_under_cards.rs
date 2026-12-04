@@ -87,7 +87,10 @@ fn the_view_is_the_ground_under_the_cards() {
     let cut = view_lens::decide(sh.state.viewport_rect, sh.state.ground_rect, extent);
     assert!(cut.has_lens(), "the target made for the ground takes the lens");
     let uv = view_lens::uv(cut);
-    assert!(uv.min.x > 0.0 && uv.max.x < 1.0 && uv.min.y > 0.0 && uv.max.y <= 1.0, "the view's part: {uv:?}");
+    // The side cards cut the view's part at the left and right; at the top
+    // the view starts where the ground does (#5232: no panel margin above
+    // the cards, and the view has no tab bar).
+    assert!(uv.min.x > 0.0 && uv.max.x < 1.0 && uv.min.y >= 0.0 && uv.max.y <= 1.0, "the view's part: {uv:?}");
 }
 
 /// The slab is behind the Properties card (the widened frustum's ray

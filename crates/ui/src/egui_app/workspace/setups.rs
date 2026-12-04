@@ -9,7 +9,7 @@
 //! one-way converter (`convert`); the saved file itself is never rewritten
 //! by a load - it stays readable by the older build. A setup that neither
 //! reads nor converts is refused by name on the status line and the
-//! default layout stands.
+//! default layout stands; so is one that names a panel this build lacks.
 //! Provenance: our own code, specced from the panel-layout crate's public
 //! persistence API; no HSMWorks material involved.
 
@@ -52,6 +52,7 @@ pub(super) fn decode_setup(value: &Value) -> Result<Layout, String> {
             if let Some(notice) = outcome.notice {
                 return Err(format!("not a panel arrangement ({})", engine::err(&notice)));
             }
+            known_panels(&outcome.envelope)?;
             let layout = outcome.envelope.layout;
             // The engine validates the whole placement once more.
             Engine::new(layout.clone())?;
@@ -60,6 +61,20 @@ pub(super) fn decode_setup(value: &Value) -> Result<Layout, String> {
         Some(v) => Err(format!("a panel arrangement of another build (version {v})")),
         None if value.get("surfaces").is_some() => convert::convert(value),
         None => Err(String::from("not a panel arrangement")),
+    }
+}
+
+/// Refuse by name a setup that names a panel this build does not have: a
+/// kind the engine set aside (it would drop the card without a word), or
+/// an instance id that is not the one of its kind (its card would show no
+/// page). Pre-review of #5484, should-fix 1.
+fn known_panels(envelope: &LayoutEnvelope) -> Result<(), String> {
+    if let Some(q) = envelope.quarantine.first() {
+        return Err(format!("unknown panel '{}' (instance '{}')", q.kind.0, q.instance.0));
+    }
+    match envelope.layout.instances.iter().find(|p| !engine::is_known(&p.id.0, &p.kind.0)) {
+        Some(p) => Err(format!("unknown panel instance '{}' of '{}'", p.id.0, p.kind.0)),
+        None => Ok(()),
     }
 }
 
@@ -129,3 +144,7 @@ pub(super) fn apply_ask(state: &mut State, ws: &mut Workspace, ask: PanelSetupAs
         }
     }
 }
+
+#[cfg(test)]
+#[path = "setups_tests.rs"]
+mod tests;

@@ -69,6 +69,12 @@ pub(super) fn tab_of(id: &str) -> Option<Tab> {
     PANELS.iter().find(|(_, kind, inst)| *inst == id || *kind == id).map(|(t, _, _)| t.clone())
 }
 
+/// Whether `instance` of `kind` is one of this build's panels: the pair
+/// as `PANELS` names it, nothing else.
+pub(super) fn is_known(instance: &str, kind: &str) -> bool {
+    PANELS.iter().any(|(_, k, i)| *i == instance && *k == kind)
+}
+
 fn spec(tab: &Tab, kind: PanelKind) -> PanelSpec {
     let left = matches!(tab, Tab::Browser);
     let width = if left { BROWSER_WIDTH } else { PROPERTIES_WIDTH };
@@ -181,9 +187,23 @@ impl<B: PaneBody + ?Sized> FramePanelContent for Bridge<'_, B> {
             && let Some(tab) = tab_of(&context.instance.0)
         {
             // As in the old dock: the body scrolls both ways when a page is
-            // larger than its card, inside the window margin of the style.
-            let margin = ui.style().spacing.window_margin;
-            egui::ScrollArea::both().id_salt(("workspace.body", tab.title())).show(ui, |ui| {
+            // larger than its card. The kit already insets the body by its
+            // own tokens; the margin only tops that up to the style's
+            // window margin, so the card's header costs the page no more
+            // height than the old tab bar did.
+            let margin = body_margin(ui.style().spacing.window_margin);
+            // The Properties pages scroll in their own area, which clips
+            // their width: a sideways scroll round them only adds a bar
+            // over their fixed bottom row.
+            let sideways = !matches!(tab, Tab::Properties);
+            egui::ScrollArea::new([sideways, true]).id_salt(("workspace.body", tab.title())).show(ui, |ui| {
+                // UX review 4 Dec, finding 1: the page's own scroll shows a
+                // solid bar, so the user sees that more is below (egui's
+                // floating bar is invisible at rest); its handle takes the
+                // text ink, as the kit's resting button fill is flat on the
+                // card. This outer scroll stays floating, so a sideways bar
+                // never takes the page's bottom row.
+                ui.spacing_mut().scroll = egui::style::ScrollStyle { foreground_color: true, ..egui::style::ScrollStyle::solid() };
                 egui::Frame::new().inner_margin(margin).show(ui, |ui| {
                     let room = ui.available_rect_before_wrap();
                     ui.expand_to_include_rect(room);
@@ -193,6 +213,17 @@ impl<B: PaneBody + ?Sized> FramePanelContent for Bridge<'_, B> {
         }
         Ok(())
     }
+}
+
+/// The margin round a card's page inside the kit's own body inset (its
+/// `space_4` at the sides, `space_2` above and below): the style's window
+/// margin at the sides, less that inset; none above; and `space_2` below,
+/// as the card's rounded lower edge clips the inset's last point.
+pub(super) fn body_margin(window: egui::Margin) -> egui::Margin {
+    let t = solidcraft_theme::Tokens::get();
+    let side = |m: i8| (f32::from(m) - t.space_4).round().clamp(0.0, 127.0) as i8;
+    let below = t.space_2.round().clamp(0.0, 127.0) as i8;
+    egui::Margin { left: side(window.left), right: side(window.right), top: 0, bottom: below }
 }
 
 /// The host's options: our panes draw their own toolbars and have no
@@ -206,12 +237,27 @@ fn host_options() -> HostOptions {
     HostOptions { content_header_height: 0.0, metrics, ..base }
 }
 
-/// Whether the context's fonts bind the kit's weight families.
-fn weights_bound(ctx: &egui::Context) -> bool {
-    ctx.fonts(|f| {
-        let families = &f.definitions().families;
-        solidcraft_ui_kit::type_face::sans_families().iter().all(|family| families.get(family).is_some_and(|faces| !faces.is_empty()))
-    })
+/// Whether `fonts` bind each of the kit's weight families to a face.
+pub(super) fn weights_bound(fonts: &egui::FontDefinitions) -> bool {
+    solidcraft_ui_kit::type_face::sans_families().iter().all(|family| fonts.families.get(family).is_some_and(|faces| !faces.is_empty()))
+}
+
+/// `fonts` with the kit's weight families bound to the regular faces where
+/// they are absent or empty (an empty list binds nothing). Refused by name
+/// when no regular face exists to bind them to: the card titles could not
+/// draw, so the cards are not drawn and the status line says why.
+pub(super) fn bind_weights(mut fonts: egui::FontDefinitions) -> Result<egui::FontDefinitions, String> {
+    for family in solidcraft_ui_kit::type_face::sans_families() {
+        if fonts.families.get(&family).is_some_and(Vec::is_empty) {
+            fonts.families.remove(&family);
+        }
+    }
+    let fonts = solidcraft_ui_kit::type_face::with_weight_families(fonts);
+    if weights_bound(&fonts) {
+        Ok(fonts)
+    } else {
+        Err(String::from("the panel cards are not drawn: the interface font has no regular face to draw their titles"))
+    }
 }
 
 /// The runtime, the host and the services of one workspace.
@@ -318,13 +364,14 @@ impl Engine {
     /// Draw the cards into `ui`, each body through `body`, then commit the
     /// gestures of this frame (a drag, a resize, a close, a fold).
     pub(super) fn paint<B: PaneBody + ?Sized>(&mut self, ui: &mut egui::Ui, body: &mut B) -> Result<(), String> {
-        if !weights_bound(ui.ctx()) {
+        if !ui.ctx().fonts(|f| weights_bound(f.definitions())) {
+            let fonts = ui.ctx().fonts(|f| f.definitions().clone());
             // The kit's card titles draw in its weight families; a context
             // without them would fail the text layout. Bind them over the
             // fonts in use (they take effect on the next pass) and draw the
-            // cards from then on.
-            let fonts = ui.ctx().fonts(|f| f.definitions().clone());
-            ui.ctx().set_fonts(solidcraft_ui_kit::type_face::with_weight_families(fonts));
+            // cards from then on. Fonts that cannot bind them are refused
+            // once by name, with no repaint: no blank cards in a busy loop.
+            ui.ctx().set_fonts(bind_weights(fonts)?);
             ui.ctx().request_repaint();
             return Ok(());
         }
@@ -342,3 +389,7 @@ impl Engine {
         painted.and(finished).map_err(|e| err(&e))
     }
 }
+
+#[cfg(test)]
+#[path = "engine_tests.rs"]
+mod tests;

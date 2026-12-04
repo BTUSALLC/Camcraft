@@ -39,7 +39,12 @@ pub(crate) const DISPLAY_WORD: &str = "Display";
 /// and height, so the layout gate can ask the pane for room (pinned by
 /// `bar_fits_its_buttons`).
 pub(crate) const BAR_W: f32 = 12.0 * NAV_PX + DISPLAY_W + 12.0 * NAV_GAP + 2.0 * PAD;
-const BAR_H: f32 = NAV_PX + 2.0 * PAD;
+/// The narrowest ribbon (UX review 4 Dec, finding 2): in a view narrower
+/// than one row the buttons wrap onto a second row, the Display button and
+/// the six before and after it on the first. Two rows need this width.
+pub(crate) const BAR_MIN_W: f32 = 6.0 * NAV_PX + DISPLAY_W + 6.0 * NAV_GAP + 2.0 * PAD;
+/// The side margin the ribbon keeps from the view's edges (the cube's).
+const SIDE: f32 = 10.0;
 const CTRL_H: f32 = 52.0;
 const ROW_GAP: f32 = 4.0;
 const BAR_RADIUS: f32 = 8.0;
@@ -120,8 +125,38 @@ pub(crate) const NAVS: [Nav; NAV_COUNT] = [
 /// "bottom-center floating ontop of the 3D viewer").
 #[must_use]
 pub(crate) fn bar_rect(pane: egui::Rect) -> egui::Rect {
-    let min = egui::pos2(pane.center().x - BAR_W * 0.5, pane.max.y - BOTTOM_MARGIN - BAR_H);
-    egui::Rect::from_min_size(min, egui::vec2(BAR_W, BAR_H))
+    let room = (pane.width() - 2.0 * SIDE).max(BAR_MIN_W);
+    let rows = rows(room);
+    let w = rows.iter().map(|r| row_width(r)).fold(0.0_f32, f32::max);
+    let h = rows.len() as f32 * (NAV_PX + NAV_GAP) - NAV_GAP + 2.0 * PAD;
+    let min = egui::pos2(pane.center().x - w * 0.5, pane.max.y - BOTTOM_MARGIN - h);
+    egui::Rect::from_min_size(min, egui::vec2(w, h))
+}
+
+fn nav_width(kind: Nav) -> f32 {
+    if kind == Nav::Display { DISPLAY_W } else { NAV_PX }
+}
+
+/// A row's width with its padding.
+fn row_width(row: &[Nav]) -> f32 {
+    row.iter().map(|&k| nav_width(k)).sum::<f32>() + row.len().saturating_sub(1) as f32 * NAV_GAP + 2.0 * PAD
+}
+
+/// The buttons in rows no wider than `room`, in `NAVS` order: as many on
+/// a row as fit, at least one.
+fn rows(room: f32) -> Vec<Vec<Nav>> {
+    let mut out: Vec<Vec<Nav>> = vec![Vec::new()];
+    for &kind in &NAVS {
+        let last = out.len() - 1;
+        let mut wider = out[last].clone();
+        wider.push(kind);
+        if out[last].is_empty() || row_width(&wider) <= room + 0.01 {
+            out[last] = wider;
+        } else {
+            out.push(vec![kind]);
+        }
+    }
+    out
 }
 
 /// The full rounded overlay rect: `bar_rect(pane)` at rest, extended
@@ -151,15 +186,17 @@ pub(crate) fn controls_rect(panel: egui::Rect) -> egui::Rect {
 /// Each button's rect inside the ribbon, left to right in `NAVS` order.
 #[must_use]
 pub(crate) fn buttons(bar: egui::Rect) -> Vec<(Nav, egui::Rect)> {
-    let mut x = bar.min.x + PAD;
-    NAVS.iter()
-        .map(|&kind| {
-            let w = if kind == Nav::Display { DISPLAY_W } else { NAV_PX };
-            let r = egui::Rect::from_min_size(egui::pos2(x, bar.min.y + PAD), egui::vec2(w, NAV_PX));
+    let mut out = Vec::with_capacity(NAV_COUNT);
+    for (i, row) in rows(bar.width()).iter().enumerate() {
+        let mut x = bar.min.x + PAD;
+        let y = bar.min.y + PAD + i as f32 * (NAV_PX + NAV_GAP);
+        for &kind in row {
+            let w = nav_width(kind);
+            out.push((kind, egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(w, NAV_PX))));
             x += w + NAV_GAP;
-            (kind, r)
-        })
-        .collect()
+        }
+    }
+    out
 }
 
 /// The buttons' effects, once each. `FrameAll` is a queued command like the

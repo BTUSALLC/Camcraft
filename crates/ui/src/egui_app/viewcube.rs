@@ -94,10 +94,11 @@ const FACE_QUADS: [[usize; 4]; 6] = [
 ];
 
 /// The narrowest pane that hosts the furniture: the wider of the cube and
-/// the ribbon, plus the margin on each side.
+/// the ribbon at its narrowest (two rows, UX review 4 Dec), plus the
+/// margin on each side.
 #[must_use]
 pub(crate) fn min_width() -> f32 {
-    CUBE_PX.max(viewport_bar::BAR_W) + 2.0 * MARGIN
+    CUBE_PX.max(viewport_bar::BAR_MIN_W) + 2.0 * MARGIN
 }
 
 pub(crate) struct Hud {

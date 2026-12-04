@@ -76,3 +76,49 @@ engine: two engines behind one seam, and revD wants the kit's cards.
 
 **Cost to change later.** The seam keeps every caller engine-free; another
 engine is again one implementation plus a converter from `LayoutEnvelope`.
+
+## #5229 - Card bodies scroll with a visible bar; the view strip wraps; unknown panels are refused
+
+Taken unattended on 4 Dec 2026 after the UX review of the integrated UI PRs
+and the pre-review of #5484.
+
+**Card body (UX finding 1).** A page that is taller than its card shows a
+solid scroll bar with the text ink as its handle (egui's default floating
+bar is invisible until hovered, so the clipped rows looked lost). The
+operation page and the pages with a Close row keep their fixed band under
+the scroll at the band's measured height of the last frame, not at a fixed
+112 / 40 pt guess, so a long refusal line never pushes Delete operation
+under the card edge. Around the Properties pages the card scrolls only up
+and down: the pages clip their own width, and a sideways bar there only
+covered the fixed bottom row. The page margin inside the kit's body inset
+is now the side top-up to the window margin, none above and 2 pt below
+(was 6 pt each): the card gives back 10 of the 12 pt that its header costs
+over the old tab bar. The Stock page's "Set the stock to this box" box has
+its own row (in the grid's value column its words ran past the card edge).
+Dropped: a smaller kit header (`header_height` under the control height
+shrinks the header's buttons below the kit's control size); a fixed larger
+reserve (it wastes room on every page that has no refusal).
+
+**View strip (UX finding 2).** The Display strip wraps onto two rows when
+the view is narrower than one row (446 pt); the view furniture now needs
+286 pt, not 466 pt. Only the panel host showed the fault: on main the dock's
+shares give the view 581 pt at 1024 x 640, while the host's point widths
+(229 + 296 pt cards) leave less than 466 pt, and the strip and the cube were
+dropped. Dropped: folding the other buttons into the Display menu (revD's
+long-term shape, a larger change to the menu and its tests).
+
+**Unknown panels (pre-review should-fix 1).** A saved setup of this build
+that names a panel kind the registry does not hold, or an instance id that
+is not the one of its kind, is refused by name ("unknown panel ...") and
+the default layout stands. Dropped: loading the rest and only noting the
+lost card on the status line (a silent partial layout is what the review
+found).
+
+**Weight fonts (pre-review nit).** An empty weight family is treated as
+absent and bound to the regular faces; fonts with no regular face are
+refused by name on the status line, with no repaint loop.
+
+**Dialog placement (UX finding 11).** Not changed here: the Post and Post
+refused windows have no default position on main either (egui places them
+at the top left of the screen); the Tool library keeps its #3897 place left
+of the Properties card. It is a main issue, not an effect of the panel host.

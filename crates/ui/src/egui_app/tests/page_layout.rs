@@ -266,8 +266,10 @@ fn layout_page_operation() {
     assert_page_layout(
         &h,
         "Operation",
-        // #1992: Delete operation stands in the leaf, under Generate.
-        &["Operation: Contour1", "Geometry", "Lead in / Lead out", "Models", "Edges", "Generate", "Delete operation"],
+        // #1992: Delete operation stands in the leaf, under Generate. The
+        // pick-mode radios wrap with the card's width (Edges may share the
+        // Models row), so only the row's first radio anchors it.
+        &["Operation: Contour1", "Geometry", "Lead in / Lead out", "Models", "Generate", "Delete operation"],
     );
 }
 

@@ -320,3 +320,31 @@ fn the_display_button_is_wide_and_the_row_stays_in_the_ribbon() {
     let last = row.last().expect("buttons").1;
     assert!((bar.max.x - PAD - last.max.x).abs() < 1e-3, "the last button ends at the ribbon's padding");
 }
+
+/// UX review 4 Dec, finding 2: a view narrower than one row of buttons
+/// wraps the ribbon onto two rows; every button stays in it, none overlap,
+/// the ribbon stays inside the view, and the Display button keeps the
+/// first row.
+#[test]
+fn a_narrow_view_wraps_the_ribbon_and_keeps_every_button() {
+    for w in [BAR_W + 20.0, BAR_W, 400.0, 300.0, BAR_MIN_W + 20.0] {
+        let pane = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(w, 500.0));
+        let bar = bar_rect(pane);
+        assert!(pane.contains_rect(bar), "a {w} pt view holds the ribbon {bar:?}");
+        let kids = buttons(bar);
+        assert_eq!(kids.iter().map(|(k, _)| *k).collect::<Vec<_>>(), NAVS.to_vec(), "every button, in order, at {w} pt");
+        for (i, (a, ra)) in kids.iter().enumerate() {
+            assert!(bar.contains_rect(*ra), "{a:?} {ra:?} is in the ribbon {bar:?} at {w} pt");
+            for (b, rb) in &kids[i + 1..] {
+                assert!(!ra.intersects(*rb), "{a:?} and {b:?} overlap at {w} pt");
+            }
+        }
+        let rows = kids.iter().map(|(_, r)| r.min.y.round() as i32).collect::<std::collections::BTreeSet<_>>().len();
+        let want = if w >= BAR_W + 20.0 { 1 } else { 2 };
+        assert_eq!(rows, want, "rows at {w} pt");
+        let first = kids.first().map_or(0.0, |(_, r)| r.min.y);
+        let (_, d) = kids.iter().find(|(k, _)| *k == Nav::Display).expect("the Display button");
+        assert!((d.min.y - first).abs() < 1e-3, "the Display button stays on the first row at {w} pt");
+        assert!((bar.max.y - (pane.max.y - BOTTOM_MARGIN)).abs() < 1e-3, "the ribbon rests on the hint row at {w} pt");
+    }
+}
