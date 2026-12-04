@@ -92,9 +92,13 @@ pub fn acquit_plunge_by_prior(path: &Toolpath, prior: &Columns<'_>, tool_r: f64,
 /// included - meets nothing there. A conviction stands while any band at
 /// any point does not, on a rapid or a leaning move, on a cycle's first
 /// move (the cycle depth law's word, not the band law's), and wherever
-/// [`prior_surface`] cannot read a disc - an unknown prior is the raw
-/// stock. The grid reads as the rapid law's acquittal reads it: a sliver
-/// thinner than a cell between two cut column centres is below it.
+/// [`prior_surface`] cannot read a disc that stands over columns - an
+/// unknown prior is the raw stock. A disc wholly past the stock is not
+/// unknown ([`past_the_stock`]): out there no column holds material, raw
+/// or cut, so a contour that runs off the block's edge keeps its
+/// acquittal for the stretch where its holder is over what the program
+/// ahead cleared. The grid reads as the rapid law's acquittal reads it: a
+/// sliver thinner than a cell between two cut column centres is below it.
 pub fn acquit_reach_by_prior(path: &Toolpath, cx: &VerifyContext, prior: &Columns<'_>, z_tol: f64, warns: &mut Vec<Warning>) {
     let cutter = super::Cutter::judged(cx.tool, cx.cutter);
     let r = cx.tool.radius;
@@ -111,10 +115,60 @@ pub fn acquit_reach_by_prior(path: &Toolpath, cx: &VerifyContext, prior: &Column
         }
         !reach_points(m, chord_tol, step).iter().all(|&(p, z)| {
             bands.iter().all(|&(above, band_r, _)| {
-                prior_surface(prior, p, band_r + grow).is_some_and(|top| z + above >= top + z_tol)
+                let rad = band_r + grow;
+                let over = |top: f64| z + above >= top + z_tol;
+                match prior_surface(prior, p, rad) {
+                    Some(top) => over(top),
+                    // No column centre under the disc. Wholly past the
+                    // stock it is over air; with its rim in a boundary
+                    // cell it answers to that cell, read one cell out.
+                    None => past_the_stock(prior, p, rad) || prior_surface(prior, p, rad + prior.cell()).is_some_and(over),
+                }
             })
         })
     });
+}
+
+/// Whether the disc (q, r) stands wholly past the prior's columns: q's
+/// own cell is not one, and no column's centre lies within a cell of
+/// the disc. Cells off the grid are outside the stock (air), so a band
+/// over such a disc has nothing under it to meet - which is not the
+/// same word as a disc [`prior_surface`] cannot read. The cell of
+/// margin keeps the edge conservative: a disc whose rim stands in a
+/// boundary cell short of its centre is not past the stock, and the
+/// acquittal reads that cell instead. Input that is not a number is not
+/// air either: `false`, the conviction's side.
+fn past_the_stock(dex: &Columns<'_>, q: Point2, r: f64) -> bool {
+    let cell = dex.cell();
+    if !(r.is_finite() && r >= 0.0 && cell > 0.0 && q.x.is_finite() && q.y.is_finite()) {
+        return false;
+    }
+    if dex.col(q).is_some() {
+        return false;
+    }
+    let o = dex.origin();
+    let reach = r + cell;
+    let rr = reach + cell * 0.5;
+    let lo = |v: f64, o: f64| ((v - rr - o) / cell).floor().max(0.0);
+    let hi = |v: f64, o: f64, n: usize| ((v + rr - o) / cell).ceil().min(n as f64);
+    let (ix0, ix1) = (lo(q.x, o.x), hi(q.x, o.x, dex.nx()));
+    let (iy0, iy1) = (lo(q.y, o.y), hi(q.y, o.y, dex.ny()));
+    let r2 = reach * reach;
+    let (mut iy, mut ix);
+    iy = iy0;
+    while iy < iy1 {
+        ix = ix0;
+        while ix < ix1 {
+            let c = dex.center(ix as usize, iy as usize);
+            let (ex, ey) = (c.x - q.x, c.y - q.y);
+            if ex * ex + ey * ey <= r2 && dex.col(c).is_some() {
+                return false;
+            }
+            ix += 1.0;
+        }
+        iy += 1.0;
+    }
+    true
 }
 
 /// The highest material the prior stock holds under the disc (q, r):
@@ -161,158 +215,5 @@ pub fn prior_surface(dex: &Columns<'_>, q: Point2, r: f64) -> Option<f64> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::cl::Move;
-    use crate::geometry::Point3;
-    use crate::stock_sim::Dexel;
-
-    fn dive(z0: f64, z1: f64) -> Toolpath {
-        let mv = |kind, a: f64, b: f64| Move {
-            rotary: None,
-            kind,
-            from: Point3::new(0.0, 0.0, a),
-            to: Point3::new(0.0, 0.0, b),
-            feed: if kind == MoveKind::Rapid { None } else { Some(80.0) },
-            arc: None,
-            axis: None,
-        };
-        Toolpath {
-            moves: vec![mv(MoveKind::Rapid, z0, z1), mv(MoveKind::Plunge, z1, z1 - 4.0)],
-            cycles: Vec::new(),
-            notes: Vec::new(),
-            comps: Vec::new(),
-            threads: Vec::new(),
-            probes: Vec::new(),
-            breaks: Vec::new(),
-            plasma: None,
-        }
-    }
-
-    /// A 40 x 40 block, top Z 25, with a 10 x 10 pocket at the origin
-    /// cleared to Z 15 by an earlier operation.
-    fn pocketed() -> Dexel {
-        let mut d = match Dexel::block(-20.0, -20.0, 20.0, 20.0, 25.0, 0.25) {
-            Ok(d) => d,
-            Err(e) => panic!("block: {e:?}"),
-        };
-        for iy in 0..d.ny {
-            for ix in 0..d.nx {
-                let c = d.center(ix, iy);
-                if c.x.abs() < 5.0
-                    && c.y.abs() < 5.0
-                    && let Some(k) = d.col(c)
-                {
-                    d.lower(k, 15.0);
-                }
-            }
-        }
-        d
-    }
-
-    #[test]
-    fn a_dive_into_a_pocket_an_earlier_op_cleared_is_acquitted() {
-        // A drill rapids 35 -> 16 over the pocket floor (Z 15): its own
-        // law convicts it against the raw top Z 25; the prior says air.
-        let mut w = vec![Warning::RapidInStock { at: 0 }];
-        acquit_by_prior(&dive(35.0, 16.0), &Columns::of_grid(&pocketed()), 2.0, 1e-3, &mut w);
-        assert!(w.is_empty(), "{w:?}");
-    }
-
-    #[test]
-    fn a_dive_past_the_prior_floor_still_stands() {
-        let mut w = vec![Warning::RapidInStock { at: 0 }];
-        acquit_by_prior(&dive(35.0, 14.0), &Columns::of_grid(&pocketed()), 2.0, 1e-3, &mut w);
-        assert_eq!(w, vec![Warning::RapidInStock { at: 0 }]);
-    }
-
-    #[test]
-    fn a_tool_wider_than_the_cleared_pocket_still_stands() {
-        // A 12 mm disc over a 10 mm pocket: its rim meets the raw top.
-        let mut w = vec![Warning::RapidInStock { at: 0 }];
-        acquit_by_prior(&dive(35.0, 16.0), &Columns::of_grid(&pocketed()), 6.0, 1e-3, &mut w);
-        assert_eq!(w, vec![Warning::RapidInStock { at: 0 }]);
-    }
-
-    /// A rapid to `z0` over the station, then a feed plunge `z0` -> `z1`.
-    fn feed_dive(z0: f64, z1: f64) -> Toolpath {
-        let mv = |kind, a: f64, b: f64| Move {
-            rotary: None,
-            kind,
-            from: Point3::new(0.0, 0.0, a),
-            to: Point3::new(0.0, 0.0, b),
-            feed: if kind == MoveKind::Rapid { None } else { Some(80.0) },
-            arc: None,
-            axis: None,
-        };
-        Toolpath {
-            moves: vec![mv(MoveKind::Rapid, 35.0, z0), mv(MoveKind::Plunge, z0, z1)],
-            cycles: Vec::new(),
-            notes: Vec::new(),
-            comps: Vec::new(),
-            threads: Vec::new(),
-            probes: Vec::new(),
-            breaks: Vec::new(),
-            plasma: None,
-        }
-    }
-
-    #[test]
-    fn a_plunge_conviction_over_stock_the_prior_cleared_within_one_stepdown_is_acquitted() {
-        // The earlier op left Z 15 under the disc; the feed to Z 11
-        // takes 4 mm of what stands - one stepdown, no conviction.
-        let mut w = vec![Warning::PlungeTooDeep { at: 1, mm: 9.0, limit_mm: 4.0 }];
-        acquit_plunge_by_prior(&feed_dive(35.0, 11.0), &Columns::of_grid(&pocketed()), 2.0, 1e-3, &mut w);
-        assert!(w.is_empty(), "{w:?}");
-    }
-
-    #[test]
-    fn a_plunge_below_the_prior_floor_still_stands() {
-        // To Z 9 the feed takes 6 mm of what stands: over one stepdown.
-        let mut w = vec![Warning::PlungeTooDeep { at: 1, mm: 9.0, limit_mm: 4.0 }];
-        acquit_plunge_by_prior(&feed_dive(35.0, 9.0), &Columns::of_grid(&pocketed()), 2.0, 1e-3, &mut w);
-        assert_eq!(w, vec![Warning::PlungeTooDeep { at: 1, mm: 9.0, limit_mm: 4.0 }]);
-    }
-
-    #[test]
-    fn a_plunge_conviction_a_wider_tool_cannot_clear_stands() {
-        // A 12 mm disc over the 10 mm pocket: its rim meets the raw top.
-        let mut w = vec![Warning::PlungeTooDeep { at: 1, mm: 9.0, limit_mm: 4.0 }];
-        acquit_plunge_by_prior(&feed_dive(35.0, 11.0), &Columns::of_grid(&pocketed()), 6.0, 1e-3, &mut w);
-        assert_eq!(w, vec![Warning::PlungeTooDeep { at: 1, mm: 9.0, limit_mm: 4.0 }]);
-    }
-
-    #[test]
-    fn a_lateral_feed_keeps_its_plunge_conviction() {
-        // Only the feed descent's verdict is re-read here.
-        let mut p = feed_dive(35.0, 11.0);
-        if let Some(m) = p.moves.get_mut(1) {
-            m.to.x = 3.0;
-        }
-        let mut w = vec![Warning::PlungeTooDeep { at: 1, mm: 9.0, limit_mm: 4.0 }];
-        acquit_plunge_by_prior(&p, &Columns::of_grid(&pocketed()), 2.0, 1e-3, &mut w);
-        assert_eq!(w, vec![Warning::PlungeTooDeep { at: 1, mm: 9.0, limit_mm: 4.0 }]);
-    }
-
-    #[test]
-    fn a_limit_no_number_can_read_keeps_the_plunge_conviction() {
-        // The law's own fail-closed form: an unreadable limit is no
-        // acquittal, the prior's word included.
-        let mut w = vec![Warning::PlungeTooDeep { at: 1, mm: 9.0, limit_mm: f64::NAN }];
-        acquit_plunge_by_prior(&feed_dive(35.0, 11.0), &Columns::of_grid(&pocketed()), 2.0, 1e-3, &mut w);
-        // A NaN limit cannot be compared: the conviction stands as is.
-        assert_eq!(w.len(), 1, "an unreadable limit acquits nothing: {w:?}");
-        assert!(matches!(w[0], Warning::PlungeTooDeep { at: 1, .. }), "{w:?}");
-    }
-
-    #[test]
-    fn a_lateral_conviction_is_never_re_read() {
-        let mut p = dive(35.0, 16.0);
-        if let Some(m) = p.moves.get_mut(0) {
-            m.to.x = 3.0;
-        }
-        let mut w = vec![Warning::RapidInStock { at: 0 }];
-        acquit_by_prior(&p, &Columns::of_grid(&pocketed()), 2.0, 1e-3, &mut w);
-        assert_eq!(w, vec![Warning::RapidInStock { at: 0 }]);
-    }
-}
+#[path = "prior_tests.rs"]
+mod tests;
