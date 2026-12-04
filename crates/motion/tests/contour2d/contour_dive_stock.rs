@@ -3,6 +3,9 @@
 //! levels when its entire tool disc (`tool_diameter * 0.5`) stays clear
 //! of known stock, while any disc overlap or missing footprint refuses
 //! by name (`CENTER_CUT_REFUSAL`).
+//!
+//! Provenance: general machining practice for non-centre-cutting tools;
+//! this project's own stock-clearance law and original fixtures.
 
 use camcraft_motion::approach::{Approach, CENTER_CUT_REFUSAL};
 use camcraft_motion::cl::MoveKind;

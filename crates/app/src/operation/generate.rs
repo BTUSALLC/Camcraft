@@ -688,7 +688,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             let stock_footprint = if tool.center_cutting {
                 None
             } else {
-                super::plunge_solid::plunge_solid(stock_facets.as_deref(), m_gen, frame.as_ref()).1
+                camcraft_geometry::geometry::stock_cover::footprint(stock_facets.as_deref(), &m_gen.facets, |s| frame.as_ref().map_or_else(|| s.to_vec(), |f| f.local_facets(s)))
             };
             let cp = ContourParams {
                 tool_diameter: d,

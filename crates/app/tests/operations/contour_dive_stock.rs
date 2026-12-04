@@ -33,15 +33,31 @@ const TOOL: &str = "FM-D50-R4";
 fn setup_world(with_stock: bool) -> (World, History) {
     let world = new_world();
     let mut h = History::default();
-    let boss = cube(Point3::new(-40.0, -66.5, 0.0), Point3::new(40.0, 66.5, 108.0));
+    let boss = cube(
+        Point3::new(-40.0, -66.5, 0.0),
+        Point3::new(40.0, 66.5, 108.0),
+    );
     h.execute(&world, ImportModel::from_mesh("boss", boss));
     if with_stock {
         h.execute(
             &world,
-            SetStock::new(&world, StockShape::Box { dx: 101.0, dy: 151.0, dz: 108.0 }, Location::default())
-                .expect("stock"),
+            SetStock::new(
+                &world,
+                StockShape::Box {
+                    dx: 101.0,
+                    dy: 151.0,
+                    dz: 108.0,
+                },
+                Location::default(),
+            )
+            .expect("stock"),
         );
     }
+    add_face_mill(&world, &mut h);
+    (world, h)
+}
+
+fn add_face_mill(world: &World, h: &mut History) {
     let em = catalog()
         .into_iter()
         .find(|(n, _)| *n == "EM-1000-4FL")
@@ -56,8 +72,7 @@ fn setup_world(with_stock: bool) -> (World, History) {
         center_cutting: false,
         ..em
     };
-    h.execute(&world, AddTool::new(&world, TOOL, face_mill).expect("tool"));
-    (world, h)
+    h.execute(world, AddTool::new(world, TOOL, face_mill).expect("tool"));
 }
 
 fn contour_params(lead: Lead, entry: Entry3D) -> OpParams {
@@ -104,7 +119,11 @@ fn generate(world: &World, lead: Lead, entry: Entry3D) -> Result<Toolpath, Strin
     };
     match operation::generate(world, &op, "contour") {
         Ok((t, w)) => {
-            let blocking: Vec<String> = w.iter().filter(|w| w.blocks_post()).map(ToString::to_string).collect();
+            let blocking: Vec<String> = w
+                .iter()
+                .filter(|w| w.blocks_post())
+                .map(ToString::to_string)
+                .collect();
             assert!(blocking.is_empty(), "verify blocks the path: {blocking:?}");
             Ok(t)
         }
@@ -132,7 +151,10 @@ fn dive_whose_disc_overlaps_stock_still_refuses_non_centre_cutting_tool() {
     for lead in [Lead::None, Lead::Arc { radius: 2.0 }] {
         let err = generate(&world, lead, Entry3D::Plunge)
             .expect_err("non-centre-cutting dive overlapping stock must be refused");
-        assert!(err.contains(CENTER_CUT_REFUSAL), "expected {CENTER_CUT_REFUSAL}, got: {err}");
+        assert!(
+            err.contains(CENTER_CUT_REFUSAL),
+            "expected {CENTER_CUT_REFUSAL}, got: {err}"
+        );
     }
 }
 
@@ -150,10 +172,24 @@ fn without_separate_stock_boss_outline_is_footprint_and_overlap_refuses() {
     // dive site, so the same non-centre-cutting plunge must be refused.
     let wide_world = new_world();
     let mut h2 = History::default();
-    let base = cube(Point3::new(-130.0, -130.0, 0.0), Point3::new(130.0, 130.0, 80.0));
-    let upper = cube(Point3::new(-40.0, -66.5, 80.0), Point3::new(40.0, 66.5, 108.0));
-    let facets: Vec<_> = base.facets.iter().chain(upper.facets.iter()).copied().collect();
-    h2.execute(&wide_world, ImportModel::from_mesh("boss", Mesh::from_facets(facets)));
+    let base = cube(
+        Point3::new(-130.0, -130.0, 0.0),
+        Point3::new(130.0, 130.0, 80.0),
+    );
+    let upper = cube(
+        Point3::new(-40.0, -66.5, 80.0),
+        Point3::new(40.0, 66.5, 108.0),
+    );
+    let facets: Vec<_> = base
+        .facets
+        .iter()
+        .chain(upper.facets.iter())
+        .copied()
+        .collect();
+    h2.execute(
+        &wide_world,
+        ImportModel::from_mesh("boss", Mesh::from_facets(facets)),
+    );
     let em = catalog()
         .into_iter()
         .find(|(n, _)| *n == "EM-1000-4FL")
@@ -168,9 +204,88 @@ fn without_separate_stock_boss_outline_is_footprint_and_overlap_refuses() {
         center_cutting: false,
         ..em
     };
-    h2.execute(&wide_world, AddTool::new(&wide_world, TOOL, face_mill).expect("tool"));
+    h2.execute(
+        &wide_world,
+        AddTool::new(&wide_world, TOOL, face_mill).expect("tool"),
+    );
 
     let err = generate(&wide_world, Lead::Arc { radius: 20.0 }, Entry3D::Plunge)
         .expect_err("dive over wider part footprint without separate stock must refuse");
-    assert!(err.contains(CENTER_CUT_REFUSAL), "expected {CENTER_CUT_REFUSAL}, got: {err}");
+    assert!(
+        err.contains(CENTER_CUT_REFUSAL),
+        "expected {CENTER_CUT_REFUSAL}, got: {err}"
+    );
+}
+
+#[test]
+fn thin_stock_flange_between_projection_samples_refuses_non_centre_cutting_dive() {
+    let world = new_world();
+    let mut h = History::default();
+    let column = cube(
+        Point3::new(-40.0, -40.0, 0.0),
+        Point3::new(40.0, 40.0, 16.0),
+    );
+    h.execute(&world, ImportModel::from_mesh("boss", column.clone()));
+    // Sixteen interior samples are at Z0.5, 1.5, ..., 15.5. This flange is
+    // between those planes, but the final dive to Z6 still passes through it.
+    let flange = cube(
+        Point3::new(-130.0, -130.0, 7.0),
+        Point3::new(130.0, 130.0, 7.1),
+    );
+    let facets = column
+        .facets
+        .iter()
+        .chain(flange.facets.iter())
+        .copied()
+        .collect();
+    h.execute(
+        &world,
+        ImportModel::from_mesh("stock-source", Mesh::from_facets(facets)),
+    );
+    h.execute(
+        &world,
+        SetStock::new(
+            &world,
+            StockShape::FromModel {
+                source: "stock-source".into(),
+            },
+            Location::default(),
+        )
+        .expect("stock"),
+    );
+    add_face_mill(&world, &mut h);
+    let mut params = contour_params(Lead::Perpendicular { length: 35.0 }, Entry3D::Plunge);
+    if let OpParams::Contour {
+        clearance_z,
+        retract_z,
+        top_z,
+        bottom_z,
+        stepdown,
+        ..
+    } = &mut params
+    {
+        *clearance_z = Height::fixed(26.0);
+        *retract_z = Height::fixed(21.0);
+        *top_z = Height::fixed(16.0);
+        *bottom_z = Height::fixed(6.0);
+        *stepdown = 5.0;
+    }
+    let op = Operation {
+        tool: TOOL.into(),
+        src: SrcRef::Entity("boss".into()),
+        params,
+        stamp: None,
+        setup: None,
+        area: Default::default(),
+        coolant: Default::default(),
+        after: Default::default(),
+        suppressed: false,
+    };
+    let err = operation::generate(&world, &op, "contour").expect_err(
+        "a thin stock flange between sampled planes must still block a non-centre-cutting dive",
+    );
+    assert!(
+        err.to_string().contains(CENTER_CUT_REFUSAL),
+        "expected {CENTER_CUT_REFUSAL}, got: {err}"
+    );
 }
