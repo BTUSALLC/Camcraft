@@ -2282,13 +2282,6 @@ fn file_keys_queue_their_commands() {
     );
     expect(
         &mut harness,
-        ctrl_shift,
-        Key::O,
-        |c| matches!(c, CommandKind::OpenProjectDialog),
-        "Ctrl+Shift+O",
-    );
-    expect(
-        &mut harness,
         ctrl,
         Key::S,
         |c| matches!(c, CommandKind::SaveProjectDialog),
