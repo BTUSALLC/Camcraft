@@ -30,6 +30,13 @@
   point makes the cached path stale.
 - The verification, the rapid-in-stock law, the plunge law and the post are
   not changed.
+- A cut recipe that holds a typed point is refused as saved geometry
+  (`has_saved_geometry`), as a recipe with picked start points is. The point
+  is a source XY, and "the hole exists" is the user's word for that one
+  operation, not for each operation that the recipe makes (review of head
+  `0914d0f0c`). Dropped: apply the recipe and remove the point. The user
+  then gets a pocket without the entry that the recipe held, and no word of
+  it.
 
 **Why**
 
@@ -42,8 +49,14 @@
   and the helix stands. A typed point gets a refusal instead. The user typed
   the numbers, so a wrong number is an error of the input, not a state of
   the stock. The issue text is "otherwise refused by name with the numbers".
-- `bottom_z` is an absolute Z in the work coordinates of the operation. The
-  issue says "depth". A depth needs a datum (the stock top, the model top or
+- `x`, `y` and `bottom_z` are world coordinates (the model's frame), the
+  frame of the other picked points and of the region check. They are not the
+  work coordinates of the setup: with a WCS origin at world (5, 0, 20), the
+  point X0 Y0 posts as `X-5. Y0.`. The review of head `0914d0f0c` found that
+  the first text said "work coordinates"; the text was wrong, not the code.
+  A conversion from WCS values was dropped: the region and depth checks and
+  the stamp read world values, and a second frame is one more place to mix
+  them. `bottom_z` is an absolute world Z. The issue says "depth". A depth needs a datum (the stock top, the model top or
   the top of the cut), and a wrong datum gives a plunge into solid. The levels
   that the hole serves are absolute Z values, so the hole states the same
   quantity. A drill-point cone is not modelled: the field is the Z to which

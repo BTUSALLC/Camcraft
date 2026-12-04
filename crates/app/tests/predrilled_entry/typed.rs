@@ -131,6 +131,37 @@ fn a_typed_hole_too_narrow_too_shallow_or_outside_is_refused_with_the_numbers() 
 }
 
 #[test]
+fn the_typed_point_is_a_world_point_that_the_wcs_origin_shifts_in_the_program() {
+    // The WCS origin at world (5, 0, 20): the typed point X0 Y0, open to
+    // world Z 12, posts as X-5. Y0. Z-8. The numbers are world numbers,
+    // as the field docs say; they are not read as WCS values.
+    let (world, mut h) = world();
+    let origin = camcraft_app::schema::Location { pos: Point3::new(5.0, 0.0, 20.0), rot: camcraft_app::geometry::IDENTITY_Q };
+    h.execute(&world, camcraft_app::commands::SetWcsOrigin::new(&world, origin).expect("a plain origin"));
+    create(&world, &mut h, "P1", "EM-0400-2FL", typed(hole()));
+    let t = generate(&world, &mut h, "P1");
+    assert!(noted(&t, "down the pre-drilled hole at (0.000, 0.000)"), "{:?}", t.notes);
+    let nc = std::env::temp_dir().join(format!("camcraft-predrilled-typed-wcs-{}.nc", std::process::id()));
+    let text = posting::post_script(&world, &nc, FANUC).map(|p| p.program).unwrap_or_else(|e| panic!("posts: {e}"));
+    let _ = std::fs::remove_file(&nc);
+    assert!(text.lines().map(str::trim).any(|l| l == "G01 X-5. Y0. Z-8. F200."), "the plunge at the world point, in WCS numbers\n{text}");
+}
+
+#[test]
+fn a_posed_pocket_refuses_the_typed_point_by_name() {
+    let (world, mut h) = world();
+    let mut p = typed(hole());
+    if let OpParams::Pocket { tilt, .. } = &mut p {
+        *tilt = Some(camcraft_app::operation::Tilt { basis_version: 1, a_deg: 0.0, b_deg: 0.0, origin: [0.0; 3] });
+    }
+    create(&world, &mut h, "P1", "EM-0400-2FL", p);
+    let why = GenerateOperation::new(&world, "P1").err().map(|e| e.to_string()).unwrap_or_default();
+    assert!(why.contains(camcraft_app::operation::TYPED_HOLE_POSED), "{why}");
+    let e = model::find_by_name(&world, "P1").expect("op");
+    assert!(model::toolpath_of(&world, &e).is_none(), "a refused pocket stores no path");
+}
+
+#[test]
 fn the_typed_point_is_an_undoable_edit_that_the_file_and_the_stamp_keep() {
     let (world, mut h) = world();
     create(&world, &mut h, "P1", "EM-0400-2FL", pocket(true));

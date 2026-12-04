@@ -97,7 +97,8 @@ pub struct ApproachDto {
 }
 
 /// A typed pre-drilled entry point (#1449): the hole centre, its diameter
-/// and the Z it is open to at full diameter (mm, work coordinates), and
+/// and the Z it is open to at full diameter (mm, world coordinates; the
+/// WCS origin does not shift them), and
 /// the explicit choice "the hole exists". `hole_exists` is always
 /// written, so an MCP patch of `false` reads back.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]

@@ -7,7 +7,9 @@
 //! the tool plus a clearance on each side, and open to the deepest cut.
 //! A check that fails refuses the operation with the numbers.
 //!
-//! The depth is an absolute Z in the operation's work coordinates, not a
+//! The centre and the depth are world coordinates (the model's frame), not
+//! the work coordinates of the setup: the posted program shows the point
+//! shifted by the WCS origin. The depth is an absolute world Z, not a
 //! length: a length needs a datum, and a wrong datum is a plunge into
 //! solid. A drill-point cone does not count: the user states the Z to
 //! which the hole has its full diameter.
@@ -30,12 +32,12 @@ const Z_EPS: f64 = 1e-6;
 /// One typed entry hole. See the module law.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TypedHole {
-    /// The hole centre (mm, the operation's work coordinates).
+    /// The hole centre (mm, world coordinates; not shifted by the WCS).
     pub x: f64,
     pub y: f64,
     /// The hole's diameter (mm).
     pub diameter: f64,
-    /// The Z (mm, work coordinates) to which the hole is open at its
+    /// The Z (mm, world coordinates) to which the hole is open at its
     /// full diameter. A drill-point cone below it does not count.
     pub bottom_z: f64,
     /// The user's explicit choice "the hole exists". `false` refuses the
