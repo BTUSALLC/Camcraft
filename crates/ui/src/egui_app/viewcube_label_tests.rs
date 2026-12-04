@@ -223,7 +223,8 @@ fn the_top_label_reads_upright_from_the_default_view() {
     // #5495: the eye of the default camera is at +X +Y +Z; the TOP label's
     // up must point up the screen (print "down" = screen down), and the
     // print must stay unmirrored and drawn.
-    let q = quad(&Camera::default(), TOP);
+    // A tall box (TOP is foreshortened to about half from this eye).
+    let q = label_quad(&Camera::default(), &hud(), TOP, HW, 0.4).expect("the label draws");
     let (u, v) = (q[1] - q[0], q[3] - q[0]);
     assert!(v.y > 0.0, "TOP's down edge points down the screen: {v:?}");
     assert!(u.x * v.y - u.y * v.x > 0.0, "TOP still prints unmirrored");
@@ -238,9 +239,9 @@ fn the_default_view_still_prints_only_its_three_front_faces() {
     let cam = Camera::default();
     let h = hud();
     for face in [TOP, RIGHT, BACK] {
-        assert!(label_quad(&cam, &h, face, HW, HH).is_some(), "face {face} faces the eye");
+        assert!(label_quad(&cam, &h, face, HW, 0.4).is_some(), "face {face} faces the eye");
     }
     for face in [1, 3, FRONT] {
-        assert!(label_quad(&cam, &h, face, HW, HH).is_none(), "face {face} faces away");
+        assert!(label_quad(&cam, &h, face, HW, 0.4).is_none(), "face {face} faces away");
     }
 }
