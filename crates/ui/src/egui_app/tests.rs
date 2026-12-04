@@ -75,6 +75,7 @@ mod spindle_row;
 mod kit_review_5268;
 mod stock_size;
 mod dxf_profile;
+mod stock_sketch_edit;
 mod stock_quick_op;
 mod stock_axis;
 mod stock_material;
@@ -130,6 +131,8 @@ mod page_layout_1366;
 mod page_layout_shell;
 // #5230: the setup page layout checks, split from page_layout.rs.
 mod page_layout_setup;
+// #5354: the 3D view under the cards, and the pointer routing over it.
+mod view_under_cards;
 mod pocket_climb;
 // #4601: Contour Feeds -> Climb milling through the kit checkbox.
 mod contour_climb;
@@ -349,6 +352,8 @@ mod import_outward;
 mod ribbon_accesskit;
 // #4484: the one command table, the menu bar and its layout test.
 mod command_table;
+// #5232: the kit's application bar, its document tab and quick actions.
+mod app_bar;
 // #1946: native AI chat dock panel, worker, Inbox::channel MCP dispatch, and offline UI tests.
 mod ai_chat;
 // #2011: EDM tool visibility matches selectable machine kinds.
