@@ -1,5 +1,5 @@
-//! The in-app menus (#4484): File, Edit, Setup, Operation, Inspect and
-//! View, read from the same command table as the ribbon. Since #5232 they
+//! The in-app menus (#4484): File, Edit, View, Operations, Window and Help
+//! (the revD set, #4498), read from the same command table as the ribbon. Since #5232 they
 //! sit in the kit's application bar (`app_bar.rs`). Our own design notes
 //! (desktop menu-bar convention), no third-party text.
 
@@ -16,6 +16,7 @@ use super::cmd::{Cmd, text_of, tip_of};
 use super::gates::{disabled_reason, enabled};
 use super::run::run_direct;
 use super::table::{self, Menu};
+use super::view_menus;
 
 /// The revD mockup's application bar height, in points.
 const BAR_H: f32 = 36.0;
@@ -109,8 +110,22 @@ pub(super) fn menu_body(ui: &mut Ui, state: &mut State, m: Menu, machine: Kind) 
             ui.separator();
         }
         last = Some(r.group);
-        item_as(ui, state, r.cmd, r.menu_label);
+        // #4498: the View door's rows are submenus in the View menu.
+        match r.cmd {
+            Cmd::View => submenu(ui, state, r.label, view_menus::panels),
+            Cmd::Theme => submenu(ui, state, r.label, view_menus::theme),
+            c => item_as(ui, state, c, r.menu_label),
+        }
     }
+    if m == Menu::Help {
+        super::app_bar::help_rows(ui, state);
+    }
+}
+
+/// A submenu row; its AccessKit name is its title alone.
+fn submenu(ui: &mut Ui, state: &mut State, title: &str, body: fn(&mut Ui, &mut State)) {
+    let r = ui.menu_button(title, |ui| body(ui, state));
+    ui.ctx().accesskit_node_builder(r.response.id, |b| b.set_label(title.to_owned()));
 }
 
 /// The catalog sections the machine can run, each with every kind it

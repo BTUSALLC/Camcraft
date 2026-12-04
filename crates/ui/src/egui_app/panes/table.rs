@@ -17,31 +17,34 @@ pub(in crate::egui_app) const MODIFY: &str = "Modify";
 pub(in crate::egui_app) const INSPECT: &str = "Inspect";
 pub(in crate::egui_app) const VIEW: &str = "View";
 
-/// The menu bar's top-level menus, in bar order.
+/// The menu bar's top-level menus, in bar order (#4498: the revD set).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::egui_app) enum Menu {
     File,
     Edit,
-    Setup,
+    /// Panels and Theme (submenus), then the viewport commands.
+    View,
     /// The operation kinds, one submenu for each catalog section, and
     /// Generate.
     Operation,
-    Inspect,
-    View,
+    /// The setup pages and the inspect views.
+    Window,
+    /// Tips and the user guide; no table row (they are not commands).
+    Help,
 }
 
 impl Menu {
     pub(in crate::egui_app) const ALL: [Menu; 6] =
-        [Menu::File, Menu::Edit, Menu::Setup, Menu::Operation, Menu::Inspect, Menu::View];
+        [Menu::File, Menu::Edit, Menu::View, Menu::Operation, Menu::Window, Menu::Help];
 
     pub(in crate::egui_app) const fn title(self) -> &'static str {
         match self {
             Menu::File => "File",
             Menu::Edit => "Edit",
-            Menu::Setup => "Setup",
-            Menu::Operation => "Operation",
-            Menu::Inspect => "Inspect",
             Menu::View => "View",
+            Menu::Operation => "Operations",
+            Menu::Window => "Window",
+            Menu::Help => "Help",
         }
     }
 }
@@ -174,10 +177,10 @@ pub(in crate::egui_app) const TABLE: &[Row] = &[
     // #4493: the top band's Settings button is its ribbon entry.
     row(Cmd::Settings, "file.settings", "Settings…", None, Some(Menu::File), None).group(4),
     row(Cmd::Quit, "file.quit", "Quit", None, Some(Menu::File), ctrl(Key::Q, None, "Q")).group(5),
-    row(Cmd::Setups, "setup.setups", "Setups", Some(SETUP), Some(Menu::Setup), None),
-    row(Cmd::Stock, "setup.stock", "Stock", Some(SETUP), Some(Menu::Setup), None),
-    row(Cmd::Origin, "setup.origin", "Origin", Some(SETUP), Some(Menu::Setup), None),
-    row(Cmd::Tools, "setup.tools", "Tools", Some(SETUP), Some(Menu::Setup), None),
+    row(Cmd::Setups, "setup.setups", "Setups", Some(SETUP), Some(Menu::Window), None),
+    row(Cmd::Stock, "setup.stock", "Stock", Some(SETUP), Some(Menu::Window), None),
+    row(Cmd::Origin, "setup.origin", "Origin", Some(SETUP), Some(Menu::Window), None),
+    row(Cmd::Tools, "setup.tools", "Tools", Some(SETUP), Some(Menu::Window), None),
     // Undo and redo fire while typing too (the history keys).
     row(
         Cmd::Undo,
@@ -210,10 +213,11 @@ pub(in crate::egui_app) const TABLE: &[Row] = &[
         Some(Shortcut { key: Key::Delete, command: None, shift: None, alt: None, typing: false, text: "Del" }),
     )
     .group(1),
-    row(Cmd::Frame, "inspect.frame", "Frame", Some(INSPECT), Some(Menu::Inspect), bare(Key::F, "F")),
-    row(Cmd::Paths, "inspect.paths", "Paths", Some(INSPECT), Some(Menu::Inspect), None),
-    row(Cmd::Simulate, "inspect.simulate", "Simulate", Some(INSPECT), Some(Menu::Inspect), None),
-    row(Cmd::Deviate, "inspect.deviate", "Deviate", Some(INSPECT), Some(Menu::Inspect), None),
+    // #4498: Frame fits the view, so it is a View row (group 1).
+    row(Cmd::Frame, "inspect.frame", "Frame", Some(INSPECT), Some(Menu::View), bare(Key::F, "F")).group(1),
+    row(Cmd::Paths, "inspect.paths", "Paths", Some(INSPECT), Some(Menu::Window), None).group(1),
+    row(Cmd::Simulate, "inspect.simulate", "Simulate", Some(INSPECT), Some(Menu::Window), None).group(1),
+    row(Cmd::Deviate, "inspect.deviate", "Deviate", Some(INSPECT), Some(Menu::Window), None).group(1),
     row(Cmd::View, "view.panels", "Panels", Some(VIEW), Some(Menu::View), None),
     row(Cmd::Theme, "view.theme", "Theme", Some(VIEW), Some(Menu::View), None),
     // #434: bare P flips perspective/ortho (Ctrl+P is the post lane).
