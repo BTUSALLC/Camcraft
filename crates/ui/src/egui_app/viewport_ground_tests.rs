@@ -38,10 +38,32 @@ fn every_overlay_ink_clears_3_to_1_on_the_light_viewport() {
 fn the_light_palette_move_inks_clear_3_to_1() {
     let p = &Semantic::OFF_LIGHT_GROUND;
     let ground = Tokens::LIGHT.viewport;
-    for (name, c) in [("feed", p.feed), ("rapid", p.rapid), ("plunge", p.plunge)] {
+    for (name, c) in [("feed", p.feed), ("rapid", p.rapid), ("plunge", p.plunge), ("arrow", p.arrow)] {
         let r = contrast::ratio(ink(c), ground);
         assert!(r >= GRAPHIC, "{name} on the light viewport reads {r:.2}:1, under {GRAPHIC}:1");
     }
+}
+
+/// #2261: the direction arrows wear a second colour in every set: it
+/// clears 3:1 on its own viewport ground and stands apart from the feed
+/// it sits on for normal vision too (the remaps hold it for their eyes
+/// through `must_distinguish`). The house set is the teal the maintainer
+/// asked for.
+#[test]
+fn every_arrow_ink_reads_on_its_ground_and_apart_from_the_feed() {
+    for light in [false, true] {
+        let ground = if light { Tokens::LIGHT.viewport } else { Tokens::DARK.viewport };
+        for mode in [ColorVision::Off, ColorVision::Protan, ColorVision::Deutan, ColorVision::Tritan] {
+            let p = palette_for(mode, light);
+            let r = contrast::ratio(ink(p.arrow), ground);
+            assert!(r >= GRAPHIC, "{mode:?} light {light}: the arrow reads {r:.2}:1");
+            let wide = |c: [f32; 3]| [f64::from(c[0]), f64::from(c[1]), f64::from(c[2])];
+            let d = cvd::seen_apart(wide(p.arrow), wide(p.feed), ColorVision::Off);
+            assert!(d >= MIN_DE00, "{mode:?} light {light}: arrow/feed CIEDE2000 {d:.1}");
+        }
+    }
+    assert_eq!(Semantic::OFF.arrow, [0.10, 0.78, 0.82], "teal on the dark ground");
+    assert_eq!(Semantic::OFF_LIGHT_GROUND.arrow, [0.00, 0.42, 0.47], "deep teal on the light ground");
 }
 
 #[test]

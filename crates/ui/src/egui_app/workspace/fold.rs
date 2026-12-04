@@ -165,6 +165,11 @@ fn side_folded_in(tree: &Tree<Tab>) -> bool {
     leaves(tree).into_iter().any(|i| tree[i].is_collapsed() && side_of(tree, i).is_some())
 }
 
+/// Whether the leaf holds the view and no other tab.
+fn view_alone(node: &Node<Tab>) -> bool {
+    node.iter_tabs().count() == 1 && node.iter_tabs().any(|t| matches!(t, Tab::Viewport))
+}
+
 /// The fold law, once a frame before the dock lays out: the viewport is
 /// unfolded, each folded side pane is held at chip width (its open share
 /// stored first), and each pane unfolded by the dock's arrow gets its share
@@ -182,9 +187,12 @@ pub(super) fn settle(dock: &mut DockState<Tab>, folds: &mut PaneFolds, pills_fit
     // other panes keep theirs (the dock's "hide tab bar" is not offered).
     let side_folded = side_folded_in(tree);
     for i in leaves(tree) {
-        let is_view = tree[i].iter_tabs().any(|t| matches!(t, Tab::Viewport));
-        if tree[i].is_tab_bar_hidden() != (is_view && side_folded) {
-            tree[i].set_tab_bar_hidden(is_view && side_folded);
+        // Only a pane that holds nothing but the view loses its bar: with
+        // another tab docked beside the view (AI Chat), the bar is the way
+        // back to that tab and stays.
+        let hide = side_folded && view_alone(&tree[i]);
+        if tree[i].is_tab_bar_hidden() != hide {
+            tree[i].set_tab_bar_hidden(hide);
             moved = true;
         }
     }
@@ -243,11 +251,14 @@ pub(super) fn folded_side_panes(dock: &DockState<Tab>) -> Vec<(Tab, egui::Rect, 
         .collect()
 }
 
-/// The leaf rect of the main-area pane that holds the viewport.
+/// The leaf rect of the main-area pane that holds the viewport, while the
+/// view is that pane's active tab. With another tab active the view drew
+/// nothing this frame, so its rect is stale and no pill may stand on it.
 pub(super) fn viewport_leaf(dock: &DockState<Tab>) -> Option<egui::Rect> {
     let tree = dock.main_surface();
     let i = find(tree, &Tab::Viewport)?;
-    tree[i].get_leaf().map(|l| l.rect)
+    let leaf = tree[i].get_leaf()?;
+    matches!(leaf.tabs.get(leaf.active.0), Some(Tab::Viewport)).then_some(leaf.rect)
 }
 
 /// Draw the title chip of a folded side pane under its tab bar: the

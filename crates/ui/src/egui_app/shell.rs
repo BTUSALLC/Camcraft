@@ -998,6 +998,8 @@ pub(crate) mod headless {
         let scene = world::collect(&state);
         view.set_document(&device, &queue, &scene.parts);
         view.set_overlay(&device, &queue, &scene.overlay.flat());
+        view.set_arrows(&device, &queue, &scene.arrows.flat());
+        view.set_marks(&device, &queue, &scene.marks.flat());
 
         let (w, h) = view.extent();
         let mvp = cam.mvp(f64::from(w.max(1)) / f64::from(h.max(1)));

@@ -215,6 +215,7 @@ mod setup_sheet_job_row;
 // (user review 2026-11-06): the frame, the Geometry pick block, the
 // params dispatcher and its kind-family pages, the shared widgets.
 mod fields;
+mod fields_search;
 mod geo_page;
 #[cfg(test)]
 pub(crate) use boundary::hints as boundary_hints;
@@ -228,6 +229,7 @@ pub(crate) use pockets_page::row_text as pockets_row_text;
 mod probe_page;
 // #670: the Plasma Profile's page.
 mod plasma_page;
+mod plasma_rules_page;
 mod waterjet_page;
 mod sheet_tabs_page;
 // #4081: the Laser Profile's page.
@@ -409,6 +411,8 @@ mod plasma_ribbon_tests;
 mod waterjet_ribbon_tests;
 #[cfg(test)]
 mod sheet_tabs_page_tests;
+#[cfg(test)]
+mod plasma_rules_page_tests;
 #[cfg(test)]
 mod machine_mode_tests;
 #[cfg(test)]

@@ -122,7 +122,10 @@ pub fn fold_pill(
     }
     let content: f32 = parts.iter().map(|g| g.size().x).sum::<f32>() + PART_GAP * (parts.len().saturating_sub(1)) as f32;
     let rect = pill_rect(view, side, top, content + 2.0 * PAD)?;
-    let resp = ui.interact(rect, id, Sense::click());
+    // click_and_drag, not click: the view under the pill senses both, so a
+    // press or a drag that starts on the pill must be the pill's alone and
+    // never a pick or an orbit in the view under it.
+    let resp = ui.interact(rect, id, Sense::click_and_drag());
     let label = chip_label(text.title);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
     let painter = ui.painter_at(rect);
