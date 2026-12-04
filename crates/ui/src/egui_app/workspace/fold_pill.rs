@@ -1,8 +1,8 @@
 //! Fold pills (#5230, revD slice 4 of #4245): each folded side pane shows
 //! as a pill at its own top corner of the view - the Browser at the left,
 //! Properties at the right, under the view cube. The pill names the pane,
-//! the open operation (Properties) and the pane's state as text with a
-//! glyph (`fold_state`). A click on it unfolds the pane. The fold stays
+//! the open operation (Properties shows the operation alone, revD) and the
+//! pane's state as text with a glyph (`fold_state`). A click on it unfolds the pane. The fold stays
 //! view state (#4483): no command, nothing in the history or the project
 //! file. When the view has no room for a pill, the pane keeps its chip.
 //! Provenance: our own code; no HSMWorks material involved.
@@ -29,11 +29,14 @@ fn first_top(view: egui::Rect, side: FoldSide) -> f32 {
 /// Draw the pill of each folded side pane after the dock drew, and unfold
 /// the pane whose pill (or fallback chip) the user clicked. Only a folded
 /// pane reads its state, so an open dock pays nothing here.
-pub(super) fn pills(ui: &mut egui::Ui, dock: &mut DockState<Tab>, state: &mut crate::state::State, pal: &Tokens, tab_bar: f32) {
+/// Returns whether each folded pane got its pill (true when none is
+/// folded): the fold law then lets a folded pane take no room (revD).
+pub(super) fn pills(ui: &mut egui::Ui, dock: &mut DockState<Tab>, state: &mut crate::state::State, pal: &Tokens, tab_bar: f32) -> bool {
     let folded = fold::folded_side_panes(dock);
     if folded.is_empty() {
-        return;
+        return true;
     }
+    let mut all_fit = true;
     // The view body the viewport drew this frame (the dock drew first).
     let ([x0, y0], [x1, y1]) = state.viewport_rect;
     let body = egui::Rect::from_min_max(egui::pos2(x0, y0), egui::pos2(x1, y1));
@@ -56,6 +59,7 @@ pub(super) fn pills(ui: &mut egui::Ui, dock: &mut DockState<Tab>, state: &mut cr
             }
             _ => None,
         };
+        all_fit &= drawn.is_some();
         let clicked = match drawn {
             Some(clicked) => clicked,
             None => fold::chip(ui, pane, &tab, line.as_ref(), pal, tab_bar),
@@ -68,4 +72,5 @@ pub(super) fn pills(ui: &mut egui::Ui, dock: &mut DockState<Tab>, state: &mut cr
         fold::unfold(dock, &mut state.pane_folds, &tab);
         ui.ctx().request_repaint();
     }
+    all_fit
 }

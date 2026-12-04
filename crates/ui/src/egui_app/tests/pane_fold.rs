@@ -69,7 +69,7 @@ fn the_browser_folds_to_a_chip_and_its_chip_unfolds_it() {
     assert!(chip(&h, "Browser").is_none(), "an open pane draws no chip");
     click_fold_arrow(&mut h, &Tab::Browser);
     assert!(h.state().dock.is_folded(&Tab::Browser), "the arrow folds the browser");
-    assert!(near(width(&h, &Tab::Browser), CHIP_WIDTH), "folded to chip width: {}", width(&h, &Tab::Browser));
+    assert!(width(&h, &Tab::Browser) < 2.0, "folded to no room at all (revD): {}", width(&h, &Tab::Browser));
     let Some(c) = chip(&h, "Browser") else { panic!("the folded browser draws its pill") };
     let view = leaf_rect(&h.state().dock, &Tab::Viewport).expect("the viewport");
     assert!(view.contains(c.center()), "the pill {c:?} is on the view {view:?} (#5230)");
@@ -89,11 +89,11 @@ fn the_properties_pane_folds_at_the_right_and_the_arrow_unfolds_it() {
     let vp_open = width(&h, &Tab::Viewport);
     assert!(h.state_mut().dock.fold(&Tab::Properties));
     h.run_steps(3);
-    assert!(near(width(&h, &Tab::Properties), CHIP_WIDTH), "folded: {}", width(&h, &Tab::Properties));
+    assert!(width(&h, &Tab::Properties) < 2.0, "folded: {}", width(&h, &Tab::Properties));
     assert!(width(&h, &Tab::Viewport) > vp_open + open - 2.0 * CHIP_WIDTH, "the viewport takes the room");
     let props = leaf_rect(&h.state().dock, &Tab::Properties).expect("still docked");
     let vp = leaf_rect(&h.state().dock, &Tab::Viewport).expect("the viewport");
-    assert!(props.left() >= vp.right() - 1.0, "the chip stays at the right side");
+    assert!(props.left() >= vp.right() - 1.0, "the folded pane stays at the right side");
     assert!(chip(&h, "Properties").is_some(), "the folded pane draws its chip");
     click_fold_arrow(&mut h, &Tab::Properties);
     assert!(!h.state().dock.is_folded(&Tab::Properties), "the arrow unfolds too");
@@ -127,8 +127,8 @@ fn a_separator_drag_does_not_unfold_a_folded_pane() {
     let mut h = harness();
     assert!(h.state_mut().dock.fold(&Tab::Browser));
     h.run_steps(3);
-    let leaf = leaf_rect(&h.state().dock, &Tab::Browser).expect("docked");
-    let from = egui::pos2(leaf.right() + 1.0, leaf.center().y);
+    let view = leaf_rect(&h.state().dock, &Tab::Viewport).expect("the viewport");
+    let from = egui::pos2(view.left() - 1.0, view.center().y);
     let to = from + Vec2::new(240.0, 0.0);
     set_pos(&mut h, from);
     button_at(&mut h, egui::PointerButton::Primary, from, true);
@@ -137,18 +137,18 @@ fn a_separator_drag_does_not_unfold_a_folded_pane() {
     button_at(&mut h, egui::PointerButton::Primary, to, false);
     h.run_steps(3);
     assert!(h.state().dock.is_folded(&Tab::Browser), "the drag left the fold on");
-    assert!(near(width(&h, &Tab::Browser), CHIP_WIDTH), "still at chip width: {}", width(&h, &Tab::Browser));
+    assert!(width(&h, &Tab::Browser) < 2.0, "still folded away: {}", width(&h, &Tab::Browser));
 }
 
 #[test]
-fn a_window_resize_keeps_the_fold_at_chip_width() {
+fn a_window_resize_keeps_the_fold() {
     let mut h = harness();
     let share = width(&h, &Tab::Browser) / 1366.0;
     assert!(h.state_mut().dock.fold(&Tab::Browser));
     h.run_steps(3);
     h.set_size(Vec2::new(1920.0, 1080.0));
     h.run_steps(4);
-    assert!(near(width(&h, &Tab::Browser), CHIP_WIDTH), "chip width after the resize: {}", width(&h, &Tab::Browser));
+    assert!(width(&h, &Tab::Browser) < 2.0, "still folded away after the resize: {}", width(&h, &Tab::Browser));
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Unfold Browser").click();
     h.run_steps(3);
     let back = width(&h, &Tab::Browser) / 1920.0;
@@ -198,7 +198,7 @@ fn a_saved_setup_keeps_its_folds_and_their_open_width() {
     h.state_mut().state.panel_setup_ask = Some(PanelSetupAsk::Load(String::from("Folded")));
     h.run_steps(4);
     assert!(h.state().dock.is_folded(&Tab::Browser), "the load folds it again");
-    assert!(near(width(&h, &Tab::Browser), CHIP_WIDTH), "at chip width: {}", width(&h, &Tab::Browser));
+    assert!(width(&h, &Tab::Browser) < 2.0, "folded away: {}", width(&h, &Tab::Browser));
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Unfold Browser").click();
     h.run_steps(3);
     assert!(near(width(&h, &Tab::Browser), open), "the saved open width {open}: {}", width(&h, &Tab::Browser));

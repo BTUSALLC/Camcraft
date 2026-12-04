@@ -10,7 +10,11 @@
 //!   width on each frame (a window resize or a separator drag cannot widen
 //!   it), and puts the share back on unfold. The shell draws a pill for
 //!   the folded pane at its top corner of the view (`fold_pill`, #5230);
-//!   a click on it unfolds.
+//!   a click on it unfolds. revD: while the pill fits, the split is held
+//!   at fraction 0 (or 1), so the folded leaf is empty and the dock draws
+//!   no strip, no fold arrow and no tab bar for it; the view takes the
+//!   room and hides its own tab bar while a side pane is folded. Only a
+//!   view with no room for a pill keeps the chip strip.
 //! - The viewport never folds (the permanence law).
 //!
 //! #5228: behind the workspace seam; only `workspace` calls it.
@@ -159,11 +163,21 @@ pub(super) fn is_folded(dock: &DockState<Tab>, tab: &Tab) -> bool {
 /// and is not a change by itself. Returns whether a fold started or ended,
 /// or a folded split changed width (a window resize), so the shell asks for
 /// one more frame.
-pub(super) fn settle(dock: &mut DockState<Tab>, folds: &mut PaneFolds) -> bool {
+pub(super) fn settle(dock: &mut DockState<Tab>, folds: &mut PaneFolds, pills_fit: bool) -> bool {
     // A closed pane forgets its fold: a reopened one starts open.
     folds.retain(|(t, _, _)| dock.find_tab(t).is_some());
     let tree = dock.main_surface_mut();
     let mut moved = false;
+    // revD: while a side pane is folded the view shows no tab bar; the
+    // other panes keep theirs (the dock's "hide tab bar" is not offered).
+    let side_folded = leaves(tree).into_iter().any(|i| tree[i].is_collapsed() && side_of(tree, i).is_some());
+    for i in leaves(tree) {
+        let is_view = tree[i].iter_tabs().any(|t| matches!(t, Tab::Viewport));
+        if tree[i].is_tab_bar_hidden() != (is_view && side_folded) {
+            tree[i].set_tab_bar_hidden(is_view && side_folded);
+            moved = true;
+        }
+    }
     for i in leaves(tree) {
         if tree[i].is_collapsed() && tree[i].iter_tabs().any(|t| matches!(t, Tab::Viewport)) {
             set_folded(tree, i, false);
@@ -191,7 +205,14 @@ pub(super) fn settle(dock: &mut DockState<Tab>, folds: &mut PaneFolds) -> bool {
             }
         }
         if let Some(target) = kit::chip_fraction(side, HOLD_WIDTH, span) {
-            s.fraction = target;
+            // revD: with a pill on the view the folded pane takes no room
+            // at all (its leaf is empty and the dock draws nothing); the
+            // chip strip stays only where the view has no room for a pill.
+            s.fraction = match (pills_fit, side) {
+                (false, _) => target,
+                (true, FoldSide::Left) => 0.0,
+                (true, FoldSide::Right) => 1.0,
+            };
         }
     }
     moved

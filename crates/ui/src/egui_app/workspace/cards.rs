@@ -38,6 +38,14 @@ pub(super) fn card_style(base: &egui::Style, pal: &Tokens) -> DockStyle {
     s.tab_bar.corner_radius = CornerRadius { nw: r, ne: r, sw: 0, se: 0 };
     s.tab.tab_body.corner_radius = CornerRadius { nw: 0, ne: 0, sw: r, se: r };
     s.tab.tab_body.stroke = Stroke::new(1.0, pal.border);
+    // revD: a pane whose tab bar is hidden (the view while a side pane is
+    // folded, `fold::settle`) shows no bar, no drag strip and no "show tab
+    // bar" triangle: the dock's button is sized to nothing.
+    s.buttons.show_tab_bar_size = 0.0;
+    s.buttons.show_tab_bar_hover_expand = 0.0;
+    s.buttons.show_tab_bar_color = Color32::TRANSPARENT;
+    s.buttons.show_tab_bar_active_color = Color32::TRANSPARENT;
+    s.tab.tab_body.hidden_tab_bar_drag_height = Some(0.0);
     s
 }
 
@@ -115,6 +123,9 @@ pub(super) fn show<B: PaneBody + ?Sized>(ui: &mut egui::Ui, dock: &mut DockState
     let slot = ui.painter().add(egui::Shape::Noop);
     DockArea::new(&mut *dock)
         .style(style)
+        // revD: the fold law hides the view's tab bar while a side pane is
+        // folded (`fold::settle` sets and clears the flag each frame).
+        .hidable_tab_bars(true)
         // No per-area close-all: it is the X that took whole panes away
         // by accident. Tabs keep their own X where closable.
         .show_leaf_close_all_buttons(false)
@@ -147,6 +158,8 @@ mod tests {
         assert_eq!(s.separator.color_idle, Color32::TRANSPARENT, "the ground shows in the gap");
         assert_eq!(s.main_surface_border_stroke, Stroke::NONE, "no frame round the whole area");
         let r = pal.radius_window;
+        assert_eq!(s.buttons.show_tab_bar_size, 0.0, "no triangle for a hidden tab bar");
+        assert_eq!(s.tab.tab_body.hidden_tab_bar_drag_height, Some(0.0), "no strip for a hidden tab bar");
         assert_eq!(s.tab_bar.corner_radius, CornerRadius { nw: r, ne: r, sw: 0, se: 0 });
         assert_eq!(s.tab.tab_body.corner_radius, CornerRadius { nw: 0, ne: 0, sw: r, se: r });
         let shade = shadow(&pal).color.a();

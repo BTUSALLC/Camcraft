@@ -85,9 +85,15 @@ pub fn pill_tip(text: &PillText<'_>) -> String {
     tip
 }
 
+/// The words a pill paints first (revD): the subject when the pane shows
+/// one (the open operation), else the pane title. Never both.
+pub fn pill_lead<'a>(text: &PillText<'a>) -> &'a str {
+    text.subject.unwrap_or(text.title)
+}
+
 /// Draw one pill at the `side` top corner of `view`, its top at `top`.
-/// Each part is its own text: the title, the subject, and the state line
-/// (glyph, space, text) as one run. A part that does not fit is clipped at
+/// Each part is its own text: the subject (or, without one, the title),
+/// and the state line (glyph, space, text) as one run. A part that does not fit is clipped at
 /// the pill's edge; the tooltip keeps all of it. `None` when `pill_rect`
 /// finds no room. The response is clicked when the user asks to unfold.
 pub fn fold_pill(
@@ -102,10 +108,10 @@ pub fn fold_pill(
     let size = pal.font_row;
     let hovered_before = ui.ctx().read_response(id).is_some_and(|r| r.hovered());
     let title_ink = chip_title_ink(pal, hovered_before);
-    let mut parts = vec![ui.painter().layout_job(job(&[(text.title, title_ink)], size))];
-    if let Some(subject) = text.subject {
-        parts.push(ui.painter().layout_job(job(&[(subject, pal.text)], size)));
-    }
+    // revD: a pill that has a subject shows the subject alone; the pane
+    // title is then only in the tooltip and the accessible name.
+    let lead_ink = if text.subject.is_some() { pal.text } else { title_ink };
+    let mut parts = vec![ui.painter().layout_job(job(&[(pill_lead(text), lead_ink)], size))];
     if let Some(st) = text.state {
         let glyph_ink = match st.tone {
             ChipTone::Ok => pal.text_dim,
@@ -177,6 +183,16 @@ mod tests {
         assert!(pill_rect(view(), FoldSide::Left, 10.0, 200.0).is_none(), "above the view");
         assert!(pill_rect(view(), FoldSide::Left, f32::NAN, 200.0).is_none(), "not laid out");
         assert!(pill_rect(Rect::NOTHING, FoldSide::Left, 60.0, 200.0).is_none(), "no view");
+    }
+
+    #[test]
+    fn a_pill_with_a_subject_leads_with_the_subject_not_the_title() {
+        let st = ChipState { tone: ChipTone::Ok, text: "Up to date".into(), detail: String::new() };
+        let with = PillText { title: "Properties", subject: Some("Contour1"), state: Some(&st) };
+        let without = PillText { title: "Browser", subject: None, state: Some(&st) };
+        assert_eq!(pill_lead(&with), "Contour1");
+        assert_eq!(pill_lead(&without), "Browser");
+        assert!(pill_tip(&with).starts_with("Unfold Properties"), "the title stays in the name");
     }
 
     #[test]

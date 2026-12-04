@@ -128,8 +128,8 @@ fn layout_shell() {
     assert_shell_layout(&h);
 }
 
-/// #4483: at the plan's 1366 x 768, both side panes folded: each is a
-/// chip at its own edge, and the viewport takes the room between them.
+/// #4483: at the plan's 1366 x 768, both side panes folded: each shows as
+/// a pill and takes no room, and the viewport takes the room.
 #[test]
 fn layout_shell_folded() {
     let mut h = Harness::builder()
@@ -145,6 +145,7 @@ fn layout_shell_folded() {
     assert!(b.right() <= v.left() + 1.0 && v.right() <= p.left() + 1.0, "Browser | Viewport | Properties");
     let chip = camcraft_ui_kit::fold::CHIP_WIDTH;
     assert!(v.width() > 1366.0 - 4.0 * chip, "the viewport takes the room: {v:?}");
+    assert!(b.width() < 2.0 && p.width() < 2.0, "no strip is left at either edge (revD): {b:?} {p:?}");
     // #5230: each folded pane is a pill at its own top corner of the view,
     // the Properties pill under the view cube.
     let cube = hud(h.state()).cube;
