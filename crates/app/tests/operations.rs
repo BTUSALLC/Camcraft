@@ -30,6 +30,8 @@ mod rotary_flow_spiral;
 mod contour_finish;
 #[path = "operations/slot_round_floor.rs"]
 mod slot_round_floor;
+#[path = "operations/contour_arc_lead_ramp.rs"]
+mod contour_arc_lead_ramp;
 
 use flecs_ecs::prelude::World;
 
