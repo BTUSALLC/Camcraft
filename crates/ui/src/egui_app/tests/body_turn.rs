@@ -102,7 +102,7 @@ fn rings_show_only_in_rotate_mode_at_a_constant_size() {
     h.run();
     let far = span(&turn_drag::rings_px(&h.state().state));
     assert!((far - near).abs() < 4.0, "constant size: {far} vs {near}");
-    click_viewport(&mut h, nav);
+    press_nav(&mut h, viewcube::Nav::Rotate);
     assert!(turn_drag::rings_px(&h.state().state).is_empty(), "Rotate off again: gone");
 }
 

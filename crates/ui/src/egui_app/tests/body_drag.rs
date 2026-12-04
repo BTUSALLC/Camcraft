@@ -68,7 +68,7 @@ fn handles_show_only_in_move_mode_on_a_selected_part() {
     let far = move_drag::arms_px(&h.state().state);
     let longest = |a: &[(usize, [f32; 2], [f32; 2])]| a.iter().map(|(_, c, b)| (b[0] - c[0]).hypot(b[1] - c[1])).fold(0.0f32, f32::max);
     assert!((longest(&far) - longest(&arms)).abs() < 3.0, "constant size: {} vs {}", longest(&far), longest(&arms));
-    click_viewport(&mut h, nav);
+    press_nav(&mut h, viewcube::Nav::Move);
     assert!(move_drag::arms_px(&h.state().state).is_empty(), "Move off again: gone");
 }
 
