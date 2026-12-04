@@ -45,7 +45,8 @@ pub(crate) fn caption(state: &State, cam: &Camera) -> String {
 }
 
 /// The caption, cut to `max_w` px as `width_of` measures it: the work
-/// offset name gives way first ("G54.1 P12…"), so the view name stays whole.
+/// offset name gives way first ("G54.1 P12…", then dropped), so the view
+/// name stays whole while it fits; only then is the view itself cut.
 #[must_use]
 pub(crate) fn caption_fit(
     state: &State,
@@ -65,14 +66,19 @@ fn fit(wcs: &str, view: &str, max_w: f32, width_of: impl Fn(&str) -> f32) -> Str
         return full;
     }
     let chars: Vec<char> = wcs.chars().collect();
-    for keep in (1..chars.len()).rev() {
+    // Shorten the work offset name only; "…" alone (keep 0) is its last form.
+    for keep in (0..chars.len()).rev() {
         let head: String = chars.iter().take(keep).collect();
         let cut = join(&format!("{}\u{2026}", head.trim_end()));
         if width_of(&cut) <= max_w {
             return cut;
         }
     }
-    // Not even one letter fits: the view name alone, cut the same way.
+    // Even "… · view" does not fit: drop the work offset and keep the view
+    // name whole when it fits alone; cut the view only as the last resort.
+    if width_of(view) <= max_w {
+        return view.to_owned();
+    }
     let mut v: Vec<char> = view.chars().collect();
     while v.len() > 1 {
         v.pop();
@@ -117,5 +123,32 @@ mod tests {
         assert!(out.contains('\u{2026}'), "{out}");
         assert!(out.ends_with("Bottom front right"), "{out}");
         assert_eq!(fit("G54", "Top", 140.0, width), "G54 \u{b7} Top");
+    }
+
+    #[test]
+    fn the_view_name_stays_whole_when_it_fits_alone() {
+        let width = |t: &str| t.chars().count() as f32 * 7.0;
+        let out = fit("G54", "Bottom front right", 140.0, width);
+        assert_eq!(out, "Bottom front right");
+    }
+
+    #[test]
+    fn a_very_long_work_offset_name_is_cut_and_the_view_stays_whole() {
+        let width = |t: &str| t.chars().count() as f32 * 7.0;
+        let wcs = "G54.1 P99 Fixture plate left rear vise";
+        let out = fit(wcs, "Top back right", 210.0, width);
+        assert!(width(&out) <= 210.0, "{out}");
+        assert!(out.contains('\u{2026}'), "{out}");
+        assert!(out.ends_with("Top back right"), "{out}");
+    }
+
+    #[test]
+    fn a_too_narrow_width_still_gives_a_short_text_that_fits() {
+        let width = |t: &str| t.chars().count() as f32 * 7.0;
+        for w in [7.0, 14.0, 35.0, 70.0] {
+            let out = fit("G54", "Bottom front right", w, width);
+            assert!(!out.is_empty());
+            assert!(width(&out) <= w, "{out} at {w}");
+        }
     }
 }

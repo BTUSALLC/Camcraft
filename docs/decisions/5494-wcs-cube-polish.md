@@ -24,8 +24,9 @@ style on the page.
 - Caption under the disc: "<WCS word> · <view>". The view is named by the
   eye side(s) with a 0.35 component threshold, vertical first ("Top back
   right"). Ink is the viewport hint ink (theme token). A caption wider than the
-  room (a long extended-offset name) is cut with "…" at the WCS part; the
-  view name stays whole.
+  room (a long extended-offset name) is cut with "…" at the WCS part; if
+  "… · view" still does not fit, the WCS part is dropped and the view shows
+  alone; the view is cut only when it does not fit alone.
 - The default camera (`camera.rs`, yaw 0.9, pitch 0.5) sits at +X +Y +Z. The
   cube's own FRONT face is -Y (a click on it puts the eye at -Y). So the caption
   of the default view truthfully reads "Top back right", where the revD mockup
