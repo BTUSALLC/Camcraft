@@ -8,12 +8,14 @@
 use egui::{Event, Key, Pos2, Rect, Sense, Ui, UiBuilder, Vec2};
 use solidcraft_theme::Tokens as KitTokens;
 use solidcraft_ui_kit::ribbon as kit;
-use solidcraft_ui_kit::{CommandSearch, MenuItem, SearchFieldGeometry};
+use solidcraft_ui_kit::{CommandSearch, Icon, Menu, MenuItem, SearchFieldGeometry};
 
 use crate::state::State;
 
+use crate::egui_app::icons::IconSet;
 use crate::egui_app::theme::Tokens;
 
+use super::gates::icon_of;
 use super::ribbon_search::{self, Hit};
 
 /// The AccessKit name of the Fold button while the ribbon is open.
@@ -49,7 +51,14 @@ pub(in crate::egui_app) fn take_key(ui: &mut Ui, state: &mut State) {
 /// The room that the right end takes: the search field and the Fold
 /// button, from the band's right edge. Returns the left edge of the
 /// cluster, where the update notice must stop.
-pub(super) fn right_end(ui: &mut Ui, state: &mut State, pal: &Tokens, band: Rect, min_left: f32) -> f32 {
+pub(super) fn right_end(
+    ui: &mut Ui,
+    state: &mut State,
+    pal: &Tokens,
+    icons: Option<&IconSet>,
+    band: Rect,
+    min_left: f32,
+) -> f32 {
     let kt = KitTokens::get();
     let inset = kit::CARD_INSET;
     let h = kt.control_height.min((band.height() - 2.0 * inset).max(0.0));
@@ -70,7 +79,7 @@ pub(super) fn right_end(ui: &mut Ui, state: &mut State, pal: &Tokens, band: Rect
     let room = (fold.left() - gap - min_left).max(0.0);
     let w = want.min(room).max(CommandSearch::compact_width(h).min(room));
     let field = Rect::from_min_size(Pos2::new(fold.left() - gap - w, top), Vec2::new(w, h));
-    search_field(ui, state, field);
+    search_field(ui, state, pal, icons, field);
     field.left()
 }
 
@@ -113,7 +122,7 @@ fn fold_button(ui: &mut Ui, state: &mut State, pal: &Tokens, r: Rect, word: &str
 }
 
 /// The search field in `field` and, while it holds text, its result list.
-fn search_field(ui: &mut Ui, state: &mut State, field: Rect) {
+fn search_field(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&IconSet>, field: Rect) {
     let view = &mut state.ribbon_view;
     // Esc clears the field and closes it.
     if view.search_open && ui.input(|i| i.key_pressed(Key::Escape)) {
@@ -165,7 +174,7 @@ fn search_field(ui: &mut Ui, state: &mut State, field: Rect) {
     }
     let mut over_list = false;
     if !query.trim().is_empty() {
-        let (clicked, rect) = results(ui, field, &query, &found, sel);
+        let (clicked, rect) = results(ui, pal, icons, field, &query, &found, sel);
         over_list = ui.input(|i| i.pointer.hover_pos()).is_some_and(|p| rect.contains(p));
         if let Some(hit) = clicked {
             picked = Some(hit);
@@ -183,29 +192,44 @@ fn search_field(ui: &mut Ui, state: &mut State, field: Rect) {
     }
 }
 
-/// The result list under the field. Returns the row that was clicked and
-/// the list's rect.
-fn results(ui: &mut Ui, field: Rect, query: &str, found: &[Hit], sel: usize) -> (Option<Hit>, Rect) {
+/// The result list under the field: the kit's menu card with the kit's
+/// search rows (each wears its button's glyph) and a line of keys. Returns
+/// the row that was clicked and the list's rect.
+fn results(
+    ui: &mut Ui,
+    pal: &Tokens,
+    icons: Option<&IconSet>,
+    field: Rect,
+    query: &str,
+    found: &[Hit],
+    sel: usize,
+) -> (Option<Hit>, Rect) {
     let kt = KitTokens::get();
     let width = CommandSearch::width().max(field.width());
     let pos = Pos2::new((field.right() - width).max(ui.max_rect().left()), field.bottom() + 4.0);
     let mut clicked = None;
-    let mut rect = Rect::from_min_size(pos, Vec2::ZERO);
     let base = ui.scope_id().with("ribbon-search-results");
-    egui::Area::new(base)
+    let area = egui::Area::new(base)
         .fixed_pos(pos)
         .order(egui::Order::Foreground)
         .movable(false)
         .show(ui.ctx(), |ui| {
-            rect = CommandSearch::sheet(ui, width, 1.0, true, |ui| {
+            ui.set_width(width);
+            Menu::frame().show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
                 if found.is_empty() {
-                    ui.add_space(kt.space_6);
                     ui.label(egui::RichText::new("No command found").color(kt.form_dim));
-                    ui.add_space(kt.space_6);
                 }
                 for (k, hit) in found.iter().enumerate() {
                     let id = format!("ribbon-search-{k}");
-                    let mut item = MenuItem::new(&id, &hit.name, "zoom");
+                    let glyph = icon_of(hit.cmd);
+                    let ink = pal.text;
+                    let ground = pal.ink;
+                    let paint = move |p: &egui::Painter, r: Rect, opacity: f32| {
+                        let tint = ink.gamma_multiply(opacity);
+                        super::super::tree_badges::row_glyph(p, icons, glyph, None, r.center(), r.width(), tint, ground);
+                    };
+                    let mut item = MenuItem::new(&id, &hit.name, Icon::Paint(&paint));
                     item.shortcut = &hit.key;
                     item.enabled = hit.live;
                     item.highlighted = k == sel;
@@ -223,7 +247,9 @@ fn results(ui: &mut Ui, field: Rect, query: &str, found: &[Hit], sel: usize) -> 
                         clicked = Some(hit.clone());
                     }
                 }
+                ui.add_space(kt.space_4);
+                ui.label(egui::RichText::new("Up and Down select, Enter runs, Esc closes").color(kt.form_dim).size(kt.font_small));
             });
         });
-    (clicked, rect)
+    (clicked, area.response.rect)
 }

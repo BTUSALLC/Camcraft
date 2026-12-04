@@ -41,6 +41,7 @@ pub(in crate::egui_app) const CAPTIONS_FROM_H: f32 = 740.0;
 /// (`theme::ribbon_h`, without the group-name row below
 /// `CAPTIONS_FROM_H`) and `RIBBON_GAP_Y` above and below it (the gap to
 /// the application bar and to the cards under it).
+#[cfg(test)]
 #[must_use]
 pub fn ribbon_panel_h(pal: &Tokens, window_h: f32) -> f32 {
     ribbon_panel_h_for(pal, window_h, false)
@@ -111,7 +112,7 @@ pub fn ribbon(
     super::ribbon_search_ui::take_key(ui, state);
     let tabs_right = tab_row(ui, state, pal, band);
     // #5499: the command search and Fold / Open stand at the band's right.
-    let right_left = super::ribbon_search_ui::right_end(ui, state, pal, band, tabs_right + pal.item_spacing_x);
+    let right_left = super::ribbon_search_ui::right_end(ui, state, pal, icons, band, tabs_right + pal.item_spacing_x);
     // #5232: Settings, Home and Donate moved to the application bar; the
     // update notice keeps the band's right end, left of the search.
     crate::egui_app::update_notice::draw(

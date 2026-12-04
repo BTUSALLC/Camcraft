@@ -181,7 +181,7 @@ fn the_search_and_fold_stand_at_the_right_of_the_tab_row_at_1366_and_1024() {
         assert!(hint.x < fold.left() && hint.x > tabs[1].right(), "{w}: the field is between the tabs and Fold ({hint:?})");
         // The open list at the right edge stays in the window.
         search_for(&mut h, "p");
-        let row = h.get_all_by_role(Role::Button).filter(|b| b.accesskit_node().description().is_some_and(|d| d.contains('›'))).next();
+        let row = h.get_all_by_role(Role::Button).find(|b| b.accesskit_node().description().is_some_and(|d| d.contains('›')));
         if let Some(r) = row {
             let r = r.rect();
             assert!(r.right() <= w + 0.5 && r.left() >= 0.0, "{w}: the list row is inside the window: {r:?}");

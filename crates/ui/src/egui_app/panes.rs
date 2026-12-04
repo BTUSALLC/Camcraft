@@ -49,7 +49,9 @@ mod workflow;
 
 pub use app_bar::app_bar;
 pub use menu_bar::menu_bar_h;
-pub use ribbon_strip::{ribbon, ribbon_panel_h, ribbon_panel_h_for};
+pub use ribbon_strip::{ribbon, ribbon_panel_h_for};
+#[cfg(test)]
+pub use ribbon_strip::ribbon_panel_h;
 pub use status_bar::status;
 pub(super) use cmd::Cmd;
 pub(super) use ribbon_layout::{Cell, GAP as RIBBON_GAP};
