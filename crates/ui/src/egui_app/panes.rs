@@ -43,6 +43,7 @@ mod ribbon_strip;
 mod run;
 mod section_drop;
 mod status_bar;
+pub(crate) mod status_chips;
 mod table;
 mod view_menus;
 mod workflow;
@@ -53,6 +54,8 @@ pub use ribbon_strip::{ribbon, ribbon_panel_h_for};
 #[cfg(test)]
 pub use ribbon_strip::ribbon_panel_h;
 pub use status_bar::status;
+#[cfg(test)]
+pub(crate) use status_chips::texts as status_chip_texts;
 pub(super) use cmd::Cmd;
 pub(super) use ribbon_layout::{Cell, GAP as RIBBON_GAP};
 #[cfg(test)]
