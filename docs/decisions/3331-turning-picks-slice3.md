@@ -42,3 +42,30 @@ its refusal names the growth.
 
 **Cost to change.** Small. Each arm has one call; the capability is one
 row in `KindInfo::pick`; the law is one file.
+
+### Rework after the review of `505b4ec18`
+
+**Decided.** Three more tests, each refused by name:
+
+- Where the feed between the pick and the cut is inside the bar (the
+  stock, or the part when no stock is set), the blade's band stays in the
+  groove window: the kind's top and bottom Z. The law now reads that
+  window from the arm (`BladePickLaw::window`). `Bar::inside` gives the
+  stretch of a move inside the bar; `Bar::crossed` reads it.
+- A pick needs a gap of the tolerance over the bar's radius: the bar of
+  the blade law is grown by the tolerance in radius, not by 0.
+- A pick with a negative X stands on the far side of the axis. It is
+  refused, not folded over to the near side.
+
+**Why.** The band test read the part only. On a bar wider than the part,
+the first plunge of a rough starts in the stock, and a slanted feed took a
+side of the blade through stock outside the groove (the review's probe).
+Inside the window the material is cut anyway, so a feed that stays in the
+window removes nothing that the program keeps.
+
+**Dropped.**
+
+- A stock profile in the band test (the stock as it is after each pass):
+  the bar is a cylinder, and the window rule is stricter and simpler.
+- A slack wider than the tolerance on the window, or a gap larger than the
+  tolerance: the review asked for "at least the tolerance".
