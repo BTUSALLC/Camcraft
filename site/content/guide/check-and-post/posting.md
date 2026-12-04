@@ -38,7 +38,7 @@ or machine configuration. Check its travel, tools and clearance before use.
 | Mach4 | `mach4.cps` | Mach4 Mill | None dedicated |
 | RichAuto DSP A11 | `richauto.cps` | RichAuto DSP A11 router | None dedicated |
 | Mach3 | `mach3.cps` | Mach3 Mill | Mach3-era templates: `tormach-pcnc770.mch`, `tormach-pcnc770-s3.mch`, `tormach-pcnc1100-s1.mch`, `tormach-pcnc1100-s2.mch`, `tormach-pcnc1100-s3.mch`; select the post manually and check the installed control |
-| Heidenhain Klartext | `heidenhain-klartext.cps` | iTNC 530, NC software 340422 and later (the Picomax has 340490-03) | `fehlmann-picomax55.mch` |
+| Heidenhain Klartext | `heidenhain-klartext.cps` | iTNC 530, each NC software release that the dialect table knows, from 340422 (the Picomax has 340490-03); an unknown release is refused | `fehlmann-picomax55.mch` |
 | Fanuc Lathe | `fanuc-lathe.cps` | Fanuc turning | No control-specific file; generic `lathe.mch` template |
 | Tormach PathPilot Lathe | `tormach-lathe.cps` | PathPilot turning | `tormach-8l.mch`, `tormach-15l-slant-pro.mch`, `tormach-15lx-slant-pro.mch` |
 | Tormach PathPilot Plasma | `tormach-plasma.cps` | PathPilot plasma | `tormach-1300pl.mch` |

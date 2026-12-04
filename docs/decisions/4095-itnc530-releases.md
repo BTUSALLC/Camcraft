@@ -51,3 +51,10 @@ with option 2), and `itnc_60642x_04_cycles.nc` pins the Q395 words.
 **Cost to change later.** Low: a new flag value adds one branch in the
 post and one golden. The missing-identity refusal text still names
 "iTNC 530 NC 340490-03" as an example, to keep the 12 refusal goldens.
+
+**DIN/ISO post.** `assets/posts/heidenhain.cps` reads the same `g62Mode`
+flag. On 340422 without option 2 it now writes `G62 T..` (no P01/P02) and
+a rough request gives the option-2 note; with option 2 it writes the P01
+form. Before this PR it wrote `G62 T.. P01 0|1 P02 0` on 340422 in both
+cases. The new output is the careful one. The test
+`itnc_340422_g62_mode_needs_option_2_as_34049x` (ISO post) pins both cases.
