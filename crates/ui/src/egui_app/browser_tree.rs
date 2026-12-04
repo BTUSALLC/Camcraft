@@ -316,6 +316,8 @@ fn op_row(
             (k.to_string(), op_icon(k))
         })
         .unwrap_or_else(|| (String::new(), Icon::Generate));
+    // The one operation state (#5488): the same count and word as the band.
+    let op_state = crate::operation_state::OperationState::of(w, entity);
     let status = operation::status_of(w, entity);
     let tag = match status {
         operation::OpStatus::Never => "never",
@@ -323,8 +325,6 @@ fn op_row(
         operation::OpStatus::Ok => "ok",
         operation::OpStatus::Stale => "STALE",
     };
-    // The one operation state (#5488): the same count and word as the band.
-    let op_state = crate::operation_state::OperationState::of(w, entity);
     let warns = op_state.warnings;
     let warn_text = match op_state.warning_count_text() {
         t if t.is_empty() => t,
