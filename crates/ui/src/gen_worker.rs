@@ -250,7 +250,8 @@ impl State {
                         let n = os.as_ref().map_or(tp.warnings.len(), |o| o.warnings);
                         let mut s = tp.path.status_summary(name, n, unit);
                         if let Some(o) = os.as_ref().filter(|o| o.refusing > 0) {
-                            s.push_str(&format!(" - post will be refused ({} blocking)", o.refusing));
+                            let count = format!("{n} warning(s)");
+                            s = s.replacen(&count, &format!("{count}, {} stop the post", o.refusing), 1);
                         }
                         s
                     }

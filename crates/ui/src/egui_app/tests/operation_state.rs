@@ -68,7 +68,7 @@ fn all_surfaces_show_the_same_count_and_state_for_the_seed() {
     h.run_steps(3);
     let status = h.state().state.status.clone();
     assert!(status.contains(&format!("{n} warning(s)")), "the status line's count: {status}");
-    assert!(status.contains("post will be refused"), "{status}");
+    assert!(status.contains("stop the post"), "the status line names the refusal: {status}");
 }
 
 #[test]
