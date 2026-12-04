@@ -246,11 +246,13 @@ fn the_document_tab_has_a_close_button_that_asks_before_discarding() {
     let tab = rect(&h, Role::Tab, &panes::document_name(&h.state().state));
     assert!(tab.contains_rect(close), "the x {close:?} sits inside the tab {tab:?}");
     assert!(close.left() > tab.center().x, "the x sits at the right end of the tab");
-    // A clean document closes without a prompt.
+    // A clean document closes without a prompt: the New command ran (it
+    // counts the document version up) and nothing is held.
+    let version = h.state().state.doc_version;
     h.get_by_role_and_label(Role::Button, panes::CLOSE_TAB).click();
     h.run_steps(3);
-    let st = &h.state().state;
-    assert!(st.unsaved_prompt.is_none(), "a clean document closes without a prompt; dirty {} status {:?} name {:?}", st.history.is_dirty(), st.status, panes::document_name(st));
+    assert!(h.state().state.doc_version > version, "the x of a clean document ran the New command");
+    assert!(h.state().state.unsaved_prompt.is_none(), "a clean document closes without a prompt");
     // An edit marks the document as changed: the x asks, and keeps the work.
     create_setup(&mut h);
     assert!(h.state().state.history.is_dirty());
