@@ -139,6 +139,6 @@ fn an_svg_on_a_tilted_stock_names_the_missing_top_face() {
     let refused = ImportSvg::from_bytes(&tilted, None, "a.svg", svg, &opts("S"));
     assert!(
         matches!(&refused, Err(e) if e.to_string().contains("no flat top face") && !e.to_string().contains("has no stock")),
-        "the SVG refusal names the top face: {refused:?}"
+        "the SVG refusal names the top face"
     );
 }
