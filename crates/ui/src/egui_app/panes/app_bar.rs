@@ -225,6 +225,9 @@ pub(super) fn help_rows(ui: &mut Ui, state: &mut State) {
     if crate::egui_app::layout::button(ui, "Tips").clicked() {
         state.tips_open = true;
     }
+    if crate::egui_app::layout::button(ui, "Keyboard shortcuts").clicked() {
+        state.shortcuts_open = true;
+    }
     if crate::egui_app::layout::button(ui, "User guide").clicked() {
         browser_open::open(ui, state.browser_build, "help-browser", help_result_id(), HELP_URL);
     }
