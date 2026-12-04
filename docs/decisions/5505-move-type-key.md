@@ -1,4 +1,4 @@
-# 5505 - the move-type key card
+## #5505 - The move-type key card
 
 Part of #4245 (revD slice 11). Decisions taken without the maintainer:
 
@@ -22,3 +22,7 @@ Part of #4245 (revD slice 11). Decisions taken without the maintainer:
   viewport under it keeps its pointer), as the heights key. A guarantee
   that no arrow ever lies under the card is not possible for a card at a
   fixed place; the fit view leaves the part clear of the top-left margin.
+- **Cost to change later.** Low: view state only, no document, toolpath or
+  G-code change. A Lead row needs a Lead move kind in the path model first;
+  dashed Rapid needs a path-line shader change; the card is one module
+  (`move_key.rs`) and one predicate (`path_overlay::path_shown`).

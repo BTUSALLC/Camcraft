@@ -89,10 +89,14 @@ fn the_heights_key_and_the_move_key_never_overlap() {
     state.show_all_paths = true;
     assert!(!kinds(&state).is_empty(), "paths show and no Heights group is open: the move key stands");
     assert!(hk::rows(&state).is_empty(), "and the heights key does not");
+    // The Heights group opens with the operation: its name and its draft.
     state.op_ui.name = "Face1".into();
-    if !crate::interact::height_planes(&state).is_empty() {
-        assert!(kinds(&state).is_empty(), "the heights key wins while the Heights group is open");
-    }
+    assert!(
+        !crate::interact::height_planes(&state).is_empty(),
+        "Face1 open: its height planes stand (the test must not pass vacuously)"
+    );
+    assert!(!hk::rows(&state).is_empty(), "the heights key stands");
+    assert!(kinds(&state).is_empty(), "the heights key wins while the Heights group is open");
 }
 
 #[test]

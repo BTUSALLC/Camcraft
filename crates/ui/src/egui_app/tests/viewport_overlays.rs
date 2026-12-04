@@ -112,3 +112,20 @@ fn the_move_key_yields_to_the_heights_key_in_the_shell() {
     assert!(h.query_by_label(heights_key::KEY_LABEL).is_some(), "the heights key of the open operation");
     assert!(h.query_by_label(move_key::KEY_LABEL).is_none(), "the move key yields while the Heights group is open");
 }
+
+/// #5505: with no operation open and paths shown (Show all toolpaths) the
+/// move key draws in the shell and the heights key does not.
+#[test]
+fn the_move_key_draws_in_the_shell_when_paths_show_and_no_operation_is_open() {
+    let mut h = Harness::builder().with_size(Vec2::new(1366.0, 768.0)).build_ui_state(frame, ShellUi::seeded());
+    h.run_steps(3);
+    h.state_mut().state.show_all_paths = true;
+    h.run_steps(3);
+    assert!(h.state().state.op_ui.name.is_empty(), "no operation is open");
+    assert!(h.query_by_label(heights_key::KEY_LABEL).is_none(), "no heights key without an open operation");
+    assert!(h.query_by_label(move_key::KEY_LABEL).is_some(), "the move key draws for the shown paths");
+    assert!(
+        painted(&h).iter().any(|(t, _)| *t == move_key::title_text()),
+        "the card paints its capital title"
+    );
+}
