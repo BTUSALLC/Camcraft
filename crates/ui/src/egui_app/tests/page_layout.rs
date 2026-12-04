@@ -176,7 +176,7 @@ fn layout_page_stock() {
     assert_page_layout(
         &h,
         "Stock",
-        &["Shape", "Size", "Position and rotation", "Stock axis", "Fit to models", "Apply", "DXF profiles", "Quick op", "Add quick op"],
+        &["Shape", "Size", "Position and rotation", "Stock axis", "Fit to models", "Apply", "Profiles", "Add text…", "Quick op", "Add quick op"],
     );
 }
 
