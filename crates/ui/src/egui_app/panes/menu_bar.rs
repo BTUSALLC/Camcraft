@@ -51,6 +51,7 @@ pub(super) fn bar_style(pal: &Tokens) -> impl Fn(&mut egui::Style) + Send + Sync
         egui::containers::menu::menu_style(s);
         // revD: 13 pt type in the bar.
         s.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(MENU_TYPE));
+        s.override_font_id = Some(egui::FontId::proportional(MENU_TYPE));
         s.spacing.button_padding.x = MENU_PAD;
         s.spacing.item_spacing.x = MENU_GAP - 2.0 * MENU_PAD;
         let w = &mut s.visuals.widgets;

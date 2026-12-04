@@ -17,11 +17,9 @@ use super::cmd::{Cmd, tip_of};
 use super::gates::{disabled_reason, enabled};
 use super::run::run_direct;
 
-/// One quick action: its command, its id in the kit's bar layout, its
-/// AccessKit name, its glyph and its text when the glyph is not loaded.
+/// One quick action: its command, its AccessKit name, its glyph and its text when the glyph is not loaded.
 pub(in crate::egui_app) struct Quick {
     pub(in crate::egui_app) cmd: Cmd,
-    pub(in crate::egui_app) id: &'static str,
     pub(in crate::egui_app) name: &'static str,
     icon: Icon,
     short: &'static str,
@@ -31,9 +29,9 @@ pub(in crate::egui_app) struct Quick {
 /// ribbon cells ("Save", "Undo", "Redo"), so that each name finds one
 /// button.
 pub(in crate::egui_app) static QUICK: [Quick; 3] = [
-    Quick { cmd: Cmd::Save, id: "save", name: "Quick Save", icon: Icon::Save, short: "S" },
-    Quick { cmd: Cmd::Undo, id: "undo", name: "Quick Undo", icon: Icon::Undo, short: "U" },
-    Quick { cmd: Cmd::Redo, id: "redo", name: "Quick Redo", icon: Icon::Redo, short: "R" },
+    Quick { cmd: Cmd::Save, name: "Quick Save", icon: Icon::Save, short: "S" },
+    Quick { cmd: Cmd::Undo, name: "Quick Undo", icon: Icon::Undo, short: "U" },
+    Quick { cmd: Cmd::Redo, name: "Quick Redo", icon: Icon::Redo, short: "R" },
 ];
 
 /// The document tab's widest box; a longer name is cut.
@@ -109,7 +107,7 @@ pub(super) fn divider(ui: &Ui, at: Pos2, ink: Color32) {
 pub(super) fn home_button(ui: &mut Ui, state: &mut State, bar: Rect, x: f32, skin: &theme::AppBar) {
     let size = solidcraft_ui_kit::app_bar::ITEM_HEIGHT;
     let rect = Rect::from_center_size(Pos2::new(x, bar.center().y), Vec2::new(size, super::menu_bar::bar_item_h(bar.height())));
-    let resp = ui.interact(rect, ui.id().with("camcraft-app-bar-home"), Sense::click());
+    let resp = ui.interact(rect, ui.scope_id().with("camcraft-app-bar-home"), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, crate::egui_app::home::HOME));
     if resp.hovered() || resp.is_pointer_button_down_on() {
         ui.painter().rect_filled(rect, CornerRadius::same(solidcraft_ui_kit::app_bar::ITEM_RADIUS), skin.hover);
@@ -121,16 +119,11 @@ pub(super) fn home_button(ui: &mut Ui, state: &mut State, bar: Rect, x: f32, ski
     }
 }
 
-/// The × of the one tab. A clean document closes into a new empty one (the
-/// New command); a document with unsaved changes is not closed: the status
-/// line says so (a close must not lose work without a prompt).
+/// The × of the one tab. With one document per window, closing it is the
+/// New command: a clean document becomes a new empty one, and a document
+/// with unsaved changes first gets the Discard prompt (`hold_if_unsaved`).
 pub(in crate::egui_app) fn close_document(state: &mut State) {
-    if state.history.is_dirty() {
-        state.status = "Close document: it has unsaved changes. Save it first.".to_owned();
-        diag_warn!("{}", state.status);
-    } else {
-        run_direct(Cmd::New, state);
-    }
+    run_direct(Cmd::New, state);
 }
 
 /// The one document tab (one project is open at a time) and its ×. The
@@ -152,7 +145,7 @@ pub(super) fn doc_tab(ui: &mut Ui, state: &mut State, pal: &Tokens) {
     let path = state.project_path.as_ref().map_or_else(|| "Not saved yet".to_owned(), |p| p.display().to_string());
     resp.on_hover_text(path);
     if rect.width() >= CLOSE_BOX + 18.0 {
-        let x = ui.interact(cross, ui.id().with("camcraft-app-bar-tab-close"), Sense::click());
+        let x = ui.interact(cross, ui.scope_id().with("camcraft-app-bar-tab-close"), Sense::click());
         x.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, CLOSE_TAB));
         if x.hovered() {
             ui.painter().rect_filled(cross, CornerRadius::same(4), skin.hover);

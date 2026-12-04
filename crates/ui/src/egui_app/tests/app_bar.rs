@@ -235,30 +235,28 @@ fn the_app_bar_menu_titles_are_13_pt_and_28_pt_apart() {
     }
 }
 
-/// revD: the document tab has a close ×. On a clean document it closes
-/// into a new one; with unsaved changes it refuses and says so.
+/// revD: the document tab has a close ×. It runs the New command: a clean
+/// document closes into a new one at once, and a document with unsaved
+/// changes gets the Discard prompt first and keeps its work.
 #[test]
-fn the_document_tab_has_a_close_button_that_keeps_unsaved_work() {
+fn the_document_tab_has_a_close_button_that_asks_before_discarding() {
     let mut h = shell_harness();
     h.run_steps(3);
     let close = rect(&h, Role::Button, panes::CLOSE_TAB);
     let tab = rect(&h, Role::Tab, &panes::document_name(&h.state().state));
-    assert!(tab.contains_rect(close), "the × {close:?} sits inside the tab {tab:?}");
-    assert!(close.left() > tab.center().x, "the × sits at the right end of the tab");
-    // An edit marks the document as changed: the × does not discard it.
+    assert!(tab.contains_rect(close), "the x {close:?} sits inside the tab {tab:?}");
+    assert!(close.left() > tab.center().x, "the x sits at the right end of the tab");
+    // A clean document closes without a prompt.
+    h.get_by_role_and_label(Role::Button, panes::CLOSE_TAB).click();
+    h.run_steps(3);
+    assert!(h.state().state.unsaved_prompt.is_none(), "a clean document closes without a prompt");
+    // An edit marks the document as changed: the x asks, and keeps the work.
     create_setup(&mut h);
     assert!(h.state().state.history.is_dirty());
     h.get_by_role_and_label(Role::Button, panes::CLOSE_TAB).click();
-    h.run_steps(2);
-    assert!(h.state().state.history.is_dirty(), "the × kept the unsaved work");
-    assert!(h.state().state.status.contains("unsaved"), "the status says why: {:?}", h.state().state.status);
-    // A clean document closes into a new empty one (no history).
-    let mut clean = shell_harness();
-    clean.run_steps(3);
-    clean.get_by_role_and_label(Role::Button, panes::CLOSE_TAB).click();
-    clean.run_steps(3);
-    assert!(!clean.state().state.history.is_dirty(), "a clean document closes without a mark");
-    assert!(clean.query_by_role_and_label(Role::Tab, "Untitled").is_some(), "the new document's tab shows");
+    h.run_steps(3);
+    assert!(h.state().state.unsaved_prompt.is_some(), "the x of a changed document asks first");
+    assert!(h.state().state.history.is_dirty(), "the x kept the unsaved work until the answer");
 }
 
 /// revD: the tab is a visible chip. Its fill, from the theme's inks, is

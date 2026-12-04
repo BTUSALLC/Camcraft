@@ -61,10 +61,10 @@ They sit left of Help and Settings, the least prominent spot, so that Help
 and Settings keep the revD places at the edge. The Donate ink is the
 theme's `on_accent` token.
 
-The tab has a close ×, as revD. With one document per window the × closes a
-clean document into a new empty one (the New command) and refuses on
-unsaved changes, with a status line: New has no save prompt, so a plain close
-would lose work. The tab fill is the active-tab ink with the bar's hover wash
+The tab has a close ×, as revD. With one document per window the × runs the New
+command: a clean document becomes a new empty one, and a document with
+unsaved changes gets the Discard prompt first (`hold_if_unsaved`), so nothing
+is lost without a question. The tab fill is the active-tab ink with the bar's hover wash
 over it, because the active-tab ink alone is within a few levels of the bar
 ground. A second tab and the "+" are not drawn: CamCraft has one document per
 window.
