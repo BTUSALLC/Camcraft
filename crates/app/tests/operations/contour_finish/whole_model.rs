@@ -89,7 +89,7 @@ fn the_finish_allowance_never_moves_the_floor_of_the_whole_model() {
     };
     let plain = generate(&world, model(), whole(None, None, 0.5, 0.0)).expect("plain");
     let base = hole_floor(&plain);
-    assert!(base >= FLOOR + 0.5 - 1e-9 && base < FLOOR + 5.0, "the hole ring stops on its floor: {base}");
+    assert!((FLOOR + 0.5 - 1e-9..FLOOR + 5.0).contains(&base),"the hole ring stops on its floor: {base}");
     for a in [0.0, 0.3, 1.2] {
         let f = ContourFinish { allowance: a, passes: 2, spring_passes: 1 };
         let path = generate(&world, model(), whole(Some(f), None, 0.5, 0.0)).expect("bands");
