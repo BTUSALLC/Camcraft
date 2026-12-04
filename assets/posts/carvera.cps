@@ -236,9 +236,9 @@ function centerWords(p) {
 
 // ------------------------------------------------------------ comments
 // Program commentary (#257): setup, operation and tool, for the operator.
-// User text is cleaned: a parenthesis would end the comment early and ;
-// opens a line comment, so both become spaces; printable ASCII only,
-// capped at 40 characters.
+// User text is cleaned: a parenthesis would end the comment early, ; opens
+// a line comment, and ! and ~ are the grbl-family feed hold and cycle start
+// (#5421), so all become spaces; printable ASCII only, capped at 40.
 var setupName = "", setupSaid = "", opName = "", opKind = "";
 var toolName = "", toolKind = "", toolDia = 0, toolCr = 0;
 // Grbl takes `?` (status report), `!` (feed hold), `~` (cycle start) and

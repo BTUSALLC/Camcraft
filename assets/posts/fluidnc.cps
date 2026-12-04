@@ -288,9 +288,10 @@ function centerWords(p) {
 // the operator reading the program - never a word the control moves on.
 // User text is cleaned for this dialect: a parenthesis would end the
 // comment early (grbl-family comments do not nest), % is the tape's end
-// mark and ; opens a line comment, so all three become spaces; printable
-// ASCII only, capped at 40 characters (grbl-family controls read a
-// bounded line buffer).
+// mark, ; opens a line comment, and ! (feed hold) and ~ (cycle start) are
+// real-time commands that Grbl takes out of the stream anywhere, a comment
+// included (#5421: Grbl v1.1 wiki, "Commands"), so all become spaces;
+// printable ASCII only, capped at 40 characters (a bounded line buffer).
 var setupName = "", setupSaid = "", opName = "", opKind = "";
 var toolName = "", toolKind = "", toolDia = 0, toolCr = 0;
 // Grbl takes `?` (status report), `!` (feed hold), `~` (cycle start) and
