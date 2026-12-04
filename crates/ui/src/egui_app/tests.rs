@@ -94,6 +94,7 @@ mod machines_edit;
 mod machines_axis_chain;
 mod machine_wire_edm;
 mod machine_editor_names;
+mod tool_library_names;
 mod unsaved;
 mod post_refusal;
 #[cfg(not(target_arch = "wasm32"))]
