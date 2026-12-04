@@ -5,9 +5,10 @@
 `crates/ui/src/egui_app/panes/app_bar.rs`. The parts:
 
 - The CamCraft logotype (`assets/logo`) and the name "CamCraft" at the left.
-- Home (the start page toggle), then the kit's File button. A click on File
-  opens the table's File menu in an egui menu popup.
-- The quick actions Save, Undo and Redo in the kit's quick slots. CamCraft
+- The kit's File button. A click on File opens the table's File menu in an
+  egui menu popup. Home (the start page toggle) is drawn by the app after
+  the quick actions.
+- The quick actions Save, Undo and Redo, drawn by the app. CamCraft
   draws them with its own PNG glyphs (`icon-save`, `icon-undo`,
   `icon-redo`). Their AccessKit names are "Quick Save", "Quick Undo" and
   "Quick Redo", because the ribbon cells keep "Save", "Undo" and "Redo".
@@ -15,8 +16,8 @@
   document tab in the space that the kit leaves for the document tabs.
   The tab shows the project file name, or "Untitled", with `*` for unsaved
   changes.
-- At the right: the Donate pill, Settings, Help (a menu with Tips and User
-  guide) and the kit's report button, named "Feedback" (icon only).
+- At the right: the Donate pill, the kit's report button, named "Feedback"
+  (icon only), Help (a menu with Tips and User guide) and Settings.
 
 Each click goes to the path that it used before. Menu rows and quick
 actions run `run_direct`. Home and Settings toggle their view state. Donate
@@ -33,7 +34,7 @@ keep 8), and the operation page keeps 112 points for its action bar (it was
 120; the bar needs about 80, with room for an error line). The Machine page
 buttons, the Model page and the Boundary row of the 2D Contour and 2D Pocket
 pages at 1366x768 keep their places.
-`layout_window_app_bar_keeps_the_menu_bar_height` pins the height and the
+`layout_window_app_bar_height_and_boundary_row` pins the height and the
 Boundary row; its checks are not loosened. The ribbon tab test reads the
 bar height now, because its search for the tab underline had the old bar
 height as a literal (60).
@@ -44,6 +45,38 @@ shows 36), and kit items of our own size (the kit sets them).
 The kit paints the name and the pill label in its semibold face. A context
 without that face (a bare test harness) gets the mark and an unlabelled
 pill, not a panic.
+
+Order (revD fix, same PR): the left side is the logo and name, the menus
+(File from the kit, the others from the app, 13 point type, 28 points
+text to text), a divider, the quick actions Save, Undo and Redo, Home and the
+document tab. The kit's File button cannot be hidden, so the kit bar keeps
+only File at the left (a saved kit layout hides Home and gives the kit no
+quick slots); the app draws the rest in the room after File. The right side
+is Donate, Feedback, Help, Settings (Settings at the edge, revD).
+
+Home: kept (it is a CamCraft function, the start page). It sits after the
+quick actions because revD has no Home; it is the least used left control.
+Donate and Feedback: kept, they are CamCraft features revD does not show.
+They sit left of Help and Settings, the least prominent spot, so that Help
+and Settings keep the revD places at the edge. The Donate ink is the
+theme's `on_accent` token.
+
+The tab has a close ×, as revD. With one document per window the × closes a
+clean document into a new empty one (the New command) and refuses on
+unsaved changes, with a status line: New has no save prompt, so a plain close
+would lose work. The tab fill is the active-tab ink with the bar's hover wash
+over it, because the active-tab ink alone is within a few levels of the bar
+ground. A second tab and the "+" are not drawn: CamCraft has one document per
+window.
+
+Kept as before, by the rule "kit or assets, else keep ours": the settings
+glyph stays a gear (the kit has no sliders glyph), and the logo stays our
+PNG at 20 points (neither the kit nor `assets/` has the outlined
+rounded-square mark of revD).
+
+The quick actions are no longer in the kit's quick slots, so the kit's
+overflow menu does not list them at a narrow width: the app row clips (the
+tab shrinks first, then Home and the quick actions are left out).
 
 Home, Donate, Settings and Help left the ribbon's top band. The update notice
 keeps the band's right end.

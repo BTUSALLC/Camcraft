@@ -53,9 +53,9 @@ pub(super) use cmd::{GENERATE_NAME, label_of, ribbon_plan, text_of, tip_of};
 #[cfg(test)]
 pub(super) use app_bar::{FEEDBACK, FILE_MENU, HELP, HELP_URL, HIDE_DONATE, NAME};
 #[cfg(test)]
-pub(super) use app_bar_doc::{QUICK, document_name};
+pub(super) use app_bar_doc::{CLOSE_TAB, QUICK, document_name, tab_fill};
 #[cfg(test)]
-pub(super) use menu_bar::{menu_cmds, ribbon_cmds};
+pub(super) use menu_bar::{MENU_GAP, MENU_TYPE, menu_cmds, ribbon_cmds};
 #[cfg(test)]
 pub(super) use table::{Menu, TABLE, id_of, menu_rows};
 #[cfg(test)]

@@ -256,9 +256,8 @@ fn layout_window_menu_bar() {
     let mut bottom = f32::NEG_INFINITY;
     for m in panes::Menu::ALL {
         let r = h.get_by_role_and_label(Role::Button, &format!("{} menu", m.title())).rect();
-        // The harness wraps the frame in an 8 px margin. The kit's File
-        // button is taller than the bar: it centres on it, and the panel
-        // clips it to the bar (#5232).
+        // The harness wraps the frame in an 8 px margin. The File button
+        // is the kit's (26 points) and centres on the 36 point bar (#5232).
         let bar = egui::Rect::from_min_max(egui::pos2(r.left(), 8.0), egui::pos2(r.right(), 8.0 + bar_h));
         assert!(r.center().y >= bar.top() && r.center().y <= bar.bottom(), "{} menu {r:?} leaves the bar", m.title());
         let r = r.intersect(bar);

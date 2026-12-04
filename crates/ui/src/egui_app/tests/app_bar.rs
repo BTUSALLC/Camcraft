@@ -1,7 +1,8 @@
 //! #5232 (revD slice 6): the application bar. It draws with the kit's bar,
 //! names the document in one tab and the menus by their AccessKit names,
 //! and its quick actions run the same commands as the ribbon cells. Its
-//! named layout test is `layout_window_app_bar`.
+//! named layout test is `layout_window_app_bar`. The revD order, the menu
+//! type and spacing, the tab's close button and fill have a test each.
 //! Gate map: covers ui::egui_app::panes, ui::egui_app::shell.
 //! Provenance: our own tests over our own bar; no vendor material.
 
@@ -91,8 +92,8 @@ fn a_quick_action_runs_the_same_command_as_the_ribbon() {
 }
 
 /// #1953: the bar's coarse layout at the smallest supported window. The
-/// start zone runs Home, File, the quick actions, the other menus and the
-/// document tab, left to right; Donate, Settings, Help and Feedback sit in
+/// start zone runs the name, the menus, the quick actions, Home and the
+/// document tab, left to right; Donate, Feedback, Help and Settings sit in
 /// the right half; all are inside the bar, above the ribbon.
 #[test]
 fn layout_window_app_bar() {
@@ -101,30 +102,18 @@ fn layout_window_app_bar() {
     h.run_steps(3);
     let bar_bottom = 8.0 + panes::menu_bar_h(&theme::current()) + 1.0;
     let width = h.ctx.content_rect().width();
-    let name = panes::document_name(&h.state().state);
-    let rect = |h: &H, role: Role, label: &str| h.get_by_role_and_label(role, label).rect();
-    let mut start = vec![rect(&h, Role::Button, super::super::home::HOME), rect(&h, Role::Button, panes::FILE_MENU)];
-    for q in &panes::QUICK {
-        start.push(rect(&h, Role::Button, q.name));
-    }
-    for m in panes::Menu::ALL.iter().filter(|m| **m != panes::Menu::File) {
-        start.push(rect(&h, Role::Button, &format!("{} menu", m.title())));
-    }
-    start.push(rect(&h, Role::Tab, &name));
-    for pair in start.windows(2) {
-        assert!(pair[0].right() <= pair[1].left() + 1.0, "start zone out of order: {:?} then {:?}", pair[0], pair[1]);
-    }
-    let tab = start[start.len() - 1];
+    let (start, tab) = start_zone(&h);
+    let mut all = start.clone();
     for b in ["Donate", super::super::settings_drop::SETTINGS, panes::HELP, panes::FEEDBACK] {
         let r = rect(&h, Role::Button, b);
         assert!(r.left() > width * 0.5, "{b} {r:?} sits in the right half");
         assert!(r.left() >= tab.right(), "{b} {r:?} sits right of the document tab {tab:?}; start zone {start:?}");
-        start.push(r);
+        all.push(r);
     }
-    // The kit's own items are taller than the bar (#5232 keeps the old
-    // menu-bar height): they centre on it and the panel clips them to it.
+    // The bar is 36 points; its items (26 points) centre on it. The
+    // kit's own items sit inside it, the panel clips them to it.
     let bar = egui::Rect::from_min_max(egui::pos2(0.0, 8.0), egui::pos2(width, bar_bottom - 1.0));
-    for r in &start {
+    for r in &all {
         assert!(r.center().y >= bar.top() && r.center().y <= bar.bottom(), "{r:?} leaves the bar {bar:?}");
         let shown = r.intersect(bar).height();
         assert!(shown >= r.height().min(bar.height()) - 0.5, "{r:?} shows only {shown} of its height in the bar {bar:?}");
@@ -136,12 +125,177 @@ fn layout_window_app_bar() {
     }
 }
 
-/// #5232 review: the bar takes no height from the pages under it. It is
-/// exactly the old menu bar's height, in both themes, and at 1366x768 the
-/// Boundary row of the 2D Pocket page lies inside the Properties pane's
-/// visible body, above its Generate footer.
+fn rect(h: &H, role: Role, label: &str) -> egui::Rect {
+    h.get_by_role_and_label(role, label).rect()
+}
+
+/// The start zone's rects in the revD order: File, the other menus, the
+/// quick actions, Home, then the document tab (returned apart).
+fn start_zone(h: &H) -> (Vec<egui::Rect>, egui::Rect) {
+    let mut start = vec![rect(h, Role::Button, panes::FILE_MENU)];
+    for m in panes::Menu::ALL.iter().filter(|m| **m != panes::Menu::File) {
+        start.push(rect(h, Role::Button, &format!("{} menu", m.title())));
+    }
+    for q in &panes::QUICK {
+        start.push(rect(h, Role::Button, q.name));
+    }
+    start.push(rect(h, Role::Button, super::super::home::HOME));
+    let tab = rect(h, Role::Tab, &panes::document_name(&h.state().state));
+    start.push(tab);
+    (start, tab)
+}
+
+/// revD, left side: the name, the menus, then Save, Undo and Redo, then the
+/// document tab. Home (a CamCraft function that revD does not show) sits
+/// after the quick actions, before the tab.
 #[test]
-fn layout_window_app_bar_keeps_the_menu_bar_height() {
+fn the_app_bar_left_side_follows_the_revd_order() {
+    let mut h = shell_harness();
+    h.set_size(egui::Vec2::new(1366.0, 768.0));
+    h.run_steps(3);
+    let (start, _) = start_zone(&h);
+    for pair in start.windows(2) {
+        assert!(pair[0].right() <= pair[1].left() + 1.0, "left side out of order: {:?} then {:?}; all {start:?}", pair[0], pair[1]);
+    }
+    let texts = bar_texts(&h);
+    let name = texts.iter().find(|t| t.text == panes::NAME).expect("the painted app name");
+    assert!(name.pos.x + name.width <= start[0].left() + 1.0, "the name {name:?} sits left of the File menu {:?}", start[0]);
+    // The first menu is File and the quick actions are after the last menu.
+    let last_menu = start[panes::Menu::ALL.len() - 1];
+    let first_quick = rect(&h, Role::Button, panes::QUICK[0].name);
+    assert!(last_menu.right() < first_quick.left(), "the quick actions come after the menus");
+}
+
+/// revD, right side: Help, then Settings at the edge. The CamCraft extras
+/// (Donate, Feedback) sit left of them, the least prominent spot.
+#[test]
+fn the_app_bar_right_side_follows_the_revd_order() {
+    let mut h = shell_harness();
+    h.set_size(egui::Vec2::new(1366.0, 768.0));
+    h.run_steps(3);
+    let order = ["Donate", panes::HIDE_DONATE, panes::FEEDBACK, panes::HELP, super::super::settings_drop::SETTINGS];
+    let rects: Vec<_> = order.iter().map(|b| rect(&h, Role::Button, b)).collect();
+    for (pair, names) in rects.windows(2).zip(order.windows(2)) {
+        assert!(pair[0].right() <= pair[1].left() + 1.0, "{} is not left of {}: {:?} {:?}", names[0], names[1], pair[0], pair[1]);
+    }
+    let width = h.ctx.content_rect().width();
+    assert!(rects[4].right() > width - 24.0, "Settings sits at the right edge: {:?}", rects[4]);
+}
+
+/// One painted text of the bar: its text, top left, width and font size.
+#[derive(Debug)]
+struct Painted {
+    text: String,
+    pos: egui::Pos2,
+    width: f32,
+    size: f32,
+}
+
+/// Every text of the last frame that lies in the bar's rows.
+fn bar_texts(h: &H) -> Vec<Painted> {
+    fn walk(shape: &egui::Shape, out: &mut Vec<Painted>) {
+        match shape {
+            egui::Shape::Text(t) => out.push(Painted {
+                text: t.galley.text().to_owned(),
+                pos: t.pos,
+                width: t.galley.size().x,
+                size: t.galley.job.sections.first().map_or(0.0, |s| s.format.font_id.size),
+            }),
+            egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for s in &h.output().shapes {
+        walk(&s.shape, &mut out);
+    }
+    let bottom = 8.0 + panes::menu_bar_h(&theme::current());
+    out.retain(|t| t.pos.y < bottom);
+    out
+}
+
+/// revD: the menu titles are 13 point type, about 28 points apart (text to
+/// text), the File title of the kit's button included.
+#[test]
+fn the_app_bar_menu_titles_are_13_pt_and_28_pt_apart() {
+    let mut h = shell_harness();
+    h.set_size(egui::Vec2::new(1366.0, 768.0));
+    h.run_steps(3);
+    let texts = bar_texts(&h);
+    let titles: Vec<&Painted> = panes::Menu::ALL
+        .iter()
+        .map(|m| texts.iter().find(|t| t.text == m.title()).unwrap_or_else(|| panic!("{} is painted; painted {texts:?}", m.title())))
+        .collect();
+    for t in &titles {
+        assert!((t.size - panes::MENU_TYPE).abs() < 0.01, "{} is {} pt, not {}: {t:?}", t.text, t.size, panes::MENU_TYPE);
+    }
+    for pair in titles.windows(2) {
+        let gap = pair[1].pos.x - (pair[0].pos.x + pair[0].width);
+        assert!((gap - panes::MENU_GAP).abs() <= 1.5, "{} to {} is {gap} pt apart, want {}", pair[0].text, pair[1].text, panes::MENU_GAP);
+    }
+}
+
+/// revD: the document tab has a close ×. On a clean document it closes
+/// into a new one; with unsaved changes it refuses and says so.
+#[test]
+fn the_document_tab_has_a_close_button_that_keeps_unsaved_work() {
+    let mut h = shell_harness();
+    h.run_steps(3);
+    let close = rect(&h, Role::Button, panes::CLOSE_TAB);
+    let tab = rect(&h, Role::Tab, &panes::document_name(&h.state().state));
+    assert!(tab.contains_rect(close), "the × {close:?} sits inside the tab {tab:?}");
+    assert!(close.left() > tab.center().x, "the × sits at the right end of the tab");
+    // An edit marks the document as changed: the × does not discard it.
+    create_setup(&mut h);
+    assert!(h.state().state.history.is_dirty());
+    h.get_by_role_and_label(Role::Button, panes::CLOSE_TAB).click();
+    h.run_steps(2);
+    assert!(h.state().state.history.is_dirty(), "the × kept the unsaved work");
+    assert!(h.state().state.status.contains("unsaved"), "the status says why: {:?}", h.state().state.status);
+    // A clean document closes into a new empty one (no history).
+    let mut clean = shell_harness();
+    clean.run_steps(3);
+    clean.get_by_role_and_label(Role::Button, panes::CLOSE_TAB).click();
+    clean.run_steps(3);
+    assert!(!clean.state().state.history.is_dirty(), "a clean document closes without a mark");
+    assert!(clean.query_by_role_and_label(Role::Tab, "Untitled").is_some(), "the new document's tab shows");
+}
+
+/// revD: the tab is a visible chip. Its fill, from the theme's inks, is
+/// clearly off the bar's ground in the dark and the light theme, and the
+/// bar paints a rect of that fill at the tab.
+#[test]
+fn the_document_tab_fill_shows_in_both_themes() {
+    for t in [theme::Tokens::DARK, theme::Tokens::LIGHT] {
+        let skin = theme::app_bar(&t);
+        let (f, g) = (panes::tab_fill(&skin).to_array(), skin.fill.to_array());
+        let off = (0..3).map(|i| f[i].abs_diff(g[i])).max().unwrap_or(0);
+        assert!(off >= 16, "the tab fill {f:?} is within {off} levels of the bar {g:?}");
+    }
+    let mut h = shell_harness();
+    h.run_steps(2);
+    theme_set(&h.state_mut().state.world, &ThemeRef::Named("light".to_owned()));
+    h.run_steps(4);
+    let skin = theme::app_bar(&theme::current());
+    let want = panes::tab_fill(&skin);
+    let tab = rect(&h, Role::Tab, &panes::document_name(&h.state().state));
+    fn walk(shape: &egui::Shape, want: egui::Color32, tab: egui::Rect) -> bool {
+        match shape {
+            egui::Shape::Rect(r) => r.fill == want && r.rect.intersects(tab),
+            egui::Shape::Vec(v) => v.iter().any(|s| walk(s, want, tab)),
+            _ => false,
+        }
+    }
+    assert!(h.output().shapes.iter().any(|s| walk(&s.shape, want, tab)), "no rect of the fill {want:?} at the tab {tab:?} in the light theme");
+}
+
+/// #5232 review: the bar is the revD height of 36 points (the old menu
+/// bar was 24), in both themes. The pages give the 12 points back, so at
+/// 1366x768 the Boundary row of the 2D Contour and 2D Pocket pages lies
+/// inside the Properties pane's visible body, above its Generate footer.
+/// This Boundary-row check is new in this PR (main has none).
+#[test]
+fn layout_window_app_bar_height_and_boundary_row() {
     for t in [theme::Tokens::DARK, theme::Tokens::LIGHT] {
         let old = (t.control_height + 4.0).max(t.font_row * 1.3 + 6.0).round();
         assert_eq!(panes::menu_bar_h(&t), old.max(36.0), "the app bar is the revD height of 36 points");

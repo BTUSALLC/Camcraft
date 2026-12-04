@@ -1,7 +1,9 @@
 //! The application bar (#5232, revD slice 6): SolidCraft's kit bar
-//! (`solidcraft_ui_kit::app_bar`) with the CamCraft mark and name, Home,
-//! the File menu, the quick actions Save, Undo and Redo, the other menus,
-//! one document tab, the Donate link, Feedback, Help and Settings.
+//! (`solidcraft_ui_kit::app_bar`) with the CamCraft mark and name and the
+//! File menu at the left; right of it, drawn by the app, the other menus,
+//! a divider, the quick actions Save, Undo and Redo, Home and one document
+//! tab; at the right the Donate link, Feedback, Help and Settings, in the
+//! order of the revD mockup (Help, then Settings, at the edge).
 //!
 //! The bar only draws and reports clicks. Each click goes to the path that
 //! it used before: the menus and the quick actions run `run_direct` (the
@@ -14,14 +16,15 @@
 
 use egui::{Color32, Id, Pos2, Rect, Ui, Vec2, pos2};
 use solidcraft_ui_kit::app_bar::{self, AppBar, BarAction, BarButton, Handles, Pill, Report};
+use solidcraft_ui_kit::app_bar_items::{Layout, Placement, Zone};
 
 use crate::egui_app::icons::IconSet;
 use crate::egui_app::theme::{self, Tokens};
 use crate::egui_app::{browser_open, donate, home, settings_drop};
 use crate::state::State;
 
-use super::app_bar_doc::{doc_tab, quick_actions, QUICK};
-use super::menu_bar::{menu_body, menus};
+use super::app_bar_doc::{QUICK, divider, doc_tab, home_button, quick_actions};
+use super::menu_bar::{MENU_GAP, MENU_PAD, menu_body, menus};
 use super::run::run_direct;
 use super::table::Menu;
 
@@ -40,6 +43,28 @@ pub(in crate::egui_app) const HIDE_DONATE: &str = "Hide Donate";
 pub(in crate::egui_app) const FILE_MENU: &str = "File menu";
 
 const DONATE_ID: &str = "donate";
+
+/// From the kit's File text to the right edge of its button: its padding
+/// (8) and the layout gap (4) that the kit puts before the next item.
+const FILE_TAIL: f32 = 12.0;
+
+/// The kit's saved-layout list: the File button at the left, Home and the
+/// kit's quick slots hidden (the app draws them after the menus), and the
+/// right end as Donate, Feedback, Help, Settings (revD: Help, Settings
+/// at the edge). Built each frame; the bar saves nothing.
+fn kit_layout() -> Layout {
+    let at = |id: &str, zone, shown| Placement { id: id.to_owned(), zone, shown };
+    Layout {
+        items: vec![
+            at("file", Zone::Start, true),
+            at("home", Zone::Start, false),
+            at("donate", Zone::End, true),
+            at("report", Zone::End, true),
+            at("help", Zone::End, true),
+            at("settings", Zone::End, true),
+        ],
+    }
+}
 
 /// Where the kit publishes the bar's parts in its widget registry.
 const HANDLES: Handles<'static> = Handles {
@@ -90,14 +115,14 @@ pub fn app_bar(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
             name: donate::DONATE,
             hide_name: HIDE_DONATE,
             fill: pal.accent,
-            ink: Color32::WHITE,
+            ink: theme::on_accent(pal),
         });
     }
     let file_id = file_popup_id(ui);
-    let quick_ids: Vec<&str> = QUICK.iter().map(|q| q.id).collect();
+    let layout = kit_layout();
     let data = AppBar {
-        items: None,
-        quick_ids: &quick_ids,
+        items: Some(&layout),
+        quick_ids: &[],
         mark: &mark,
         name: if has_font { NAME } else { "" },
         leading: None,
@@ -105,7 +130,7 @@ pub fn app_bar(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
         file: "File",
         file_open: egui::Popup::is_id_open(ui.ctx(), file_id),
         actions: Vec::new(),
-        quick: QUICK.len(),
+        quick: 0,
         help: button("help", "help", HELP),
         settings: button("settings", "settings", settings_drop::TIP),
         report: Report { label: FEEDBACK, tip: FEEDBACK_TIP, icon_only: true },
@@ -118,16 +143,18 @@ pub fn app_bar(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
     };
     let out = app_bar::show(ui, &data, rect, rect);
     name_kit_widgets(ui);
-    quick_actions(ui, state, rect, &out.quick_slots, icons, skin.text);
-    // The menus and the tab take the kit's tab space: from the last start
-    // item to the first item right of it (the Donate pill included).
+    // The app's part of the start zone runs from the kit's File button to
+    // the first item right of it (the Donate pill included): the other
+    // menus, a divider, Save, Undo, Redo, Home, and the document tab.
     let right = out
         .edit_items
         .iter()
         .filter(|i| i.id != "tabs" && i.left >= out.tabs_start)
         .map(|i| i.left)
         .fold(out.tabs_end.min(out.controls_left), f32::min);
-    let area = Rect::from_min_max(pos2(out.tabs_start, rect.top()), pos2(right - pal.item_spacing_x, rect.bottom()));
+    let right = right - pal.item_spacing_x;
+    let from = out.tabs_start + (MENU_GAP - FILE_TAIL - MENU_PAD).max(0.0);
+    let area = Rect::from_min_max(pos2(from, rect.top()), pos2(right, rect.bottom()));
     if area.width() > 0.0 {
         let row = |ui: &mut Ui, r: Rect| {
             let mut child =
@@ -136,7 +163,24 @@ pub fn app_bar(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
             child
         };
         let menus_right = menus(&mut row(ui, area), state, pal, &other_menus());
-        let tab = Rect::from_min_max(pos2(menus_right + pal.item_spacing_x, area.top()), area.max);
+        let mut x = menus_right + (MENU_GAP - MENU_PAD).max(0.0) / 2.0;
+        if x + 1.0 < right {
+            divider(ui, pos2(x, rect.center().y), skin.text);
+        }
+        x += 1.0 + (MENU_GAP - MENU_PAD).max(0.0) / 2.0;
+        let step = solidcraft_ui_kit::app_bar::ITEM_HEIGHT + 4.0;
+        let slots: Vec<(usize, f32)> = (0..QUICK.len())
+            .map(|i| (i, x + solidcraft_ui_kit::app_bar::ITEM_HEIGHT / 2.0 + step * i as f32))
+            .take_while(|&(_, cx)| cx + solidcraft_ui_kit::app_bar::ITEM_HEIGHT / 2.0 <= right)
+            .collect();
+        quick_actions(ui, state, rect, &slots, icons, skin.text);
+        x += step * QUICK.len() as f32;
+        let home_x = x + solidcraft_ui_kit::app_bar::ITEM_HEIGHT / 2.0;
+        if home_x + solidcraft_ui_kit::app_bar::ITEM_HEIGHT / 2.0 <= right {
+            home_button(ui, state, rect, home_x, &skin);
+        }
+        x += step;
+        let tab = Rect::from_min_max(pos2(x, area.top()), area.max);
         if tab.width() > 0.0 {
             doc_tab(&mut row(ui, tab), state, pal);
         }
@@ -145,19 +189,12 @@ pub fn app_bar(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Icon
     let mut help_at = None;
     for action in out.actions {
         match action {
-            BarAction::Home => home::toggle(state),
             BarAction::File { .. } => toggle_file = true,
             BarAction::Button { id } if id == "settings" => settings_drop::toggle(state),
             BarAction::Help { x } => help_at = Some(x),
             BarAction::Report => state.report_open = !state.report_open,
             BarAction::Pill { id } if id == DONATE_ID => donate::open(ui, state),
             BarAction::HidePill { id } if id == DONATE_ID => hide_donate(ui.ctx()),
-            // A quick action that the kit listed in its overflow menu.
-            BarAction::App { id } => {
-                if let Some(q) = id.strip_prefix("quick:").and_then(|id| QUICK.iter().find(|q| q.id == id)) {
-                    run_direct(q.cmd, state);
-                }
-            }
             _ => {}
         }
     }

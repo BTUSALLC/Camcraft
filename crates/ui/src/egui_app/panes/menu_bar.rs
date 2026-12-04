@@ -19,6 +19,12 @@ use super::table::{self, Menu};
 
 /// The revD mockup's application bar height, in points.
 const BAR_H: f32 = 36.0;
+/// The space between two menu titles, text to text (revD: about 28 points).
+pub(in crate::egui_app) const MENU_GAP: f32 = 28.0;
+/// The padding at each side of a menu title's text, in points.
+pub(in crate::egui_app) const MENU_PAD: f32 = 6.0;
+/// The type size of the menu titles (revD: 13 points).
+pub(in crate::egui_app) const MENU_TYPE: f32 = 13.0;
 
 /// The height of the application bar that holds the menus (#5232): the
 /// revD mockup's 36 points, or one control row and its margin when the
@@ -44,7 +50,9 @@ pub(super) fn bar_style(pal: &Tokens) -> impl Fn(&mut egui::Style) + Send + Sync
     move |s: &mut egui::Style| {
         egui::containers::menu::menu_style(s);
         // revD: 13 pt type in the bar.
-        s.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(13.0));
+        s.text_styles.insert(egui::TextStyle::Button, egui::FontId::proportional(MENU_TYPE));
+        s.spacing.button_padding.x = MENU_PAD;
+        s.spacing.item_spacing.x = MENU_GAP - 2.0 * MENU_PAD;
         let w = &mut s.visuals.widgets;
         s.visuals.override_text_color = Some(bar.text);
         for (state, fill) in [(&mut w.inactive, Color32::TRANSPARENT), (&mut w.hovered, bar.hover), (&mut w.active, bar.open), (&mut w.open, bar.open)] {
