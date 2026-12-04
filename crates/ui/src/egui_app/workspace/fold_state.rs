@@ -25,7 +25,7 @@ fn chip(tone: ChipTone, text: impl Into<String>, detail: impl Into<String>) -> C
 /// document.
 pub(crate) fn browser_state(state: &State) -> Option<ChipState> {
     let w = &state.world;
-    let (mut blocked, mut refused, mut stale, mut never) = (0_usize, 0_usize, 0_usize, 0_usize);
+    let (mut blocked, mut refused, mut stale, mut never, mut review) = (0_usize, 0_usize, 0_usize, 0_usize, 0_usize);
     let mut failed = 0_usize;
     let (mut warned, mut total) = (0_usize, 0_usize);
     for (_, e) in model::named_entities(w) {
@@ -43,6 +43,9 @@ pub(crate) fn browser_state(state: &State) -> Option<ChipState> {
             Word::PostRefused => refused += 1,
             Word::Stale => stale += 1,
             Word::Never => never += 1,
+            // A "Review" word with no warning is an entry note only: the
+            // row says Review, so the folded chip does too (same word).
+            Word::Review if st.warnings == 0 => review += 1,
             Word::Review | Word::UpToDate => {}
         }
     }
@@ -50,7 +53,7 @@ pub(crate) fn browser_state(state: &State) -> Option<ChipState> {
         return None;
     }
     let warn_word = if warned == 1 { "warning" } else { "warnings" };
-    let parts: Vec<String> = [(blocked, "blocked"), (failed, "failed"), (refused, "post refused"), (stale, "stale"), (never, "not generated"), (warned, warn_word)]
+    let parts: Vec<String> = [(blocked, "blocked"), (failed, "failed"), (refused, "post refused"), (stale, "stale"), (never, "not generated"), (review, "to review"), (warned, warn_word)]
         .iter()
         .filter(|(n, _)| *n > 0)
         .map(|(n, word)| format!("{n} {word}"))

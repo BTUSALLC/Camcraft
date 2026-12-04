@@ -313,3 +313,27 @@ fn a_clean_operation_still_reads_up_to_date() {
     let browser = chip_texts(&h, &Tab::Browser);
     assert!(browser.iter().any(|t| t == "\u{2714} Up to date"), "{browser:?}");
 }
+
+#[test]
+fn a_notes_only_operation_reads_review_in_the_row_and_the_folded_browser() {
+    use camcraft_app::schema::Toolpath;
+    let mut h = seeded();
+    generate_shallow(&mut h);
+    // An entry note and no warning on the clean path.
+    {
+        let w = &h.state().state.world;
+        let e = model::find_by_name(w, "Contour1").expect("op");
+        let tp = model::toolpath_of(w, &e).expect("generated");
+        let mut path = tp.path.clone();
+        path.notes.push(format!("{} (test)", camcraft_app::operation::TOP_STOCK_WARNING));
+        e.entity_view(w).set(Toolpath::new(path, Vec::new()));
+    }
+    h.run_steps(2);
+    let os = contour_state(&h);
+    assert_eq!((os.word, os.warnings), (Word::Review, 0), "{os:?}");
+    assert!(browser_row_suffix(&h).contains("Review"), "row: {}", browser_row_suffix(&h));
+    fold_both(&mut h);
+    let browser = chip_texts(&h, &Tab::Browser);
+    assert!(browser.iter().any(|t| t.contains("to review")), "folded Browser: {browser:?}");
+    assert!(!browser.iter().any(|t| t.contains("Up to date")), "folded Browser: {browser:?}");
+}
