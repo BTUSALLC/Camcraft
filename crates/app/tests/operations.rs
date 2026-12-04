@@ -16,6 +16,8 @@
 mod common;
 #[path = "operations/chord_tolerance.rs"]
 mod chord_tolerance;
+#[path = "operations/flecs_module.rs"]
+mod flecs_module;
 #[path = "operations/rotary_contact.rs"]
 mod rotary_contact;
 #[path = "operations/rotary_flow_spiral.rs"]
