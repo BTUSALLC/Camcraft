@@ -94,6 +94,8 @@ mod machines_pane;
 mod machines_edit;
 mod machines_axis_chain;
 mod machine_wire_edm;
+mod machine_editor_names;
+mod tool_library_names;
 mod unsaved;
 mod post_refusal;
 #[cfg(not(target_arch = "wasm32"))]
@@ -128,6 +130,8 @@ mod page_layout_windows;
 mod page_layout_1366;
 // #5228: the workspace card frame and the seam check.
 mod page_layout_shell;
+// #5354: the 3D view under the cards, and the pointer routing over it.
+mod view_under_cards;
 mod pocket_climb;
 // #4601: Contour Feeds -> Climb milling through the kit checkbox.
 mod contour_climb;
