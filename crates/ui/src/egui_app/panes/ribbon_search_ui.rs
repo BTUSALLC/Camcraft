@@ -137,7 +137,7 @@ fn fold_button(ui: &mut Ui, state: &mut State, pal: &Tokens, r: Rect, word: &str
     if clicked {
         super::mode_tabs::close_doors(state);
         state.ribbon_view.mode_open = false;
-        state.ribbon_view.folded = !state.ribbon_view.folded;
+        state.set_ribbon_folded(!state.ribbon_view.folded);
     }
 }
 

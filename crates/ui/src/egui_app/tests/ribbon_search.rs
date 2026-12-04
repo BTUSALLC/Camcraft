@@ -55,6 +55,33 @@ fn search_finds_a_command_on_another_tab_and_runs_it() {
 }
 
 #[test]
+fn the_search_lists_menu_only_commands_of_the_command_table_and_runs_them() {
+    let mut h = shell();
+    // Settings has a File menu row and no ribbon cell: found by name, by
+    // its menu path, and by the menu's word.
+    for q in ["settings", "file settings", "file", "file.settings"] {
+        let found = panes::search_hits(&h.state().state, q);
+        assert!(found.iter().any(|x| x.cmd == Cmd::Settings), "{q}: {found:?}");
+    }
+    let found = panes::search_hits(&h.state().state, "settings");
+    let hit = found.iter().find(|x| x.cmd == Cmd::Settings).expect("Settings is listed");
+    assert!(hit.path.starts_with("File"), "the row names its menu path: {}", hit.path);
+    assert!(hit.live);
+    assert!(!h.state().state.settings_open);
+    search_for(&mut h, "settings");
+    h.key_press(egui::Key::Enter);
+    h.run_steps(3);
+    assert!(h.state().state.settings_open, "Enter ran Settings through the same dispatch");
+    // The other menu-only rows are listed too; a disabled one shows its reason.
+    for (q, cmd) in [("quit", Cmd::Quit), ("paste", Cmd::Paste), ("copy", Cmd::Copy), ("projection", Cmd::Projection)] {
+        let found = panes::search_hits(&h.state().state, q);
+        assert!(found.iter().any(|x| x.cmd == cmd), "{q}: {found:?}");
+    }
+    let paste = panes::search_hits(&h.state().state, "paste").into_iter().find(|x| x.cmd == Cmd::Paste).unwrap();
+    assert!(!paste.live && paste.why.is_some(), "Paste with an empty clipboard says why: {paste:?}");
+}
+
+#[test]
 fn a_disabled_command_cannot_run_from_search() {
     let mut h = shell();
     let found = panes::search_hits(&h.state().state, "redo");

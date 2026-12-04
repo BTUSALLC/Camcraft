@@ -1,6 +1,7 @@
 //! The ribbon's command search (#5499, UI revD slice 7a): the commands of
-//! every workflow tab of the document's machine mode, found by name,
-//! keywords and tab, and run through the command path of their buttons.
+//! every workflow tab of the document's machine mode and every other row
+//! of the command table (#4484), found by name, keywords, tab and menu
+//! path, and run through the one command path of the buttons and menus.
 //! Provenance: our own design notes and the revD mockups of 2026-11-29;
 //! no HSMWorks material involved.
 
@@ -41,8 +42,10 @@ struct Entry {
 }
 
 /// Each command of the tabs of the document's machine mode once, in tab
-/// order (the first tab that holds it names its place). A section door
-/// is a place, not a command, so it is not listed.
+/// order (the first tab that holds it names its place), then each row of
+/// the command table that no tab holds (Settings, Quit, Copy, Paste,
+/// Toggle projection, ...), with its menu path. A section door is a
+/// place, not a command, so it is not listed.
 fn entries(state: &State) -> Vec<Entry> {
     let machine = camcraft_app::machine::kind_of(&state.world);
     let pins = camcraft_app::ribbon::pinned_of(&state.world);
@@ -75,6 +78,22 @@ fn entries(state: &State) -> Vec<Entry> {
                 out.push(Entry { cmd: c, name, path, words: words.to_lowercase() });
             }
         }
+    }
+    for r in table::TABLE {
+        let Some(menu) = r.menu else { continue };
+        if out.iter().any(|e| e.cmd == r.cmd) {
+            continue;
+        }
+        let name = text_of(r.cmd);
+        let path = format!("{} › {}", menu.title(), r.menu_label.unwrap_or(r.label));
+        let words = format!(
+            "{name} {} {} {} {}",
+            menu.title(),
+            r.label,
+            r.menu_label.unwrap_or(""),
+            r.id.replace(['.', '_'], " ")
+        );
+        out.push(Entry { cmd: r.cmd, name, path, words: words.to_lowercase() });
     }
     out
 }

@@ -95,8 +95,8 @@ pub struct RibbonView {
     pub followed_op: Option<String>,
     /// The machine-mode list under the mode button is open.
     pub mode_open: bool,
-    /// #5499: the ribbon is folded to its tab row. View state: kept for
-    /// the session, not undoable, not saved in the document.
+    /// #5499: the ribbon is folded to its tab row. View state: kept in
+    /// the user's view preferences, not undoable, not saved in the document.
     pub folded: bool,
     /// #5499: the command search field's text.
     pub search: String,
