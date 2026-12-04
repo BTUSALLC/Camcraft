@@ -16,6 +16,8 @@ pub mod corner;
 mod corner_finish;
 mod corner_room;
 pub mod laws;
+#[cfg(test)]
+mod laws_tests;
 pub mod lead;
 pub mod lead_plan;
 pub mod nest;
