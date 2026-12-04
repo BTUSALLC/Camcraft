@@ -1,82 +1,233 @@
-//! The machine-mode tabs above the ribbon cells, split from panes.rs
-//! (#4393); our own design notes.
+//! The ribbon's tab row (#5500, UI revD slice 7b): the machine-mode button
+//! with its list, then the workflow tabs in the form of the SolidCraft
+//! kit's `ribbon::tabs`; our own design notes and the revD mockups of 2026-11-29.
 
-use egui::{Rect, Sense, Ui};
+use egui::{Pos2, Rect, Sense, Ui, Vec2};
+use solidcraft_theme::{AccentRamp, TabAccent, Tokens as KitTokens};
+use solidcraft_ui_kit::ribbon as kit;
 
 use crate::machine_modes;
+use crate::ribbon_tabs::{WorkTab, tabs_for};
 use crate::state::State;
 
+use crate::egui_app::painted;
 use crate::egui_app::theme::Tokens;
 
-/// The workspace tab strip above the ribbon cells: one
-/// tab per machine mode in `machine_modes::MACHINE_MODES`, the running
-/// kind's tab joined to the strip below and underlined in the accent,
-/// the rest quiet until hover. A click switches workspaces through the
-/// undoable `LoadBuiltinMachine` command. If the mounted kind has no
-/// tab, all tabs stay inactive and the workspace switch still works.
-pub(super) fn ribbon_tabs(ui: &mut Ui, state: &mut State, pal: &Tokens, strip: Rect, band: Rect) -> f32 {
-    ui.painter().rect_filled(band, 0.0, pal.ink);
-    ui.painter().line_segment(
-        [
-            egui::Pos2::new(band.left(), band.bottom() - 0.5),
-            egui::Pos2::new(band.right(), band.bottom() - 0.5),
-        ],
-        egui::Stroke::new(1.0, pal.border),
-    );
-    let current = camcraft_app::machine::kind_of(&state.world);
-    let font = egui::FontId::proportional(pal.font_label);
-    let mut x = strip.left() + pal.item_spacing_x;
-    for (kind, caption, machine) in machine_modes::MACHINE_MODES {
-        let active = kind == current;
-        let ink = if active { pal.text } else { pal.text_dim };
-        let galley = ui
-            .painter()
-            .layout_no_wrap(caption.to_uppercase(), font.clone(), ink);
-        let w = galley.size().x + pal.ribbon_tab_pad_x * 2.0;
-        let r = Rect::from_min_max(
-            egui::Pos2::new(x, band.top()),
-            egui::Pos2::new(x + w, band.bottom()),
-        );
-        let resp = ui.interact(r, ui.scope_id().with(("ribbon-tab", caption)), Sense::click());
-        let painter = ui.painter();
-        if active {
-            painter.rect_filled(
-                Rect::from_min_max(r.min, egui::Pos2::new(r.right(), r.bottom() - 1.0)),
-                0.0,
-                pal.strip_fill(),
-            );
-            let pad = (pal.ribbon_tab_pad_x * 0.5).min(w * 0.25);
-            painter.line_segment(
-                [
-                    egui::Pos2::new(r.left() + pad, r.bottom() - 1.0),
-                    egui::Pos2::new(r.right() - pad, r.bottom() - 1.0),
-                ],
-                egui::Stroke::new(pal.ribbon_tab_stroke, pal.accent),
-            );
-        } else if resp.clicked() || resp.is_pointer_button_down_on() {
-            painter.rect_filled(r, pal.radius_widget, pal.accent);
-        } else if resp.hovered() {
-            painter.rect_filled(r, pal.radius_widget, pal.field_hover);
+/// The AccessKit name prefix of the machine-mode button.
+pub(in crate::egui_app) const MODE_NAME: &str = "Machine mode";
+
+/// The accent of a workflow tab: the theme's main accent, and the
+/// success ramp for Simulate (revD-7), from the kit tokens only. The ink
+/// falls back to the text ink where it would not read on the tint.
+fn accent_of(tab: WorkTab, t: &KitTokens) -> TabAccent {
+    if tab != WorkTab::Simulate {
+        return TabAccent::for_ramp(t, AccentRamp::Main);
+    }
+    let soft = t.form_success_fill;
+    let ink = if solidcraft_theme::contrast_ratio(t.form_success, soft) >= 4.5 { t.form_success } else { t.text };
+    TabAccent { color: t.form_success, ink, soft }
+}
+
+/// Close each ribbon dropdown (view state).
+pub(in crate::egui_app) fn close_doors(state: &mut State) {
+    state.ribbon_more = None;
+    state.ribbon_view_open = false;
+    state.ribbon_theme_open = false;
+    state.ribbon_recent_open = None;
+}
+
+/// Select `tab`: view state only. A door of another tab closes, so that
+/// no dropdown hangs under a button that is gone.
+pub(in crate::egui_app) fn select(state: &mut State, tab: WorkTab) {
+    if state.ribbon_view.tab == Some(tab) {
+        return;
+    }
+    state.ribbon_view.tab = Some(tab);
+    close_doors(state);
+}
+
+/// The tab row in `band`: the mode button at the left, the workflow tabs
+/// after it. Each tab is drawn in the kit ribbon's form: its width is the
+/// label in the kit's button face plus 24, its rect the kit's tab row less
+/// `CARD_INSET`, its colours `ribbon::tab_style` (the selected tab is the
+/// soft accent pill). CamCraft draws the row itself so that each tab is an
+/// AccessKit `Tab` with its selected state: the kit's tabs are plain
+/// buttons, and the Simulate and Post tabs share their words with ribbon
+/// cells. Returns the right end of the tabs, where the update notice may
+/// start.
+pub(super) fn tab_row(ui: &mut Ui, state: &mut State, pal: &Tokens, band: Rect) -> f32 {
+    let machine = camcraft_app::machine::kind_of(&state.world);
+    let mode = mode_button(ui, state, pal, band);
+    let tabs = tabs_for(machine);
+    let active = state.ribbon_view.active(machine);
+    let kt = KitTokens::get();
+    // The kit's semibold face where its weight families are installed (a
+    // bare test context has none): never a panic, the plain face instead.
+    let plain = egui::FontId::proportional(kt.font_button);
+    let kit_face = solidcraft_ui_kit::type_face::semibold(kt.font_button);
+    let face = if ui.ctx().fonts(|f| f.families().contains(&kit_face.family)) { kit_face } else { plain.clone() };
+    let inset = kit::CARD_INSET;
+    let corner = kt.radius_lg.saturating_sub(inset as u8).max(kt.radius_sm / 2);
+    let mut x = mode.right() + pal.ribbon_tab_gap;
+    let mut picked = None;
+    for tab in &tabs {
+        let w = ui.painter().layout_no_wrap(tab.label().to_owned(), face.clone(), kt.text).size().x + 24.0;
+        let r = Rect::from_min_size(Pos2::new(x, band.top() + inset), Vec2::new(w, (band.height() - 2.0 * inset).max(0.0)));
+        if r.right() > band.right() {
+            break;
         }
-        painter.galley(
-            egui::Pos2::new(
-                r.center().x - galley.size().x * 0.5,
-                r.center().y - galley.size().y * 0.5,
-            ),
-            galley,
-            ink,
-        );
-        let clicked = resp.clicked();
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, caption));
+        let selected = *tab == active;
+        let resp = ui.interact(r, ui.scope_id().with(("ribbon-work-tab", tab.id())), Sense::click());
+        let style = kit::tab_style(&kt, accent_of(*tab, &kt), false, selected, resp.hovered());
+        ui.painter().rect(r, corner, style.fill, egui::Stroke::new(1.0, style.outline), egui::StrokeKind::Inside);
+        let font = if selected { face.clone() } else { plain.clone() };
+        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, tab.label(), font, style.ink);
+        let label = tab.label();
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
         ui.ctx().accesskit_node_builder(resp.id, |b| {
             b.set_role(egui::accesskit::Role::Tab);
-            b.set_selected(active);
+            b.set_selected(selected);
         });
-        resp.on_hover_text(format!("{caption} workspace - mounts {machine} (undoable)"));
+        let clicked = resp.clicked();
+        resp.on_hover_text(tip_of_tab(*tab));
         if clicked {
-            machine_modes::set_machine_mode(state, kind);
+            picked = Some(*tab);
         }
-        x += w + pal.ribbon_tab_gap;
+        x = r.right() + 2.0;
     }
+    if let Some(tab) = picked {
+        select(state, tab);
+    }
+    mode_list(ui, state, pal, mode);
     x
+}
+
+/// The hover text of a workflow tab.
+fn tip_of_tab(tab: WorkTab) -> String {
+    match tab {
+        WorkTab::Setup => "Setup: the document, the setup, the tools and the view".to_owned(),
+        WorkTab::Ops(s) => format!("{}: create operations, generate, inspect and post", s.label()),
+        WorkTab::Simulate => "Simulate: play the program, check the stock".to_owned(),
+        WorkTab::Post => "Post: write the NC program".to_owned(),
+    }
+}
+
+/// The machine-mode button: the mode's name and a down mark. A click
+/// opens the list of modes (`mode_list`). The machine-mode card of revD is
+/// #5501; this button keeps the switch one click away until then.
+fn mode_button(ui: &mut Ui, state: &mut State, pal: &Tokens, band: Rect) -> Rect {
+    let current = camcraft_app::machine::kind_of(&state.world);
+    let caption = machine_modes::MACHINE_MODES
+        .iter()
+        .find(|(k, _, _)| *k == current)
+        .map_or("Machine", |(_, c, _)| *c);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(caption.to_owned(), egui::FontId::proportional(pal.font_label), pal.text);
+    let text_w = galley.size().x;
+    let text_h = galley.size().y;
+    let mark = pal.font_label * 0.6;
+    let pad = pal.ribbon_tab_pad_x * 0.5;
+    let inset = kit::CARD_INSET;
+    let r = Rect::from_min_size(
+        Pos2::new(band.left() + inset, band.top() + inset),
+        Vec2::new(text_w + mark + 3.0 * pad, (band.height() - 2.0 * inset).max(0.0)),
+    );
+    let resp = ui.interact(r, ui.scope_id().with("ribbon-mode"), Sense::click());
+    let open = state.ribbon_view.mode_open;
+    let p = ui.painter();
+    if open || resp.is_pointer_button_down_on() {
+        p.rect_filled(r, pal.radius_widget, pal.selection_bg);
+    } else if resp.hovered() {
+        p.rect_filled(r, pal.radius_widget, pal.field_hover);
+    }
+    let text_x = r.left() + pad;
+    p.galley(Pos2::new(text_x, r.center().y - text_h * 0.5), galley, pal.text);
+    let mx = text_x + text_w + pad + mark * 0.5;
+    let my = r.center().y;
+    p.add(egui::Shape::convex_polygon(
+        vec![
+            Pos2::new(mx - mark * 0.5, my - mark * 0.25),
+            Pos2::new(mx + mark * 0.5, my - mark * 0.25),
+            Pos2::new(mx, my + mark * 0.35),
+        ],
+        pal.text_dim,
+        egui::Stroke::NONE,
+    ));
+    let name = format!("{MODE_NAME}: {caption}");
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
+    let clicked = resp.clicked();
+    resp.on_hover_text(format!("{caption} workspace - pick the machine mode (undoable)"));
+    if clicked {
+        close_doors(state);
+        state.ribbon_view.mode_open = !open;
+    }
+    r
+}
+
+/// The machine-mode list under its button: one row per mode in
+/// `machine_modes::MACHINE_MODES`. A row switches the workspace through
+/// the undoable `LoadBuiltinMachine` command; a press outside closes it.
+fn mode_list(ui: &mut Ui, state: &mut State, pal: &Tokens, button: Rect) {
+    if !state.ribbon_view.mode_open {
+        return;
+    }
+    let g = pal.dropdown();
+    let row_h = pal.row_height;
+    let current = camcraft_app::machine::kind_of(&state.world);
+    let panel = Rect::from_min_size(
+        Pos2::new(button.left(), button.bottom() + g.gap),
+        Vec2::new(g.menu_width, row_h * machine_modes::MACHINE_MODES.len() as f32),
+    );
+    let base = ui.scope_id().with("ribbon-mode-list");
+    let mut picked = None;
+    egui::Area::new(base)
+        .fixed_pos(panel.min)
+        .order(egui::Order::Foreground)
+        .movable(false)
+        .show(ui.ctx(), |ui| {
+            let p = ui.painter();
+            p.rect_filled(panel, pal.radius_menu, pal.ink);
+            p.rect_stroke(panel, pal.radius_menu, egui::Stroke::new(1.0, pal.border), egui::StrokeKind::Outside);
+            for (k, (kind, caption, machine)) in machine_modes::MACHINE_MODES.iter().enumerate() {
+                let r = Rect::from_min_size(
+                    Pos2::new(panel.left(), panel.top() + k as f32 * row_h),
+                    Vec2::new(panel.width(), row_h),
+                );
+                let resp = ui.interact(r, base.with(k), Sense::click());
+                let active = *kind == current;
+                if resp.hovered() {
+                    p.rect_filled(r, 0.0, pal.field_hover);
+                } else if active {
+                    p.rect_filled(r, 0.0, pal.selection_bg);
+                }
+                painted::menu_item(&resp, caption, true, Some(active));
+                p.text(
+                    r.left_center() + Vec2::new(g.pad_x, 0.0),
+                    egui::Align2::LEFT_CENTER,
+                    *caption,
+                    egui::FontId::proportional(pal.font_row),
+                    pal.text,
+                );
+                let clicked = resp.clicked();
+                resp.on_hover_text(format!("{caption} workspace - mounts {machine} (undoable)"));
+                if clicked {
+                    picked = Some(*kind);
+                }
+            }
+        });
+    if let Some(kind) = picked {
+        machine_modes::set_machine_mode(state, kind);
+        state.ribbon_view.mode_open = false;
+        return;
+    }
+    let outside = ui.input(|i| {
+        i.pointer.button_pressed(egui::PointerButton::Primary)
+            && i.pointer
+                .interact_pos()
+                .is_none_or(|p| !button.contains(p) && !panel.contains(p))
+    });
+    if outside {
+        state.ribbon_view.mode_open = false;
+    }
 }
