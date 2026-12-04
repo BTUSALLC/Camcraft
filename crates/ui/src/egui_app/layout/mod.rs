@@ -34,6 +34,8 @@ pub(crate) use solidcraft::{kit_bevel, kit_button, kit_checkbox, kit_dropdown, k
 #[cfg(test)]
 mod banner_tests;
 #[cfg(test)]
+mod form_seam_families;
+#[cfg(test)]
 mod form_seam_tests;
 #[cfg(test)]
 mod form_seam_ops_tests;
