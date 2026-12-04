@@ -93,8 +93,11 @@ fn a_clean_operation_still_reads_up_to_date() {
         let st = &h.state().state;
         let e = model::find_by_name(&st.world, "Contour1").expect("the seed's op");
         let mut p = model::operation_of(&st.world, &e).expect("op").params;
-        if let OpParams::Contour { bottom_z, .. } = &mut p {
-            *bottom_z = camcraft_app::operation::Height::of(camcraft_app::operation::HeightReference::TopOfModel, -5.0);
+        if let OpParams::Contour { top_z, bottom_z, .. } = &mut p {
+            use camcraft_app::operation::{Height, HeightReference::TopOfStock};
+            // From the stock top (no top-below-stock note), 5 mm deep.
+            *top_z = Height::of(TopOfStock, 0.0);
+            *bottom_z = Height::of(TopOfStock, -5.0);
         }
         p
     };
