@@ -74,7 +74,7 @@ pub(super) use run::toggle_pin;
 #[cfg(test)]
 pub(super) use workflow::tab_plan;
 #[cfg(test)]
-pub(super) use mode_tabs::{MODE_NAME, select as select_tab};
+pub(super) use mode_tabs::{MODE_NAME, OVERFLOW_NAME, select as select_tab};
 #[cfg(test)]
 pub(super) use ribbon_layout::BUTTON_MIN_W;
 #[cfg(test)]

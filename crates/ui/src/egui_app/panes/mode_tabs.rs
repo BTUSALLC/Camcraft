@@ -31,6 +31,7 @@ fn accent_of(tab: WorkTab, t: &KitTokens) -> TabAccent {
 /// Close each ribbon dropdown (view state).
 pub(in crate::egui_app) fn close_doors(state: &mut State) {
     state.ribbon_more = None;
+    state.ribbon_view.tabs_open = false;
     state.ribbon_view_open = false;
     state.ribbon_theme_open = false;
     state.ribbon_recent_open = None;
@@ -68,16 +69,23 @@ pub(super) fn tab_row(ui: &mut Ui, state: &mut State, pal: &Tokens, band: Rect) 
     let face = if ui.ctx().fonts(|f| f.families().contains(&kit_face.family)) { kit_face } else { plain.clone() };
     let inset = kit::CARD_INSET;
     let corner = kt.radius_lg.saturating_sub(inset as u8).max(kt.radius_sm / 2);
-    let mut x = mode.right() + pal.ribbon_tab_gap;
+    let start = mode.right() + pal.ribbon_tab_gap;
+    let widths: Vec<f32> = tabs
+        .iter()
+        .map(|tab| ui.painter().layout_no_wrap(tab.label().to_owned(), face.clone(), kt.text).size().x + 24.0)
+        .collect();
+    let shown = tabs_that_fit(&widths, start, band.right());
+    let top = band.top() + inset;
+    let h = (band.height() - 2.0 * inset).max(0.0);
+    let scope = ui.scope_id();
+    let id_of = |tab: &WorkTab| scope.with(("ribbon-work-tab", tab.id()));
+    let overflow_id = scope.with("ribbon-tabs-overflow");
+    let mut x = start;
     let mut picked = None;
-    for tab in &tabs {
-        let w = ui.painter().layout_no_wrap(tab.label().to_owned(), face.clone(), kt.text).size().x + 24.0;
-        let r = Rect::from_min_size(Pos2::new(x, band.top() + inset), Vec2::new(w, (band.height() - 2.0 * inset).max(0.0)));
-        if r.right() > band.right() {
-            break;
-        }
+    for (i, tab) in tabs.iter().take(shown).enumerate() {
+        let r = Rect::from_min_size(Pos2::new(x, top), Vec2::new(widths[i], h));
         let selected = *tab == active;
-        let resp = ui.interact(r, ui.scope_id().with(("ribbon-work-tab", tab.id())), Sense::click());
+        let resp = ui.interact(r, id_of(tab), Sense::click());
         let style = kit::tab_style(&kt, accent_of(*tab, &kt), false, selected, resp.hovered());
         ui.painter().rect(r, corner, style.fill, egui::Stroke::new(1.0, style.outline), egui::StrokeKind::Inside);
         let font = if selected { face.clone() } else { plain.clone() };
@@ -88,18 +96,169 @@ pub(super) fn tab_row(ui: &mut Ui, state: &mut State, pal: &Tokens, band: Rect) 
             b.set_role(egui::accesskit::Role::Tab);
             b.set_selected(selected);
         });
+        if resp.has_focus() {
+            // Left and Right move between the tabs, not by screen position.
+            ui.memory_mut(|m| {
+                m.set_focus_lock_filter(resp.id, egui::EventFilter { horizontal_arrows: true, ..Default::default() });
+            });
+            let step = ui.input_mut(|inp| {
+                if inp.consume_key(egui::Modifiers::NONE, egui::Key::ArrowRight) {
+                    1_isize
+                } else if inp.consume_key(egui::Modifiers::NONE, egui::Key::ArrowLeft) {
+                    -1
+                } else {
+                    0
+                }
+            });
+            if step < 0 && i > 0 {
+                ui.memory_mut(|m| m.request_focus(id_of(&tabs[i - 1])));
+                picked = Some(tabs[i - 1]);
+            } else if step > 0 && i + 1 < shown {
+                ui.memory_mut(|m| m.request_focus(id_of(&tabs[i + 1])));
+                picked = Some(tabs[i + 1]);
+            } else if step > 0 && shown < tabs.len() {
+                ui.memory_mut(|m| m.request_focus(overflow_id));
+            }
+        }
         let clicked = resp.clicked();
+        if clicked {
+            // A click leaves the focus on the tab, so that the arrow keys go on from it.
+            resp.request_focus();
+        }
         resp.on_hover_text(tip_of_tab(*tab));
         if clicked {
             picked = Some(*tab);
         }
         x = r.right() + 2.0;
     }
+    let hidden = &tabs[shown..];
+    if !hidden.is_empty() {
+        let r = Rect::from_min_size(Pos2::new(x, top), Vec2::new(OVERFLOW_W, h));
+        overflow_button(ui, state, &kt, &face, r, overflow_id, hidden.contains(&active), corner);
+        x = r.right() + 2.0;
+        if let Some(tab) = tabs_overflow_list(ui, state, pal, r, hidden, active, overflow_id) {
+            picked = Some(tab);
+        }
+    }
     if let Some(tab) = picked {
         select(state, tab);
     }
     mode_list(ui, state, pal, mode);
     x
+}
+
+/// The width of the "»" door at the end of the tab row.
+const OVERFLOW_W: f32 = 30.0;
+
+/// How many of the tabs (their `widths`, two points apart) fit between
+/// `start` and `right`. When not all fit, the room of the "»" door is
+/// kept free, so that the tabs left out stay reachable.
+fn tabs_that_fit(widths: &[f32], start: f32, right: f32) -> usize {
+    let end_after = |n: usize| start + widths.iter().take(n).map(|w| w + 2.0).sum::<f32>();
+    if end_after(widths.len()) <= right {
+        return widths.len();
+    }
+    (0..widths.len()).rev().find(|&n| end_after(n) + OVERFLOW_W <= right).unwrap_or(0)
+}
+
+/// The "»" button: it opens the list of the tabs that do not fit. It is
+/// drawn as the selected pill while the active tab is in that list.
+#[allow(clippy::too_many_arguments)]
+fn overflow_button(
+    ui: &mut Ui,
+    state: &mut State,
+    kt: &KitTokens,
+    face: &egui::FontId,
+    r: Rect,
+    id: egui::Id,
+    holds_active: bool,
+    corner: u8,
+) {
+    let resp = ui.interact(r, id, Sense::click());
+    let open = state.ribbon_view.tabs_open;
+    let style = kit::tab_style(kt, TabAccent::for_ramp(kt, AccentRamp::Main), false, holds_active || open, resp.hovered());
+    ui.painter().rect(r, corner, style.fill, egui::Stroke::new(1.0, style.outline), egui::StrokeKind::Inside);
+    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "\u{bb}", face.clone(), style.ink);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, OVERFLOW_NAME));
+    let clicked = resp.clicked();
+    resp.on_hover_text("More tabs: the tabs that do not fit this window");
+    if clicked {
+        close_doors(state);
+        state.ribbon_view.mode_open = false;
+        state.ribbon_view.tabs_open = !open;
+    }
+}
+
+/// The AccessKit name of the "»" button of the tab row.
+pub(in crate::egui_app) const OVERFLOW_NAME: &str = "More tabs";
+
+/// The list under the "»" button: one row for each tab that does not fit.
+/// A row is the act of the tab itself. Escape and a press outside close it.
+/// Returns the tab that a row picked.
+fn tabs_overflow_list(
+    ui: &mut Ui,
+    state: &mut State,
+    pal: &Tokens,
+    button: Rect,
+    hidden: &[WorkTab],
+    active: WorkTab,
+    button_id: egui::Id,
+) -> Option<WorkTab> {
+    if !state.ribbon_view.tabs_open {
+        return None;
+    }
+    if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        state.ribbon_view.tabs_open = false;
+        ui.memory_mut(|m| m.request_focus(button_id));
+        return None;
+    }
+    let g = pal.dropdown();
+    let panel = Rect::from_min_size(
+        Pos2::new(button.right() - g.menu_width, button.bottom() + g.gap),
+        Vec2::new(g.menu_width, pal.row_height * hidden.len() as f32),
+    );
+    let base = ui.scope_id().with("ribbon-tabs-list");
+    let mut picked = None;
+    egui::Area::new(base).fixed_pos(panel.min).order(egui::Order::Foreground).movable(false).show(ui.ctx(), |ui| {
+        let p = ui.painter();
+        p.rect_filled(panel, pal.radius_menu, pal.ink);
+        p.rect_stroke(panel, pal.radius_menu, egui::Stroke::new(1.0, pal.border), egui::StrokeKind::Outside);
+        for (k, tab) in hidden.iter().enumerate() {
+            let r = Rect::from_min_size(
+                Pos2::new(panel.left(), panel.top() + k as f32 * pal.row_height),
+                Vec2::new(panel.width(), pal.row_height),
+            );
+            let resp = ui.interact(r, base.with(k), Sense::click());
+            if resp.hovered() {
+                p.rect_filled(r, 0.0, pal.field_hover);
+            } else if *tab == active {
+                p.rect_filled(r, 0.0, pal.selection_bg);
+            }
+            painted::menu_item(&resp, tab.label(), true, Some(*tab == active));
+            p.text(
+                r.left_center() + Vec2::new(g.pad_x, 0.0),
+                egui::Align2::LEFT_CENTER,
+                tab.label(),
+                egui::FontId::proportional(pal.font_row),
+                pal.text,
+            );
+            let clicked = resp.clicked();
+            resp.on_hover_text(tip_of_tab(*tab));
+            if clicked {
+                picked = Some(*tab);
+            }
+        }
+    });
+    if picked.is_none() {
+        let outside = ui.input(|i| {
+            i.pointer.button_pressed(egui::PointerButton::Primary)
+                && i.pointer.interact_pos().is_none_or(|p| !button.contains(p) && !panel.contains(p))
+        });
+        if outside {
+            state.ribbon_view.tabs_open = false;
+        }
+    }
+    picked
 }
 
 /// The hover text of a workflow tab.
@@ -170,6 +329,8 @@ fn mode_button(ui: &mut Ui, state: &mut State, pal: &Tokens, band: Rect) -> Rect
 /// the undoable `LoadBuiltinMachine` command; a press outside closes it.
 fn mode_list(ui: &mut Ui, state: &mut State, pal: &Tokens, button: Rect) {
     if !state.ribbon_view.mode_open {
+        let base = ui.scope_id().with("ribbon-mode-list");
+        ui.data_mut(|d| d.remove_temp::<bool>(base));
         return;
     }
     let g = pal.dropdown();
@@ -180,6 +341,23 @@ fn mode_list(ui: &mut Ui, state: &mut State, pal: &Tokens, button: Rect) {
         Vec2::new(g.menu_width, row_h * machine_modes::MACHINE_MODES.len() as f32),
     );
     let base = ui.scope_id().with("ribbon-mode-list");
+    let button_id = ui.scope_id().with("ribbon-mode");
+    // Escape closes the list and gives the focus back to its button.
+    if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        state.ribbon_view.mode_open = false;
+        ui.data_mut(|d| d.remove_temp::<bool>(base));
+        ui.memory_mut(|m| m.request_focus(button_id));
+        return;
+    }
+    // The focus starts on the row of the current mode (once per opening).
+    // The area draws no row in its first frame, so the request repeats
+    // until a row holds the focus.
+    let started = ui.data_mut(|d| d.get_temp::<bool>(base)).unwrap_or(false);
+    if !started {
+        let at = machine_modes::MACHINE_MODES.iter().position(|(k, _, _)| *k == current).unwrap_or(0);
+        ui.memory_mut(|m| m.request_focus(base.with(at)));
+    }
+    let rows = machine_modes::MACHINE_MODES.len();
     let mut picked = None;
     egui::Area::new(base)
         .fixed_pos(panel.min)
@@ -196,6 +374,27 @@ fn mode_list(ui: &mut Ui, state: &mut State, pal: &Tokens, button: Rect) {
                 );
                 let resp = ui.interact(r, base.with(k), Sense::click());
                 let active = *kind == current;
+                if resp.has_focus() {
+                    ui.data_mut(|d| d.insert_temp(base, true));
+                    // Up and Down move through the rows.
+                    ui.memory_mut(|m| {
+                        m.set_focus_lock_filter(resp.id, egui::EventFilter { vertical_arrows: true, ..Default::default() });
+                    });
+                    let step = ui.input_mut(|inp| {
+                        if inp.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown) {
+                            1_isize
+                        } else if inp.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp) {
+                            -1
+                        } else {
+                            0
+                        }
+                    });
+                    let to = if step > 0 { (k + 1).min(rows - 1) } else if step < 0 { k.saturating_sub(1) } else { k };
+                    if to != k {
+                        ui.memory_mut(|m| m.request_focus(base.with(to)));
+                    }
+                    p.rect_stroke(r, 0.0, egui::Stroke::new(1.0, pal.text_dim), egui::StrokeKind::Inside);
+                }
                 if resp.hovered() {
                     p.rect_filled(r, 0.0, pal.field_hover);
                 } else if active {
@@ -219,6 +418,7 @@ fn mode_list(ui: &mut Ui, state: &mut State, pal: &Tokens, button: Rect) {
     if let Some(kind) = picked {
         machine_modes::set_machine_mode(state, kind);
         state.ribbon_view.mode_open = false;
+        ui.data_mut(|d| d.remove_temp::<bool>(base));
         return;
     }
     let outside = ui.input(|i| {
@@ -229,5 +429,6 @@ fn mode_list(ui: &mut Ui, state: &mut State, pal: &Tokens, button: Rect) {
     });
     if outside {
         state.ribbon_view.mode_open = false;
+        ui.data_mut(|d| d.remove_temp::<bool>(base));
     }
 }

@@ -95,6 +95,9 @@ pub struct RibbonView {
     pub followed_op: Option<String>,
     /// The machine-mode list under the mode button is open.
     pub mode_open: bool,
+    /// The overflow list (the "»" door) of the tabs that do not fit the
+    /// tab row is open.
+    pub tabs_open: bool,
 }
 
 impl RibbonView {
