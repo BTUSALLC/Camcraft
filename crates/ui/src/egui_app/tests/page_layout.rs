@@ -93,9 +93,13 @@ pub(super) fn assert_shell_layout(h: &H) {
     let ver = crate::build_info::toolbar_version();
     let build = texts.iter().find(|(t, _)| t.starts_with(&ver)).map(|(_, p)| *p);
     assert!(build.is_some_and(|b| b.y < tab_y), "shell: the build identity sits on the ribbon");
-    let (b, v, p) = (at(&texts, "Browser"), at(&texts, "Viewport"), at(&texts, "Properties"));
-    assert!(b.x < v.x && v.x < p.x, "shell: dock order must be Browser | Viewport | Properties");
-    assert!((b.y - v.y).abs() < 1.0 && (v.y - p.y).abs() < 1.0, "shell: the tab titles share a row");
+    // #5229 (revD): the view has no tab title; its room starts right of
+    // the Browser card.
+    let (b, p) = (at(&texts, "Browser"), at(&texts, "Properties"));
+    let view = h.state().dock.rect_of(&Tab::Viewport).expect("the view's room");
+    let v = view.left_top();
+    assert!(b.x < v.x && v.x < p.x, "shell: order must be Browser | Viewport | Properties");
+    assert!((b.y - p.y).abs() < 1.0, "shell: the card titles share a row");
     let in_browser = |q: egui::Pos2| q.y > b.y && q.x < v.x;
     for row in ["Setups", "SETUP", "Stock", "Fixtures", "MODELS", "Block", "TOOLS"] {
         at_where(&texts, row, in_browser);
@@ -140,12 +144,15 @@ fn layout_shell_folded() {
         assert!(h.state_mut().dock.fold(&tab));
     }
     h.run_steps(4);
-    let leaf = |t: &Tab| super::layout::leaf_rect(&h.state().dock, t).expect("docked");
-    let (b, v, p) = (leaf(&Tab::Browser), leaf(&Tab::Viewport), leaf(&Tab::Properties));
-    assert!(b.right() <= v.left() + 1.0 && v.right() <= p.left() + 1.0, "Browser | Viewport | Properties");
+    // #5229: a card folded to its pill is out of the workspace: no rect.
+    let d = &h.state().dock;
+    let v = super::layout::leaf_rect(d, &Tab::Viewport).expect("the view");
     let chip = camcraft_ui_kit::fold::CHIP_WIDTH;
     assert!(v.width() > 1366.0 - 4.0 * chip, "the viewport takes the room: {v:?}");
-    assert!(b.width() < 2.0 && p.width() < 2.0, "no strip is left at either edge (revD): {b:?} {p:?}");
+    for t in [Tab::Browser, Tab::Properties] {
+        let w = super::layout::leaf_rect(d, &t).map_or(0.0, |r| r.width());
+        assert!(w < 2.0, "no strip is left at either edge (revD): {t:?} {w}");
+    }
     // #5230: each folded pane is a pill at its own top corner of the view,
     // the Properties pill under the view cube.
     let cube = hud(h.state()).cube;
