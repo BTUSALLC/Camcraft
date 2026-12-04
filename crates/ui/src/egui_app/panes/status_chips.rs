@@ -1,7 +1,8 @@
 //! The status strip's right-hand chips (#5233): units, work offset and
 //! post, each read live from the document. Provenance: our own design
-//! notes (UI revD slice 13); the work-offset words G54..G59 are the
-//! public RS-274 / ISO 6983 names.
+//! notes (UI revD slice 13). The work-offset word is the one the setup's
+//! own post names (`setup::wcs_name`), so the chip and the setup tree
+//! always agree.
 
 use egui::{Frame, Margin, Response, RichText, Stroke, Ui};
 
@@ -15,21 +16,12 @@ use crate::state::State;
 #[must_use]
 pub(crate) fn texts(state: &State) -> [(String, &'static str); 3] {
     let active = setup::active(&state.world);
-    let slot = setup::wcs_slot(&state.world, active.as_deref());
     let post = posting::post_label(&state.world);
     [
         (state.units().suffix().to_owned(), "Units"),
-        (offset_word(slot), "Work offset"),
+        (setup::wcs_name(&state.world, active.as_deref()), "Work offset"),
         (post_text(&post), "Post"),
     ]
-}
-
-/// G54..G59 for the first six slots, "Offset n" beyond (never a guess).
-fn offset_word(slot: usize) -> String {
-    match slot {
-        0..=5 => format!("G{}", 54 + slot),
-        n => format!("Offset {}", n.saturating_add(1)),
-    }
 }
 
 /// The registry name, or the bare file name of a user's own post: a
@@ -60,13 +52,52 @@ pub(super) fn show(ui: &mut Ui, state: &State, pal: &Tokens) {
 
 #[cfg(test)]
 mod tests {
-    use super::{offset_word, post_text};
+    use super::{post_text, texts};
+    use crate::state::{CommandKind, State};
+    use camcraft_app::setup;
+
+    fn run(state: &mut State, k: CommandKind) {
+        state.pending.push_back(k);
+        state.drain_actions();
+    }
+
+    fn with_setup() -> State {
+        let mut state = State::new();
+        run(&mut state, CommandKind::CreateSetup { name: None, datum_from: None });
+        state
+    }
+
+    /// The chip text and the setup tree's WCS word for the active setup.
+    fn chip_and_tree(state: &State) -> (String, String) {
+        let tree = setup::wcs_name(&state.world, setup::active(&state.world).as_deref());
+        (texts(state)[1].0.clone(), tree)
+    }
 
     #[test]
-    fn offsets_read_as_g_words_then_as_numbers() {
-        assert_eq!(offset_word(0), "G54");
-        assert_eq!(offset_word(5), "G59");
-        assert_eq!(offset_word(6), "Offset 7");
+    fn the_offset_chip_equals_the_setup_tree_on_fanuc_g54() {
+        let state = with_setup();
+        let (chip, tree) = chip_and_tree(&state);
+        assert_eq!(chip, "G54");
+        assert_eq!(chip, tree);
+    }
+
+    #[test]
+    fn the_offset_chip_equals_the_setup_tree_on_heidenhain_preset_1() {
+        let mut state = with_setup();
+        run(&mut state, CommandKind::SelectPostNamed("Heidenhain".into()));
+        let (chip, tree) = chip_and_tree(&state);
+        assert_eq!(chip, "preset 1");
+        assert_eq!(chip, tree);
+    }
+
+    #[test]
+    fn the_offset_chip_equals_the_setup_tree_on_a_named_extended_offset() {
+        let mut state = with_setup();
+        run(&mut state, CommandKind::SelectPostNamed("Tormach PathPilot".into()));
+        run(&mut state, CommandKind::SetSetupWorkOffset { setup: "Setup1".into(), slot: Some(9) });
+        let (chip, tree) = chip_and_tree(&state);
+        assert_eq!(chip, "G54.1 P10");
+        assert_eq!(chip, tree);
     }
 
     #[test]
