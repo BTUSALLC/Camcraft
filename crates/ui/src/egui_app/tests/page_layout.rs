@@ -128,8 +128,8 @@ fn layout_shell() {
     assert_shell_layout(&h);
 }
 
-/// #4483: at the plan's 1366 x 768, both side panes folded: each is a
-/// chip at its own edge, and the viewport takes the room between them.
+/// #4483: at the plan's 1366 x 768, both side panes folded: each shows as
+/// a pill and takes no room, and the viewport takes the room.
 #[test]
 fn layout_shell_folded() {
     let mut h = Harness::builder()
@@ -145,10 +145,18 @@ fn layout_shell_folded() {
     assert!(b.right() <= v.left() + 1.0 && v.right() <= p.left() + 1.0, "Browser | Viewport | Properties");
     let chip = camcraft_ui_kit::fold::CHIP_WIDTH;
     assert!(v.width() > 1366.0 - 4.0 * chip, "the viewport takes the room: {v:?}");
-    for (title, pane) in [("Browser", b), ("Properties", p)] {
+    assert!(b.width() < 2.0 && p.width() < 2.0, "no strip is left at either edge (revD): {b:?} {p:?}");
+    // #5230: each folded pane is a pill at its own top corner of the view,
+    // the Properties pill under the view cube.
+    let cube = hud(h.state()).cube;
+    for (title, left) in [("Browser", true), ("Properties", false)] {
         let label = camcraft_ui_kit::fold::chip_label(title);
         let c = h.get_by_role_and_label(egui::accesskit::Role::Button, &label).rect();
-        assert!(pane.contains(c.center()) && c.top() > pane.top(), "{title}: chip {c:?} under its tab bar in {pane:?}");
+        assert!(v.contains(c.center()), "{title}: pill {c:?} on the view {v:?}");
+        assert!(c.center().y < v.center().y, "{title}: pill {c:?} in the top half of {v:?}");
+        let at_side = if left { c.right() < v.center().x } else { c.left() > v.center().x };
+        assert!(at_side, "{title}: pill {c:?} at its own side of {v:?}");
+        assert!(!c.intersects(cube), "{title}: pill {c:?} clear of the cube {cube:?}");
     }
 }
 
