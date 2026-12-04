@@ -5,7 +5,7 @@
 //! mode that puts drag handles on the selected part (`crate::move_drag`),
 //! since slice c (#2047) the Rotate mode that puts turn rings on it
 //! (`crate::turn_drag`). Since revD slice 5 (#5231) the ribbon is the
-//! Display pill: round ends, a toolbar node in the accessibility tree, and
+//! Display pill: a kit card with revD's corner radius, a toolbar node in the accessibility tree, and
 //! the hint line in its own row under it (`viewport_hint`).
 //!
 //! Provenance: the floating button ribbon of interactive 3D CAD viewports,
@@ -47,12 +47,12 @@ const BAR_RADIUS: f32 = 8.0;
 /// toolbar that holds the Display menu button and the view buttons.
 pub(crate) const PILL_LABEL: &str = "Display pill";
 
-/// The ribbon's corner radius: a full pill (round ends) at rest, and the
-/// old window radius when the Move / Rotate controls row extends it - a
-/// round end would cut the controls' corners.
+/// The ribbon's corner radius: revD's card radius at rest and when the
+/// Move / Rotate controls row extends it (the revD mockups show a card
+/// with small corners, not round ends).
 #[must_use]
-pub(crate) fn pill_radius(panel: egui::Rect) -> f32 {
-    if panel.height() > BAR_H + 0.5 { BAR_RADIUS } else { BAR_H * 0.5 }
+pub(crate) fn pill_radius() -> f32 {
+    BAR_RADIUS
 }
 
 /// Camera buttons (#1198 follow-up): the projection is a direct
@@ -240,8 +240,8 @@ pub(crate) fn draw(
     let ink = super::ground_ink::cube();
     let stroke = egui::Stroke::new(1.0, ink.rim);
     // The ribbon is a kit navigation card: panel ground, border rim. Its
-    // corner is the pill radius (#5231): round ends at rest.
-    let radius = pill_radius(bar);
+    // corner is revD's card radius (#5231).
+    let radius = pill_radius();
     ui.painter().rect_filled(bar, radius, ink.bar);
     ui.painter().rect_stroke(bar, radius, stroke, egui::StrokeKind::Inside);
     // The pill is a toolbar for assistive tools; hover only, so the
