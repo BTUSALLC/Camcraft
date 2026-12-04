@@ -18,6 +18,14 @@ fn open_menu(h: &mut H, title: &str) {
     h.run_steps(2);
 }
 
+/// The submenu row of an open menu: the ribbon's door has the same name,
+/// and only the ribbon's cell is a toggle.
+fn door<'a>(h: &'a H, label: &'a str) -> egui_kittest::Node<'a> {
+    h.query_all_by_role_and_label(Role::Button, label)
+        .find(|n| n.accesskit_node().toggled().is_none())
+        .unwrap_or_else(|| panic!("no menu row {label:?}"))
+}
+
 fn button(h: &H, label: &str) -> bool {
     h.query_all_by_role_and_label(Role::Button, label).count() > 0
 }
@@ -57,24 +65,31 @@ fn view_menu_has_panels_and_theme_submenus() {
     let mut h = shell_harness();
     h.run();
     open_menu(&mut h, "View");
-    h.get_by_role_and_label(Role::Button, "Panels").hover();
+    door(&h, "Panels").hover();
     h.run_steps(2);
-    for row in ["Browser", "Properties", "Machines", "Panel setups\u{2026}", "Reset layout"] {
-        assert!(button(&h, row) || h.query_by_label(row).is_some(), "View > Panels row {row:?}");
+    for row in ["Browser", "Properties", "Machines"] {
+        assert!(h.query_by_role_and_label(Role::CheckBox, row).is_some(), "View > Panels row {row:?}");
     }
-    assert!(h.query_by_label("Viewport").is_some_and(|n| n.accesskit_node().is_disabled()), "the viewport row is inert");
-    h.get_by_label("Machines").click();
+    for row in ["Panel setups\u{2026}", "Reset layout"] {
+        assert!(button(&h, row), "View > Panels row {row:?}");
+    }
+    let viewport = h.get_by_role_and_label(Role::CheckBox, "Viewport");
+    assert!(viewport.accesskit_node().is_disabled(), "the viewport row is inert");
+    h.get_by_role_and_label(Role::CheckBox, "Machines").click();
     h.run_steps(3);
     assert!(h.state().state.panels_open.get(crate::state::Panel::Machines), "View > Panels > Machines opens the pane");
     h.key_press(egui::Key::Escape);
     h.run_steps(2);
     open_menu(&mut h, "View");
-    h.get_by_role_and_label(Role::Button, "Theme").hover();
+    door(&h, "Theme").hover();
     h.run_steps(2);
-    for row in ["Dark", "Light", "Browse\u{2026}", "Colour vision"] {
-        assert!(h.query_by_label(row).is_some() || button(&h, row), "View > Theme row {row:?}");
+    for row in ["Dark", "Light"] {
+        assert!(h.query_by_role_and_label(Role::CheckBox, row).is_some(), "View > Theme row {row:?}");
     }
-    h.get_by_label("Light").click();
+    assert!(button(&h, "Browse\u{2026}"), "View > Theme > Browse… opens a file pick");
+    assert!(h.query_by_label("Colour vision").is_some(), "the colour-vision caption");
+    assert!(h.query_all_by_role(Role::CheckBox).count() >= 2 + camcraft_app::schema::ColorVision::ALL.len(), "the colour-vision modes");
+    h.get_by_role_and_label(Role::CheckBox, "Light").click();
     h.run_steps(3);
     assert_eq!(
         camcraft_app::commands::theme_of(&h.state().state.world),
@@ -113,31 +128,45 @@ fn window_and_help_menus_list_their_rows() {
     assert!(button(&h, "Tips") && button(&h, "User guide"), "the Help menu lists Tips and User guide");
 }
 
-/// At 700 px the "More" menu reaches each menu that left the bar.
-#[test]
-fn the_700_px_overflow_still_reaches_every_menu() {
+/// Each menu after File is in the bar or behind "More", and it opens with
+/// its first row, at 700 px (the quick actions leave first) and at 420 px
+/// (the menus leave too).
+fn each_menu_reachable_at(width: f32) {
     let mut h = shell_harness();
-    h.set_size(egui::Vec2::new(700.0, 768.0));
+    h.set_size(egui::Vec2::new(width, 768.0));
     h.run_steps(4);
     let bar_bottom = 8.0 + panes::menu_bar_h(&theme::current());
     let first_rows = [("Edit", "Undo"), ("View", "Panels"), ("Operations", "Milling 2D"), ("Window", "Setups"), ("Help", "Tips")];
-    let hidden: Vec<(&str, &str)> = first_rows
-        .iter()
-        .copied()
-        .filter(|(m, _)| h.query_by_role_and_label(Role::Button, &format!("{m} menu")).is_none_or(|n| n.rect().right() > 700.0))
-        .collect();
-    assert!(!hidden.is_empty(), "at 700 px a menu is in More");
-    for (menu, row) in hidden {
-        h.get_by_role_and_label(Role::Button, panes::MORE).click();
-        h.run_steps(3);
-        let door = h
-            .query_all_by_role_and_label(Role::Button, menu)
-            .find(|n| n.rect().top() >= bar_bottom - 1.0)
-            .unwrap_or_else(|| panic!("{menu} is not in the More menu"));
-        door.hover();
-        h.run_steps(2);
-        assert!(button(&h, row), "More > {menu} lists {row:?}");
+    let mut through_more = 0;
+    for (menu, row) in first_rows {
+        let in_bar = h
+            .query_all_by_role_and_label(Role::Button, &format!("{menu} menu"))
+            .any(|n| n.rect().top() < bar_bottom && n.rect().right() <= width && n.rect().left() >= 0.0);
+        if in_bar {
+            open_menu(&mut h, menu);
+        } else {
+            through_more += 1;
+            h.get_by_role_and_label(Role::Button, panes::MORE).click();
+            h.run_steps(3);
+            let door = h
+                .query_all_by_role_and_label(Role::Button, menu)
+                .find(|n| n.rect().top() >= bar_bottom - 1.0)
+                .unwrap_or_else(|| panic!("{width} px: {menu} is neither in the bar nor in More"));
+            door.hover();
+            h.run_steps(2);
+        }
+        assert!(button(&h, row), "{width} px: the {menu} menu lists {row:?}");
         h.key_press(egui::Key::Escape);
         h.run_steps(2);
     }
+    if width < 500.0 {
+        assert!(through_more > 0, "at {width} px a menu is behind More");
+    }
+}
+
+/// At 700 px and at a narrower width the "More" menu keeps every menu.
+#[test]
+fn the_700_px_overflow_still_reaches_every_menu() {
+    each_menu_reachable_at(700.0);
+    each_menu_reachable_at(420.0);
 }

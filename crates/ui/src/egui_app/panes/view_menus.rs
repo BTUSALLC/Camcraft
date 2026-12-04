@@ -61,19 +61,20 @@ pub(super) fn theme(ui: &mut Ui, state: &mut State) {
         let why = if state.browser_build { crate::browser_files::refusal(&cmd, false) } else { None };
         let live = why.is_none();
         let text = dots(&label);
-        let resp = match &cmd {
+        let resp = match cmd {
             CommandKind::SelectTheme(r) => {
-                let mut on = *r == current;
+                let same = r == current;
+                let mut on = same;
                 let resp = ui.add_enabled(live, egui::Checkbox::new(&mut on, text));
-                if resp.changed() && *r != current {
-                    state.pending.push_back(cmd.clone());
+                if resp.changed() && !same {
+                    state.pending.push_back(CommandKind::SelectTheme(r));
                 }
                 resp
             }
-            _ => {
+            other => {
                 let resp = ui.add_enabled(live, egui::Button::new(text));
                 if resp.clicked() {
-                    state.pending.push_back(cmd.clone());
+                    state.pending.push_back(other);
                 }
                 resp
             }
