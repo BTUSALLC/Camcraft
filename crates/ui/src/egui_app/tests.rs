@@ -89,6 +89,7 @@ mod stock_fit_sides;
 mod raw_stock_row;
 mod layout;
 mod pane_fold;
+mod fold_pill;
 mod panel_setups;
 mod machines_pane;
 mod machines_edit;
@@ -130,6 +131,8 @@ mod page_layout_windows;
 mod page_layout_1366;
 // #5228: the workspace card frame and the seam check.
 mod page_layout_shell;
+// #5230: the setup page layout checks, split from page_layout.rs.
+mod page_layout_setup;
 // #5354: the 3D view under the cards, and the pointer routing over it.
 mod view_under_cards;
 mod pocket_climb;
