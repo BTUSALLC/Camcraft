@@ -22,7 +22,7 @@ use crate::interact;
 use crate::state::{DragMode, State};
 
 use super::icons;
-use super::workspace::{PaneBody, Workspace};
+use super::workspace::{self, PaneBody, Workspace};
 use super::machine_editor;
 use super::machines_pane;
 use super::unsaved_prompt;
@@ -156,6 +156,10 @@ pub(crate) fn shell_layout(
         if dock.hold_folds(&mut state.pane_folds) {
             ui.ctx().request_repaint();
         }
+        // #5354: the 3D view is the ground under the cards; the target
+        // covers it, and the visible view keeps its own lens (`view_lens`).
+        let ground = workspace::ground_of(ui);
+        state.ground_rect = (parr(ground.min), parr(ground.max));
         // #5228: the panes draw as cards over the view, through the seam.
         dock.show(ui, &pal, &mut ShellTabs {
             state: &mut *state,
@@ -244,6 +248,10 @@ struct ShellTabs<'a> {
 /// The pane bodies, as the workspace seam draws them (#5228). The seam
 /// owns the permanence law (the viewport never closes or floats).
 impl PaneBody for ShellTabs<'_> {
+    fn ground(&self) -> Option<egui::TextureId> {
+        Some(self.tex)
+    }
+
     fn draw(&mut self, ui: &mut egui::Ui, tab: &Tab) {
         match tab {
             Tab::Viewport => {
@@ -433,8 +441,17 @@ fn viewport_panel(
         // set below - no separate size channel since M-g.
         *viewport_points = [avail.x.max(1.0), avail.y.max(1.0)];
     }
-    let resp = ui.add(
+    // #5354: the target covers the ground under the cards; this image is
+    // the visible view's part of it, and the one widget that takes the
+    // view's pointer (a card over the ground takes its own).
+    let at = egui::Rect::from_min_size(ui.cursor().min, avail);
+    // The crop is the frame's one lens decision (`State::view_cut`), the
+    // same one the 3D pass draws by: the part shown is the part drawn.
+    let uv = super::view_lens::crop_of(state);
+    let resp = ui.put(
+        at,
         egui::Image::from_texture(egui::load::SizedTexture::new(tex, avail))
+            .uv(uv)
             .max_size(avail)
             .sense(egui::Sense::click_and_drag()),
     );

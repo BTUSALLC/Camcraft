@@ -307,6 +307,8 @@ pub(crate) mod shell_window;
 pub(crate) mod shell_web;
 // #31: the 3D pass and repaint law both shells share.
 pub(crate) mod view_pass;
+// #5354: the view under the cards - the visible view's lens in the ground.
+pub(crate) mod view_lens;
 // pub past egui_app from M6.1 C: the switcher's resolution seam
 // (state.rs) installs the live table, the format tests read the
 // columns beside their parser, and every draw site already read
