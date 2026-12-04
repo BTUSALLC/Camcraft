@@ -22,6 +22,8 @@ use super::ribbon_search::{self, Hit};
 pub(in crate::egui_app) const FOLD_NAME: &str = "Fold";
 /// The AccessKit name of the same button while the ribbon is folded.
 pub(in crate::egui_app) const OPEN_NAME: &str = "Open";
+/// The AccessKit name of the search field.
+pub(in crate::egui_app) const SEARCH_NAME: &str = "Search commands";
 /// The key that puts the focus in the search field.
 pub(in crate::egui_app) const SEARCH_KEY: &str = "S";
 
@@ -143,6 +145,7 @@ fn search_field(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&Ico
             CommandSearch::field(ui, &mut query, false, focus, open, geometry, Some(SEARCH_KEY), 80)
         })
         .inner;
+    ui.ctx().accesskit_node_builder(resp.id, |b| b.set_label(SEARCH_NAME));
     // A closed field is not editable: a click on it opens it.
     if !open {
         let click = ui.interact(field, ui.scope_id().with("ribbon-search-open"), Sense::click());
