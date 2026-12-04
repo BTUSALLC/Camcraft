@@ -19,6 +19,8 @@
 
 All other non-ignored goldens in `camcraft-motion`, `camcraft-post`, and `camcraft-app` (`example_catalog*`, `golden_cl`, `solid_law_goldens`, `first_part_programs`, `offset2d_fig8_*.cl`, `kernel_pocket2d_fig8_waterline_inside.cl`, `xtask gate light`) remain byte-identical. On `m3`, `waterline_outside`, `rings_outside`, and `zigzag` outputs are byte-identical before and after `arc_sweep`.
 
+**Each posted piece advances (#5357 review).** `checked_sweep` accepts a backstep on the net sweep of the whole run, but `fit_arcs_sided` splits a run past half a turn by vertex index, and the control reads each piece from its own endpoints. A piece that held only jitter vertices could end behind its start and post a near-full circle in the wrong direction. Chosen: `arc_sweep::pieces_advance` refuses a run (`Over::Fail`, so the fit takes a shorter run) unless each of its index-split pieces sweeps forward from its own endpoints and the pieces add up to the checked total within `tol / r`; pinned by `contour2d::arc_pieces`. Dropped: removing the backstep vertices before the split (it rewrites the polyline that the plan verified and moves piece ends off plan vertices).
+
 **Limits.** Only `kernel_pocket2d_fig8_waterline_auto.cl`, `nc/tormach-plasma/center_punch_before_profile.nc`, and `nc/tormach-plasma/center_punch_marking_head.nc` are re-recorded. No private files (`testdata/models/fig8.camproj`, `testdata/models/testpart.sc`) or unrelated goldens are touched.
 
 **Cost to change later.** One constant (`ARC_MICRO_BACKSTEP` in `crates/motion/src/machining2d/arc_sweep.rs`) and one golden re-record with `WRITE_GOLDEN=1`.

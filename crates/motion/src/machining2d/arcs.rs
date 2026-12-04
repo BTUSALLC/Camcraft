@@ -325,6 +325,10 @@ pub(super) fn arc_over(run: &[Point2], tol: f64, air_left: Option<bool>) -> Over
     let Some(total) = arc_sweep::checked_sweep(run, c, r, ccw, tol) else {
         return Over::Fail;
     };
+    // #5357: each posted piece also sweeps forward from its own endpoints.
+    if !arc_sweep::pieces_advance(run, c, r, ccw, tol, total, split_count(total)) {
+        return Over::Fail;
+    }
     // #1579: a sweep past half a turn posts as pieces that end on interior
     // vertices (`fit_arcs_sided`). The control and the verifier read each
     // piece from its own endpoints, so a split vertex off the circle bends
