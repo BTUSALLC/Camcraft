@@ -43,6 +43,43 @@ and the resolver could not derive an orientation for it.
   adapter stands between them (SHOULD-FIX): its placed frame is judged
   against the root's +Z, and a bar across it is refused by name
   (`OffAxisBar`). Before, only the root's own ports were judged.
+- The bar sits on the stop of the bore that it is actually in, at every
+  level of the chain (review of head `fbc46d96e`, BLOCKER 1). Before, only
+  the bores of a sleeve root were moved to their stop: in sleeve, adapter,
+  bar, the bar stayed on the adapter's nose face (a stop of 30 mm on the
+  adapter put the tip at -250.2 mm, not -220.2 mm), and the sleeve and the
+  adapter were judged 30 mm too far from the tip. Now each child that is
+  not a solid tool, in a component with a round or Weldon bore (a VDI
+  sleeve, a reduction adapter, a round-shank adapter as the root), sits on
+  that bore's stated stop, or is refused by name (`SleeveSeat`, which now
+  names the component with the bore). The cutting point must stand out of
+  each bore it descends from, with each nose face read in the root's
+  frame (a stop so deep that the cutting point is in the adapter, or in
+  the sleeve above it, is refused). This also closes the review's NIT: a
+  round-shank adapter as the root seats its bar on its stop. Dropped:
+  seating only on the stop of the sleeve and refusing an adapter between
+  sleeve and bar. An adapter in the sleeve is common, and the same law
+  covers it.
+- The side of the cut is judged without bodies (BLOCKER 2). A bar turned
+  half a turn in its bore is on centre height, so `OffCentre` passes, and
+  with no bodies `BodyPastEdge` cannot see it; the nose centre was put on
+  the wrong side of the cutting point (tip -17.8 mm, not -16.2 mm) and
+  orientation 3 did not describe the tool. Now, when the insert's parent
+  runs along the spindle (a boring bar), its cutting point must stand off
+  the bar's axis on the X side that the orientation states (the sign of
+  the orientation's X offset): else it is refused by name (`CutSide`).
+  The rule reads only the geometry, so a bar turned half a turn with the
+  mirrored orientation (2) resolves, with its nose centre on the correct
+  side. Orientations 5 and 7 state no X side and are not judged; an OD
+  holder (its shank across the spindle) is not judged here, and its
+  bodies and seat are judged as before. With bodies, `BodyPastEdge` is
+  still named first. Dropped: deriving the orientation from the turned
+  bar. A derived orientation would hide a bar that was turned by mistake.
+- The bar's axis (`OffAxisBar`, which now names the root) is also judged
+  when the bar sits in a bore of a root that is not a sleeve.
+- The centre-height limit has a tight pin (review SHOULD-FIX): a turn of
+  0.05 degrees (0.0148 mm off) is refused, 0.03 degrees (0.0089 mm) is
+  not.
 - `shank_of` and the sleeve law moved to `lathe_assembly_sleeve.rs`
   (NIT: `lathe_assembly.rs` was near the 400-line limit).
 - The station is stated only when each port that a child sits on runs

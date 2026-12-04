@@ -32,20 +32,30 @@ pub enum LatheAssemblyError {
         name: String,
         port: String,
     },
-    /// The bar `name` in the bore `port` of the sleeve `sleeve` has no
-    /// seat (`why`): no stated bore stop, a stated overhang, or a stop so
-    /// deep that the cutting point sits in the sleeve.
+    /// The bar or adapter `name` in the bore `port` of `holder` (a
+    /// sleeve or an adapter) has no seat (`why`): no stated bore stop, a
+    /// stated overhang, or a stop so deep that the cutting point sits in
+    /// the bore.
     SleeveSeat {
         name: String,
-        sleeve: String,
+        holder: String,
         port: String,
         why: &'static str,
     },
     /// The insert's parent `name` does not run along the axis of the
-    /// sleeve `sleeve` (an adapter between them turns it across).
+    /// root `root` (a sleeve, or an adapter between them turns it across).
     OffAxisBar {
         name: String,
-        sleeve: String,
+        root: String,
+    },
+    /// The cutting point of the insert `name` stands `side` mm off the
+    /// axis of its bar `bar` along the turning +X, on the side that the
+    /// orientation `q` does not cut toward (a bar turned half a turn).
+    CutSide {
+        name: String,
+        bar: String,
+        side: f64,
+        q: u8,
     },
     /// The cutting point of the insert `name` stands `off` mm off the
     /// turning plane (centre height).
@@ -95,14 +105,19 @@ impl core::fmt::Display for LatheAssemblyError {
                 "the bore '{port}' of the sleeve '{name}' does not run along the sleeve's axis - a boring-bar sleeve \
                  holds its bar along the spindle, and no other lathe station is stated yet"
             ),
-            Self::SleeveSeat { name, sleeve, port, why } => write!(
+            Self::SleeveSeat { name, holder, port, why } => {
+                write!(f, "'{name}' in the bore '{port}' of '{holder}' has no seat: {why}")
+            }
+            Self::OffAxisBar { name, root } => write!(
                 f,
-                "the bar '{name}' in the bore '{port}' of the sleeve '{sleeve}' has no seat: {why}"
-            ),
-            Self::OffAxisBar { name, sleeve } => write!(
-                f,
-                "'{name}' does not run along the axis of the sleeve '{sleeve}' - a boring-bar sleeve holds its bar \
+                "'{name}' does not run along the axis of '{root}' - a bar in a sleeve or a bore runs \
                  along the spindle, and no other lathe station is stated yet"
+            ),
+            Self::CutSide { name, bar, side, q } => write!(
+                f,
+                "the cutting point of the insert '{name}' stands {side:.3} mm from the axis of '{bar}' in X, on the \
+                 side that orientation {q} does not cut toward - check the turn of the bar in its bore (half a turn \
+                 mirrors it), the seat frame or the orientation"
             ),
             Self::OffCentre { name, off } => write!(
                 f,

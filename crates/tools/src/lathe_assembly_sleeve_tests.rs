@@ -18,12 +18,12 @@ use crate::tool_assembly::{AssemblyError, AssemblyNode, Mount};
 /// A VDI sleeve (a body 60 mm deep, 30 mm about its axis, its bore stop
 /// 50 mm in) with a 25 mm boring bar 200 mm long and its insert 17 mm
 /// off the bar axis.
-fn bar_in_sleeve(z_rot_deg: f64) -> Vec<LatheNode> {
+pub(crate) fn bar_in_sleeve(z_rot_deg: f64) -> Vec<LatheNode> {
     bar_on_stop(z_rot_deg, Some(50.0))
 }
 
 /// The bar's one seat: a right-hand CNMG seat, `CSW1`.
-fn seats() -> Vec<InsertSeat> {
+pub(crate) fn seats() -> Vec<InsertSeat> {
     let spec = InsertSeatSpec {
         clamping: Clamping::P,
         shape: crate::insert_codes::InsertShape::C,
@@ -191,8 +191,8 @@ fn a_stated_bore_stop_seats_the_bar_in_the_sleeve() {
 fn a_bar_in_a_sleeve_with_no_seat_is_refused_by_name() {
     let seat = |e: &LatheAssemblyError, part: &str| {
         assert!(
-            matches!(e, LatheAssemblyError::SleeveSeat { name, sleeve, port, why }
-                if name == "S25 bar" && sleeve == "VDI40 sleeve" && port == "CSW" && why.contains(part)),
+            matches!(e, LatheAssemblyError::SleeveSeat { name, holder, port, why }
+                if name == "S25 bar" && holder == "VDI40 sleeve" && port == "CSW" && why.contains(part)),
             "{e}"
         );
         assert!(e.to_string().contains("'S25 bar'") && e.to_string().contains("'VDI40 sleeve'"), "{e}");
@@ -207,7 +207,7 @@ fn a_bar_in_a_sleeve_with_no_seat_is_refused_by_name() {
         // The CRP is 201 mm down the bar: a stop 201 mm in puts it on the
         // nose face, inside the bore; one 200 mm in leaves it 1 mm out (no
         // bodies here: the sleeve's body would stand past the cutting line).
-        seat(&refused(&bar_on_stop(0.0, Some(201.0)), LatheStation::AXIAL_SHANK, q), "inside the sleeve");
+        seat(&refused(&bar_on_stop(0.0, Some(201.0)), LatheStation::AXIAL_SHANK, q), "inside the bore");
         let mut out = bar_on_stop(0.0, Some(200.0));
         out.iter_mut().for_each(|n| n.body = None);
         assert!(near(ok(&out, LatheStation::AXIAL_SHANK, q).placement.tip, [16.2, 0.0, -60.2]));
@@ -251,7 +251,9 @@ fn a_bar_across_the_sleeve_axis_on_an_adapter_is_refused_by_name() {
             csw: ConnectionCode::Cylindrical { d: 20.0 },
         };
         let f = Frame::new([0.0, 0.0, -40.0], z, x).unwrap_or_else(|e| panic!("{e}"));
-        let geo = ComponentGeometry::new(vec![("CSW".into(), f)], None, None).unwrap_or_else(|e| panic!("{e}"));
+        let geo = ComponentGeometry::new(vec![("CSW".into(), f)], None, None)
+            .and_then(|g| g.with_stop("CSW", 30.0))
+            .unwrap_or_else(|e| panic!("{e}"));
         let adapter = node(made("D20 adapter", kind), geo, on(0), None);
         let bar = &mut nodes[1].node;
         bar.component = made(
@@ -267,11 +269,13 @@ fn a_bar_across_the_sleeve_axis_on_an_adapter_is_refused_by_name() {
     for q in [None, Some(3)] {
         let e = refused(&across, LatheStation::AXIAL_SHANK, q);
         assert!(
-            matches!(e, LatheAssemblyError::OffAxisBar { ref name, ref sleeve } if name == "S20 bar" && sleeve == "VDI40 sleeve"),
+            matches!(e, LatheAssemblyError::OffAxisBar { ref name, ref root } if name == "S20 bar" && root == "VDI40 sleeve"),
             "{e}"
         );
         assert!(e.to_string().contains("'S20 bar'") && e.to_string().contains("along the axis"), "{e}");
     }
+    // On the adapter's stop (30 mm up its bore, which is 40 mm deep): the
+    // bar's MCS is 10 mm below the sleeve's stop, the tip 220.2 mm down.
     let along = ok(&stack([0.0, 0.0, 1.0], [1.0, 0.0, 0.0]), LatheStation::AXIAL_SHANK, Some(3));
-    assert!(near(along.placement.tip, [16.2, 0.0, -250.2]), "{:?}", along.placement.tip);
+    assert!(near(along.placement.tip, [16.2, 0.0, -220.2]), "{:?}", along.placement.tip);
 }

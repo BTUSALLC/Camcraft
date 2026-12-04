@@ -29,10 +29,12 @@
 //! or a mesh), a holder body that reaches past the insert's cutting
 //! lines within one insert of the nose (a wrong hand, orientation or
 //! seat frame), a cutting point off the turning plane (centre height,
-//! within [`CENTRE_TOL`]), a bar in a VDI sleeve with no stated bore
-//! stop or off the sleeve's axis (`lathe_assembly_sleeve.rs`), a
-//! component with no body in a stack where another component states
-//! one, and every refusal of the clearance bands - on
+//! within [`CENTRE_TOL`]), a bar in a bore (a VDI sleeve, an adapter)
+//! with no stated bore stop at any level of the chain or off the root's
+//! axis, a boring bar that cuts on the side of its axis that its
+//! orientation does not state (turned half a turn in its bore, with or
+//! without bodies; `lathe_assembly_sleeve.rs`), a component with no body
+//! in a stack where another component states one, and every refusal of the clearance bands - on
 //! the bodies of all components together, never on one alone. A stack
 //! where no component states a body has no bands. The insert's own plate
 //! is left out of the bands: the turning laws judge it by its cut model.
@@ -284,6 +286,9 @@ pub fn resolve_lathe(
         }
         all.extend(local);
     }
+    // After the bands (a body past the cutting line is named first): the
+    // side of the cut, which no body is needed for.
+    sleeve::check_side(&plain, &frames, cut, &cip, bx, bz, q)?;
     let clearance = if all.is_empty() {
         None
     } else {

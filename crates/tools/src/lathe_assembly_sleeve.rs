@@ -1,22 +1,29 @@
 //! #3643: the shank of a lathe stack, read from its root, and a boring
-//! bar in a VDI sleeve: the bar sits on the sleeve's stated bore stop
-//! and runs along the sleeve's axis. Our own design over the public
-//! ISO 13399 roles (MCS, CSW) and the DIN 69880 (VDI) shank; no vendor
-//! source or file consulted.
+//! bar in a bore (a VDI sleeve, an adapter in it, a round-shank adapter):
+//! the bar sits on the bore's stated stop, runs along the root's axis and
+//! cuts on the side that its orientation states. Our own design over the
+//! public ISO 13399 roles (MCS, CSW), the DIN 69880 (VDI) shank and the
+//! LinuxCNC lathe orientation chart; no vendor source or file consulted.
 //!
 //! ## The law
 //!
-//! - A bar (any component that is not a solid tool) in a sleeve's bore
-//!   sits on the bore stop that the sleeve states: its MCS moves the stop
-//!   depth up the bore. On the nose face the whole bar would hang out of
-//!   the sleeve, and the sleeve would be modelled too far from the tip
-//!   (the hazard of [`crate::tool_assembly::Mount::projection_mm`]). A
-//!   bar with no stated stop is refused by name, and so is a bar with a
-//!   stated overhang (not supported yet: state the stop) and a stop so
-//!   deep that the cutting point sits in the sleeve. A solid tool in the
-//!   bore is seated by the spindle chain.
-//! - The insert's parent (the bar) runs along the sleeve's axis, also
-//!   when an adapter stands between them; else it is refused by name.
+//! - A bar or an adapter (any component that is not a solid tool) in a
+//!   round or Weldon bore sits on the bore stop that the component with
+//!   the bore states, at every level of the chain (sleeve, adapter, bar):
+//!   its MCS moves the stop depth up the bore. On the nose face the whole
+//!   bar would hang out of the bore, and the sleeve or the adapter would be
+//!   modelled too far from the tip (the hazard of
+//!   [`crate::tool_assembly::Mount::projection_mm`]). A bar with no stated
+//!   stop is refused by name, and so is a bar with a stated overhang (not
+//!   supported yet: state the stop) and a stop so deep that the cutting
+//!   point sits in the bore. A solid tool in the bore is seated by the
+//!   spindle chain.
+//! - The insert's parent (the bar) runs along the root's axis when the
+//!   root is a sleeve or the bar sits in a bore, also when an adapter
+//!   stands between them; else it is refused by name.
+//! - A bar along the spindle cuts on the side of its axis that the
+//!   orientation states (`check_side`): a bar turned half a turn in its
+//!   bore is refused by name, also when no component has a body.
 
 use super::{LatheAssemblyError, LatheStation};
 use crate::component::{ComponentKind, CuttingItem, ToolComponent};
@@ -37,11 +44,11 @@ pub struct LatheShank {
 /// sleeve's axis: float dust only.
 const AXIS_TOL: f64 = 1e-9;
 
-/// Why a bar has no seat in the sleeve.
-const NO_STOP: &str = "the sleeve states no bore stop, so the bar would hang fully out of the bore - state the bore stop";
+/// Why a bar has no seat in its bore.
+const NO_STOP: &str = "no bore stop is stated, so the bar would hang fully out of the bore - state the bore stop";
 const OVERHANG: &str =
-    "a stated overhang of a bar in a sleeve is not supported yet - state the sleeve's bore stop instead";
-const TOO_DEEP: &str = "the bore stop is so deep that the cutting point sits inside the sleeve";
+    "a stated overhang of a bar in a bore is not supported yet - state the bore stop instead";
+const TOO_DEEP: &str = "the bore stop is so deep that the cutting point sits inside the bore";
 
 /// A VDI sleeve with a round or Weldon bore: it holds a boring bar.
 fn is_sleeve(c: &ToolComponent) -> bool {
@@ -99,36 +106,47 @@ pub fn shank_of(nodes: &[AssemblyNode]) -> Result<LatheShank, LatheAssemblyError
     }
 }
 
-/// A bar seated in a sleeve's bore: the bar's index and the bore's
-/// frame on the nose face (in the sleeve's frame, which is the root's).
+/// A component with a round or Weldon bore (a VDI sleeve, a reduction
+/// sleeve, a round-shank adapter): a bar or an adapter sits in it.
+fn has_bore(c: &ToolComponent) -> bool {
+    matches!(
+        c.kind(),
+        ComponentKind::AdaptiveItem { csw: ConnectionCode::Cylindrical { .. } | ConnectionCode::Weldon { .. }, .. }
+    )
+}
+
+/// A bar or an adapter seated in a bore: its index, the index of the
+/// component with the bore, and the bore's frame on the nose face (in
+/// that component's own frame).
 pub(super) struct Seat {
     child: usize,
+    parent: usize,
     port: String,
     nose: Frame,
 }
 
-/// `nodes` with each bore of a sleeve root that holds a bar moved to its
-/// stated stop (the module's law), and the seats. A bore off the sleeve's
-/// axis is refused by name here too, also when the orientation is stated
-/// (then [`shank_of`] does not run). Any other stack comes back as it is.
+/// `nodes` with each bore that holds a bar or an adapter moved to its
+/// stated stop (the module's law), at every level of the chain (sleeve,
+/// adapter, bar), and the seats. A bore of a sleeve root off the
+/// sleeve's axis is refused by name here too, also when the orientation
+/// is stated (then [`shank_of`] does not run). A stack with no bore
+/// comes back as it is.
 pub(super) fn seated(nodes: &[AssemblyNode]) -> Result<(Vec<AssemblyNode>, Vec<Seat>), LatheAssemblyError> {
     let mut out = nodes.to_vec();
     let mut seats: Vec<Seat> = Vec::new();
-    let Some(at) = nodes.iter().position(|n| n.mount.is_none()) else { return Ok((out, seats)) };
-    let root = &nodes[at];
-    if !is_sleeve(&root.component) {
-        return Ok((out, seats));
-    }
-    let mut geometry = root.geometry.clone();
     for (child, n) in nodes.iter().enumerate() {
-        let Some(m) = n.mount.as_ref().filter(|m| m.parent == at) else { continue };
-        if matches!(n.component.kind(), ComponentKind::CuttingItem(CuttingItem::Solid { .. })) {
-            continue; // the spindle chain seats a solid shank on the stop
+        let Some(m) = n.mount.as_ref() else { continue };
+        // A bad parent index: the spindle chain refuses it by name.
+        let Some(holder) = nodes.get(m.parent) else { continue };
+        if !has_bore(&holder.component)
+            || matches!(n.component.kind(), ComponentKind::CuttingItem(CuttingItem::Solid { .. }))
+        {
+            continue; // no bore, or a solid shank: the spindle chain seats it on the stop
         }
-        let port = port_of(root, m);
+        let port = port_of(holder, m);
         let refuse = |why: &'static str| LatheAssemblyError::SleeveSeat {
             name: n.component.name().to_owned(),
-            sleeve: root.component.name().to_owned(),
+            holder: holder.component.name().to_owned(),
             port: port.clone(),
             why,
         };
@@ -136,26 +154,27 @@ pub(super) fn seated(nodes: &[AssemblyNode]) -> Result<(Vec<AssemblyNode>, Vec<S
             return Err(refuse(OVERHANG));
         }
         // A port with no frame: the spindle chain refuses it by name.
-        let Some(nose) = root.geometry.port(&port).copied() else { continue };
-        if nose.z()[2] < 1.0 - AXIS_TOL {
-            return Err(LatheAssemblyError::OffAxisBore { name: root.component.name().to_owned(), port });
+        let Some(nose) = holder.geometry.port(&port).copied() else { continue };
+        if holder.mount.is_none() && is_sleeve(&holder.component) && nose.z()[2] < 1.0 - AXIS_TOL {
+            return Err(LatheAssemblyError::OffAxisBore { name: holder.component.name().to_owned(), port });
         }
-        let Some(stop) = root.geometry.stop(&port) else { return Err(refuse(NO_STOP)) };
-        if !seats.iter().any(|s| s.port == port) {
-            geometry = geometry.port_moved(&port, stop).map_err(|err| {
-                LatheAssemblyError::Assembly(AssemblyError::BadFrame { name: root.component.name().to_owned(), err })
+        let Some(stop) = holder.geometry.stop(&port) else { return Err(refuse(NO_STOP)) };
+        if !seats.iter().any(|s| s.parent == m.parent && s.port == port) {
+            let moved = out[m.parent].geometry.port_moved(&port, stop).map_err(|err| {
+                LatheAssemblyError::Assembly(AssemblyError::BadFrame { name: holder.component.name().to_owned(), err })
             })?;
+            out[m.parent].geometry = moved;
         }
-        seats.push(Seat { child, port, nose });
+        seats.push(Seat { child, parent: m.parent, port, nose });
     }
-    out[at].geometry = geometry;
     Ok((out, seats))
 }
 
 /// The bar's axis and the seats judged on the placed stack (`frames`,
-/// the cutting item `cut` and its cutting point `cip`): the insert's
-/// parent runs along the sleeve's axis, and the cutting point stands out
-/// of the bore it descends from.
+/// the cutting item `cut` and its cutting point `cip`, all in the root's
+/// frame): the insert's parent runs along the root's axis when the root
+/// is a sleeve or the insert's parent sits in a bore, and the cutting
+/// point stands out of each bore it descends from.
 pub(super) fn check_seated(
     nodes: &[AssemblyNode],
     seats: &[Seat],
@@ -164,24 +183,61 @@ pub(super) fn check_seated(
     cip: &Frame,
 ) -> Result<(), LatheAssemblyError> {
     let Some(at) = nodes.iter().position(|n| n.mount.is_none()) else { return Ok(()) };
-    if !is_sleeve(&nodes[at].component) {
-        return Ok(());
-    }
-    let sleeve = || nodes[at].component.name().to_owned();
+    let root = || nodes[at].component.name().to_owned();
     if let Some(m) = &nodes[cut].mount
+        && (is_sleeve(&nodes[at].component) || seats.iter().any(|s| s.child == m.parent))
         && let Some(f) = frames.get(m.parent)
         && f.z()[2] < 1.0 - AXIS_TOL
     {
-        return Err(LatheAssemblyError::OffAxisBar { name: nodes[m.parent].component.name().to_owned(), sleeve: sleeve() });
+        return Err(LatheAssemblyError::OffAxisBar { name: nodes[m.parent].component.name().to_owned(), root: root() });
     }
     for s in seats.iter().filter(|s| descends(nodes, cut, s.child)) {
-        let (o, z, c) = (s.nose.origin(), s.nose.z(), cip.origin());
+        let Some(pf) = frames.get(s.parent) else { continue };
+        let (o, z, c) = (pf.map_point(s.nose.origin()), pf.map_dir(s.nose.z()), cip.origin());
         if (0..3).map(|k| (c[k] - o[k]) * z[k]).sum::<f64>() >= 0.0 {
             let name = nodes[s.child].component.name().to_owned();
-            return Err(LatheAssemblyError::SleeveSeat { name, sleeve: sleeve(), port: s.port.clone(), why: TOO_DEEP });
+            let holder = nodes[s.parent].component.name().to_owned();
+            return Err(LatheAssemblyError::SleeveSeat { name, holder, port: s.port.clone(), why: TOO_DEEP });
         }
     }
     Ok(())
+}
+
+/// The side of the cut: when the insert's parent runs along the spindle
+/// (`along`, a boring bar), its cutting point stands off the parent's
+/// axis on the side (`radial`, sign `ox`) that the orientation `q` cuts
+/// toward. A bar turned half a turn in its bore puts the cutting point on
+/// the other side, where the orientation states the nose centre on the
+/// wrong side of it: refused by name, also with no body. An orientation
+/// that states no X side (5, 7) and a parent across the spindle (an OD
+/// holder) are not judged here.
+pub(super) fn check_side(
+    nodes: &[AssemblyNode],
+    frames: &[Frame],
+    cut: usize,
+    cip: &Frame,
+    radial: [f64; 3],
+    along: [f64; 3],
+    q: u8,
+) -> Result<(), LatheAssemblyError> {
+    let Some((ox, _)) = crate::orientation::tip_offset(q) else { return Err(LatheAssemblyError::Orientation { q }) };
+    let Some(m) = &nodes[cut].mount else { return Ok(()) };
+    let Some(f) = frames.get(m.parent) else { return Ok(()) };
+    let dot = |a: [f64; 3], b: [f64; 3]| (0..3).map(|k| a[k] * b[k]).sum::<f64>();
+    if ox == 0.0 || dot(f.z(), along).abs() < 1.0 - AXIS_TOL {
+        return Ok(());
+    }
+    let (c, o) = (cip.origin(), f.origin());
+    let side = dot(core::array::from_fn(|k| c[k] - o[k]), radial);
+    if side.is_finite() && side * ox > 0.0 {
+        return Ok(());
+    }
+    Err(LatheAssemblyError::CutSide {
+        name: nodes[cut].component.name().to_owned(),
+        bar: nodes[m.parent].component.name().to_owned(),
+        side,
+        q,
+    })
 }
 
 /// Is `k` the node `anc` or one of its descendants? The links are
