@@ -34,6 +34,8 @@ pub(crate) use solidcraft::{kit_bevel, kit_button, kit_checkbox, kit_dropdown, k
 #[cfg(test)]
 mod banner_tests;
 #[cfg(test)]
+mod form_seam_families;
+#[cfg(test)]
 mod form_seam_tests;
 #[cfg(test)]
 mod form_seam_ops_tests;
@@ -57,7 +59,7 @@ pub(crate) enum ViewRow {
     Reset,
 }
 
-const ROWS: [ViewRow; 7] = [
+pub(crate) const ROWS: [ViewRow; 7] = [
     ViewRow::Viewport,
     ViewRow::Panel(Panel::Browser),
     ViewRow::Panel(Panel::Properties),
@@ -67,7 +69,7 @@ const ROWS: [ViewRow; 7] = [
     ViewRow::Reset,
 ];
 
-fn row_label(r: ViewRow) -> &'static str {
+pub(crate) fn row_label(r: ViewRow) -> &'static str {
     match r {
         ViewRow::Viewport => "Viewport",
         ViewRow::Panel(Panel::Browser) => "Browser",
