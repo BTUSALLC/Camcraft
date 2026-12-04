@@ -7,8 +7,10 @@
 //! refused by name and never moved.
 //!
 //! The laws, each in the meridian plane:
-//! - the pick stands in air: the tip outside the bar's radius, or the
-//!   blade's side past the bar's free end;
+//! - the pick stands in air: the tip outside the bar's radius by the
+//!   tolerance, or the blade's side past the bar's free end;
+//! - the pick lies in the lathe's (Z, X) plane on the side of the axis that
+//!   the path cuts: a pick that would have to be folded over is refused;
 //! - a rapid to or from the pick does not cross that bar;
 //! - the feed between the pick and the cut is read as the band that the
 //!   verdict reads ([`super::revolve`]): the whole stretch of stations that
@@ -16,6 +18,8 @@
 //!   tip radius. The part in that band, and the stock to leave on it, stay
 //!   under the tip. Thus the two side faces of the blade are tested, not
 //!   only its middle;
+//! - where that feed is inside the bar, the blade's band stays in the
+//!   groove window: the stock outside the window is never cut;
 //! - that feed runs along the blade's length: the pick stands outward of
 //!   the cut, so the blade is not dragged sideways along a floor.
 //!
@@ -26,7 +30,7 @@
 use crate::cl::{Move, MoveKind, Toolpath};
 use crate::geometry::Triangle;
 use crate::machining2d::GenError;
-use crate::path_picks::{PathPicks, PickRole};
+use crate::path_picks::{PathPick, PathPicks, PickRole};
 
 use super::profile::{self, Frame};
 use super::revolve::{self, Segs};
@@ -41,8 +45,12 @@ pub struct BladePickLaw<'a> {
     pub width: f64,
     /// The stock that the kind leaves on the floor (mm); 0 for a finish.
     pub leave: f64,
-    /// The kind's tolerance (mm): the slack of the clearance test.
+    /// The kind's tolerance (mm): the slack of the clearance test, and
+    /// the least gap of a pick over the bar's radius.
     pub tolerance: f64,
+    /// The groove window: the kind's top and bottom Z (world, mm). The
+    /// blade cuts the bar only between them.
+    pub window: (f64, f64),
 }
 
 /// The least radius that the feed gains for each mm of its length: a
@@ -65,6 +73,17 @@ impl Sweep<'_> {
         let tip = a.1.min(b.1);
         revolve::span_max(self.sg, lo, hi) + self.leave > tip + self.tol + EPS
     }
+}
+
+/// The stretch of the feed `a -> b` that is inside the bar: does the blade's
+/// band on it leave the window `win` (stations, low to high)? The band is
+/// the stations of the stretch, grown by half the width on each side.
+fn off_window(bar: &Bar, a: Sr, b: Sr, half: f64, win: (f64, f64), tol: f64) -> bool {
+    let Some((t0, t1)) = bar.inside(a, b) else {
+        return false;
+    };
+    let (s0, s1) = (a.0 + t0 * (b.0 - a.0), a.0 + t1 * (b.0 - a.0));
+    s0.min(s1) - half < win.0 - tol - EPS || s0.max(s1) + half > win.1 + tol + EPS
 }
 
 /// Does the feed from the cut's end `cut` to `pick` (or back) run along the
@@ -91,6 +110,9 @@ pub fn with_blade_picks(
     if !(law.width.is_finite() && law.leave.is_finite() && law.tolerance.is_finite()) || law.width <= 0.0 || law.tolerance <= 0.0 {
         return Err(refuse("a start or exit point needs a blade width and a tolerance that are positive sizes".into()));
     }
+    if !(law.window.0.is_finite() && law.window.1.is_finite()) {
+        return Err(refuse("a start or exit point needs a top and a bottom Z of the groove that are finite".into()));
+    }
     if !(path.cycles.is_empty() && path.comps.is_empty() && path.threads.is_empty()) {
         return Err(refuse("a start or exit point is not taken on a path with canned cycles or control compensation - clear it".into()));
     }
@@ -101,9 +123,34 @@ pub fn with_blade_picks(
     let pts = profile::silhouette(facets, &f, law.tolerance * 0.25)?;
     let sg = revolve::segs(&pts);
     let half = law.width * 0.5;
-    // The tip clear of the bar's radius clears the blade (#130); its side
-    // is past the free end when the middle is half a width past it.
-    let bar = Bar::grown(facets, stock, &f, (0.0, half), "half the blade width")?;
+    // The tip clear of the bar's radius clears the blade (#130), with a gap
+    // of the tolerance; its side is past the free end when the middle is
+    // half a width past it.
+    let bar = Bar::grown(facets, stock, &f, (law.tolerance, half), "the tolerance in radius, or by half the blade width")?;
+    let win = {
+        let (a, b) = (f.station_of(law.window.0), f.station_of(law.window.1));
+        (a.min(b), a.max(b))
+    };
+    // A turning pick's X is its radius: a negative X stands on the far side
+    // of the axis, and is refused, never folded over to the near side.
+    let in_plane = |pick: PathPick, p: Sr, what: &str| -> Result<(), String> {
+        if pick.xy.x >= 0.0 {
+            return Ok(());
+        }
+        Err(format!(
+            "the {what} {} has a negative X: it stands on the far side of the axis - a point is never folded over; state X as a positive radius or clear it",
+            said(&f, p)
+        ))
+    };
+    let leaves = |from: &str, to: &str, p: Sr| {
+        format!(
+            "the move from the {from} to the {to} takes the blade through the stock outside the groove (Z {:.3} to {:.3}) - the blade is {:.3} mm wide and the pick is {}; move the point in line with the cut or clear it",
+            law.window.0.min(law.window.1),
+            law.window.0.max(law.window.1),
+            law.width,
+            said(&f, p)
+        )
+    };
     let sweep = Sweep { sg: &sg, half, leave: law.leave.max(0.0), tol: law.tolerance };
     let leave_word = if law.leave > 0.0 { " or its stock to leave" } else { "" };
     let crosses = |from: &str, to: &str, p: Sr| {
@@ -117,6 +164,7 @@ pub fn with_blade_picks(
     if let Some(pick) = picks.first(PickRole::Start) {
         let what = "start point";
         let p = bar.in_air(&f, pick, what).map_err(refuse)?;
+        in_plane(pick, p, what).map_err(refuse)?;
         let (Some(first), Some(open)) = (path.moves.iter().position(|m| m.kind == MoveKind::Feed), path.moves.first().copied()) else {
             return Err(refuse(format!("the path has no pass to start at the {what} - clear it")));
         };
@@ -127,6 +175,9 @@ pub fn with_blade_picks(
         }
         if sweep.crossed(p, t) {
             return Err(refuse(crosses(what, "first pass", p)));
+        }
+        if off_window(&bar, p, t, half, win, law.tolerance) {
+            return Err(refuse(leaves(what, "first pass", p)));
         }
         if !along(p, t) {
             return Err(refuse(format!(
@@ -142,6 +193,7 @@ pub fn with_blade_picks(
     if let Some(pick) = picks.first(PickRole::Exit) {
         let what = "exit point";
         let p = bar.in_air(&f, pick, what).map_err(refuse)?;
+        in_plane(pick, p, what).map_err(refuse)?;
         let (Some(last), Some(home)) = (path.moves.iter().rposition(|m| m.kind == MoveKind::Feed), path.moves.last().copied()) else {
             return Err(refuse(format!("the path has no pass to leave at the {what} - clear it")));
         };
@@ -149,6 +201,9 @@ pub fn with_blade_picks(
         let (e, h) = (f.sr(cut.to), f.sr(home.to));
         if sweep.crossed(e, p) {
             return Err(refuse(crosses("last pass", what, p)));
+        }
+        if off_window(&bar, e, p, half, win, law.tolerance) {
+            return Err(refuse(leaves("last pass", what, p)));
         }
         if !along(p, e) {
             return Err(refuse(format!(

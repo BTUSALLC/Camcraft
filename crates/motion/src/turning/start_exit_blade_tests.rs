@@ -68,7 +68,7 @@ fn rough(facets: &[Triangle], leave: f64) -> Toolpath {
 }
 
 fn law() -> BladePickLaw<'static> {
-    BladePickLaw { kind: "Test Groove", width: WIDTH, leave: 0.0, tolerance: 0.05 }
+    BladePickLaw { kind: "Test Groove", width: WIDTH, leave: 0.0, tolerance: 0.05, window: (-3.6, -6.8) }
 }
 
 fn pick(z: f64, x: f64) -> PathPick {
@@ -110,7 +110,7 @@ fn no_pick_gives_the_blade_path_back_unchanged() {
     let facets = grooved();
     let plain = finish(&facets);
     // Not even the law's numbers are read: an old program cannot change.
-    let dead = BladePickLaw { kind: "Test Groove", width: 0.0, leave: f64::NAN, tolerance: 0.0 };
+    let dead = BladePickLaw { kind: "Test Groove", width: 0.0, leave: f64::NAN, tolerance: 0.0, window: (f64::NAN, f64::NAN) };
     let out = with_blade_picks(plain.clone(), &facets, None, &PathPicks::default(), &dead).expect("unchanged");
     assert_eq!(out.moves, plain.moves);
 }
@@ -220,6 +220,74 @@ fn a_rapid_through_the_bar_is_refused_by_name() {
     p.moves[0].from = f.point(0.0, f.station_of(40.0));
     let why = refusal(&facets, p, &start(pick(-5.8, 9.0)), &law());
     says(&why, &["rapid to the start point", "crosses the stock"]);
+}
+
+/// A bar of radius 8 over the grooved part of radius 6 (#5310 review): the
+/// rough's first plunge starts at the bar's radius and ends in its stock at
+/// (z -5.8, r 7), above the part. A start pick 15 mm to the side climbs
+/// enough and stays over the part, but its feed takes the side of the
+/// blade through the stock outside the groove window: refused by name.
+#[test]
+fn a_feed_through_the_stock_outside_the_groove_is_refused_by_name() {
+    let facets = grooved();
+    let f = Frame::about(&facets).expect("a frame");
+    let bar = revolve_of(&[(0.0, -16.0), (8.0, -16.0), (8.0, 28.0), (0.0, 28.0)]);
+    let env = crate::turning::StockEnv { r_out: 8.0, clearance: 1.0, s_top: f.station_of(28.0), s_bot: f.station_of(-16.0) };
+    let p = GrooveRoughParams {
+        tolerance: 0.05,
+        clearance_z: 34.0,
+        top_z: -3.6,
+        bottom_z: -6.8,
+        stepdown: 1.0,
+        stock_to_leave: 0.0,
+        feed: 150.0,
+        plunge_feed: 60.0,
+        blade_width: WIDTH,
+    };
+    let path = crate::turning::groove_rough_in(&facets, &p, Some(env)).expect("the groove rough in the bar");
+    let side = with_blade_picks(path.clone(), &facets, Some(&bar), &start(pick(9.2, 9.0)), &law());
+    let Err(GenError::Invalid(why)) = side else {
+        panic!("the side pick must be refused: {:?}", side.map(|t| t.moves.len()));
+    };
+    says(&why, &["start point", "through the stock outside the groove", "2.000 mm wide"]);
+    // In line with the first plunge, the same rough holds its start.
+    let first = path.moves.iter().find(|m| m.kind == MoveKind::Feed).expect("a plunge");
+    let (z, _) = zx(&f, first.to);
+    with_blade_picks(path, &facets, Some(&bar), &start(pick(z, 9.0)), &law()).expect("in line with the plunge");
+}
+
+/// The exit arm reads the same window: a window narrower than the blade's
+/// band on the last plunge (z -4.6 +- 1) refuses even a straight exit.
+#[test]
+fn an_exit_feed_outside_the_window_is_refused_by_name() {
+    let facets = grooved();
+    let narrow = BladePickLaw { window: (-3.9, -6.8), ..law() };
+    let why = refusal(&facets, finish(&facets), &exit(pick(-4.6, 9.0)), &narrow);
+    says(&why, &["exit point", "from the last pass", "through the stock outside the groove"]);
+    with_blade_picks(finish(&facets), &facets, None, &exit(pick(-4.6, 9.0)), &law()).expect("the groove's own window");
+}
+
+/// A pick on the bar's radius, or less than the tolerance over it, has no
+/// gap: the rapid would end on the stock (#5310 review).
+#[test]
+fn a_pick_needs_a_gap_of_the_tolerance_over_the_bar() {
+    let facets = grooved();
+    for x in [6.0, 6.04] {
+        let why = refusal(&facets, finish(&facets), &start(pick(-5.8, x)), &law());
+        says(&why, &["start point", "inside the stock", "tolerance"]);
+    }
+    with_blade_picks(finish(&facets), &facets, None, &start(pick(-5.8, 6.1)), &law()).expect("a gap over the tolerance");
+}
+
+/// A pick on the far side of the axis is refused, never folded over to the
+/// path's side (#5310 review).
+#[test]
+fn a_pick_on_the_far_side_of_the_axis_is_refused_by_name() {
+    let facets = grooved();
+    let why = refusal(&facets, finish(&facets), &start(pick(-5.8, -9.0)), &law());
+    says(&why, &["start point", "never folded over"]);
+    let why = refusal(&facets, finish(&facets), &exit(pick(-4.6, -9.0)), &law());
+    says(&why, &["exit point", "never folded over"]);
 }
 
 #[test]

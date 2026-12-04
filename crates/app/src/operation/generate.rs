@@ -3689,23 +3689,26 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 m_gen,
                 frame.as_ref(),
             )?;
-            let path = crate::turning::groove_rough_in(
-                &material.facets,
-                &crate::turning::GrooveRoughParams {
-                    clearance_z: hl.clearance,
-                    top_z: req_z(hl.top, "Top of Part Z")?,
-                    bottom_z: req_z(hl.bottom, "Bottom of Part Z")?,
-                    stepdown: *stepdown,
-                    stock_to_leave: *stock_to_leave,
-                    feed: *feed,
-                    plunge_feed: *plunge_feed,
-                    blade_width: tool.width,
-                    tolerance: *tolerance,
-                },
-                turn_stock,
-            )?;
+            let gp = crate::turning::GrooveRoughParams {
+                clearance_z: hl.clearance,
+                top_z: req_z(hl.top, "Top of Part Z")?,
+                bottom_z: req_z(hl.bottom, "Bottom of Part Z")?,
+                stepdown: *stepdown,
+                stock_to_leave: *stock_to_leave,
+                feed: *feed,
+                plunge_feed: *plunge_feed,
+                blade_width: tool.width,
+                tolerance: *tolerance,
+            };
+            let path = crate::turning::groove_rough_in(&material.facets, &gp, turn_stock)?;
             // #3331 slice 3: the user's start and exit picks, under the blade law.
-            let law = crate::turning::BladePickLaw { kind: "Groove Rough", width: tool.width, leave: *stock_to_leave, tolerance: *tolerance };
+            let law = crate::turning::BladePickLaw {
+                kind: "Groove Rough",
+                width: tool.width,
+                leave: *stock_to_leave,
+                tolerance: *tolerance,
+                window: (gp.top_z, gp.bottom_z),
+            };
             let path = crate::turning::with_blade_picks(path, &material.facets, stock_facets.as_deref(), &params.path_picks(), &law)?;
             (region, path)
         }
@@ -3729,21 +3732,24 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 m_gen,
                 frame.as_ref(),
             )?;
-            let path = crate::turning::groove_finish_in(
-                &material.facets,
-                &crate::turning::GrooveFinishParams {
-                    clearance_z: hl.clearance,
-                    top_z: req_z(hl.top, "Top of Part Z")?,
-                    bottom_z: req_z(hl.bottom, "Bottom of Part Z")?,
-                    feed: *feed,
-                    plunge_feed: *plunge_feed,
-                    blade_width: tool.width,
-                    tolerance: *tolerance,
-                },
-                turn_stock,
-            )?;
+            let gp = crate::turning::GrooveFinishParams {
+                clearance_z: hl.clearance,
+                top_z: req_z(hl.top, "Top of Part Z")?,
+                bottom_z: req_z(hl.bottom, "Bottom of Part Z")?,
+                feed: *feed,
+                plunge_feed: *plunge_feed,
+                blade_width: tool.width,
+                tolerance: *tolerance,
+            };
+            let path = crate::turning::groove_finish_in(&material.facets, &gp, turn_stock)?;
             // #3331 slice 3: the user's start and exit picks, under the blade law.
-            let law = crate::turning::BladePickLaw { kind: "Groove Finish", width: tool.width, leave: 0.0, tolerance: *tolerance };
+            let law = crate::turning::BladePickLaw {
+                kind: "Groove Finish",
+                width: tool.width,
+                leave: 0.0,
+                tolerance: *tolerance,
+                window: (gp.top_z, gp.bottom_z),
+            };
             let path = crate::turning::with_blade_picks(path, &material.facets, stock_facets.as_deref(), &params.path_picks(), &law)?;
             (region, path)
         }

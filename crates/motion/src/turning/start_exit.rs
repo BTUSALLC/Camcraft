@@ -210,13 +210,19 @@ impl Bar {
     /// Does the straight move `a -> b` enter the bar? The bar is the
     /// meet of two half-planes, so the move is clipped against each.
     pub(super) fn crossed(&self, a: Sr, b: Sr) -> bool {
+        self.inside(a, b).is_some()
+    }
+
+    /// The stretch `(t0, t1)` of the straight move `a -> b`, with t in
+    /// [0, 1], that lies inside the bar; `None` when the move stays out.
+    pub(super) fn inside(&self, a: Sr, b: Sr) -> Option<(f64, f64)> {
         let (mut lo, mut hi) = (0.0f64, 1.0f64);
         for (v0, v1, cap) in [(a.1, b.1, self.r - EPS), (a.0, b.0, self.s_top - EPS)] {
             // The stretch of t in [0, 1] where v0 + t (v1 - v0) < cap.
             let d = v1 - v0;
             if d.abs() <= f64::EPSILON {
                 if v0 >= cap {
-                    return false;
+                    return None;
                 }
             } else if d > 0.0 {
                 hi = hi.min((cap - v0) / d);
@@ -224,7 +230,7 @@ impl Bar {
                 lo = lo.max((cap - v0) / d);
             }
         }
-        lo < hi
+        (lo < hi).then_some((lo, hi))
     }
 }
 
