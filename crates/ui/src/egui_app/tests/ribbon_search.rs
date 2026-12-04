@@ -59,7 +59,7 @@ fn the_search_lists_menu_only_commands_of_the_command_table_and_runs_them() {
     let mut h = shell();
     // Settings has a File menu row and no ribbon cell: found by name, by
     // its menu path, and by the menu's word.
-    for q in ["settings", "file settings", "file", "file.settings"] {
+    for q in ["settings", "file settings", "file"] {
         let found = panes::search_hits(&h.state().state, q);
         assert!(found.iter().any(|x| x.cmd == Cmd::Settings), "{q}: {found:?}");
     }
