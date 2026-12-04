@@ -1497,6 +1497,17 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             // #3329: the start / exit picks seat each level's passes; no
             // pick is the match below, move for move.
             let seam = machining3d::LevelSeam::of(&params.path_picks());
+            // #1449: the holes the program ahead proves open, for the plain
+            // ladder; each other ladder keeps its entry and says so by name.
+            let unread = [
+                (!seam.is_empty(), "start or exit points"),
+                (troch, "the Trochoidal method"),
+                (avoid_spec.is_some(), "\"Do not touch\" items"),
+                (*shell, "the offset shells"),
+                (*rest_rough, "rest roughing"),
+            ];
+            let (holes, hole_notes) =
+                super::predrilled_entry::rough3d(lk.approach.predrilled, &unread, &drills_ahead, d * 0.5, verify_prior.get(), frame.is_some());
             let ladder = |pp: &Pocket3DParams| match &avoid_spec {
                 spec if !seam.is_empty() => {
                     machining3d::pocket3d_picked(&material.facets, &region, air_stock, pp, *shell, mask, spec.as_ref(), &seam)
@@ -1524,6 +1535,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 None => match (*shell, *rest_rough) {
                     // The level ladder, and its rest-closing sibling:
                     // planes all the way down (M2.1b).
+                    (false, false) if !holes.is_empty() => {
+                        machining3d::pocket3d_predrilled(&material.facets, &region, air_stock, pp, mask, &holes)
+                    }
                     (false, false) => {
                         machining3d::pocket3d_open_prev(&material.facets, &region, air_stock, pp, mask)
                     }
@@ -1584,6 +1598,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             };
             let mut path = path;
             path.notes.extend(picked_faces.note);
+            super::predrilled_entry::say(&mut path, hole_notes);
             (region, path)
         }
         OpParams::Finish3D {

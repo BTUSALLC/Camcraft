@@ -7,7 +7,7 @@ use crate::operation::types::sel::{lead_sane, FeatureSel};
 
 /// The refusal of pre-drilled entry on a kind that does not read it (#1449).
 pub const PREDRILLED_POCKET_ONLY: &str =
-    "pre-drilled entry is read by the 2D Pocket only so far - turn it off for this operation kind";
+    "pre-drilled entry is read by the 2D Pocket and the 3D Pocket only so far - turn it off for this operation kind";
 
 /// The refusal of the Adaptive strategy on 2D Pocket (#1517): Adaptive
 /// clearing lives in the 2D Adaptive operation only.
@@ -44,9 +44,9 @@ impl OpParams {
         (on && trochoidal).then_some(ARC_TURNS_TROCHOIDAL)
     }
 
-    /// Pre-drilled entry asked on a kind other than the 2-D Pocket.
+    /// Pre-drilled entry asked on a kind other than the 2-D Pocket and the 3D Pocket.
     fn predrilled_elsewhere(&self) -> bool {
-        !matches!(self, OpParams::Pocket { .. }) && self.links().is_some_and(|l| l.approach.predrilled)
+        !matches!(self, OpParams::Pocket { .. } | OpParams::Pocket3D { .. }) && self.links().is_some_and(|l| l.approach.predrilled)
     }
 
     /// A Bore's entry word: plunge, ramp or helix, by name otherwise.
@@ -167,8 +167,8 @@ impl OpParams {
         // every ladder kind at once: the ramp angle where it is read, a
         // pitch and a stay-down limit that are zero or positive.
         let links_ok = self.links_sane();
-        // #1449: pre-drilled entry is read by the 2-D Pocket only - set
-        // on another kind it would be a silently dropped choice.
+        // #1449: pre-drilled entry is read by the 2-D Pocket and the 3D Pocket
+        // only - set on another kind it would be a silently dropped choice.
         let links_ok = links_ok && !self.predrilled_elsewhere();
         // #1733: the corner-arc radius and the method that refuses it.
         let links_ok = links_ok && self.arc_turn_refusal().is_none();
