@@ -221,15 +221,16 @@ fn the_slot_flag_is_an_undoable_edit_and_other_kinds_still_refuse_it() {
     assert_eq!(read(&world), Some(false));
     h.redo(&world);
     assert_eq!(read(&world), Some(true));
-    let mut off = seed_params(kind_of("Adaptive2D"));
+    // The 2D Adaptive reads the flag too since the fourth slice; a Contour still refuses it.
+    let mut off = seed_params(kind_of("Contour"));
     if let Some(l) = off.links_mut() {
         l.approach.predrilled = true;
     }
-    let err = CreateOperation::new(&world, "A1", "EM-0400-2FL", SrcRef::Entity("block".into()), off)
+    let err = CreateOperation::new(&world, "C1", "EM-0400-2FL", SrcRef::Entity("block".into()), off)
         .err()
         .map(|e| e.to_string())
         .unwrap_or_default();
-    assert!(err.contains("pre-drilled entry is read by the 2D Pocket and the Slot only"), "{err}");
+    assert!(err.contains("pre-drilled entry is read by the 2D Pocket") && err.contains("the Slot only"), "{err}");
 }
 
 #[test]
