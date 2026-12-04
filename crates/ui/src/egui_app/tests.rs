@@ -232,6 +232,8 @@ mod one_pick_rule;
 // #692: the user-facing pick-through toggle (off by default) reaches the far side.
 mod pick_through;
 mod display_menu;
+// #5231: revD slice 5 - the Display pill, the hint line, the heights key.
+mod viewport_overlays;
 // #2834 and #2958: the Display menu's quality, line width and
 // anti-aliasing entries.
 mod display_quality;
