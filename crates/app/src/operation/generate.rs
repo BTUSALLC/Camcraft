@@ -685,6 +685,11 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     )));
                 }
             }
+            let stock_footprint = if tool.center_cutting {
+                None
+            } else {
+                super::plunge_solid::plunge_solid(stock_facets.as_deref(), m_gen, frame.as_ref()).1
+            };
             let cp = ContourParams {
                 tool_diameter: d,
                 stock_to_leave: *stock_to_leave,
@@ -707,6 +712,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 blend_turns: *blend_turns, blend_radius: *blend_radius,
                 links: lk,
                 picks: picks.clone(),
+                stock_footprint,
             };
             let (region, path) = if let Some(plan_res) = sketch_contour.take() {
                 let mut carry = |reach: &Region, candidate: &Toolpath| -> Option<f64> {

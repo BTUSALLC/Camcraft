@@ -9,6 +9,7 @@ mod arc_turn_kinds;
 mod arcs;
 mod climb_direction;
 mod contour_auto_side;
+mod contour_dive_stock;
 mod contour_finish_bands;
 mod contour_finish_each;
 mod contour_inside_ramp;
