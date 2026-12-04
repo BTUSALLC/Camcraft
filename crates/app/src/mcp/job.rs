@@ -108,10 +108,8 @@ fn op_full(env: &Env, key: &str, e: &flecs_ecs::prelude::Entity, status: operati
         "checks_against": op.as_ref().and_then(|o| crate::sketch_model::checked_against(w, o)),
     });
     // #4480: why a failed operation failed; the key is absent otherwise.
-    if status == operation::OpStatus::Failed
-        && let Some(f) = operation::failure_of(w, e)
-    {
-        v["failure"] = json!({ "message": f.message, "at": f.at });
+    if let Some(f) = api::failure_view(w, e, status) {
+        v["failure"] = f;
     }
     v
 }

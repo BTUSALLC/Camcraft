@@ -231,7 +231,7 @@ fn stock_resize_makes_the_operation_stale_and_regenerate_clears_it() {
 }
 
 #[test]
-fn generate_failure_reports_keeps_the_cache_and_records_the_failure() {
+fn generate_failure_reports_and_writes_nothing() {
     let mut state = State::new();
     stock_and_tool(&mut state);
     create_face(&mut state);
@@ -249,12 +249,10 @@ fn generate_failure_reports_keeps_the_cache_and_records_the_failure() {
     state.pending.push_back(CommandKind::GenerateOperation("Face1".into()));
     state.drain_actions();
     assert!(state.status.starts_with("generate failed"), "{:?}", state.status);
-    assert_eq!(cache(&state, "Face1"), Some(first.clone()), "the cache was not rewritten");
-    // #4480: the failure is on the operation, one undo step.
-    assert_eq!(status(&state, "Face1"), OpStatus::Failed);
-    state.pending.push_back(CommandKind::Undo);
-    state.drain_actions();
-    assert_eq!(status(&state, "Face1"), OpStatus::Stale, "undo removes the record");
+    assert_eq!(cache(&state, "Face1"), Some(first.clone()), "nothing was rewritten");
+    // #4480 (review F4): without the stock the inputs have no stamp, so no
+    // failure record is written; the op reads Stale and the post refuses it.
+    assert_eq!(status(&state, "Face1"), OpStatus::Stale);
 
     // Bring the stock back and regenerate cleanly.
     state.pending.push_back(CommandKind::Undo);

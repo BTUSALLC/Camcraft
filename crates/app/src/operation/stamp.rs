@@ -442,7 +442,11 @@ pub fn status_of(world: &World, entity: &flecs_ecs::prelude::Entity) -> OpStatus
     };
     let name = model::name_of(world, entity).unwrap_or_default();
     // #4480: a failure record for the inputs as they are now comes first.
-    if super::failure_of(world, entity).is_some_and(|f| f.stamp == op_stamp(world, &op, &name)) {
+    // A record about the program ahead applies while it is still not ready.
+    if super::failure_of(world, entity).is_some_and(|f| {
+        Some(f.stamp) == op_stamp(world, &op, &name)
+            && (!f.ahead || super::rest_op::ahead_not_ready(world, &name, &op))
+    }) {
         return OpStatus::Failed;
     }
     if !model::toolpath_nonempty(world, entity) {

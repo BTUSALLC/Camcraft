@@ -200,6 +200,53 @@ fn a_successful_generate_clears_the_failed_state() {
     assert_eq!((os.word, os.failure), (Word::PostRefused, None), "the seed's own state again");
 }
 
+/// #4480 review B1: the Browser selects an operation, so Del runs the
+/// generic delete; its undo brings the operation back Failed, with the
+/// reason (not with its old cache current).
+#[test]
+fn browser_select_delete_and_undo_keep_the_failed_state() {
+    let mut h = seeded();
+    refuse_contour(&mut h);
+    let q = &mut h.state_mut().state.pending;
+    q.push_back(CommandKind::Select(Some("Contour1".into())));
+    q.push_back(CommandKind::DeleteSelected);
+    h.run_steps(3);
+    assert!(model::find_by_name(&h.state().state.world, "Contour1").is_none(), "deleted");
+    h.state_mut().state.pending.push_back(CommandKind::Undo);
+    h.run_steps(2);
+    let os = contour_state(&h);
+    assert_eq!(os.word, Word::Failed, "{os:?}");
+    assert_eq!(os.failure.as_deref(), Some("Contour1: the test refuses it"));
+}
+
+/// #4480 review B3: the refusal is undone, a generation is staged, and the
+/// refusal is redone while the run is out. The success that lands is not
+/// current: it is discarded, the operation stays Failed, and one undo gives
+/// the state before the redone refusal.
+#[test]
+fn a_success_that_lands_after_a_redo_of_the_refusal_is_discarded() {
+    let mut h = seeded();
+    refuse_contour(&mut h);
+    h.state_mut().state.pending.push_back(CommandKind::Undo);
+    h.run_steps(2);
+    assert_eq!(contour_state(&h).word, Word::PostRefused);
+    let staged = camcraft_app::commands::StagedGeneration::new(&h.state().state.world, "Contour1").expect("stages");
+    let (tx, rx) = std::sync::mpsc::channel();
+    h.state_mut().state.gen_jobs.run_with("Contour1", rx);
+    h.run_steps(1);
+    h.state_mut().state.pending.push_back(CommandKind::Redo);
+    h.run_steps(2);
+    assert_eq!(contour_state(&h).word, Word::Failed);
+    assert!(tx.send(staged.finish()).is_ok());
+    h.run_steps(3);
+    let os = contour_state(&h);
+    assert_eq!(os.word, Word::Failed, "the late success is not written: {os:?}");
+    assert_eq!(os.failure.as_deref(), Some("Contour1: the test refuses it"));
+    h.state_mut().state.pending.push_back(CommandKind::Undo);
+    h.run_steps(2);
+    assert_eq!(contour_state(&h).word, Word::PostRefused, "the undo of the redone refusal");
+}
+
 /// Edit the seed's Contour1 to a shallow cut that raises no collision
 /// warning, and generate it.
 fn generate_shallow(h: &mut pane_fold::H) {

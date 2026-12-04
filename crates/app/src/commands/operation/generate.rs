@@ -119,11 +119,15 @@ impl GenerateOperation {
     /// when the generation was staged. A background generation that lands
     /// after an edit, an undo or a delete of its operation is discarded:
     /// applying it would write old parameters over the user's newer ones.
+    /// #4480: the failure record too - a refusal that was undone, then
+    /// redone while the run was out, would otherwise be lost to the undo
+    /// of this success (it restores the record as it was at staging).
     #[must_use]
     pub fn still_current(&self, world: &World) -> bool {
         model::find_by_name(world, &self.name).is_some_and(|e| {
             model::operation_of(world, &e).as_ref() == Some(&self.prev_operation)
                 && model::toolpath_of(world, &e) == self.prev_cache
+                && operation::failure_of(world, &e) == self.prev_failure
         })
     }
 }

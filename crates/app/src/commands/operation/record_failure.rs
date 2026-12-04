@@ -10,13 +10,29 @@ use crate::model;
 use crate::operation::{self, GenFailure, GenStamp};
 
 /// Write why a generation failed, with the stamp of the inputs it read.
-/// The old cache and stamp stay as they are: the record makes the
-/// operation read `Failed` (never current) while the inputs keep that
-/// stamp. Undo puts the earlier record (usually none) back.
+/// The old cache stays on screen for reference, but its success stamp is
+/// cleared: the record makes the operation read `Failed` while the inputs
+/// keep that stamp, and `Stale` after any edit, also an edit back to the
+/// inputs of the old cache, a second failure that replaces this record,
+/// or a reader that does not know the record. Only a successful
+/// generation stamps a cache again. Undo puts the earlier record (usually
+/// none) and the earlier success stamp back.
 pub struct RecordGenerationFailure {
     name: String,
     prev: Option<GenFailure>,
+    /// The success stamp of the old cache before this record.
+    prev_stamp: Option<GenStamp>,
     next: GenFailure,
+}
+
+/// Set the stored success stamp of the operation `entity` to `stamp`.
+fn set_success_stamp(world: &World, entity: &flecs_ecs::prelude::Entity, stamp: Option<GenStamp>) {
+    if let Some(mut op) = model::operation_of(world, entity)
+        && op.stamp != stamp
+    {
+        op.stamp = stamp;
+        entity.entity_view(world).set(op);
+    }
 }
 
 /// The refusal in the generator's words, without the generic prefix.
@@ -43,7 +59,10 @@ impl RecordGenerationFailure {
     /// As [`new`](Self::new), for a run that read the inputs with the
     /// stamp `read` (a background run: staged earlier than it fails). A
     /// failure is a record about the inputs it saw, so it is refused when
-    /// the operation's inputs have changed since (`Invalid`).
+    /// the operation's inputs have changed since (`Invalid`). Inputs that
+    /// cannot be stamped (`read` is `None`: the stock or the source is
+    /// gone) get no record either: nothing could tell later whether it
+    /// still applies. The refusal itself is still shown by the caller.
     pub fn for_inputs(world: &World, name: &str, err: &CommandError, read: Option<GenStamp>) -> Result<Self, CommandError> {
         let Some(entity) = model::find_by_name(world, name) else {
             return Err(CommandError::NotFound(name.to_string()));
@@ -54,16 +73,22 @@ impl RecordGenerationFailure {
         if live != read {
             return Err(CommandError::Invalid(format!("'{name}' changed while it generated: no failure recorded for the new inputs")));
         }
+        let Some(stamp) = read else {
+            return Err(CommandError::Invalid(format!("'{name}': its inputs are incomplete, so no failure is recorded")));
+        };
         let next = GenFailure {
-            stamp: read,
+            stamp,
             message: reason(err),
-            at: err.location().map(|p| [p.x, p.y, p.z]),
+            // A spot that is not a finite point is no spot (a file could
+            // not hold it): the record keeps the reason without it.
+            at: err.location().map(|p| [p.x, p.y, p.z]).filter(|p| p.iter().all(|c| c.is_finite())),
+            ahead: operation::rest_op::ahead_not_ready(world, name, &op),
         };
         let prev = operation::failure_of(world, &entity);
-        if prev.as_ref() == Some(&next) {
+        if prev.as_ref() == Some(&next) && op.stamp.is_none() {
             return Err(CommandError::Invalid(format!("'{name}' already records this failure")));
         }
-        Ok(Self { name: name.to_string(), prev, next })
+        Ok(Self { name: name.to_string(), prev, prev_stamp: op.stamp, next })
     }
 }
 
@@ -73,6 +98,7 @@ impl Command for RecordGenerationFailure {
             return; // gone underneath us; nothing to record
         };
         entity.entity_view(world).set(self.next.clone());
+        set_success_stamp(world, &entity, None);
     }
 
     fn invert(&self, world: &World) {
@@ -88,5 +114,6 @@ impl Command for RecordGenerationFailure {
                 entity.entity_view(world).remove(GenFailure::entity_id(world));
             }
         }
+        set_success_stamp(world, &entity, self.prev_stamp);
     }
 }

@@ -2,10 +2,12 @@
 //! carries the `failure` record opens as `"status": "failed"` in `get_job`,
 //! with the reason (`failure.message`) and the spot (`failure.at`); an
 //! input edit ends it (stale, no `failure` key); an operation that never
-//! failed has no `failure` key.
+//! failed has no `failure` key. The operation rows of `open_project` and of
+//! a script's `cam.operations()` carry the same key (review F3).
 //! Provenance: our own MCP contract and design note of #4480.
 //! Gate map: covers app::mcp::job (get_job, op_full), app::script::api
-//! (st_str), app::project (failure).
+//! (st_str, op_view, failure_view), app::mcp::tools (open_project),
+//! app::script (cam.operations), app::project (failure).
 
 use camcraft_app::commands::{
     AddTool, CommandError, CreateOperation, GenerateOperation, History, RecordGenerationFailure, SetStock,
@@ -109,4 +111,33 @@ fn an_input_edit_through_mcp_ends_the_failed_status_and_the_key() {
     let edited = op(&job, "Face1");
     assert_eq!(edited["status"], json!("stale"), "{edited}");
     assert!(edited.get("failure").is_none(), "{edited}");
+}
+
+/// The row of `key` in an operation list.
+fn row<'a>(rows: &'a Value, key: &str) -> &'a Value {
+    rows.as_array().expect("rows").iter().find(|o| o["key"] == key).expect("the operation row")
+}
+
+fn assert_failure_rows(rows: &Value, from: &str) {
+    let failed = row(rows, "Face1");
+    assert_eq!(failed["status"], json!("failed"), "{from}: {failed}");
+    assert_eq!(failed["failure"]["message"], json!(WHY), "{from}: {failed}");
+    assert_eq!(failed["failure"]["at"], json!([1.0, 2.0, 3.0]), "{from}: {failed}");
+    let fine = row(rows, "Face2");
+    assert_eq!(fine["status"], json!("ok"), "{from}: {fine}");
+    assert!(fine.get("failure").is_none(), "{from}: {fine}");
+}
+
+#[test]
+fn open_project_and_script_rows_carry_the_reason_and_the_spot() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let file = dir.path().join("failed.camproj");
+    save_failed_project(&file);
+    let mut s = Server::new();
+    let opened = call(&mut s, 1, "open_project", json!({ "path": file.to_string_lossy() }));
+    assert_failure_rows(&opened["operations"], "open_project");
+    let path = json!(file.display().to_string()).to_string();
+    let out = camcraft_app::script::run(&format!("cam.load({path}); cam.operations()"));
+    assert!(out.ok, "{:?}", out.errors);
+    assert_failure_rows(&out.result, "cam.operations()");
 }
