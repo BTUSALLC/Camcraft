@@ -70,3 +70,31 @@ narrow-notch depth is `REST_DEPTH_PER_R` in `open_edge.rs`; a sharp inside
 corner (under about 84 degrees) of an open picked floor leaves a cusp
 deeper than it and is refused too. A change to a note instead of a
 refusal is one call site in each law.
+
+### Rework 3: a short notch narrower than the tool (PR #5293 audit)
+
+**Chosen.** The audit of worker-2 on head `abebc2a23` found that a 2.8 x
+1.6 (or 1.45) mm notch with the 3 mm tool was cut with no word: its rest
+(0.66 or 0.51 mm on the centre line) is shallower than `REST_DEPTH_PER_R`.
+The main session set `needs-rework`: each case that leaves rest in a
+narrow notch is refused or reported. Now a piece of shallow rest is also
+refused by name when the picked boundary inside it turns inward by
+`NOTCH_TURN` (135 degrees) or more in sum (`notch_ends`). The two walls
+and the end of a notch turn 180 degrees, whatever the shape of the end.
+One inside corner that the depth law passes (84 degrees or wider) turns
+96 degrees at most, so its cusp stays unreported, as before. Pin:
+`a_short_open_notch_narrower_than_the_tool_is_refused_by_name` (2D and
+3D, both depths); mutation `notch_ends` returns `None` makes it red.
+
+**Why.** Depth alone cannot tell a notch's end from a corner's cusp: the
+1.45 mm notch leaves 0.34 r, less than the 0.41 r of a 90 degree corner.
+The turn of the boundary inside the rest piece tells them apart and does
+not depend on the chords of a round end.
+
+**Dropped.** A lower `REST_DEPTH_PER_R` (it would refuse every 90 degree
+inside corner of an open picked floor). A note instead of a refusal (the
+same reason as above). A rest-area limit (it depends on the tool size and
+the notch shape).
+
+**Cost to change later.** `NOTCH_TURN` and `VERTEX_NEAR` in
+`open_edge.rs`; one call in `refuse_narrow_notch`.

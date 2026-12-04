@@ -21,7 +21,12 @@ const FLOOR: f64 = 3.5;
 /// The notch block in a stock box of its own size, the 3 mm tool, and
 /// the one recognised feature.
 fn notch_world(w: f64) -> (World, Pocket) {
-    let (world, mut h) = world_with(pocket_support::open_notch_block(w, 2.7, FLOOR, 10.0, 16));
+    notch_world_at(w, 2.7)
+}
+
+/// The same, with the notch reaching `reach` mm into the block.
+fn notch_world_at(w: f64, reach: f64) -> (World, Pocket) {
+    let (world, mut h) = world_with(pocket_support::open_notch_block(w, reach, FLOOR, 10.0, 16));
     let loc = Location { pos: Point3::new(0.0, 0.0, 0.0), ..Default::default() };
     h.execute(&world, SetStock::new(&world, StockShape::Box { dx: 30.0, dy: 20.0, dz: 10.0 }, loc).expect("stock"));
     let t = catalog().into_iter().find(|(n, _)| *n == TOOL).map(|(_, t)| t).expect("catalog");
@@ -127,6 +132,31 @@ fn an_open_notch_narrower_than_the_tool_is_refused_by_name() {
                 // chorded offsets: 2.8 mm, said to 0.1 mm (2.7 here).
                 let w = e.split(" mm wide").next().and_then(|s| s.rsplit(' ').next()).and_then(|s| s.parse::<f64>().ok());
                 assert!(w.is_some_and(|w| (2.6..=2.8).contains(&w)), "{kind:?}: the notch width: {e}");
+            }
+        }
+    }
+}
+
+/// A 2.8 mm notch only 1.6 or 1.45 mm deep (the audit of PR #5293 on
+/// head abebc2a23): from the mouth the 3 mm tool reaches Y 9.06, so
+/// 0.66 or 0.51 mm of the notch's floor stays uncut on its centre line.
+/// That rest is shallower than the depth law of the long notch, and the
+/// op cut it with no word. Both 2D and 3D Pocket refuse it by name too
+/// (the maintainer's line: rest in a notch narrower than the tool is
+/// never silent).
+#[test]
+fn a_short_open_notch_narrower_than_the_tool_is_refused_by_name() {
+    for reach in [1.6, 1.45] {
+        let (world, p) = notch_world_at(2.8, reach);
+        for kind in [OpType::Pocket, OpType::Pocket3D] {
+            match cut(&world, &notch_op(&world, &p, kind)) {
+                Ok((moves, warnings, notes)) => {
+                    panic!("{kind:?} 2.8 x {reach}: the rest of a notch the tool cannot enter is never left silently: {} moves, warnings {warnings:?}, notes {notes:?}", moves.len())
+                }
+                Err(e) => {
+                    assert!(e.contains("open notch"), "{kind:?} 2.8 x {reach}: the refusal names the notch: {e}");
+                    assert!(e.contains("narrower than the 3.000 mm tool"), "{kind:?} 2.8 x {reach}: and the tool: {e}");
+                }
             }
         }
     }
