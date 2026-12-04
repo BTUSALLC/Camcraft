@@ -12,10 +12,8 @@
 //! Gate map (#5182): covers app::operation (area, selection),
 //! app::recognize, app::mcp (pockets).
 
-mod pocket_support;
-
+use crate::pocket_support::{height_field, write_stl};
 use camcraft_app::mcp::Server;
-use pocket_support::{height_field, write_stl};
 
 use serde_json::{json, Value};
 use std::path::PathBuf;

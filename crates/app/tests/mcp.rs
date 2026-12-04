@@ -60,6 +60,11 @@ mod post_tools;
 // #3631: a 2D Pocket tool that no position fits, warned at edit time.
 #[path = "mcp/pocket_tool_fit.rs"]
 mod pocket_tool_fit;
+// #5182: an opening through a pocket floor is not an island.
+#[path = "mcp/pocket_floor_holes.rs"]
+mod pocket_floor_holes;
+#[path = "pocket_support/mod.rs"]
+mod pocket_support;
 // #3915: import_model's `changes` when it updates a model.
 #[path = "mcp/reimport_changes.rs"]
 mod reimport_changes;
