@@ -73,7 +73,9 @@ pub struct ApproachDto {
     /// Pre-drilled entry (#1449): written only when on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub predrilled: Option<bool>,
-    /// "Pre-drilled only" (#1449): written only when on.
+    /// "Pre-drilled only" (#1449): written only when on. Unlike the other
+    /// keys it steps the file to `PREDRILLED_ONLY_PROJECT_VERSION`: an
+    /// older reader would drop it and lose the refusal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub predrilled_only: Option<bool>,
     /// Cutter compensation in the control (M13.11): written only when

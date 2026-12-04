@@ -194,12 +194,18 @@ fn the_pre_drilled_only_switch_is_in_the_group_and_commits_an_undoable_edit() {
     assert_eq!(h.query_all_by_label(ONLY).count(), 1, "the group shows the switch once");
     assert_eq!(only_switch(&h).accesskit_node().toggled(), Some(Toggled::False), "off by default");
     assert!(h.query_by_label(super::predrilled_page::ONLY_CONSEQUENCE).is_none());
+    assert!(h.query_by_label(super::predrilled_page::FALLBACK_CONSEQUENCE).is_some(), "switch off: the fallback is said");
 
     only_switch(&h).click();
     h.run();
     assert!(approach(h.state(), false).predrilled_only, "the switch edits the draft");
     assert!(!approach(h.state(), true).predrilled_only, "the switch never writes the world");
     assert!(h.query_by_label(super::predrilled_page::ONLY_CONSEQUENCE).is_some(), "the group says what a missing hole does");
+    h.run();
+    assert!(
+        h.query_by_label(super::predrilled_page::FALLBACK_CONSEQUENCE).is_none(),
+        "with the switch on, the group never promises the Entry as a fallback"
+    );
 
     h.get_by_label("Apply").click();
     h.run();

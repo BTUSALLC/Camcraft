@@ -27,6 +27,14 @@
      certified area), when the next pass start is in material that the path
      did not clear. That is a second piece of the area. Without the flag,
      the pass link plunges, helixes or ramps there.
+- A file that holds the flag on any operation is saved at the conditional
+  project version 92 (`PREDRILLED_ONLY_PROJECT_VERSION`), above v91. A file
+  without the flag keeps its version. A reader of v88 to v91 ignores the
+  unknown key: it would keep pre-drilled entry, drop the strict choice and
+  regenerate a helix or ramp where the saved operation was refused. With
+  v92 it refuses the file by its version. This build reads v92 natively
+  (`apply.rs`). This is a breaking change of the file format (rework of the
+  pre-check of 2026-12-04).
 - With the flag on and a proved hole for each level, the path is the same
   as without the flag, move for move. Tests pin this in `motion` and `app`.
 - The UI switch "Pre-drilled only" is in the group "Entry positions
@@ -62,6 +70,11 @@
 - To let the pass link enter a second piece down a second proved hole.
   Dropped for this slice: it changes the posted path of each pre-drilled
   pocket that has the flag off. It stays as remaining work.
+- No version step (the serde-default law of the other approach keys).
+  Dropped: an old reader would silently lose the refusal.
+- An unconditional step of `PROJECT_VERSION`. Dropped: each file would
+  then be refused by older readers, also without the flag. The
+  conditional steps v89 to v91 use the same pattern.
 - A refusal at the post only. Dropped: the generator already has the
   refusal path, and the operation must show the diagnostic when it is
   generated.
