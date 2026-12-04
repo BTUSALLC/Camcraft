@@ -32,6 +32,9 @@ mod contour_finish;
 mod slot_round_floor;
 #[path = "operations/contour_arc_lead_ramp.rs"]
 mod contour_arc_lead_ramp;
+// #1449 (third slice): the Slot's pre-drilled entry.
+#[path = "operations/predrilled_slot.rs"]
+mod predrilled_slot;
 
 use flecs_ecs::prelude::World;
 
