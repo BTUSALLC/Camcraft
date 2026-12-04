@@ -43,6 +43,16 @@ pub(in crate::egui_app) const CAPTIONS_FROM_H: f32 = 740.0;
 /// the application bar and to the cards under it).
 #[must_use]
 pub fn ribbon_panel_h(pal: &Tokens, window_h: f32) -> f32 {
+    ribbon_panel_h_for(pal, window_h, false)
+}
+
+/// `ribbon_panel_h` with the fold state (#5499): a folded ribbon is its
+/// tab row and the gaps; the view gains the rest.
+#[must_use]
+pub fn ribbon_panel_h_for(pal: &Tokens, window_h: f32, folded: bool) -> f32 {
+    if folded {
+        return pal.ribbon_tab_h + 2.0 * RIBBON_GAP_Y;
+    }
     let card = if window_h >= CAPTIONS_FROM_H {
         theme::ribbon_h(pal)
     } else {
@@ -97,17 +107,27 @@ pub fn ribbon(
         rect.min,
         egui::Pos2::new(rect.right(), rect.top() + pal.ribbon_tab_h),
     );
+    // #5499: S puts the focus in the command search (no text field typing).
+    super::ribbon_search_ui::take_key(ui, state);
     let tabs_right = tab_row(ui, state, pal, band);
+    // #5499: the command search and Fold / Open stand at the band's right.
+    let right_left = super::ribbon_search_ui::right_end(ui, state, pal, band, tabs_right + pal.item_spacing_x);
     // #5232: Settings, Home and Donate moved to the application bar; the
-    // update notice keeps the band's right end.
+    // update notice keeps the band's right end, left of the search.
     crate::egui_app::update_notice::draw(
         ui,
         state,
         pal,
         band,
         tabs_right + pal.item_spacing_x,
-        band.right() - pal.item_spacing_x,
+        right_left - pal.item_spacing_x,
     );
+    // A folded ribbon is its tab row (#5499): no cells, captions or doors.
+    if state.ribbon_view.folded {
+        super::mode_tabs::close_doors(state);
+        ui.allocate_rect(panel, Sense::hover());
+        return;
+    }
     let body = Rect::from_min_max(egui::Pos2::new(rect.left(), band.bottom()), rect.max);
     // The plan is read fresh every frame from the facts it is a function
     // of - the tab, the document's machine and its pins (M6.2). No cached

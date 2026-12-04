@@ -37,6 +37,8 @@ mod gates;
 mod menu_bar;
 mod mode_tabs;
 mod ribbon_layout;
+mod ribbon_search;
+mod ribbon_search_ui;
 mod ribbon_strip;
 mod run;
 mod section_drop;
@@ -47,10 +49,14 @@ mod workflow;
 
 pub use app_bar::app_bar;
 pub use menu_bar::menu_bar_h;
-pub use ribbon_strip::{ribbon, ribbon_panel_h};
+pub use ribbon_strip::{ribbon, ribbon_panel_h, ribbon_panel_h_for};
 pub use status_bar::status;
 pub(super) use cmd::Cmd;
 pub(super) use ribbon_layout::{Cell, GAP as RIBBON_GAP};
+#[cfg(test)]
+pub(super) use ribbon_search::{hits as search_hits, run as search_run};
+#[cfg(test)]
+pub(super) use ribbon_search_ui::{FOLD_NAME, OPEN_NAME, take_key as take_search_key};
 #[cfg(test)]
 pub(super) use cmd::{GENERATE_NAME, label_of, ribbon_plan, text_of, tip_of};
 #[cfg(test)]

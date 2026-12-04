@@ -352,6 +352,7 @@ mod setup_post_options_bleed;
 mod import_outward;
 // #1988: painted ribbon cells, tabs, and dropdown rows expose AccessKit nodes.
 mod ribbon_accesskit;
+mod ribbon_search;
 mod ribbon_tabs;
 // #4484: the one command table, the menu bar and its layout test.
 mod command_table;
