@@ -6,7 +6,7 @@
 //! the floor is cleared up to the round end, with no gouge. The centre
 //! passes the open edge by half a radius at most (#5185's open-edge law,
 //! for 3D on its picked faces too). A notch narrower than the tool is
-//! never entered.
+//! refused by name.
 //!
 //! Provenance: our own fixture (`pocket_support::open_notch_block`); no
 //! vendor material consulted.
@@ -47,8 +47,12 @@ fn notch_op(world: &World, p: &Pocket, kind: OpType) -> Operation {
     }
 }
 
-fn cut(world: &World, o: &Operation) -> Result<(Vec<camcraft_app::cl::Move>, Vec<Warning>), String> {
-    operation::generate(world, o, "").map(|(t, w)| (t.moves, w)).map_err(|e| e.to_string())
+/// The moves, the warnings and the notes of the path (#5181: a result
+/// the user sees keeps every diagnostic), or the refusal.
+type Cut = (Vec<camcraft_app::cl::Move>, Vec<Warning>, Vec<String>);
+
+fn cut(world: &World, o: &Operation) -> Result<Cut, String> {
+    operation::generate(world, o, "").map(|(t, w)| (t.moves, w, t.notes)).map_err(|e| e.to_string())
 }
 
 #[test]
@@ -67,7 +71,7 @@ fn an_open_notch_wider_than_the_tool_is_cut_by_2d_and_3d_pocket() {
     let (world, p) = notch_world(3.5);
     for kind in [OpType::Pocket, OpType::Pocket3D] {
         let o = notch_op(&world, &p, kind);
-        let (moves, warnings) = cut(&world, &o).unwrap_or_else(|e| panic!("{kind:?}: the 3 mm tool fits the 3.5 mm notch: {e}"));
+        let (moves, warnings, _notes) = cut(&world, &o).unwrap_or_else(|e| panic!("{kind:?}: the 3 mm tool fits the 3.5 mm notch: {e}"));
         let bad: Vec<_> = warnings
             .iter()
             .filter(|w| matches!(w, Warning::Gouge { .. } | Warning::ShankHit { part: true, .. } | Warning::SweepHit { part: true, .. } | Warning::RapidInPart { .. }))
@@ -101,24 +105,29 @@ fn an_open_notch_wider_than_the_tool_is_cut_by_2d_and_3d_pocket() {
     }
 }
 
-/// A 2.8 mm notch: the 3 mm tool never enters it. Past the mouth the
+/// A 2.8 mm notch: the 3 mm tool cannot enter it. Past the mouth the
 /// open-edge law (#5185) leaves the centre a little room in the air, so
-/// the op cuts the mouth from outside: the centre stays past Y 10 and a
-/// radius off the ends of the side walls, (+-1.4, 10). The rest of the
-/// notch is left as rest material.
+/// without a rule the op would cut the mouth from outside and leave the
+/// rest of the notch with no word. Both 2D and 3D Pocket refuse it by
+/// name instead: no path, and the refusal gives the notch's width and
+/// the tool's diameter (#5181 "Done means", the maintainer's decision on
+/// PR #5293).
 #[test]
-fn an_open_notch_narrower_than_the_tool_is_never_entered() {
+fn an_open_notch_narrower_than_the_tool_is_refused_by_name() {
     let (world, p) = notch_world(2.8);
     for kind in [OpType::Pocket, OpType::Pocket3D] {
-        let (moves, warnings) = cut(&world, &notch_op(&world, &p, kind)).unwrap_or_else(|e| panic!("{kind:?}: the mouth is cut from the air: {e}"));
-        let bad: Vec<_> = warnings
-            .iter()
-            .filter(|w| matches!(w, Warning::Gouge { .. } | Warning::ShankHit { part: true, .. } | Warning::SweepHit { part: true, .. } | Warning::RapidInPart { .. }))
-            .collect();
-        assert!(bad.is_empty(), "{kind:?}: {bad:?}");
-        for m in moves.iter().filter(|m| m.kind != MoveKind::Rapid && m.to.z < 10.0 - 1e-6) {
-            let clear = (1.4 - m.to.x.abs()).max(0.0).hypot(m.to.y - 10.0);
-            assert!(m.to.y > 10.0 && clear >= 1.5 - 1e-3 && m.to.y <= 10.75 + 1e-2, "{kind:?}: the centre stays out of the notch: {m:?}");
+        match cut(&world, &notch_op(&world, &p, kind)) {
+            Ok((moves, warnings, notes)) => {
+                panic!("{kind:?}: a notch the tool cannot enter is refused, not cut from its mouth: {} moves, warnings {warnings:?}, notes {notes:?}", moves.len())
+            }
+            Err(e) => {
+                assert!(e.contains("open notch"), "{kind:?}: the refusal names the notch: {e}");
+                assert!(e.contains("narrower than the 3.000 mm tool"), "{kind:?}: and the tool: {e}");
+                // The notch's width, read back by bisection on the
+                // chorded offsets: 2.8 mm, said to 0.1 mm (2.7 here).
+                let w = e.split(" mm wide").next().and_then(|s| s.rsplit(' ').next()).and_then(|s| s.parse::<f64>().ok());
+                assert!(w.is_some_and(|w| (2.6..=2.8).contains(&w)), "{kind:?}: the notch width: {e}");
+            }
         }
     }
 }

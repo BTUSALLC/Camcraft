@@ -34,7 +34,10 @@
 //! (they say where the tool goes), for an open-edge band (#1735, its
 //! lane law), and for every source but picks on a part. #5181: a 3D
 //! Pocket kept to its picked faces (#5184) takes the same law
-//! (`past_open_picks`).
+//! (`past_open_picks`). Where the floor has an open notch narrower than
+//! the cutter, the growth would let the op cut its mouth from the air
+//! and leave the rest: both laws refuse that by name instead
+//! (`refuse_narrow_notch`).
 
 use super::boundary::connected_to;
 use super::*;
@@ -58,6 +61,17 @@ const WALL_END_GUARD: f64 = 0.01;
 /// The width (mm) of the rim just outside the picked outline where part
 /// material is a wall of the pocket.
 const WALL_RIM: f64 = 0.1;
+/// #5181: floor left uncut this far past the cutter's sweep, in cutter
+/// radii (plus the stock to leave), is a notch the cutter cannot enter.
+/// Above the 0.41 of a 90 degree corner's cusp.
+const REST_DEPTH_PER_R: f64 = 0.5;
+/// Below this (mm^2) rest material is noise of the chorded offsets.
+const REST_AREA_MIN: f64 = 1e-3;
+/// How far past the uncut floor (in cutter radii plus the stock to
+/// leave) the width of a notch is sought. Under `REST_DEPTH_PER_R`.
+const WIDTH_SEEK_PER_R: f64 = 0.25;
+/// Bisection steps for a notch's width: the error is `cap / 2^14`.
+const WIDTH_STEPS: usize = 14;
 
 /// `picked` (the selection region of `op`) grown past its open edges
 /// for a tool of radius `tool_r`; `picked` itself where the law stands
@@ -99,7 +113,11 @@ fn grown(world: &World, op: &Operation, tool_r: f64, region: &Region) -> Result<
     if !others.is_empty() {
         blocked = blocked.union(&standing(&others, &planes)?)?;
     }
-    grow_past_open(region, &blocked, reach)
+    let all = grow_past_open(region, &blocked, reach)?;
+    if let Some(all) = &all {
+        refuse_narrow_notch(region, all, tool_r, *stock_to_leave)?;
+    }
+    Ok(all)
 }
 
 /// #5181: the same law for a 3D Pocket kept to its picked faces (#5184).
@@ -127,7 +145,64 @@ pub(super) fn past_open_picks(
     if !neighbours.is_empty() {
         blocked = blocked.union(&standing(neighbours, &[floor])?)?;
     }
-    Ok(grow_past_open(&region, &blocked, reach)?.unwrap_or(region))
+    match grow_past_open(&region, &blocked, reach)? {
+        Some(all) => {
+            refuse_narrow_notch(&region, &all, tool_r, leave)?;
+            Ok(all)
+        }
+        None => Ok(region),
+    }
+}
+
+/// #5181: a picked floor that the cutter cannot enter is refused by
+/// name, never cut from its mouth only. `picked` is the floor as picked,
+/// `grown` the same floor past its open edges. The cutter (with the
+/// stock to leave) sweeps `grown` opened by `tool_r + leave`; floor left
+/// outside that sweep and deeper than `REST_DEPTH_PER_R` of it from the
+/// sweep is a notch narrower than the tool, and the op is refused with
+/// the notch's width. Shallower rest is the cusp a round cutter leaves
+/// in an inside corner (a 90 degree corner leaves 0.41 of it), which no
+/// pocket reports.
+pub(super) fn refuse_narrow_notch(picked: &Region, grown: &Region, tool_r: f64, leave: f64) -> Result<(), GenError> {
+    let reach = tool_r + leave.max(0.0);
+    if !(reach.is_finite() && reach > 0.0) {
+        return Ok(());
+    }
+    let sweep = grown.offset(-reach)?.offset(reach)?;
+    let left = picked.difference(&sweep)?;
+    if left.area().abs() < REST_AREA_MIN {
+        return Ok(());
+    }
+    let deep = left.difference(&sweep.offset(REST_DEPTH_PER_R * reach)?)?;
+    if deep.area().abs() < REST_AREA_MIN {
+        return Ok(());
+    }
+    let notch = connected_to(&left, &deep)?;
+    let width = 2.0 * widest(picked, &notch, reach)?;
+    let stock = if leave > 0.0 { format!(" with {leave:.3} mm of stock to leave on each side") } else { String::new() };
+    Err(GenError::Invalid(format!(
+        "an open notch of the picked floor is about {width:.1} mm wide, narrower than the {:.3} mm tool{stock}: the cutter cannot enter it and would leave {:.2} mm^2 of the floor uncut - use a smaller tool, or leave the notch out of the selection",
+        2.0 * tool_r,
+        notch.area().abs()
+    )))
+}
+
+/// The radius (mm, at most `cap`) of the widest disk inside `picked`
+/// whose centre lies in `notch` or within `WIDTH_SEEK_PER_R` of `cap`
+/// off it (the widest disk of a round end has its centre at the edge of
+/// the sweep), by bisection.
+fn widest(picked: &Region, notch: &Region, cap: f64) -> Result<f64, GenError> {
+    let notch = notch.offset(WIDTH_SEEK_PER_R * cap)?;
+    let (mut lo, mut hi) = (0.0, cap);
+    for _ in 0..WIDTH_STEPS {
+        let mid = 0.5 * (lo + hi);
+        if picked.offset(-mid)?.intersect(&notch)?.area().abs() > 0.0 {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    Ok(lo)
 }
 
 /// All the part material of `facets` standing above each of `planes`.
