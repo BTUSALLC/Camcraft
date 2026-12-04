@@ -75,6 +75,7 @@ mod spindle_row;
 mod kit_review_5268;
 mod stock_size;
 mod dxf_profile;
+mod stock_sketch_edit;
 mod stock_quick_op;
 mod stock_axis;
 mod stock_material;
@@ -101,6 +102,7 @@ mod program_units;
 mod gcode_viewer;
 mod first_setup;
 mod guided_setup;
+mod guided_setup_layout;
 mod work_envelope;
 // #2632: the operator-side arrow and text of the work envelope.
 mod operator_side;
