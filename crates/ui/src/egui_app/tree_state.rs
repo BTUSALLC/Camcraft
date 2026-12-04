@@ -45,7 +45,9 @@ impl RowState {
     }
 
     /// Paint the column with its right edge at `right`, centred on `y`.
-    pub(super) fn paint(&self, painter: &Painter, pal: &Tokens, icons: Option<&IconSet>, right: f32, y: f32, font: f32, glyph_px: f32) {
+    pub(super) fn paint(&self, painter: &Painter, pal: &Tokens, icons: Option<&IconSet>, at: Pos2, font: f32, glyph_px: f32) {
+        // `at`: the right edge and the vertical centre of the column.
+        let (right, y) = (at.x, at.y);
         let ink = self.ink(pal);
         let g = glyph_px * GLYPH_SHARE;
         if let Some(tex) = icons.and_then(|s| s.texture(self.glyph)) {

@@ -218,10 +218,10 @@ pub fn tree(
         // claims the click, not the row.
         let row_resp = ui.interact(rr, ui.scope_id().with(("tree-row", ix)), Sense::click_and_drag());
         row_resp.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::Role::Button, true, match &row.state {
-                Some(st) => format!("Browser: {}, {}", row.label, st.word),
-                None => format!("Browser: {}", row.label),
-            })
+            let mut info = egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Browser: {}", row.label));
+            // The state word is the accessible value (#5498); the name stays the label.
+            info.current_text_value = row.state.as_ref().map(|st| st.word.to_owned());
+            info
         });
         let eye_rect = if has_eye(row.kind) {
             let er = Rect::from_center_size(
@@ -356,7 +356,7 @@ pub fn tree(
             ink,
         );
         if let Some(st) = &row.state {
-            st.paint(painter, pal, icons, rr.right() - reserve, rr.center().y, font_suffix, glyph_px);
+            st.paint(painter, pal, icons, Pos2::new(rr.right() - reserve, rr.center().y), font_suffix, glyph_px);
             if !st.hover.is_empty() {
                 row_resp.clone().on_hover_text(&st.hover);
             }

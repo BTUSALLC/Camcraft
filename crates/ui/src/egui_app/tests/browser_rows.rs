@@ -105,7 +105,7 @@ fn each_state_has_a_word_and_a_glyph_from_operation_state() {
     assert_eq!((st.word, st.glyph), (row_tag(os.word), row_state_glyph(os.word)));
     assert_eq!(st.word, "refused", "the seed's shank hits stop the post");
     // The accessible name carries the word.
-    assert!(h.query_by_label_contains("Browser: Contour1, refused").is_some());
+    assert_eq!(h.get_by_label("Browser: Contour1").value().as_deref(), Some("refused"));
 }
 
 #[test]
@@ -118,7 +118,7 @@ fn a_missing_machine_shows_not_set_with_a_warning() {
     let st = row.state.as_ref().expect("the warning");
     assert_eq!((st.word, st.glyph, st.tone), ("not set", Icon::BadgeWarning, Tone::Warn));
     assert!(row.suffix.is_empty(), "no second 'no machine' text: {}", row.suffix);
-    assert!(h.query_by_label_contains("Browser: Machine, not set").is_some());
+    assert_eq!(h.get_by_label("Browser: Machine").value().as_deref(), Some("not set"));
 }
 
 #[test]
