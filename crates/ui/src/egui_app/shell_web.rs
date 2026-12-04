@@ -146,6 +146,8 @@ impl WebShell {
         view.set_document(&rs.device, &rs.queue, &scene.parts);
         view.set_shade(&rs.device, &rs.queue, &scene.shade);
         view.set_overlay(&rs.device, &rs.queue, &scene.overlay.flat());
+        view.set_arrows(&rs.device, &rs.queue, &scene.arrows.flat());
+        view.set_marks(&rs.device, &rs.queue, &scene.marks.flat());
         let view_tex =
             rs.renderer
                 .write()
