@@ -151,4 +151,74 @@ mod tests {
             assert!(width(&out) <= w, "{out} at {w}");
         }
     }
+
+    /// A temp post file of one named offset, for the probe tests.
+    fn file_post(tag: &str, body: &str) -> String {
+        let dir = std::env::temp_dir().join(format!("camcraft-5515c-{}-{tag}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let path = dir.join("p.cps");
+        std::fs::write(&path, body).expect("write post");
+        path.to_str().expect("utf8 path").to_owned()
+    }
+
+    fn select(state: &mut State, path: &str) {
+        state.pending.push_back(crate::state::CommandKind::SelectPostFile(path.into()));
+        state.drain_actions();
+    }
+
+    #[test]
+    fn frames_of_caption_and_chip_read_the_post_file_at_most_once() {
+        use camcraft_app::setup_offsets::file_reads;
+        let path = file_post("once", "function onOpen() { writeln(\"(A)\"); }");
+        let mut state = State::new();
+        select(&mut state, &path);
+        // The post file is not retained by the session: a plain disk file.
+        let before = file_reads(&path);
+        for _ in 0..50 {
+            let _ = caption(&state, &Camera::default());
+            let _ = crate::egui_app::panes::status_chips::texts(&state);
+        }
+        assert!(file_reads(&path) - before <= 1, "reads: {}", file_reads(&path) - before);
+        assert!(file_reads(&path) <= 1, "one read in all");
+    }
+
+    #[test]
+    fn a_changed_post_file_updates_the_caption_and_the_chip() {
+        use camcraft_app::setup_offsets::{expire_file_stamps, file_reads};
+        let path = file_post("change", "function onOpen() { writeln(\"(A)\"); }");
+        let mut state = State::new();
+        select(&mut state, &path);
+        let first = caption(&state, &Camera::default());
+        // A different post text with a different size gives a new stamp.
+        let next = std::fs::read_to_string(&path).expect("read") + "\n// changed, longer than before\n";
+        std::fs::write(&path, next).expect("rewrite post");
+        expire_file_stamps();
+        let reads = file_reads(&path);
+        let again = caption(&state, &Camera::default());
+        let chip = crate::egui_app::panes::status_chips::texts(&state)[1].0.clone();
+        assert_eq!(file_reads(&path), reads + 1, "the new stamp is read once");
+        assert!(again.starts_with(&chip), "{again} / {chip}");
+        let _ = first;
+        // A third ask in the same instant reads nothing.
+        let _ = caption(&state, &Camera::default());
+        assert_eq!(file_reads(&path), reads + 1);
+    }
+
+    #[test]
+    fn an_absent_file_post_keeps_the_documented_fallback_name() {
+        use camcraft_app::setup_offsets::file_reads;
+        use camcraft_app::setup_offsets::expire_file_stamps;
+        let path = file_post("absent", "function onOpen() { writeln(\"(A)\"); }");
+        let mut state = State::new();
+        select(&mut state, &path);
+        std::fs::remove_file(&path).expect("remove the post file");
+        expire_file_stamps();
+        let first = caption(&state, &Camera::default());
+        assert!(first.starts_with("G54 \u{b7} "), "the legacy table names offset 1: {first}");
+        let reads = file_reads(&path);
+        for _ in 0..20 {
+            assert_eq!(caption(&state, &Camera::default()), first);
+        }
+        assert_eq!(file_reads(&path), reads, "the missing file is not asked again");
+    }
 }
