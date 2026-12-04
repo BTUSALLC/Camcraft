@@ -58,7 +58,7 @@ pub(super) use ribbon_layout::{Cell, GAP as RIBBON_GAP};
 #[cfg(test)]
 pub(super) use ribbon_search::{hits as search_hits, run as search_run};
 #[cfg(test)]
-pub(super) use ribbon_search_ui::{FOLD_NAME, OPEN_NAME, take_key as take_search_key};
+pub(super) use ribbon_search_ui::{FOLD_NAME, OPEN_NAME, SEARCH_NAME, take_key as take_search_key};
 #[cfg(test)]
 pub(super) use cmd::{GENERATE_NAME, label_of, ribbon_plan, text_of, tip_of};
 #[cfg(test)]

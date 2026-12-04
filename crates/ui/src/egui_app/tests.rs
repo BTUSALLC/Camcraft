@@ -5291,8 +5291,10 @@ fn rename_button_edits_the_browser_label_through_the_command() {
     harness.get_by_label("Rename").click();
     harness.run();
     assert_eq!(harness.state().state.rename_draft.as_ref().map(|(key, _)| key.as_str()), Some("Contour1"));
+    // The ribbon's command search (#5499) is a text input too: skip it.
+    let not_search = |n: &egui_kittest::Node<'_>| n.accesskit_node().label().as_deref() != Some(panes::SEARCH_NAME);
     let field = harness.get_all_by_role(egui::accesskit::Role::TextInput)
-        .next().expect("rename field under Name");
+        .find(not_search).expect("rename field under Name");
     field.click();
     harness.run();
     harness.input_mut().events.push(Event::ModifiersChanged(Modifiers::COMMAND));
@@ -5303,7 +5305,7 @@ fn rename_button_edits_the_browser_label_through_the_command() {
     harness.run();
     harness.input_mut().events.push(Event::ModifiersChanged(Modifiers::NONE));
     harness.get_all_by_role(egui::accesskit::Role::TextInput)
-        .next().expect("focused rename field")
+        .find(not_search).expect("focused rename field")
         .type_text("Finish contour");
     harness.run();
     let apply = harness.get_by_label("Apply name").rect().center();
