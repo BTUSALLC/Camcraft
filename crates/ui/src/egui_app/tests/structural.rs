@@ -32,6 +32,9 @@ mod tool_properties;
 #[path = "structural/thread_repeat.rs"]
 mod thread_repeat;
 
+#[path = "structural/plane_labels.rs"]
+mod plane_labels;
+
 #[path = "structural/folder_refresh.rs"]
 mod folder_refresh;
 
@@ -41,8 +44,8 @@ mod break_through;
 #[path = "structural/donate.rs"]
 mod donate;
 
-#[path = "structural/ops_count.rs"]
-mod ops_count;
+#[path = "structural/status_chips.rs"]
+mod status_chips;
 
 /// Every painted text of the last frame with its top-left, in paint order,
 /// then the view cube's face labels with the centre of each printed box
