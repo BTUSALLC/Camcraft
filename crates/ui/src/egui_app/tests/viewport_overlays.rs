@@ -119,6 +119,7 @@ fn the_move_key_yields_to_the_heights_key_in_the_shell() {
 fn the_move_key_draws_in_the_shell_when_paths_show_and_no_operation_is_open() {
     let mut h = Harness::builder().with_size(Vec2::new(1366.0, 768.0)).build_ui_state(frame, ShellUi::seeded());
     h.run_steps(3);
+    crate::actions::target(&mut h.state_mut().state, crate::state::UiTarget::None);
     h.state_mut().state.show_all_paths = true;
     h.run_steps(3);
     assert!(h.state().state.op_ui.name.is_empty(), "no operation is open");
