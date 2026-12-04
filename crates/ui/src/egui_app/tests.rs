@@ -89,6 +89,7 @@ mod stock_fit_sides;
 mod raw_stock_row;
 mod layout;
 mod pane_fold;
+mod operation_state;
 mod fold_pill;
 mod panel_setups;
 mod machines_pane;
@@ -4004,9 +4005,9 @@ fn finish3d_waterlines_radio_consequence_apply_undo_and_status_note() {
         details.iter().any(|d| d.starts_with("warning: ") && d.contains(camcraft_app::finishing3d::WATERLINES_OFF_NOTE)),
         "status details must expose uncut steep flanks: {details:?}"
     );
-    harness.get_by_label_contains("OK ·").scroll_to_me();
+    harness.get_by_label_contains(&line).scroll_to_me();
     harness.run();
-    harness.get_by_label_contains("OK ·").click();
+    harness.get_by_label_contains(&line).click();
     harness.run();
     assert!(
         harness.query_by_label_contains(camcraft_app::finishing3d::WATERLINES_OFF_NOTE).is_some(),

@@ -319,14 +319,16 @@ fn op_row(
     let status = operation::status_of(w, entity);
     let tag = match status {
         operation::OpStatus::Never => "never",
+        operation::OpStatus::Ok if op_state.word == crate::operation_state::Word::PostRefused => "POST REFUSED",
         operation::OpStatus::Ok => "ok",
         operation::OpStatus::Stale => "STALE",
     };
-    let warns = model::with_toolpath(w, entity, |tp| tp.warnings.len()).unwrap_or(0);
-    let warn_text = match warns {
-        0 => String::new(),
-        1 => "  1 warning".to_owned(),
-        n => format!("  {n} warnings"),
+    // The one operation state (#5488): the same count and word as the band.
+    let op_state = crate::operation_state::OperationState::of(w, entity);
+    let warns = op_state.warnings;
+    let warn_text = match op_state.warning_count_text() {
+        t if t.is_empty() => t,
+        t => format!("  {t}"),
     };
     // #110: a suppressed op and a stop / home after it say so on the row.
     let flow = model::operation_of(w, entity).map_or_else(String::new, |op| {
@@ -343,7 +345,7 @@ fn op_row(
     let meta = model::operation_meta_of(w, entity);
     let review = if meta.needs_review.is_empty() { "" } else { "  needs review" };
     let problem = operation::tool_gate::tool_problem_of(w, entity);
-    let badge = status_badge(status, problem.is_some() || !review.is_empty(), warns);
+    let badge = status_badge(status, problem.is_some() || !review.is_empty() || op_state.word == crate::operation_state::Word::PostRefused, warns);
     let suffix = match problem {
         Some(why) => format!("{kind}{review}  BLOCKED{warn_text}{flow}  {why}"),
         None => format!("{kind}{review}  {tag}{warn_text}{flow}"),

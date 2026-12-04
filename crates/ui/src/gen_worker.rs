@@ -243,8 +243,17 @@ impl State {
                 // The feed in the summary reads in the document's unit
                 // (M1.1); the path itself is mm law, always.
                 let unit = self.units();
+                // #5488: the count and the refusal come from the one operation state.
+                let os = model::find_by_name(&self.world, name).map(|e| crate::operation_state::OperationState::of(&self.world, &e));
                 self.status = match cache {
-                    Some(tp) => tp.path.status_summary(name, tp.warnings.len(), unit),
+                    Some(tp) => {
+                        let n = os.as_ref().map_or(tp.warnings.len(), |o| o.warnings);
+                        let mut s = tp.path.status_summary(name, n, unit);
+                        if let Some(o) = os.as_ref().filter(|o| o.refusing > 0) {
+                            s.push_str(&format!(" - post will be refused ({} blocking)", o.refusing));
+                        }
+                        s
+                    }
                     None => format!("generated {name}"),
                 };
             }
