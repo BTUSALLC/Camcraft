@@ -114,7 +114,7 @@ fn off_grid_circular_centres_keep_the_on_grid_path() {
     let um = 1e-6;
     let offsets = [0.1, 0.4, 0.5, 0.500_000_1, 0.6, 1.0, 1.5, 2.5, 3.5, 5.0];
     for base in [Point2::new(-20.0, 0.0), Point2::new(7.0, 12.0)] {
-        for (radius, stepover) in [(15.0, 4.0), (12.5, 2.0), (30.0, 6.0)] {
+        for (radius, stepover) in [(15.0, 4.0), (12.5, 2.0), (30.0, 4.5)] {
             let on = cut(&params(base, radius, stepover, Links::default(), None));
             assert_ramped(&on, &format!("{base:?} R{radius}"));
             for s in offsets.iter().flat_map(|&o| [o, -o]) {
