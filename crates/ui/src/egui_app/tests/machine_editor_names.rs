@@ -29,7 +29,7 @@ fn the_machine_editor_window_names_every_input_of_each_shipped_machine() {
 /// The file editor over a new blank of each kind, with an A axis added.
 #[test]
 fn the_machine_file_editor_names_every_input_of_each_blank_kind() {
-    for kind in ["mill", "lathe", "router", "laser"] {
+    for kind in ["mill", "lathe", "plasma", "waterjet", "laser"] {
         let dir = super::machines_edit::user_dir(&format!("names-{kind}"));
         let mut h = harness_with_user_dir(Some(dir));
         h.run();
