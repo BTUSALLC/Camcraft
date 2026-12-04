@@ -68,7 +68,7 @@ fn display_button_toggles_the_menu_and_wire_works_from_each_mode() {
 fn bar_fits_its_buttons() {
     assert_eq!(NAVS.len(), NAV_COUNT, "NAV_COUNT sizes the ribbon");
     let count = NAVS.len() as f32;
-    let width = count * NAV_PX + (count - 1.0) * NAV_GAP + 2.0 * PAD;
+    let width = (count - 1.0) * NAV_PX + DISPLAY_W + (count - 1.0) * NAV_GAP + 2.0 * PAD;
     assert!((BAR_W - width).abs() < 1e-6, "the ribbon is as wide as its buttons");
     let pane = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(900.0, 600.0));
     let bar = bar_rect(pane);
@@ -301,4 +301,22 @@ fn the_ribbon_is_a_pill_at_rest_and_keeps_its_corners_when_extended() {
     }
     assert!(pill_radius(panel_rect(pane, true)) < r, "the extended panel keeps square-ish corners");
     assert!(bar.max.y <= pane.max.y - HINT_ROW, "the pill leaves the hint line its row");
+}
+
+/// #5231: the Display button is wide, carries the word "Display" and keeps
+/// its place; the buttons after it shift right and the row stays inside the
+/// ribbon.
+#[test]
+fn the_display_button_is_wide_and_the_row_stays_in_the_ribbon() {
+    let pane = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(900.0, 600.0));
+    let bar = bar_rect(pane);
+    let row = buttons(bar);
+    let (_, d) = row.iter().find(|(k, _)| *k == Nav::Display).expect("the Display button");
+    assert!((d.width() - DISPLAY_W).abs() < 1e-6, "the Display button has room for its word");
+    assert_eq!(DISPLAY_WORD, "Display");
+    for pair in row.windows(2) {
+        assert!(pair[0].1.max.x + NAV_GAP - 1e-4 <= pair[1].1.min.x, "buttons do not overlap: {pair:?}");
+    }
+    let last = row.last().expect("buttons").1;
+    assert!((bar.max.x - PAD - last.max.x).abs() < 1e-3, "the last button ends at the ribbon's padding");
 }

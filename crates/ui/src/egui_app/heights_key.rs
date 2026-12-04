@@ -16,26 +16,33 @@ use crate::state::State;
 
 /// The accessible name of the card.
 pub(crate) const KEY_LABEL: &str = "Heights key";
-/// The card's title; the open operation's name follows it.
+/// The card's title; the open operation's name follows it. The card shows
+/// it in capitals, as revD.
 pub(crate) const KEY_TITLE: &str = "Heights";
 /// The card's inset from the view's left edge.
 const INSET: f32 = 10.0;
-/// Room kept above the card for one folded-pane pill of revD slice 4
-/// (#5230: inset 8, height 24, gap 6), so the two never share pixels.
-pub(crate) const PILL_ROOM: f32 = 8.0 + 24.0 + 6.0;
+/// The card's distance from the view's top edge (revD: about 20 px). A
+/// folded-pane pill of revD slice 4 (#5230) is not in this slice's base;
+/// when it lands, the card must start below that pill when one is shown
+/// (decision file 5231).
+pub(crate) const TOP_INSET: f32 = 20.0;
 const PAD: f32 = 8.0;
 /// The line sample's length and its gap to the row's text.
 const SWATCH: f32 = 18.0;
 const SWATCH_GAP: f32 = 6.0;
 const ROW_GAP: f32 = 3.0;
+/// The gap between the name column and the value column.
+const COL_GAP: f32 = 16.0;
 /// The clear space to the view cube and the pill.
 const GAP: f32 = 8.0;
 
-/// One row of the key: the plane's line colour and its text.
+/// One row of the key: the plane's line colour, its name and its value
+/// with the document unit ("10.000 mm" style).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Row {
     pub rgb: [f32; 3],
-    pub text: String,
+    pub name: String,
+    pub value: String,
 }
 
 /// The key's rows, top to bottom in the order the planes are listed: no
@@ -46,27 +53,57 @@ pub(crate) fn rows(state: &State) -> Vec<Row> {
         .iter()
         .map(|p| Row {
             rgb: p.rgb,
-            text: format!("{} {}", p.name, crate::height_display::value(state, p.z)),
+            name: p.name.to_string(),
+            value: crate::height_display::value_with_unit(state, p.z),
         })
         .collect()
 }
 
-/// The card's rect for a measured title and measured rows: at the view's
-/// top-left under the pill room. None when it would leave the pane, meet
-/// the view cube or reach down to the Display pill.
+/// The title as painted: capitals, the operation's name after a dot.
+#[must_use]
+pub(crate) fn title_text(op_name: &str) -> String {
+    format!("{KEY_TITLE} \u{b7} {op_name}").to_uppercase()
+}
+
+/// The card's colours, from the theme's own tokens so the card follows the
+/// theme: a dark card on the dark theme, a light one on the light theme.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct CardInk {
+    pub fill: egui::Color32,
+    pub edge: egui::Color32,
+    pub title: egui::Color32,
+    pub text: egui::Color32,
+}
+
+#[must_use]
+pub(crate) fn card_ink(pal: &super::theme::Tokens) -> CardInk {
+    CardInk { fill: pal.ink_alt, edge: pal.border, title: pal.text_dim, text: pal.text }
+}
+
+/// The x of a value galley of width `w` in a card: its right edge on the
+/// card's right padding, so the values line up in one right-aligned column.
+#[must_use]
+pub(crate) fn value_x(card: egui::Rect, w: f32) -> f32 {
+    card.max.x - PAD - w
+}
+
+/// The card's rect for a measured title and measured rows (name, value):
+/// at the view's top-left. None when it would leave the pane, meet the
+/// view cube or reach down to the Display pill.
 #[must_use]
 pub(crate) fn card_rect(
     pane: egui::Rect,
     title: egui::Vec2,
-    rows: &[egui::Vec2],
+    rows: &[(egui::Vec2, egui::Vec2)],
     cube: Option<egui::Rect>,
     pill: egui::Rect,
 ) -> Option<egui::Rect> {
-    let row_w = rows.iter().map(|r| r.x).fold(0.0_f32, f32::max);
-    let rows_h: f32 = rows.iter().map(|r| r.y + ROW_GAP).sum();
-    let w = 2.0 * PAD + title.x.max(SWATCH + SWATCH_GAP + row_w);
-    let h = 2.0 * PAD + title.y + rows_h;
-    let r = egui::Rect::from_min_size(egui::pos2(pane.min.x + INSET, pane.min.y + PILL_ROOM), egui::vec2(w, h));
+    let name_w = rows.iter().map(|r| r.0.x).fold(0.0_f32, f32::max);
+    let value_w = rows.iter().map(|r| r.1.x).fold(0.0_f32, f32::max);
+    let rows_h: f32 = rows.iter().map(|r| r.0.y.max(r.1.y) + ROW_GAP).sum();
+    let w = 2.0 * PAD + title.x.max(SWATCH + SWATCH_GAP + name_w + COL_GAP + value_w);
+    let h = 2.0 * PAD + title.y + ROW_GAP + rows_h;
+    let r = egui::Rect::from_min_size(egui::pos2(pane.min.x + INSET, pane.min.y + TOP_INSET), egui::vec2(w, h));
     let clear = |o: egui::Rect| !r.expand(GAP).intersects(o);
     let inside = r.max.x <= pane.max.x && r.max.y <= pane.max.y;
     (inside && cube.is_none_or(clear) && clear(pill)).then_some(r)
@@ -92,28 +129,31 @@ pub(crate) fn paint(
         return None;
     }
     let pal = super::theme::current();
-    let lay = |t: String| ui.ctx().fonts_mut(|f| f.layout_no_wrap(t, font.clone(), pal.overlay_text));
-    let title = lay(format!("{KEY_TITLE} · {}", state.op_ui.name));
-    let texts: Vec<_> = rows.iter().map(|r| lay(r.text.clone())).collect();
-    let sizes: Vec<_> = texts.iter().map(|g| g.size()).collect();
+    let ink = card_ink(&pal);
+    let lay = |t: String, c: egui::Color32| ui.ctx().fonts_mut(|f| f.layout_no_wrap(t, font.clone(), c));
+    let title = lay(title_text(&state.op_ui.name), ink.title);
+    let cells: Vec<_> = rows.iter().map(|r| (lay(r.name.clone(), ink.text), lay(r.value.clone(), ink.text))).collect();
+    let sizes: Vec<_> = cells.iter().map(|(n, v)| (n.size(), v.size())).collect();
     let card = card_rect(pane, title.size(), &sizes, cube, pill)?;
     let painter = ui.painter_at(pane);
     let radius = f32::from(pal.radius_window);
-    painter.rect_filled(card, radius, pal.overlay_panel);
-    painter.rect_stroke(card, radius, egui::Stroke::new(1.0, pal.overlay_edge), egui::StrokeKind::Inside);
+    painter.rect_filled(card, radius, ink.fill);
+    painter.rect_stroke(card, radius, egui::Stroke::new(1.0, ink.edge), egui::StrokeKind::Inside);
     let mut y = card.min.y + PAD;
     let x = card.min.x + PAD;
     let title_h = title.size().y;
-    painter.galley(egui::pos2(x, y), title, pal.overlay_text);
+    painter.galley(egui::pos2(x, y), title, ink.title);
     y += title_h + ROW_GAP;
-    for (row, g) in rows.iter().zip(texts) {
-        let mid = y + g.size().y * 0.5;
+    for (row, (name, value)) in rows.iter().zip(cells) {
+        let h = name.size().y.max(value.size().y);
+        let mid = y + h * 0.5;
         painter.line_segment(
             [egui::pos2(x, mid), egui::pos2(x + SWATCH, mid)],
             egui::Stroke::new(2.0, rgb8(row.rgb)),
         );
-        let h = g.size().y;
-        painter.galley(egui::pos2(x + SWATCH + SWATCH_GAP, y), g, pal.overlay_text);
+        painter.galley(egui::pos2(x + SWATCH + SWATCH_GAP, y), name, ink.text);
+        let vx = value_x(card, value.size().x);
+        painter.galley(egui::pos2(vx, y), value, ink.text);
         y += h + ROW_GAP;
     }
     // Hover only: the viewport under the card keeps its pointer.

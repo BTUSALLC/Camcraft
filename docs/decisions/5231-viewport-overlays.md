@@ -10,11 +10,23 @@
   middle pan, wheel zoom, F fit all". It is always shown. While a drag runs,
   it shows the mode word ("orbit", "pan", "zoom"), as the old corner legend
   did. The old bottom-right legend is gone.
-- The heights key card sits at the top-left of the view. It starts 38 px
-  from the top, which keeps room for one folded-pane pill of slice 4
-  (#5230: inset 8, height 24, gap 6). It shows a line sample in each
-  plane's colour, the plane's name and its value. If it would meet the
-  view cube or the Display pill, it is not drawn.
+- The heights key card sits at the top-left of the view, 20 px from the
+  top, as revD-1 and revD-2. It is a card in the theme's own tokens
+  (`ink_alt`, `border`, `text`, `text_dim`): dark on the dark theme, light
+  on the light theme. The title is in capitals ("HEIGHTS - 2D CONTOUR1").
+  Each row has a line sample in the plane's colour, the plane's name at the
+  left, and its value with the document unit ("mm" or "in") in a
+  right-aligned column. If it would meet the view cube or the Display
+  pill, it is not drawn.
+- Position (user, 4 Dec): the first head kept 38 px (inset 8, height 24,
+  gap 6) for a folded-pane pill of slice 4 (#5230). That slice is not in
+  this branch's base, so no pill can sit there now, and revD-1/2 (panes
+  open, no pill) show about 20 px. So the card uses 20 px. When #5230
+  lands, the card must start below the pill when a left pill is shown
+  (revD-3 has pills and no card, so the mockups never show both).
+- The Display button of the pill is wide (74 px) and shows the word
+  "Display" and a caret after its icon, as revD. All thirteen buttons stay.
+  The pill is 48 px wider.
 - The in-scene corner tags of the height planes stay. They say where each
   plane is; the card says what each colour means.
 
@@ -36,5 +48,5 @@ command is needed (root AGENTS.md, "Everything Is a Command").
 
 **Cost to change later.** Low. The pill radius is `viewport_bar::pill_radius`,
 the hint row is `viewport_bar::HINT_ROW`, and the card is one module
-(`egui_app/heights_key.rs`). When slice 4 lands, `PILL_ROOM` can read the
-pill constants and the count of folded left panes.
+(`egui_app/heights_key.rs`). When slice 4 lands, `TOP_INSET` can become a function of the pill
+constants and of the folded left panes.
