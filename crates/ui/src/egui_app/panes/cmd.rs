@@ -70,6 +70,7 @@ pub(super) const MAX_PINS: usize = 4;
 /// One anchor group from the command table (#4484): file work opens the
 /// row, setup follows, and the run/judge groups close it. The middle is
 /// the registry's (`ribbon_geometry`).
+#[cfg(test)]
 fn anchor(title: &'static str) -> Group {
     Group { title, cells: table::ribbon_group(title), section: None }
 }
@@ -93,6 +94,10 @@ pub(in crate::egui_app) struct Group {
 /// registry's `section` column is the only seed, and the row order is
 /// the product order, so a section's cells list the kinds in table
 /// sequence.
+/// #5500: the old one-row ribbon. The workflow tabs (`workflow::tab_plan`)
+/// replaced it on screen; the tests keep it as the catalogue that every tab
+/// together must still reach.
+#[cfg(test)]
 #[must_use]
 pub(in crate::egui_app) fn ribbon_plan(
     machine: camcraft_app::machine::Kind,
@@ -101,6 +106,7 @@ pub(in crate::egui_app) fn ribbon_plan(
     ribbon_geometry(machine, pinned)
 }
 
+#[cfg(test)]
 fn ribbon_geometry(
     machine: camcraft_app::machine::Kind,
     pinned: &[usize],
