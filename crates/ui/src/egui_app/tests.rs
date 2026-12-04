@@ -127,6 +127,8 @@ mod page_layout_windows;
 mod page_layout_1366;
 // #5228: the workspace card frame and the seam check.
 mod page_layout_shell;
+// #5230: the setup page layout checks, split from page_layout.rs.
+mod page_layout_setup;
 mod pocket_climb;
 // #4601: Contour Feeds -> Climb milling through the kit checkbox.
 mod contour_climb;
