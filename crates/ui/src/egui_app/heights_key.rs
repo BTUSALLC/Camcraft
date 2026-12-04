@@ -21,10 +21,10 @@ pub(crate) const KEY_LABEL: &str = "Heights key";
 pub(crate) const KEY_TITLE: &str = "Heights";
 /// The card's inset from the view's left edge.
 const INSET: f32 = 10.0;
-/// The card's distance from the view's top edge (revD: about 20 px). A
-/// folded-pane pill of revD slice 4 (#5230) is not in this slice's base;
-/// when it lands, the card must start below that pill when one is shown
-/// (decision file 5231).
+/// The card's distance from the view's top edge (revD: about 20 px) when
+/// no fold pill stands at the left. With the Browser folded to its pill
+/// (#5230) the card starts `PILL_GAP` below that pill instead
+/// (`fold_pill::below_left_pill`, decision file 5231).
 pub(crate) const TOP_INSET: f32 = 20.0;
 const PAD: f32 = 8.0;
 /// The line sample's length and its gap to the row's text.
@@ -88,11 +88,13 @@ pub(crate) fn value_x(card: egui::Rect, w: f32) -> f32 {
 }
 
 /// The card's rect for a measured title and measured rows (name, value):
-/// at the view's top-left. None when it would leave the pane, meet the
+/// at the view's top-left, its top at `top` (screen y: revD's inset, or
+/// below the left fold pill). None when it would leave the pane, meet the
 /// view cube or reach down to the Display pill.
 #[must_use]
 pub(crate) fn card_rect(
     pane: egui::Rect,
+    top: f32,
     title: egui::Vec2,
     rows: &[(egui::Vec2, egui::Vec2)],
     cube: Option<egui::Rect>,
@@ -103,7 +105,7 @@ pub(crate) fn card_rect(
     let rows_h: f32 = rows.iter().map(|r| r.0.y.max(r.1.y) + ROW_GAP).sum();
     let w = 2.0 * PAD + title.x.max(SWATCH + SWATCH_GAP + name_w + COL_GAP + value_w);
     let h = 2.0 * PAD + title.y + ROW_GAP + rows_h;
-    let r = egui::Rect::from_min_size(egui::pos2(pane.min.x + INSET, pane.min.y + TOP_INSET), egui::vec2(w, h));
+    let r = egui::Rect::from_min_size(egui::pos2(pane.min.x + INSET, top), egui::vec2(w, h));
     let clear = |o: egui::Rect| !r.expand(GAP).intersects(o);
     let inside = r.max.x <= pane.max.x && r.max.y <= pane.max.y;
     (inside && cube.is_none_or(clear) && clear(pill)).then_some(r)
@@ -134,7 +136,8 @@ pub(crate) fn paint(
     let title = lay(title_text(&state.op_ui.name), ink.title);
     let cells: Vec<_> = rows.iter().map(|r| (lay(r.name.clone(), ink.text), lay(r.value.clone(), ink.text))).collect();
     let sizes: Vec<_> = cells.iter().map(|(n, v)| (n.size(), v.size())).collect();
-    let card = card_rect(pane, title.size(), &sizes, cube, pill)?;
+    let top = super::workspace::fold_pill::below_left_pill(pane, TOP_INSET, state.left_pill_bottom);
+    let card = card_rect(pane, top, title.size(), &sizes, cube, pill)?;
     let painter = ui.painter_at(pane);
     let radius = f32::from(pal.radius_window);
     painter.rect_filled(card, radius, ink.fill);

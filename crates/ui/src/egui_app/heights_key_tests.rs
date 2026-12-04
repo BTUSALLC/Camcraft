@@ -18,7 +18,7 @@ fn the_card_sits_top_left_and_clears_the_cube_and_the_pill() {
         let cube = viewcube::Hud::new(p).map(|hud| hud.cube);
         let pill = viewport_bar::bar_rect(p);
         let rows = [(egui::vec2(60.0, 13.0), egui::vec2(50.0, 13.0)); 3];
-        let card = card_rect(p, egui::vec2(110.0, 13.0), &rows, cube, pill);
+        let card = card_rect(p, p.top() + TOP_INSET, egui::vec2(110.0, 13.0), &rows, cube, pill);
         let Some(card) = card else {
             assert!(h < 300.0, "a {w} x {h} pane has room for three rows");
             continue;
@@ -35,7 +35,7 @@ fn the_card_is_dropped_when_it_would_reach_the_pill() {
     let p = pane(600.0, 200.0);
     let pill = viewport_bar::bar_rect(p);
     let rows = [(egui::vec2(60.0, 13.0), egui::vec2(50.0, 13.0)); 8];
-    assert_eq!(card_rect(p, egui::vec2(110.0, 13.0), &rows, None, pill), None);
+    assert_eq!(card_rect(p, p.top() + TOP_INSET, egui::vec2(110.0, 13.0), &rows, None, pill), None);
 }
 
 #[test]
@@ -85,4 +85,29 @@ fn the_card_is_wide_enough_for_name_and_value() {
     let rows = [(egui::vec2(60.0, 13.0), egui::vec2(50.0, 13.0))];
     let card = card_rect(p, egui::vec2(20.0, 13.0), &rows, None, pill).expect("room");
     assert!(card.width() >= 60.0 + 50.0 + 2.0 * PAD + SWATCH, "{card:?}");
+}
+
+/// Slice 4 + 5: with no left pill the card starts at revD's 20 px; with the
+/// Browser pill shown it starts `PILL_GAP` under that pill's bottom edge.
+#[test]
+fn the_card_starts_at_the_revd_inset_when_no_left_pill_is_shown() {
+    use crate::egui_app::workspace::fold_pill::below_left_pill;
+    let p = egui::Rect::from_min_size(egui::pos2(100.0, 50.0), egui::vec2(900.0, 600.0));
+    assert_eq!(below_left_pill(p, TOP_INSET, None), 50.0 + TOP_INSET);
+}
+
+#[test]
+fn the_card_starts_below_the_left_pill_when_one_is_shown() {
+    use crate::egui_app::workspace::fold_pill::below_left_pill;
+    use camcraft_ui_kit::fold::FoldSide;
+    use camcraft_ui_kit::pill::{PILL_GAP, pill_rect};
+    let p = egui::Rect::from_min_size(egui::pos2(100.0, 50.0), egui::vec2(900.0, 600.0));
+    // The kit's own pill geometry for the first left pill.
+    let pill = pill_rect(p, FoldSide::Left, p.top() + camcraft_ui_kit::pill::PILL_INSET, 120.0).expect("room");
+    let top = below_left_pill(p, TOP_INSET, Some(pill.bottom()));
+    assert_eq!(top, pill.bottom() + PILL_GAP);
+    assert!(top > p.top() + TOP_INSET, "lower than revD's inset");
+    let rows = [(egui::vec2(60.0, 13.0), egui::vec2(50.0, 13.0)); 2];
+    let card = card_rect(p, top, egui::vec2(110.0, 13.0), &rows, None, egui::Rect::NOTHING).expect("room");
+    assert!(!card.intersects(pill), "the card {card:?} clears the pill {pill:?}");
 }

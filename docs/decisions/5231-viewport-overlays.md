@@ -21,9 +21,17 @@
 - Position (user, 4 Dec): the first head kept 38 px (inset 8, height 24,
   gap 6) for a folded-pane pill of slice 4 (#5230). That slice is not in
   this branch's base, so no pill can sit there now, and revD-1/2 (panes
-  open, no pill) show about 20 px. So the card uses 20 px. When #5230
-  lands, the card must start below the pill when a left pill is shown
-  (revD-3 has pills and no card, so the mockups never show both).
+  open, no pill) show about 20 px. So the card uses 20 px with no pill.
+  Update (4 Dec, this PR stacked on #5230): with the Browser folded to its
+  pill, the card starts `PILL_GAP` (6) below that pill's bottom edge, so
+  the two never overlap. The pill's place comes from the workspace seam,
+  not from copied numbers: `fold_pill::pills` writes the bottom of the
+  rect it drew into `State::left_pill_bottom`, and
+  `fold_pill::below_left_pill` turns it into the card's top. The value
+  is one frame old (the card paints inside the dock, the pill after it);
+  `pills` asks for a repaint when it changes. Dropped: a second geometry
+  in `heights_key` (it would drift from the pill); reading the dock in the
+  viewport tab (the dock is borrowed there).
 - The Display button of the pill is wide (74 px) and shows the word
   "Display" and a caret after its icon, as revD. All thirteen buttons stay.
   The pill is 48 px wider.
@@ -48,5 +56,4 @@ command is needed (root AGENTS.md, "Everything Is a Command").
 
 **Cost to change later.** Low. The pill radius is `viewport_bar::pill_radius`,
 the hint row is `viewport_bar::HINT_ROW`, and the card is one module
-(`egui_app/heights_key.rs`). When slice 4 lands, `TOP_INSET` can become a function of the pill
-constants and of the folded left panes.
+(`egui_app/heights_key.rs`). The card's top is `fold_pill::below_left_pill`; `TOP_INSET` is the open-layout value.
