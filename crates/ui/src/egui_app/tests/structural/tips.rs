@@ -141,6 +141,29 @@ fn start_tip_is_hidden_during_generation_and_returns_afterwards() {
     assert!(h.query_by_label("Tip of the day").is_some());
 }
 
+#[test]
+fn a_refusal_of_an_existing_operation_closes_the_start_page() {
+    let mut h = shell_harness();
+    super::super::super::home::at_start(&mut h.state_mut().state, &[]);
+    h.run_steps(3);
+    assert!(h.query_by_label("Tip of the day").is_some());
+    let (tx, rx) = std::sync::mpsc::channel();
+    h.state_mut().state.gen_jobs.run_with("Contour1", rx);
+    h.run_steps(3);
+    assert!(h.query_by_label("Tip of the day").is_none(), "hidden while it generates");
+    tx.send(Err(camcraft_app::commands::CommandError::Machining(
+        "test refusal".into(),
+    )))
+    .unwrap();
+    h.run_steps(3);
+    // #4480: the refusal is recorded on the operation, a document change,
+    // so the start page stays closed (as it does after a success).
+    assert!(h.query_by_label("Tip of the day").is_none());
+    let w = &h.state().state.world;
+    let e = camcraft_app::model::find_by_name(w, "Contour1").expect("the shell's operation");
+    assert!(camcraft_app::operation::failure_of(w, &e).is_some(), "the refusal is recorded");
+}
+
 fn assert_tips_window_contents(h: &Harness<'static, ShellUi>) {
     // egui_kittest defaults HarnessBuilder::os to OperatingSystem::Nix on every host (#5307).
     let os = screen_os_name(h.ctx.os());

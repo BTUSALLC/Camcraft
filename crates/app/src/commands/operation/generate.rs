@@ -145,6 +145,13 @@ impl StagedGeneration {
         &self.0.name
     }
 
+    /// The stamp of the inputs this generation read, when it staged. A
+    /// failure of the run is a record about these inputs (#4480).
+    #[must_use]
+    pub fn inputs_stamp(&self) -> Option<operation::GenStamp> {
+        self.0.stamp
+    }
+
     /// Run the generator, verification and stamp on the staged job.
     pub fn finish(self) -> Result<GenerateOperation, CommandError> {
         self.0.finish()

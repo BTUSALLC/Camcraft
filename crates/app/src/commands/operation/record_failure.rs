@@ -7,7 +7,7 @@ use flecs_ecs::prelude::{ComponentId, World};
 
 use crate::commands::{Command, CommandError};
 use crate::model;
-use crate::operation::{self, GenFailure};
+use crate::operation::{self, GenFailure, GenStamp};
 
 /// Write why a generation failed, with the stamp of the inputs it read.
 /// The old cache and stamp stay as they are: the record makes the
@@ -34,13 +34,28 @@ impl RecordGenerationFailure {
     /// Refused when `name` is no operation, or when the same record is
     /// already stored (an undo step that changes nothing is a dead Ctrl+Z).
     pub fn new(world: &World, name: &str, err: &CommandError) -> Result<Self, CommandError> {
+        let live = model::find_by_name(world, name)
+            .and_then(|e| model::operation_of(world, &e))
+            .and_then(|op| operation::op_stamp(world, &op, name));
+        Self::for_inputs(world, name, err, live)
+    }
+
+    /// As [`new`](Self::new), for a run that read the inputs with the
+    /// stamp `read` (a background run: staged earlier than it fails). A
+    /// failure is a record about the inputs it saw, so it is refused when
+    /// the operation's inputs have changed since (`Invalid`).
+    pub fn for_inputs(world: &World, name: &str, err: &CommandError, read: Option<GenStamp>) -> Result<Self, CommandError> {
         let Some(entity) = model::find_by_name(world, name) else {
             return Err(CommandError::NotFound(name.to_string()));
         };
         let op = model::operation_of(world, &entity)
             .ok_or_else(|| CommandError::Invalid(format!("'{name}' is not an operation")))?;
+        let live = operation::op_stamp(world, &op, name);
+        if live != read {
+            return Err(CommandError::Invalid(format!("'{name}' changed while it generated: no failure recorded for the new inputs")));
+        }
         let next = GenFailure {
-            stamp: operation::op_stamp(world, &op, name),
+            stamp: read,
             message: reason(err),
             at: err.location().map(|p| [p.x, p.y, p.z]),
         };

@@ -132,6 +132,51 @@ fn a_refused_generate_shows_failed_with_the_reason_on_every_surface() {
     assert!(props.iter().any(|t| t == "\u{26A0} Failed"), "the Properties pill: {props:?}");
 }
 
+/// A staged run of Contour1 that fails with `err` after `edit` ran.
+fn refuse_staged_run_after(h: &mut pane_fold::H, edit: impl FnOnce(&mut pane_fold::H)) {
+    let read = camcraft_app::commands::StagedGeneration::new(&h.state().state.world, "Contour1")
+        .expect("the seed stages")
+        .inputs_stamp();
+    let (tx, rx) = std::sync::mpsc::channel();
+    h.state_mut().state.gen_jobs.run_with_read("Contour1", rx, read);
+    h.run_steps(1);
+    edit(h);
+    let err = camcraft_app::commands::CommandError::Machining("Contour1: refused on the old inputs".into());
+    assert!(tx.send(Err(err)).is_ok());
+    h.run_steps(3);
+}
+
+#[test]
+fn a_failure_on_old_inputs_is_not_recorded_for_edited_inputs() {
+    // Control: no edit while it runs, so the failure is recorded.
+    let mut h = seeded();
+    refuse_staged_run_after(&mut h, |_| {});
+    assert_eq!(contour_state(&h).word, Word::Failed, "the inputs are those the run read");
+
+    // The edit lands while the failing run is out: the new inputs were
+    // never tried, so they must not read Failed.
+    let mut h = seeded();
+    refuse_staged_run_after(&mut h, |h| {
+        let st = &h.state().state;
+        let e = model::find_by_name(&st.world, "Contour1").expect("the seed's op");
+        let mut p = model::operation_of(&st.world, &e).expect("op").params;
+        if let OpParams::Contour { bottom_z, .. } = &mut p {
+            use camcraft_app::operation::{Height, HeightReference::TopOfStock};
+            *bottom_z = Height::of(TopOfStock, -3.0);
+        }
+        h.state_mut().state.pending.push_back(CommandKind::EditOperationParams { name: "Contour1".into(), params: p });
+        h.run_steps(2);
+    });
+    let os = contour_state(&h);
+    assert_ne!(os.word, Word::Failed, "{os:?}");
+    assert_eq!(os.failure, None, "no failure record for the new inputs");
+    let w = &h.state().state.world;
+    let e = model::find_by_name(w, "Contour1").expect("op");
+    assert!(camcraft_app::operation::failure_of(w, &e).is_none());
+    // The refusal is still shown (visible), only not stored.
+    assert!(h.state().state.status.starts_with("generate failed:"), "{}", h.state().state.status);
+}
+
 #[test]
 fn undo_of_a_refused_generate_gives_the_old_state_and_redo_the_failed_one() {
     let mut h = seeded();
