@@ -6,7 +6,7 @@
 //! Structural only: no golden PNG.
 
 use egui::accesskit::Role;
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 
 use super::name_census::census;
 use super::tool_library_components::{A, lib_dir, shell, shop};
