@@ -386,3 +386,39 @@ fn a_loop_that_overlaps_the_loop_before_it_is_dropped_by_name() {
     assert_eq!(kept, vec![(1.0, 3.0), (3.0, 5.0), (6.0, 8.0)]);
     assert_eq!(notes, vec!["waterjet: contour C0 takes no corner loop at X2.000 Y0.000 - it would overlap the loop before it".to_string()]);
 }
+
+#[test]
+fn a_fine_kerf_loop_never_passes_over_a_thin_neighbour_between_two_samples() {
+    // #5450 (audit probe of #5068): a 0.2 mm kerf, a 10 mm triangle loop
+    // and a neighbour part 0.06 mm across on the loop's leg at Y100.1,
+    // half way between two 0.25 mm samples. The kerf ran 0.1 mm over it.
+    let (cx, cy, rad) = (105.225, 100.1, 0.03);
+    let disc = Loop::new((0..12).map(|k| std::f64::consts::TAU * f64::from(k) / 12.0).map(|t| Point2::new(cx + rad * t.cos(), cy + rad * t.sin())).collect()).unwrap();
+    let plate = vec![rect(0.0, 0.0, 100.0, 100.0), disc];
+    for reversed in [false, true] {
+        let p = WaterjetParams { kerf: 0.2, reversed, ..jet(loops_of(10.0, 60.0, LoopShape::Triangle)) };
+        let path = cut(&plate, &p).unwrap();
+        assert!(
+            path.notes.iter().any(|n| n.contains("corner loop at X100.000 Y100.000 shortened to 5.000 mm - the stated 10.000 mm found no room in the scrap")),
+            "reversed {reversed}: {:?}",
+            path.notes
+        );
+        // The lit kerf centre stays a kerf radius (0.1) off the
+        // neighbour, less the 0.025 mm kerf tolerance. The neighbour's
+        // own cut (its chords near the disc) is left out.
+        let least = path
+            .moves
+            .iter()
+            .filter(|m| m.kind == MoveKind::Feed)
+            .flat_map(|m| m.chords(0.0005))
+            .filter(|(a, b)| (a.x - cx).hypot(a.y - cy) > 1.0 && (b.x - cx).hypot(b.y - cy) > 1.0 || (a.y - cy).abs() < 1e-6 && (b.y - cy).abs() < 1e-6)
+            .map(|(a, b)| {
+                let (dx, dy) = (b.x - a.x, b.y - a.y);
+                let dd = dx * dx + dy * dy;
+                let t = if dd > 0.0 { (((cx - a.x) * dx + (cy - a.y) * dy) / dd).clamp(0.0, 1.0) } else { 0.0 };
+                (a.x + t * dx - cx).hypot(a.y + t * dy - cy) - rad
+            })
+            .fold(f64::INFINITY, f64::min);
+        assert!(least >= 0.1 - 0.025 - 1e-6, "reversed {reversed}: least kerf-centre clearance {least:.4} mm");
+    }
+}

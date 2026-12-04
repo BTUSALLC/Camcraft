@@ -16,7 +16,8 @@ use crate::cl::ContourRole;
 use crate::geo2d::{Point2, Region};
 use crate::machining2d::GenError;
 
-use super::lead::{clear, cross, ride, Piece, LEAD_TRIES};
+use super::laws::FIT_TOL;
+use super::lead::{cross, ride, Piece, LEAD_TRIES};
 use super::nest::Contour;
 use super::ring::{along, dist, unit};
 use super::rules_apply::piece_len;
@@ -135,6 +136,75 @@ fn sample_line(a: Point2, b: Point2, out: &mut Vec<Point2>) -> bool {
     ok
 }
 
+/// The chord `a -> b` keeps out of `f`: neither end is inside it, and
+/// no stretch between two of the chord's crossings of an edge of `f` is
+/// either (#5450: a thin region between two samples is never missed; a
+/// chord that only grazes an edge stays clear). A non-finite end is
+/// never clear.
+fn chord_clear(f: &Region, lo: Point2, hi: Point2, a: Point2, b: Point2) -> bool {
+    if !(finite(a) && finite(b)) {
+        return false;
+    }
+    let (clo, chi) = (Point2::new(a.x.min(b.x), a.y.min(b.y)), Point2::new(a.x.max(b.x), a.y.max(b.y)));
+    if chi.x < lo.x || clo.x > hi.x || chi.y < lo.y || clo.y > hi.y {
+        return true;
+    }
+    if f.contains(a) || f.contains(b) {
+        return false;
+    }
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let dd = dx * dx + dy * dy;
+    if dd <= 0.0 {
+        return true;
+    }
+    let len = dd.sqrt();
+    let mut ts = vec![0.0, 1.0];
+    for l in f.loops() {
+        let p = l.points();
+        for i in 0..p.len() {
+            let (ea, eb) = (p[i], p[(i + 1) % p.len()]);
+            if ea.x.max(eb.x) < clo.x || ea.x.min(eb.x) > chi.x || ea.y.max(eb.y) < clo.y || ea.y.min(eb.y) > chi.y {
+                continue;
+            }
+            let (ex, ey) = (eb.x - ea.x, eb.y - ea.y);
+            let (wx, wy) = (ea.x - a.x, ea.y - a.y);
+            let den = dx * ey - dy * ex;
+            if den.abs() <= 1e-12 * len * ex.hypot(ey) {
+                // Parallel: a collinear edge splits the chord at its ends.
+                if (wx * dy - wy * dx).abs() <= 1e-9 * len {
+                    ts.extend([ea, eb].iter().map(|q| ((q.x - a.x) * dx + (q.y - a.y) * dy) / dd).filter(|t| *t > 0.0 && *t < 1.0));
+                }
+                continue;
+            }
+            let (t, u) = ((wx * ey - wy * ex) / den, (wx * dy - wy * dx) / den);
+            if (-1e-12..=1.0 + 1e-12).contains(&u) && t > 0.0 && t < 1.0 {
+                ts.push(t);
+            }
+        }
+    }
+    ts.sort_by(f64::total_cmp);
+    ts.windows(2).filter(|w| w[1] > w[0]).all(|w| {
+        let t = 0.5 * (w[0] + w[1]);
+        !f.contains(Point2::new(a.x + dx * t, a.y + dy * t))
+    })
+}
+
+/// The polyline `run` keeps out of `forbidden`, chord by chord, exactly
+/// (#5450): the room test of a loop does not rest on its samples alone.
+fn run_clear(forbidden: Option<&Region>, run: &[Point2]) -> bool {
+    let Some(f) = forbidden else {
+        return true;
+    };
+    let Some((lo, hi)) = f.bounds() else {
+        return run.iter().all(|q| finite(*q));
+    };
+    match run {
+        [] => true,
+        [p] => finite(*p) && !f.contains(*p),
+        _ => run.windows(2).all(|w| chord_clear(f, lo, hi, w[0], w[1])),
+    }
+}
+
 /// One corner of the travel: the travel into and out of it, the waste
 /// normal of the edge into it and the turn (radians).
 #[derive(Clone, Copy)]
@@ -165,7 +235,12 @@ fn shape(k: Corner, x: Point2, l: f64, shape: LoopShape) -> (Vec<Piece>, Vec<Poi
         let ccw = cross(k.e1, k.e2) < 0.0;
         let sweep = (std::f64::consts::TAU - k.turn) * if ccw { 1.0 } else { -1.0 };
         let a0 = (p1.y - c.y).atan2(p1.x - c.x);
-        let need = ((rho * sweep.abs()) / STEP).ceil();
+        // Chords at STEP or closer, and close enough that the arc
+        // stands no more than FIT_TOL off them (#5450: the room test
+        // runs on the chords, as the kerf law does).
+        let by_len = (rho * sweep.abs()) / STEP;
+        let by_sag = if rho > FIT_TOL { sweep.abs() / (2.0 * (1.0 - FIT_TOL / rho).acos()) } else { 0.0 };
+        let need = by_len.max(by_sag).ceil();
         dense &= need <= MAX_SAMPLES;
         let n = need.clamp(8.0, MAX_SAMPLES) as u32;
         samples.extend((0..=n).map(|j| {
@@ -286,12 +361,15 @@ pub fn ride_looped_spans(
         let mut fit = None;
         let (mut untested, mut stated_untested) = (false, false);
         for try_no in 0..LEAD_TRIES {
-            let (pieces, mut samples, mut dense) = shape(k, x, l, loops.shape);
-            dense &= sample_line(a, x, &mut samples);
-            dense &= sample_line(x, b, &mut samples);
+            let (pieces, samples, mut dense) = shape(k, x, l, loops.shape);
+            // The ride onto the loop and off it: a run of its own, so
+            // no chord joins the loop's end to `a` (#5450).
+            let mut onto = Vec::new();
+            dense &= sample_line(a, x, &mut onto);
+            dense &= sample_line(x, b, &mut onto);
             // A loop with no finite geometry has no room test either:
             // refuse it by name, never cut it or call it clear.
-            if !finite_loop(x, &pieces, &samples) {
+            if !finite_loop(x, &pieces, &samples) || !onto.iter().all(|q| finite(*q)) {
                 return Err(voice.invalid(format!(
                     "{label}: the corner loop at {at} gives no finite geometry at {l:e} mm - the numbers overflow; lower the corner loop size"
                 )));
@@ -299,7 +377,7 @@ pub fn ride_looped_spans(
             // A loop too long to sample at STEP is never called clear.
             untested = !dense;
             stated_untested |= try_no == 0 && untested;
-            if dense && clear(forbidden, &samples) {
+            if dense && run_clear(forbidden, &samples) && run_clear(forbidden, &onto) {
                 fit = Some(pieces);
                 break;
             }
