@@ -1,7 +1,8 @@
 //! The workspace frame (#5228, UI revD slice 3): the panes draw as cards
 //! with rounded corners, a thin edge and a soft shadow, a small gap apart
-//! and a small gap from the window edge. The ground between them is the
-//! viewport's own colour, so the cards read as raised over the view.
+//! and a small gap from the window edge. The ground under them is the 3D
+//! view itself (#5354), over the viewport's own colour, so the cards read
+//! as raised over the view.
 //! The cards behave like docked panes (the UI owners' decision on #5228):
 //! open, close, fold, resize and the saved setups are the dock's, as
 //! before. Only the look changes here: the dock's style and one shadow
@@ -10,7 +11,7 @@
 //! and epaint's `Shadow`; no HSMWorks material involved.
 
 use egui::{Color32, CornerRadius, Rect, Stroke};
-use egui_dock::{DockArea, DockState, Style as DockStyle, TabViewer};
+use egui_dock::{DockArea, DockState, Style as DockStyle, TabStyle, TabViewer};
 
 use super::{dock, PaneBody};
 use crate::egui_app::shell::Tab;
@@ -99,9 +100,31 @@ impl<B: PaneBody + ?Sized> TabViewer for Viewer<'_, B> {
         dock::closeable(tab)
     }
 
+    /// The viewport's body is the ground showing through (#5354): it has no
+    /// fill and no edge of its own, so no card-coloured strip or line sits
+    /// between the gap and the view. The gap and the strip are the same
+    /// ground, picture and grid unbroken.
+    fn tab_style_override(&self, tab: &Self::Tab, global: &TabStyle) -> Option<TabStyle> {
+        matches!(tab, Tab::Viewport).then(|| {
+            let mut s = global.clone();
+            s.tab_body.stroke = Stroke::NONE;
+            s.tab_body.bg_fill = Color32::TRANSPARENT;
+            s
+        })
+    }
+
+    fn clear_background(&self, tab: &Self::Tab) -> bool {
+        !matches!(tab, Tab::Viewport)
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Self::Tab) {
         self.body.draw(ui, tab);
     }
+}
+
+/// The ground of the workspace in `ui`: the whole central panel.
+pub(super) fn ground_of(ui: &egui::Ui) -> Rect {
+    ui.clip_rect()
 }
 
 /// Draw the whole workspace into `ui`: the ground, the shadow layer, then
@@ -110,8 +133,15 @@ impl<B: PaneBody + ?Sized> TabViewer for Viewer<'_, B> {
 /// sit under the cards and never lag a resize.
 pub(super) fn show<B: PaneBody + ?Sized>(ui: &mut egui::Ui, dock: &mut DockState<Tab>, pal: &Tokens, body: &mut B) {
     let style = card_style(ui.style().as_ref(), pal);
-    // The ground fills the whole central panel, its margin included.
-    ui.painter().rect_filled(ui.clip_rect(), CornerRadius::ZERO, pal.viewport);
+    // The ground fills the whole central panel, its margin included: the
+    // viewport colour, then the 3D view over it (#5354). Painted only, so
+    // it takes no pointer: the cards and the viewport pane's own image
+    // share the pointer, each in its own rect.
+    let ground = ground_of(ui);
+    ui.painter().rect_filled(ground, CornerRadius::ZERO, pal.viewport);
+    if let Some(tex) = body.ground() {
+        egui::Image::from_texture(egui::load::SizedTexture::new(tex, ground.size())).paint_at(ui, ground);
+    }
     let slot = ui.painter().add(egui::Shape::Noop);
     DockArea::new(&mut *dock)
         .style(style)
