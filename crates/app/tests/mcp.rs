@@ -17,6 +17,9 @@
 mod common;
 #[path = "mcp/tips.rs"]
 mod tips;
+// #1511: stock soft-jaw presets, by command, MCP and script.
+#[path = "mcp/soft_jaw_presets.rs"]
+mod soft_jaw_presets;
 #[path = "mcp/add_tool_spindle_warning.rs"]
 mod add_tool_spindle_warning;
 #[path = "mcp/background_generate.rs"]
