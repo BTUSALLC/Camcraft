@@ -83,7 +83,7 @@ fn the_browser_folds_to_a_chip_and_its_chip_unfolds_it() {
 }
 
 #[test]
-fn the_properties_pane_folds_at_the_right_and_the_arrow_unfolds_it() {
+fn the_properties_pane_folds_at_the_right_and_its_pill_unfolds_it() {
     let mut h = harness();
     let open = width(&h, &Tab::Properties);
     let vp_open = width(&h, &Tab::Viewport);
@@ -95,8 +95,9 @@ fn the_properties_pane_folds_at_the_right_and_the_arrow_unfolds_it() {
     let vp = leaf_rect(&h.state().dock, &Tab::Viewport).expect("the viewport");
     assert!(props.left() >= vp.right() - 1.0, "the folded pane stays at the right side");
     assert!(chip(&h, "Properties").is_some(), "the folded pane draws its chip");
-    click_fold_arrow(&mut h, &Tab::Properties);
-    assert!(!h.state().dock.is_folded(&Tab::Properties), "the arrow unfolds too");
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Unfold Properties").click();
+    h.run_steps(3);
+    assert!(!h.state().dock.is_folded(&Tab::Properties), "its pill unfolds it");
     assert!(near(width(&h, &Tab::Properties), open), "back at {open}: {}", width(&h, &Tab::Properties));
     assert_no_commands(&h);
 }

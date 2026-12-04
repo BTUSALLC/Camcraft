@@ -124,9 +124,11 @@ fn folded_panes_leave_no_edge_strip_and_no_viewport_tab_bar() {
         assert!(w < 2.0, "{}: no strip of {w} points at the edge", tab.title());
     }
     let view = leaf_rect(d, &Tab::Viewport).expect("the viewport");
-    // The window is 1366 wide; the panel margin is 8 and the card gap
-    // takes half of 6 on each side: nothing else may stand at the edges.
-    assert!(view.left() < 8.0 + 3.0 + 1.0 && view.right() > 1366.0 - 8.0 - 3.0 - 1.0, "the view takes the room: {view:?}");
+    // The window is 1366 wide; the dock area starts 16 in from each edge
+    // and the card gap takes half of 6 on each side: nothing else may
+    // stand at the edges. (With the panes open the view starts at 16 + the
+    // browser's width.)
+    assert!(view.left() < 16.0 + 3.0 + 1.0 && view.right() > 1366.0 - 16.0 - 3.0 - 1.0, "the view takes the room: {view:?}");
     let (Some(body), Some(card)) = (d.body_of(&Tab::Viewport), d.rect_of(&Tab::Viewport)) else { panic!("laid out") };
     assert!((body.top() - card.top()).abs() < 1.0, "no tab bar height above the view: {body:?} in {card:?}");
     assert!(!viewport_bar_drawn(&h), "no \"Viewport\" tab bar while a side pane is folded");
