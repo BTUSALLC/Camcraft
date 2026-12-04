@@ -53,7 +53,7 @@ pub struct PreHole {
 }
 
 impl PreHole {
-    fn usable(&self) -> bool {
+    pub(super) fn usable(&self) -> bool {
         self.at.x.is_finite() && self.at.y.is_finite() && self.floor.is_finite()
     }
 }
