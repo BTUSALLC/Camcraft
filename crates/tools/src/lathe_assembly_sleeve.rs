@@ -19,11 +19,18 @@
 //!   point sits in the bore. A solid tool in the bore is seated by the
 //!   spindle chain.
 //! - The insert's parent (the bar) runs along the root's axis when the
-//!   root is a sleeve or the bar sits in a bore, also when an adapter
+//!   root is a sleeve or has a round or Weldon shank (also through a face
+//!   coupling such as KM), or the bar sits in a bore, also when an adapter
 //!   stands between them; else it is refused by name.
-//! - A bar along the spindle cuts on the side of its axis that the
-//!   orientation states (`check_side`): a bar turned half a turn in its
-//!   bore is refused by name, also when no component has a body.
+//! - One invariant judges the side, on the one composed transform of the
+//!   whole chain in the root's (turret) frame: the cutting point stands
+//!   on the X side that the orientation states of every turning axis of
+//!   the chain along the spindle - each bore it descends from and the
+//!   root's own axis (`check_side`). No origin of a single link is read:
+//!   a head or a port off the bar axis does not move the reference. A bar
+//!   turned half a turn in its bore is refused by name, also when no
+//!   component has a body. Centre height (`OffCentre`) is read on the
+//!   same composed cutting point, in `resolve_lathe`.
 
 use super::{LatheAssemblyError, LatheStation};
 use crate::component::{ComponentKind, CuttingItem, ToolComponent};
@@ -115,6 +122,12 @@ fn has_bore(c: &ToolComponent) -> bool {
     )
 }
 
+/// A component on a round or Weldon shank (a boring bar, a round-shank
+/// adapter): as the root it is a boring-bar station along the spindle.
+fn has_round_shank(c: &ToolComponent) -> bool {
+    matches!(c.mcs(), Some(ConnectionCode::Cylindrical { .. } | ConnectionCode::Weldon { .. }))
+}
+
 /// A bar or an adapter seated in a bore: its index, the index of the
 /// component with the bore, and the bore's frame on the nose face (in
 /// that component's own frame).
@@ -173,7 +186,8 @@ pub(super) fn seated(nodes: &[AssemblyNode]) -> Result<(Vec<AssemblyNode>, Vec<S
 /// The bar's axis and the seats judged on the placed stack (`frames`,
 /// the cutting item `cut` and its cutting point `cip`, all in the root's
 /// frame): the insert's parent runs along the root's axis when the root
-/// is a sleeve or the insert's parent sits in a bore, and the cutting
+/// is a sleeve or has a round or Weldon shank (a boring-bar station), or
+/// the insert's parent sits in a bore, and the cutting
 /// point stands out of each bore it descends from.
 pub(super) fn check_seated(
     nodes: &[AssemblyNode],
@@ -185,7 +199,9 @@ pub(super) fn check_seated(
     let Some(at) = nodes.iter().position(|n| n.mount.is_none()) else { return Ok(()) };
     let root = || nodes[at].component.name().to_owned();
     if let Some(m) = &nodes[cut].mount
-        && (is_sleeve(&nodes[at].component) || seats.iter().any(|s| s.child == m.parent))
+        && (is_sleeve(&nodes[at].component)
+            || has_round_shank(&nodes[at].component)
+            || seats.iter().any(|s| s.child == m.parent))
         && let Some(f) = frames.get(m.parent)
         && f.z()[2] < 1.0 - AXIS_TOL
     {
@@ -203,41 +219,63 @@ pub(super) fn check_seated(
     Ok(())
 }
 
-/// The side of the cut: when the insert's parent runs along the spindle
-/// (`along`, a boring bar), its cutting point stands off the parent's
-/// axis on the side (`radial`, sign `ox`) that the orientation `q` cuts
-/// toward. A bar turned half a turn in its bore puts the cutting point on
-/// the other side, where the orientation states the nose centre on the
-/// wrong side of it: refused by name, also with no body. An orientation
-/// that states no X side (5, 7) and a parent across the spindle (an OD
-/// holder) are not judged here.
+/// The side of the cut, read on the one composed transform of the chain
+/// (the module's law): the cutting point `cip` (in the root's frame)
+/// stands off every turning axis of the chain that runs along the spindle
+/// (`along`) on the side (`radial`, sign `ox`) that the orientation `q`
+/// cuts toward. The turning axes are the axis of each bore that the
+/// cutting item descends from (the line about which the bar or the
+/// adapter in it can turn), innermost first, named by the component in
+/// the bore, and last the root's own axis (its origin and +Z), named by
+/// the root. Never the origin of the insert's parent: a head or a port
+/// off the bar axis would move the reference. A bar turned half a turn
+/// puts the cutting point on the other side: refused by name, also with no
+/// body. An orientation that states no X side (5, 7) and an axis across
+/// the spindle (an OD holder's shank) are not judged here.
 pub(super) fn check_side(
     nodes: &[AssemblyNode],
+    seats: &[Seat],
     frames: &[Frame],
-    cut: usize,
-    cip: &Frame,
-    radial: [f64; 3],
-    along: [f64; 3],
+    (cut, cip): (usize, &Frame),
+    (radial, along): ([f64; 3], [f64; 3]),
     q: u8,
 ) -> Result<(), LatheAssemblyError> {
     let Some((ox, _)) = crate::orientation::tip_offset(q) else { return Err(LatheAssemblyError::Orientation { q }) };
-    let Some(m) = &nodes[cut].mount else { return Ok(()) };
-    let Some(f) = frames.get(m.parent) else { return Ok(()) };
+    if ox == 0.0 {
+        return Ok(());
+    }
     let dot = |a: [f64; 3], b: [f64; 3]| (0..3).map(|k| a[k] * b[k]).sum::<f64>();
-    if ox == 0.0 || dot(f.z(), along).abs() < 1.0 - AXIS_TOL {
-        return Ok(());
+    // The turning axes, innermost first: (a point, the direction, the name).
+    let mut axes: Vec<([f64; 3], [f64; 3], usize)> = Vec::new();
+    let mut k = cut;
+    for _ in 0..=nodes.len() {
+        let Some(m) = nodes.get(k).and_then(|n| n.mount.as_ref()) else { break };
+        if let Some(s) = seats.iter().find(|s| s.child == k)
+            && let Some(pf) = frames.get(s.parent)
+        {
+            axes.push((pf.map_point(s.nose.origin()), pf.map_dir(s.nose.z()), k));
+        }
+        k = m.parent;
     }
-    let (c, o) = (cip.origin(), f.origin());
-    let side = dot(core::array::from_fn(|k| c[k] - o[k]), radial);
-    if side.is_finite() && side * ox > 0.0 {
-        return Ok(());
+    if let Some(rf) = frames.get(k) {
+        axes.push((rf.origin(), rf.z(), k));
     }
-    Err(LatheAssemblyError::CutSide {
-        name: nodes[cut].component.name().to_owned(),
-        bar: nodes[m.parent].component.name().to_owned(),
-        side,
-        q,
-    })
+    let c = cip.origin();
+    for (p, z, owner) in axes {
+        if dot(z, along).abs() < 1.0 - AXIS_TOL {
+            continue; // across the spindle: no side of a bar to judge
+        }
+        let side = dot(core::array::from_fn(|i| c[i] - p[i]), radial);
+        if !(side.is_finite() && side * ox > 0.0) {
+            return Err(LatheAssemblyError::CutSide {
+                name: nodes[cut].component.name().to_owned(),
+                bar: nodes[owner].component.name().to_owned(),
+                side,
+                q,
+            });
+        }
+    }
+    Ok(())
 }
 
 /// Is `k` the node `anc` or one of its descendants? The links are

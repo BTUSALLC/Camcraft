@@ -80,6 +80,43 @@ and the resolver could not derive an orientation for it.
 - The centre-height limit has a tight pin (review SHOULD-FIX): a turn of
   0.05 degrees (0.0148 mm off) is refused, 0.03 degrees (0.0089 mm) is
   not.
+- **The one invariant (review of head `3a5e73f88`).** Three rounds each
+  closed only the probed case. The side check read the origin of the
+  insert's parent, so a head or a port off the bar axis moved the
+  reference: a turned bar was accepted and the valid one refused. Now
+  one invariant states what the chain must do, and every geometric check
+  of the cut is read from the same composed transform: *in the root
+  (turret) frame, the composed transform of the whole chain puts the
+  cutting point on the X side and at the centre height that the
+  orientation states.* Read on the composed cutting point only:
+  - centre height: its distance from the turning plane through the
+    root's origin (`OffCentre`, at most `CENTRE_TOL`);
+  - side: its X distance (the station's radial direction) from every
+    turning axis of the chain that runs along the spindle has the sign
+    of the orientation's X offset (`CutSide`). The turning axes are the
+    axis of each bore that the cutting item descends from (the line
+    about which the bar or the adapter in it can turn, composed into the
+    root's frame), innermost first, and the root's own axis. No origin
+    of a single link (the head, the insert's parent) is read;
+  - for a root that is a sleeve or has a round or Weldon shank (a
+    boring-bar station), the insert's parent runs along the root's axis
+    (`OffAxisBar`). This now also covers a face coupling (KM) across the
+    axis of a round-shank root (review SHOULD-FIX), not only a bar in a
+    bore.
+  A table-driven test sweeps chains (bar direct, bar in sleeve, bar in
+  adapter in sleeve, adapter turned in sleeve, round-shank adapter root,
+  a head off the bar axis) x bar turns (0, 90, 180, 270, -180 degrees)
+  x orientations (derived, 1-8, the mirrored 2 and 6 included) x with
+  and without bodies, 495 cases, against an expectation written by hand
+  from the geometry in the test (its own copy of the orientation chart).
+  The mutations "side read from the insert parent's origin", "sign
+  flipped" and "root axis dropped" each turn it red. Dropped: judging the
+  side from the root's axis only (an eccentric bore would then pass a
+  turned bar) and from the direction of the insert's frame (a stated
+  mirrored orientation on a turned bar is a valid tool and resolves
+  today). Not in this PR (review NIT, older than this PR): with no body,
+  a stated orientation whose Z sign contradicts the seat's hand is not
+  compared with the seat; it stays open on #3643.
 - `shank_of` and the sleeve law moved to `lathe_assembly_sleeve.rs`
   (NIT: `lathe_assembly.rs` was near the 400-line limit).
 - The station is stated only when each port that a child sits on runs

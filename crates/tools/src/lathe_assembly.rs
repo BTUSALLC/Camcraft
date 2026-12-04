@@ -288,7 +288,7 @@ pub fn resolve_lathe(
     }
     // After the bands (a body past the cutting line is named first): the
     // side of the cut, which no body is needed for.
-    sleeve::check_side(&plain, &frames, cut, &cip, bx, bz, q)?;
+    sleeve::check_side(&plain, &seats, &frames, (cut, &cip), (bx, bz), q)?;
     let clearance = if all.is_empty() {
         None
     } else {
