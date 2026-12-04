@@ -11,6 +11,7 @@ mod climb_direction;
 mod contour_auto_side;
 mod contour_finish_bands;
 mod contour_finish_each;
+mod contour_finish_whole;
 mod contour_inside_ramp;
 mod contour_outside_floor;
 mod contour_start;
