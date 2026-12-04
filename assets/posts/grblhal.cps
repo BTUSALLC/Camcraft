@@ -197,6 +197,7 @@ var tapRefused = false;   // the tapping refusal, once per program
 var tiltRefused = false;  // one named refusal per program, not per line
 var indexMachine = false;
 var sectionA = null;  // degrees commanded in the current section
+var statedStart = {}; // the engine also supplies StartXYZ from its modal position
 var sectionMode = "";
 var wcsYaw = 0;
 var indexFailed = false;
@@ -210,6 +211,7 @@ function angleWord(a) { return trim(a.toFixed(3)); }
 // (0,-sin(a),cos(a)) upright, including the canonical A0 B180 underside.
 function indexAngle(p) {
   var rad = Math.PI / 180, a = (p.A || 0) * rad, b = (p.B || 0) * rad;
+  if (!p.B && !p.C) return p.A || 0; // preserve the direction of an explicit A-180
   if ((p.C || 0) !== 0 || Math.abs(Math.cos(a) * Math.sin(b)) > 1e-9) return null;
   var t = Math.atan2(Math.sin(a), Math.cos(a) * Math.cos(b)) / rad;
   return t <= -180 + 1e-9 ? 180 : t;
@@ -231,6 +233,9 @@ function indexFor(p, kind) {
   if (sectionMode === "3+2 indexed" && sectionA === null && !pose) {
     return indexRefuse("indexed move without a starting angle - grblHAL needs the section's A pose");
   }
+  if (Math.abs(p.A || 0) > 180 || Math.abs(p.B || 0) > 180 || Math.abs(p.C || 0) > 180) {
+    return indexRefuse("wrapped absolute rotary angle A" + (p.A || 0) + " B" + (p.B || 0) + " C" + (p.C || 0) + " - grblHAL indexing accepts only -180 to 180 degrees");
+  }
   var a = pose ? indexAngle(p) : (sectionA || 0);
   if (a === null) return indexRefuse("tilt A" + (p.A || 0) + " B" + (p.B || 0) + " C" + (p.C || 0) + " - the A table about X cannot reach this tilt");
   a = Number(angleWord(a)); // use the same millidegrees for travel, the index and its frame
@@ -251,6 +256,12 @@ function indexFor(p, kind) {
   var travel = r.travel;
   if (!travel || !has(travel[0]) || !has(travel[1]) || a < travel[0] || a > travel[1]) {
     return indexRefuse("A" + angleWord(a) + " is outside the stated grblHAL A travel or the travel is missing");
+  }
+  var step = r.resolution;
+  if (!(has(step) && step > 0)) return indexRefuse("grblHAL indexing requires a stated positive A resolution in degrees");
+  var steps = Math.round(a / step);
+  if (!Number.isSafeInteger(steps) || Math.abs(steps * step - a) > 1e-9) {
+    return indexRefuse("A" + angleWord(a) + " cannot be indexed at the stated A resolution of " + step + " degrees");
   }
   var z = machineSafeZ();
   if (z === null) return indexRefuse("grblHAL A indexing requires a homed machine Z safe_retract");
@@ -483,6 +494,9 @@ function workOffsetName(n) { return "G" + (53 + n); }
 
 function onParameter(name, value) {
   commentParam(name, value);
+  if (name === "StartX" || name === "StartY" || name === "StartZ") {
+    statedStart[name] = typeof value === "number" && isFinite(value);
+  }
   if (name === "SectionMode") sectionMode = String(value);
   if (name === "WcsYaw") wcsYaw = Number(value);
   if (name === "OperationName") { coolantOp = String(value || ""); spinRev = false; }
@@ -600,6 +614,7 @@ function afterOp() {
 function endPreamble() {
   if (!sectionOpen) return;
   sectionA = null;
+  statedStart = {};
   sectionMode = "";
   wcsYaw = 0;
   restorePlane();            // the plane never leaks past its section
@@ -684,7 +699,9 @@ function xyFirst(x, y, z) {
 function startXY(p) {  // false: refused (#1682), the caller writes nothing
   if (!xyUnknown) return true;
   if (sectionA !== null) {
-    if (!(has(p.StartX) && has(p.StartY) && has(p.StartZ))) return indexRefuse("first indexed feed has no start XYZ");
+    if (!(statedStart.StartX && statedStart.StartY && statedStart.StartZ)) {
+      return indexRefuse("first indexed feed requires the section's stated StartX, StartY and StartZ");
+    }
     if (!(p.FeedRate > 0)) return indexRefuse("first indexed feed without a positive feed rate");
     if (!xyFirst(p.StartX, p.StartY, p.StartZ)) return false;
     var start = indexedTip(p.StartX, p.StartY, p.StartZ);

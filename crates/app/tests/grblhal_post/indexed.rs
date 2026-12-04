@@ -50,6 +50,65 @@ fn first_upright_cycle_returns_a_to_zero_before_xy() {
 }
 
 #[test]
+fn first_indexed_feed_uses_only_the_current_sections_stated_start() {
+    let stream = INDEXED
+        .replace("Rapid X", "Feed X")
+        .replace("Z 37000 A", "Z 37000 F 200000 A");
+    let start = "PARAM StartX 14\nPARAM StartY 25\nPARAM StartZ 36\n";
+    let good = format!("{start}{stream}");
+    let nc = post(&table(), &good);
+    assert!(
+        nc.contains("G0 A90\nG0 X4 Y6\nG1 Z-5 F200\nG1 X2 Y7 Z15 F200"),
+        "{nc}"
+    );
+    for incomplete in [
+        "",
+        "PARAM StartX 14\nPARAM StartY 25\n",
+        "PARAM StartY 25\nPARAM StartZ 36\n",
+    ] {
+        let nc = refused(
+            &table(),
+            &format!("{good}{incomplete}{stream}"),
+            "stated StartX, StartY and StartZ",
+        );
+        assert_eq!(nc.matches("G0 X4 Y6\n").count(), 1, "{nc}");
+    }
+}
+
+#[test]
+fn explicit_half_turns_keep_their_sign_and_full_turns_are_refused() {
+    let minus = post(&table(), &INDEXED.replace(INDEX, "A -180000 B 0 C 0"));
+    assert!(minus.contains("G0 A-180\n"), "{minus}");
+    for stream in [
+        INDEXED.replace(INDEX, "A 450000"),
+        INDEXED.replace("F 400000 A 90000", "F 400000 A 450000"),
+    ] {
+        let nc = refused(&table(), &stream, "wrapped absolute rotary angle A450");
+        assert!(!nc.contains("G1 X3 Y11 Z-3"), "{nc}");
+    }
+}
+
+#[test]
+fn a_rotary_endpoint_with_omitted_z_requires_a_known_modal_z() {
+    use camcraft_app::post::cnc;
+    let unknown = INDEXED.replace("Z 37000 ", "");
+    for prefix in ["", "Rapid X 0 Y 0\n"] {
+        let err = cnc::parse(&format!("{prefix}{unknown}")).expect_err("rotary Z is unknown");
+        assert!(
+            err.to_string()
+                .contains("rotary move without Z or a known modal Z"),
+            "{err}"
+        );
+    }
+    for prefix in ["PARAM StartZ 37\n", "START 0 0 37000\n"] {
+        assert_eq!(
+            post(&table(), &format!("{prefix}{unknown}")),
+            include_str!("indexed.nc")
+        );
+    }
+}
+
+#[test]
 fn a_three_axis_machine_refuses_every_explicit_rotary_pose() {
     for pose in [INDEX, "A 0 B 0 C 0"] {
         let nc = refused(
@@ -77,6 +136,16 @@ fn unreachable_tilt_and_out_of_travel_index_are_named() {
     limited["kinematics"]["static"]["rotaries"][0]["travel"] = json!([-30, 89.9999]);
     let nc = refused(&limited, INDEXED, "outside the stated grblHAL A travel");
     assert!(!nc.contains("G0 A"), "{nc}");
+}
+
+#[test]
+fn a_calibrated_indexer_refuses_angles_between_its_steps() {
+    let mut m = table();
+    m["kinematics"]["static"]["rotaries"][0]["resolution"] = json!(1.0);
+    let between = INDEXED.replace(INDEX, "A 30400");
+    let nc = refused(&m, &between, "cannot be indexed at the stated A resolution");
+    assert!(!nc.contains("G0 A"), "{nc}");
+    assert!(post(&m, &INDEXED.replace(INDEX, "A 30000")).contains("G0 A30\n"));
 }
 
 #[test]
