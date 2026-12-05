@@ -296,6 +296,10 @@ time. The current, authoritative tool list is whatever the client's
 `list_operation_types` returns each operation kind's parameters, their
 types and defaults; `list_tool_catalog` and `list_holder_library` return the
 built-in tools and holders an agent can add.
+`list_tool_catalog` takes a filter: `kind` (for example `"drill"`), a
+`min_diameter` / `max_diameter` range in mm, `query` (text in the name) and
+`compact: true` for short rows. The whole catalog is too long for the reply
+cap of the AI chat panel.
 
 ### Tool reference and local-model prompt
 
