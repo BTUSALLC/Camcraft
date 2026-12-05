@@ -33,7 +33,7 @@ pub(super) fn written_version(entities: &[EntityDto]) -> u32 {
     // #4596: a persistent model group steps above the finish step.
     let holds_model_group = entities.iter().any(|entity| matches!(entity.kind, Some(EntityKind::ModelGroup)));
     let grouped = if holds_model_group { finished.max(super::file::MODEL_GROUP_PROJECT_VERSION) } else { finished };
-    // #4719: a 2D Pocket's explicit retract feed steps above every other step.
+    // #4719: a 2D Pocket's explicit retract feed steps above the group step.
     let holds_retract_feed = entities
         .iter()
         .filter_map(|entity| entity.operation.as_ref())
@@ -45,7 +45,8 @@ pub(super) fn written_version(entities: &[EntityDto]) -> u32 {
             )
         });
     let fed = if holds_retract_feed { grouped.max(RETRACT_FEED_PROJECT_VERSION) } else { grouped };
-    // #1449: "pre-drilled only" on any operation steps above every other step.
+    // #1449: "pre-drilled only" on any operation steps above every other
+    // step, the retract feed included: a file with both keys is v94.
     let holds_predrilled_only = entities
         .iter()
         .filter_map(|entity| entity.operation.as_ref())

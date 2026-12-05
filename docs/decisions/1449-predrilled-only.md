@@ -32,13 +32,26 @@
      not the core of the centre-cutting law (rework of the change request
      of 2026-12-04 on #5477).
 - A file that holds the flag on any operation is saved at the conditional
-  project version 92 (`PREDRILLED_ONLY_PROJECT_VERSION`), above v91. A file
-  without the flag keeps its version. A reader of v88 to v91 ignores the
-  unknown key: it would keep pre-drilled entry, drop the strict choice and
-  regenerate a helix or ramp where the saved operation was refused. With
-  v92 it refuses the file by its version. This build reads v92 natively
-  (`apply.rs`). This is a breaking change of the file format (rework of the
-  pre-check of 2026-12-04).
+  project version 94 (`PREDRILLED_ONLY_PROJECT_VERSION`), above v93. A file
+  without the flag keeps its version. A reader of v88 to v91 or of v93
+  ignores the unknown key: it would keep pre-drilled entry, drop the strict
+  choice and regenerate a helix or ramp where the saved operation was
+  refused. With v94 it refuses the file by its version. This build reads
+  v94 natively (`apply.rs`). This is a breaking change of the file format
+  (rework of the pre-check of 2026-12-04).
+- The step moved from v92 to v94 at the merge of `main` of 2026-12-05.
+  `main` got the conditional step v93 for the retract feed of the 2D Pocket
+  (#4719, `RETRACT_FEED_PROJECT_VERSION`), which left v92 free for open
+  PRs. A reader of #4719 alone accepts v93 and refuses each other number
+  above v91. With v92 below v93, the newest version would be 93, and a file
+  with both keys would be saved as v93: that reader would open it and drop
+  the strict choice. With v94, a file with both keys is v94 and that reader
+  refuses it. A file with the retract feed only stays v93.
+- v92 is not a version of this build. It maps no v92 file to the project
+  shape, so a v92 file is refused with `UnsupportedVersion(92)`. The pin of
+  `main` (`project_roundtrip/pocket_retract_feed.rs`) keeps that refusal.
+  Its line `NEWEST_PROJECT_VERSION == RETRACT_FEED_PROJECT_VERSION` is now
+  `>=`, because a step stands above v93.
 - With the flag on and a proved hole for each level, a path that makes no
   descent into stock is the same as without the flag, move for move. Tests
   pin this in `motion` and `app` on a Waterline pocket. A Zigzag of the
@@ -82,6 +95,19 @@
 - An unconditional step of `PROJECT_VERSION`. Dropped: each file would
   then be refused by older readers, also without the flag. The
   conditional steps v89 to v91 use the same pattern.
+- To keep the step at v92, below the retract-feed step v93. Dropped: the
+  save writes the highest step of the keys that a file holds. A file with
+  both keys would say 93, and the reader of #4719 would open it without the
+  strict choice.
+- To keep v92 readable beside v94. Dropped: no release and no merged commit
+  of `main` wrote v92 with this key. Only the unmerged heads of this PR
+  did. A second accepted number is a path that no test of a real file
+  covers, and `main` already pins that v92 is refused. A file that a build
+  of this branch saved as v92 opens again when its `version` is set to 94
+  by hand.
+- One shared step for the retract feed and "pre-drilled only". Dropped: a
+  build of `main` already reads v93 without the strict key, so v93 cannot
+  carry it.
 - The core law (`plunge_law::into_solid`) as the proof of the strict pass
   link. Dropped (#5477 review): it accepts a cut half a radius off the
   axis, so the rim of the cutter can feed down into stock.

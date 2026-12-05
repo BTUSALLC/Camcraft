@@ -7,8 +7,9 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
     // file passes through v2's effects before v3's are applied.
     // #3368: a tip-form file reads as the v78 file it is (file.rs).
     file.version = super::tip_form_read_version(file.version);
-    // #1449: the pre-drilled only step adds one approach key to the
-    // current project shape; read it natively.
+    // #1449: the pre-drilled only step (v94) adds one approach key to the
+    // current project shape; read it natively. Such a file may also hold
+    // the v93 retract-feed key, which the DTOs read natively too.
     if file.version == super::file::PREDRILLED_ONLY_PROJECT_VERSION
         && super::file::PREDRILLED_ONLY_PROJECT_VERSION > PROJECT_VERSION
     {
