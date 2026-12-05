@@ -320,7 +320,9 @@ pub struct Script {
     pub segs: Vec<Seg>,
     pub cum: Vec<f64>,
     pub total: f64,
-    /// Past [`MAX_SIM_SEGS`] the build stops; the UI must say so.
+    /// Past [`MAX_SIM_SEGS`], or where the next window would take the
+    /// sum past any finite time (#5675), the build stops; the UI must
+    /// say so. The segments kept are the finite prefix.
     pub truncated: bool,
 }
 
@@ -353,9 +355,10 @@ impl Script {
                 work: None,
             };
         };
-        if !t.is_finite() {
-            return self.at(self.total);
-        }
+        // A non-finite time reads as the end. No recursion: a total that
+        // is itself not finite (a hand-made script) must not loop here
+        // (#5675); it falls to the end branch or the idle tail below.
+        let t = if t.is_finite() { t } else { self.total };
         if t <= 0.0 {
             return Frame {
                 pos: first.from,
@@ -597,6 +600,23 @@ fn move_legs(m: &Move, tr: &Traverse, dabc: [f64; 3]) -> (f64, f64) {
     (pl, rl)
 }
 
+/// #5675: the one finite-duration law of the timeline. Each window and
+/// each dwell joins the running sum only while the sum stays finite;
+/// finite moves far outside any machine envelope can still add up to
+/// infinity, and an infinite total has no playhead.
+fn finite_sum(cum: f64, secs: f64) -> Option<f64> {
+    let next = cum + secs;
+    next.is_finite().then_some(next)
+}
+
+/// The build stops at the first window that would leave finite time:
+/// the finite prefix is kept, marked `truncated`, and the log names
+/// the operation.
+fn stop_unbounded(sc: &mut Script, name: &str) {
+    tracing::warn!("sim: the timeline of {name} runs past any finite time; the replay stops before it");
+    sc.truncated = true;
+}
+
 /// The timeline for a run of operations: `(name, path)` pairs in
 /// document order (the caller has walked the tree; hidden and
 /// never-generated ones are already left out).
@@ -622,7 +642,7 @@ pub fn script<'a>(
     // A machine without the chain never solves: the words are the
     // letters, and the timeline is the letter law bit for bit.
     let mut words = [0.0f64; 3];
-    for (name, t) in ops {
+    'ops: for (name, t) in ops {
         let Some(path_start) = t.start() else {
             continue; // an empty path contributes no time and no name
         };
@@ -647,6 +667,11 @@ pub fn script<'a>(
             // The connector commands no angle: the head holds its
             // pose through the air (the modal law, once more).
             let secs = tr.rapid_secs(delta(prev, path_start));
+            let Some(next) = finite_sum(cum, secs) else {
+                sc.ops.pop(); // no window of it is kept
+                stop_unbounded(&mut sc, name);
+                break 'ops;
+            };
             sc.segs.push(Seg {
                 from: prev,
                 to: path_start,
@@ -661,7 +686,7 @@ pub fn script<'a>(
                 rot: tr.chain.has_pair().then_some((words, words)),
                 work: None,
             });
-            cum += secs;
+            cum = next;
             sc.cum.push(cum);
         }
         // One seg per move, index-aligned with the move list: the
@@ -735,6 +760,10 @@ pub fn script<'a>(
                 (0.0, 0.0)
             };
             let secs = pl.max(rl);
+            let Some(next_cum) = finite_sum(cum, secs) else {
+                stop_unbounded(&mut sc, name);
+                break 'ops;
+            };
             sc.segs.push(Seg {
                 from,
                 to,
@@ -755,7 +784,7 @@ pub fn script<'a>(
             });
             held = next;
             words = words1;
-            cum += secs;
+            cum = next_cum;
             sc.cum.push(cum);
         }
         // Dwells ride the move that reaches the cycle bottom (the
@@ -784,11 +813,17 @@ pub fn script<'a>(
                 .map_or(g1 - 1, |k| g0 + k);
             let si = seg0 + anchor;
             if si < end {
+                // Every slot from `si` on is at most `cum`, so a finite
+                // `cum + dwell` keeps each shifted slot finite too.
+                let Some(next) = finite_sum(cum, c.dwell) else {
+                    stop_unbounded(&mut sc, name);
+                    break 'ops;
+                };
                 sc.segs[si].dwell += c.dwell;
                 for slot in &mut sc.cum[si..] {
                     *slot += c.dwell;
                 }
-                cum += c.dwell;
+                cum = next;
             }
         }
         last = Some(here); // the last finite point the timeline saw
@@ -1437,3 +1472,7 @@ mod tests {
 #[cfg(test)]
 #[path = "sim_tests.rs"]
 mod sim_tests;
+
+#[cfg(test)]
+#[path = "sim_finite_tests.rs"]
+mod sim_finite_tests;
