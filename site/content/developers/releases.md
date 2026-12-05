@@ -6,10 +6,12 @@ weight = 4
 
 ## Versions
 
-Versions follow semantic versioning, derived from the commits since the
-last tag (Conventional Commits: `feat:`, `fix:`, `docs:` and so on):
+Versions follow semantic versioning, derived from the commits of the cut
+range (Conventional Commits: `feat:`, `fix:`, `docs:` and so on). The range
+runs from the previous tag to the split point, plus the fixes copied into the
+cut:
 
-| Commits since the last tag | Release |
+| Commits of the cut range | Release |
 |---|---|
 | a breaking change (`feat!:`, `fix!:` or a `BREAKING CHANGE:` footer) | major (minor while the major is 0) |
 | any `feat` | minor |
@@ -39,26 +41,35 @@ ideas), and weighted by effort (`effort:low` to `effort:max`).
    reaches it through a pull request, with merge commits only.
 
 A `fix`, `perf`, `refactor` or `feat` PR merges once its review is clean; a
-breaking PR merges at the next minor or major cut. Some changes, such as
+breaking PR merges only before the split of a cut that lists it. Some changes, such as
 one to posted G-code, stock simulation or a collision or gouge check, also
 wait for the maintainer.
 
 ## The release cut
 
-1. **Review and merge** the waiting breaking PRs into `main`.
-2. **Release branch** `release/vX.Y.Z` from `main`:
-   `cargo xtask decisions --version X.Y.Z` gathers the decision files into
-   `RECOMMENDED.md`; the release notes and `CHANGELOG.md` rows are written;
-   then `cargo xtask release --version X.Y.Z --no-tag --skip-gate` commits
-   the version bump.
-3. **Release gate**: the `cut.yml` workflow, stage `gate`, runs the release
+A cut goes split, gate, tag, merge back. `main` keeps merging while it runs.
+
+1. **Cut list.** The maintainer decides which open issues and pull requests
+   the cut includes. Each listed pull request that the cut waits for,
+   breaking ones included, merges into `main` first.
+2. **Split point.** The branch `release/vX.Y.0` starts at one commit of
+   `main`. It gets the release commits only: `cargo xtask decisions
+   --version X.Y.0` gathers the decision files into `RECOMMENDED.md`; the
+   release notes, `CHANGELOG.md` rows, contributor manifest and snapshot
+   goldens are written; then `cargo xtask release --version X.Y.0 --no-tag
+   --skip-gate` commits the version bump. A fix that the cut needs merges
+   into `main` first and is copied with `git cherry-pick -x`.
+3. **Release gate.** The `cut.yml` workflow, stage `gate`, runs the release
    gate tier on the release branch on a self-hosted runner.
-4. **Release PR** `chore(release): X.Y.Z`, reviewed and merged like any
-   other.
-5. **Tag**: `cut.yml`, stage `tag`, tags the release merge commit `vX.Y.Z`
-   if its tree is the gated tree, and starts `release.yml`. That workflow
-   builds the release packages, publishes the GitHub release with its
-   assets, and builds and publishes this site from the same tagged tree.
+4. **Release PR** `chore(release): X.Y.0`, from the release branch into
+   `main`. It is reviewed before the tag and held until the tag exists.
+5. **Tag.** `cut.yml`, stage `tag`, tags the gated tip of the release branch
+   `vX.Y.0` and the split point `split/vX.Y.0`, and starts `release.yml`.
+   That workflow builds the release packages, publishes the GitHub release
+   with its assets, and builds and publishes this site from the same tagged
+   tree.
+6. **Merge back.** After the tag, the release pull request merges into
+   `main` with a merge commit.
 
 Each release overwrites the site, so it always documents the latest
 release; older versions stay on the

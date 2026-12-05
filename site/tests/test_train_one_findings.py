@@ -35,6 +35,17 @@ class TrainOneFindings(unittest.TestCase):
             with self.subTest(mode=mode):
                 self.assertIn(mode, sentence)
 
+    def test_releases_page_states_the_split_point_cut(self):
+        page = text("site/content/developers/releases.md")
+        for words in ("split, gate, tag, merge back", "tags the gated tip of the release branch",
+                      "`split/vX.Y.0`", "held until the tag exists", "commits of the cut range"):
+            with self.subTest(words=words):
+                self.assertIn(words, page)
+        self.assertNotIn("tags the release merge commit", page)
+        workflow = text(".github/workflows/cut.yml")
+        self.assertIn('git tag -a "v$VERSION" -m "CamCraft $VERSION" "$tip"', workflow)
+        self.assertIn('"split/v$VERSION"', workflow)
+
 
 if __name__ == "__main__":
     unittest.main()
