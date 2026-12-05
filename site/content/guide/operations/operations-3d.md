@@ -14,7 +14,10 @@ Lengths are in mm (inches in an inch document), feeds in mm/min (in/min).
 The defaults below are what a freshly created operation starts with: feed
 1200, plunge feed 300, climb milling on, clearance 25 above the stock top,
 top at the model top, bottom at the model bottom, stepdown 5 and stepover
-3. A retyped operation keeps the numbers it already had.
+3. A retyped operation keeps the numbers it already had. A new 3D Pocket
+created with a tool sizes its entry helix to 0.4 x the tool radius, rounded
+to 0.01 mm and limited to the tool radius. Without a tool, the initial
+helix radius is 1.
 
 The three kinds work from the model itself: the
 area they work in is the model's shadow seen from above, and the levels,
@@ -86,7 +89,7 @@ Adaptive** uses this same roughing path with its adaptive strategy.
 | Passes | Offset shells | off |
 | Passes | Rest roughing | off |
 | Passes | Feed optimization | off |
-| Lead in / Lead out | Entry | Helix, radius 1 (Plunge, Ramp, Arc) |
+| Lead in / Lead out | Entry | Helix, tool-sized radius (1 without a tool); Plunge, Ramp and Arc are also available |
 | Lead in / Lead out | Between passes / Between levels | Keep down / Clearance plane |
 
 Adaptive plans each level at a constant load; a level its planner refuses
@@ -205,12 +208,18 @@ Protected items stay highlighted while the operation is selected.
 | Heights | Hop below clearance (Retract Z) | off |
 | Passes | Pattern | Parallel |
 | Passes | Cusp height | 0.05 |
+| Passes | Chord tolerance | Auto: a quarter of cusp height |
 | Passes | Stepover | Auto: from cusp height and tool by the scallop law |
 | Passes | Minimum step | Auto |
 | Passes | Ramp between lines / Ramp ring entries | off / off |
 | Passes | Ramp angle (when ramping) | 45° |
 | Passes | Steep stepover (Steep and shallow only) | Auto |
 | Passes | Reference ball (Pencil only) | None: every concave corner |
+
+**Chord tolerance** limits the error when fitted lines and arcs follow the
+model. It is separate from **Cusp height**, which controls the spacing of
+passes. The row is hidden for Pencil, Corner and Geodesic, which do not use
+this setting.
 
 For patterns that add wall rings after the shallow passes, **Passes >
 Steep flanks** defaults to **Waterlines**. Select **Leave uncut**

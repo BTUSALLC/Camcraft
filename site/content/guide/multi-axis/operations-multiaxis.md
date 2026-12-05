@@ -271,6 +271,13 @@ an upright Z part axis and a horizontal X part axis.
 | Passes | Cusp height | 0.05: stations drop by the scallop law |
 | Feeds | Feed / Plunge feed / Climb milling | 1200 / 300 / on |
 
+**Resolved rotation axis.** On the **Passes** tab, Rotary Contour, Rotary
+Parallel, Rotary Offset and Rotary Flow show **Resolved rotation axis**
+with its source (**Stated by operation**, **Stated by machine** or **Fitted
+from model**), the **Axis point (setup frame)** and the **Axis direction**.
+The rows read the current draft and use the same resolver as generation. They
+read **Unavailable** when the resolver cannot give a line.
+
 **Common refusals:** "the model's normals share no rotation axis - a
 turned workpiece is rotary work; finish a freeform with the 5-Axis
 kinds"; "every axis fits this model equally - it curves the same the
@@ -374,6 +381,21 @@ point.
 own axis, else the machine's rotary axis through the work offset. With
 neither, the axis is fitted to the model as for Rotary Contour.
 
+A stated axis does not need a shape of revolution. A miter-cut cylinder (one
+end square, the other cut at an angle), a screw rotor, an oval or lobed part
+and a D-flat take the stated line, whether it is the operation's own axis or
+the machine's rotary line. The judge reads the stated line itself and never a
+refit. When a trusted fit of the part lies on the same line, the stated line
+is accepted. When a trusted fit lies on a different line, the operation is
+refused with words that name the part's own fitted axis and ask you to align
+the part, and the stated line is never silently overridden. A part with no
+trusted revolution (a freeform) takes the first stated line. On a part that
+is a revolution with a few end features, such as the angled end plane, the
+gate tolerates the minority of faces that disagree. The ball reaches the
+valleys of a lobed part, and the swept-ball check still proves every emitted
+move against every facet. The other rotary kinds still refuse a part that is
+not a shape of revolution.
+
 | Tab | Setting | Default |
 |---|---|---|
 | Heights | Clearance radius | 25 above the stock top, read as a ball-center radius about the axis |
@@ -456,6 +478,13 @@ lays a cone flank on the break - it needs a chamfer mill, ...").
 | Passes | Axis mode | 5-axis tilt (or 4-axis rotary, A about X) |
 | Passes | Lead / lag / max tilt | 0 / 0 / 30 |
 | Passes | Shank and holder guard | Always on |
+
+The tilt cap, the lead and the lag are each limited to 0 to 85 degrees,
+and 0 is allowed. A value outside the range is refused by field name,
+range and value, for example "max_tilt_deg must be from 0 to 85 degrees
+(got 86)". A lean, the difference between lead and lag, above the tilt cap
+is refused with the three values. MCP `list_operation_types` states the
+range of the three fields.
 
 **Reach.** Here the max tilt is measured from the natural pose of the
 edge, and lead minus lag must stay inside it. An edge with no clear pose

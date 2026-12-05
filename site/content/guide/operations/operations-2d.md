@@ -7,7 +7,7 @@ aliases = ["guide/operations-2d/"]
 
 This page is the reference for the kinds in the **Milling 2D** and
 **Drilling** groups of the [operations](@/guide/operations/_index.md) ribbon
-(Probe has a page of its own to come). For
+(see [Probing](@/guide/operations/operations-probing.md) for Probe). For
 the tabs themselves and what a click picks, see that page; for what a
 refusal means in general, see [Reading a refusal](@/guide/reference/refusals.md).
 
@@ -355,10 +355,10 @@ the heights from the stock, because a DXF profile has no model heights.
 
 | Tab | Setting | Default |
 |---|---|---|
-| Passes | Strategy | Auto (Zigzag, Waterline, Adaptive, Offset rings); Auto takes Waterline for a round outline, Zigzag otherwise |
+| Passes | Strategy | Auto (Zigzag, Waterline, Offset rings); Auto takes Waterline for a round outline, Zigzag otherwise |
 | Passes | Stepover | 3 |
 | Passes | Stock to leave | 0 |
-| Passes | Optimal load (% of D) | about 14.6 (used by Adaptive and Offset rings) |
+| Passes | Optimal load (% of D) | about 14.6 (used by Offset rings) |
 | Passes | Pass starts at | Auto (Inside, Outside); used by Waterline and Offset rings |
 | Heights | Stepdown | 5 |
 | Lead in / Lead out | Entry | Helix, radius 1 (Plunge, Ramp, Arc) |
@@ -1245,6 +1245,11 @@ Drill cycle (`G81`) to one diameter of material, the chip-break Peck
 (`G73`) to four diameters, and the full-retract peck (`G83`) past that.
 Choose **Deep peck (full retract)** to get `G83` on any hole, for example
 in a gummy material that packs chips.
+
+Drilling refuses a non-finite hop height, bottom, peck or resolved bottom
+by name, before it plans the pecks. A Cross Drill also checks each rapid
+that enters the feed against the stock radius, and refuses a rapid that
+crosses the spindle or puts the drill edge inside the stock radius.
 
 A cross drill can use a reduced-fidelity model when its mesh error leaves
 a positive verification tolerance. CamCraft increases the required

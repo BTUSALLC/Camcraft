@@ -5,8 +5,8 @@ weight = 5
 aliases = ["guide/operations-plasma/"]
 +++
 
-This page is the reference for **Plasma Profile**, the one kind in the
-**Plasma** group of the [operations](@/guide/operations/_index.md) ribbon. For
+This page is the reference for **Plasma Profile** and **Center Punch** in
+the **Plasma** group of the [operations](@/guide/operations/_index.md) ribbon. For
 the tabs themselves and what a click picks, see that page; for what a
 refusal means in general, see [Reading a refusal](@/guide/reference/refusals.md).
 
@@ -149,8 +149,8 @@ part at the corner. **Overcut** cuts each closed contour on past its start;
 the lead-out leaves from the end of the overcut. Both are set through MCP
 (`corner_loops` with `min_angle`, `size` and `shape`, and `overcut` in mm);
 the Passes tab does not show them. Each loop is tested against the part and
-its neighbours grown by the kerf radius. A loop with no room is shortened,
-up to four times, and the path notes say so; if no try fits, the operation
+its neighbours grown by the kerf radius. A loop with no room is shortened
+(four tries in all, the stated size first), and the path notes say so; if no try fits, the operation
 is refused by name. The path note gives the largest reach of the loops
 laid: check it against the plate edge and the clamps. Both are refused with
 **In control** compensation. A tabbed contour takes no loop and no
