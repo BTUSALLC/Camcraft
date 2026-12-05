@@ -381,13 +381,6 @@ of spending unbounded time subdividing it.
 **Fix.** Repair or re-export the source geometry. A joined B-spline knot
 can be valid; an actual jump cannot be made safe by a coarse tolerance.
 
-All faces and edges of one shell share one evaluation budget. When three
-of them run out, the import stops and says: "the tessellation stopped
-after 3 faces or edges ran out of evaluations; more of the model may be
-broken". The message names the first face or edge that really tripped. A
-file with many broken faces is refused in bounded time. Fix the whole
-model, not only the named face.
-
 ### model '<model>' was `imported incomplete - <hole> - so it has walls missing and no gouge check against it can be trusted; ...`
 
 **Means.** The model loaded for inspection, but a closed STEP shell has
