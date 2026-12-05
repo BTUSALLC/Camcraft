@@ -21,6 +21,7 @@ files. This file, `README.md`, stays.
 
 | Issue | Decision | File |
 |---|---|---|
+| #5639 | The Multi-Axis Deburr names its tilt cap and lean by field and range; list_operation_types states the range | [5639-deburr-tilt-range.md](5639-deburr-tilt-range.md) |
 | #4480 | A stored Failed state: a refused generation is a record on its operation, kept through undo, redo, save and load | [4480-failed-state.md](4480-failed-state.md) |
 | #5478 | The post-merge hold is a free-runner check, so runners test in parallel | [5478-post-merge-pipeline.md](5478-post-merge-pipeline.md) |
 | #5488 | One derived operation state: one warning count and one state word on every surface | [5488-operation-state.md](5488-operation-state.md) |
@@ -46,6 +47,7 @@ files. This file, `README.md`, stays.
 | #5499 | Ribbon command search over the tab commands and Fold / Open as view state | [5499-ribbon-search-fold.md](5499-ribbon-search-fold.md) |
 | #5228 | Workspace layout seam; panes draw as cards over the view ground | [5228-floating-frame.md](5228-floating-frame.md) |
 | #5354 | The 3D view renders under the workspace cards through an off-axis lens | [5354-viewport-under-cards.md](5354-viewport-under-cards.md) |
+| #5229 | The workspace runs on SolidCraft's panel host; egui_dock is gone; old setups convert one way | [5229-panel-layout-engine.md](5229-panel-layout-engine.md) |
 | #5258 | Heidenhain posts: a verified manual tool change is machine-file data | [5258-manual-change-verified.md](5258-manual-change-verified.md) |
 | #5198 | Refuse two part-in-spindle setups on one G43 H register with different stick-outs | [5198-shared-g43-h.md](5198-shared-g43-h.md) |
 | #1449 | Slot pre-drilled entry: split the walk at its point nearest a proved hole | [1449-predrilled-slot.md](1449-predrilled-slot.md) |
@@ -58,3 +60,4 @@ files. This file, `README.md`, stays.
 | #5494 | WCS page turns state why they are off; view cube TOP upright and a caption (#5495) | [5494-wcs-cube-polish.md](5494-wcs-cube-polish.md) |
 | #4081 | Laser Profile on a whole placed DXF profile; picked chains wait for #1870 | [4081-laser-dxf-chain.md](4081-laser-dxf-chain.md) |
 | #5500 | The revD ribbon: workflow tabs, groups with their names under the buttons, one card | [5500-ribbon-tabs.md](5500-ribbon-tabs.md) |
+| #5572 | A planar chord certificate also tries the chord with its ends on the region's micron lattice | [5572-chord-lattice.md](5572-chord-lattice.md) |
