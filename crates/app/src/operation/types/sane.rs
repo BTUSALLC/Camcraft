@@ -161,6 +161,10 @@ impl OpParams {
             OpParams::Contour { stock_to_leave, finish, finish_feed, .. } => finish
                 .and_then(|f| f.refusal(*stock_to_leave))
                 .or_else(|| crate::machining2d::finish_feed_refusal(*finish_feed)),
+            // #5639: the lean and the tilt cap, by field, range and value.
+            OpParams::MultiAxisDeburr { lead_deg, lag_deg, max_tilt_deg, .. } => {
+                crate::operation::multiaxis_deburr_op::lean_refusal(*lead_deg, *lag_deg, *max_tilt_deg)
+            }
             _ => None,
         }
     }
