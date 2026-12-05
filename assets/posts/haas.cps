@@ -1244,7 +1244,7 @@ function onProbeMove() {
   }
   if (has(p.Measure) && p.Measure >= 0) {
     var b = probeBase() + 3 * p.Measure, r = optInt("probeResultVar", 190);
-    if (b + 2 > 999 || (b <= r + 2 && b + 2 >= r)) throw new Error("probe: touch " + p.Measure + inOp() + " would keep its trip in #" + b + "-#" + (b + 2) + ", past #999 or over the result variables from #" + r);
+    if (b + 2 > 999 || (b <= r + 2 && b + 2 >= r)) throw new Error("probe: touch " + p.Measure + " would keep its trip in #" + b + "-#" + (b + 2) + ", past #999 or over the result variables from #" + r);
     block(["#" + b + "=" + skipVar(0)]);
     block(["#" + (b + 1) + "=" + skipVar(1)]);
     block(["#" + (b + 2) + "=" + skipVar(2)]);
@@ -1322,6 +1322,7 @@ function noteEndUnits() {
   }
 }
 function onClose() {
+  probeDisarm();             // #5592: a stream that ends with no ENDSECTION still gets its probe off block
   endPreamble();
   // #504: a trip home with nothing written after it (a trailing Go
   // home) already is the program-end home - written once, not twice.
