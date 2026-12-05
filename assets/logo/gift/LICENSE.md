@@ -1,4 +1,4 @@
-# Licence: CamCraft steel icon artwork
+# Licence, credit and sources: CamCraft steel icon artwork
 
 SPDX-License-Identifier: Apache-2.0 OR MIT
 
@@ -9,18 +9,25 @@ SPDX-License-Identifier: Apache-2.0 OR MIT
 
 ## Source
 
-Both icons are renders of CamCraft's own mark, `assets/logo/camcraft-logo.png`, as milled steel.
-That mark is Copyright 2026 The CamCraft contributors and is licensed under the Apache License,
-Version 2.0 (`LICENSE` and `NOTICE` at the repository root); these files keep that licence and notice.
+The icons come down a chain of three works, each kept under its own licence:
 
-## Licence of the changes
+1. **The original SolidCraft icon:** Copyright (c) 2026 SolidCraft contributors, licensed MIT OR
+   Apache-2.0 at the time (before SolidCraft's brand licence existed). Source:
+   https://github.com/withshalom/solidcraft/tree/3ba17bb5171a30da1427ab475c20cc47a3c7fe2a/assets/icons/app
+   (the app icon as of 23 Oct 2026; SolidCraft added its brand licence on 10 Nov 2026). Its MIT text with that copyright line is in
+   `LICENSE-SolidCraft-mark` in this folder; the Apache-2.0 text is the root `LICENSE`.
+2. **CamCraft's mark,** `assets/logo/camcraft-logo.png`, derived from that icon: Copyright 2026 The
+   CamCraft contributors, Apache-2.0 (root `LICENSE` and `NOTICE`). Its use of the SolidCraft icon's
+   likeness is with permission and satisfies SolidCraft's brand agreement.
+3. **These renders** of CamCraft's mark as milled steel (below).
 
-Copyright 2026 Shalom (@withshalom), for the changes made in these renders (the milled-steel
-material, lighting and finish).
+## Licence of the renders
 
-The changes are licensed under the Apache License, Version 2.0 (`LICENSE` at the repository root)
-or the MIT License (`LICENSE-MIT` in this folder), at your option. As a contribution to CamCraft
-they are also covered by section 5 of the Apache License.
+Copyright 2026 Shalom (@withshalom), for what these renders add (the milled-steel material,
+lighting and finish). Licensed to everyone under the Apache License, Version 2.0 (root `LICENSE`)
+or the MIT License (`LICENSE-MIT` in this folder), at your option. This licence is granted now, to
+everyone, and stays in place whatever happens to the copyright afterwards; the gift and transfer to
+NeoTech are in `COPYRIGHT-TRANSFER.md`.
 
 ## Notes
 
