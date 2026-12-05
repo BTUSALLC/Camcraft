@@ -8,7 +8,6 @@ use std::path::PathBuf;
 
 use camcraft_app::view::{self, ViewPrefs, FILE_NAME};
 use egui::accesskit::Role;
-use egui_kittest::kittest::NodeT;
 
 use super::panes;
 use super::*;
