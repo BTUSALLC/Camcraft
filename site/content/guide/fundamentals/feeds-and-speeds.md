@@ -60,11 +60,11 @@ On an operation's **Feeds** tab:
   [Toolpath strategy](@/guide/fundamentals/toolpath-strategy.md)).
 - The **Cutting data** group holds the document's workpiece material, the
   tool's edge material (HSS or carbide) and flute count. With all three
-  stated, **Suggest feeds & speeds** shows a starting rpm and feed from
+  stated, **Suggested** shows a starting rpm and feed from
   the formulas above. Nothing changes until you click **Apply
   suggestion**, and the apply is one undoable step.
 - The suggestion's numbers come from a small built-in table of workpiece
-  groups (steel, stainless, cast iron, non-ferrous, plastics) with
+  groups, including metals, plastics and wood-based router materials, with
   conservative starting values. They are a starting point, not a limit.
   The table does not speak for every tool kind: it says so by name when it
   cannot suggest.
@@ -81,12 +81,14 @@ whose estimated spindle power exceeds the machine's stated power (only when
 the machine, material, flutes and engagement are all stated; CamCraft makes no
 claim from an unstated number).
 
-A lathe setup can also state a **workholding rpm limit** (the chuck or
-collet rating). Under constant surface speed the rpm ceiling becomes the
-lowest of the machine's, the tool's and the workholding's. Under constant
-rpm, an operation over that limit is refused by name, not capped, because
-the cut was planned at that speed. The limit is lathe-only; mill setups
-have no equivalent setting. See [Setups](@/guide/set-up/setups.md) and
+A setup that turns the workpiece can also state a **workholding rpm limit**
+(the chuck or collet rating). Under constant surface speed the rpm ceiling
+becomes the lowest of the machine's, the tool's and the workholding's.
+Under constant rpm, an operation over that limit is refused by name, not
+capped, because the cut was planned at that speed. This includes
+part-in-spindle turning on a mill, which requires the collet rating.
+Ordinary milling does not turn the workpiece. See
+[Setups](@/guide/set-up/setups.md) and
 [Workholding](@/guide/set-up/workholding.md).
 
 CamCraft does not measure sound or chip colour and does not model machine
