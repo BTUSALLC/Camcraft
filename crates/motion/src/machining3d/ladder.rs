@@ -133,7 +133,7 @@ pub(super) fn ladder(
         // material standing above `z - axial_leave` - its cross-section and
         // the shadow of anything hanging over it - so tops, shallow slopes,
         // and floors keep their axial stock allowance too.
-        let target = level_target(facets, footprint, z - axial_leave)?;
+        let full = level_target(facets, footprint, z - axial_leave)?;
         let target = match rest {
             // The level law on rest terms: only columns the simulated
             // state still has standing above this plane. The islands
@@ -141,8 +141,8 @@ pub(super) fn ladder(
             // intersection honest: a part column above z is an island,
             // so the sim's coarser top cannot smuggle part material
             // into a rest target.
-            None => target,
-            Some(dex) => target.intersect(&dex.above(z)?)?,
+            None => full.clone(),
+            Some(dex) => full.intersect(&dex.above(z)?)?,
         };
         if target.is_empty() {
             continue; // nothing above this plane: model material across
@@ -152,13 +152,27 @@ pub(super) fn ladder(
         // islands act as walls (#1749); a mask boundary is air an
         // earlier op cut, never a wall. `mask_center` then keeps only
         // centers whose disc meets material still standing in `mask`.
+        // #5624: a rest leg erodes the unmasked level too - the coarse
+        // leg's cut is air, never a wall - so a rest band narrower than
+        // the tool (a stair on a slope, a sliver beside a pin) keeps the
+        // centers whose disc reaches it, by the same `mask_center` law.
         // #4739: by the tool's true tip where the flat law finds no room.
-        let center = tool_fit::center(facets, footprint, p, z, axial_leave, &target)?;
+        let center = tool_fit::center(facets, footprint, p, z, axial_leave, &full)?;
         if center.is_empty() {
             narrow.level(z);
             continue; // narrower than the tool at this level: named in
                       // the path's note, never a silent skip (#4739)
         }
+        let center = match rest {
+            None => center,
+            Some(dex) => {
+                let c = mask_center(center, dex, z, r)?;
+                if c.is_empty() {
+                    continue; // what stands here is out of every disc's reach
+                }
+                c
+            }
+        };
         let center = match avoid.filter(|a| !a.is_empty()) {
             None => center,
             Some(av) => {
