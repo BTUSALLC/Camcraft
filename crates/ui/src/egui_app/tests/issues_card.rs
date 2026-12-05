@@ -1,0 +1,140 @@
+//! #5503 (revD slice 10): the Issues card under the view. One row for each
+//! open issue with one fix button that runs an existing command or opens
+//! the page of the cause; the card folds to the Issues pill at the lower
+//! left with the counts as text; the counts agree with the Browser pill;
+//! a refused post stays a failed row.
+//! Gate map: covers ui::egui_app::issues_card (rows, draw) and
+//! ui::egui_app::workspace (issues_fold).
+//! Provenance: our own tests, specced from the revD mockups and the
+//! workspace seam; no HSMWorks material involved.
+
+use super::pane_fold::{chip_texts, make_stale, seeded, H};
+use super::*;
+use crate::egui_app::issues_card::rows::{self, Counts, Fix, Level};
+
+fn rows_of(h: &H) -> Vec<rows::IssueRow> {
+    rows::collect(&h.state().state)
+}
+
+/// The Issues card sits under the view, over the status strip, and shows
+/// its tab with the count (the shell layout test calls this).
+pub(super) fn assert_issues_card_layout(h: &H) {
+    let dock = &h.state().dock;
+    let card = dock.rect_of(&Tab::Issues).expect("shell: the Issues card is laid out");
+    let view = dock.rect_of(&Tab::Viewport).expect("the view's room");
+    assert!(card.top() >= view.bottom(), "shell: the Issues card {card:?} is under the view {view:?}");
+    let n = Counts::of(&h.state().state).total();
+    let tab = h.get_by_label(&format!("Issues {n}")).rect();
+    assert!(card.contains(tab.center()), "shell: the Issues tab {tab:?} is in its card {card:?}");
+}
+
+#[test]
+fn issues_card_layout_on_the_seeded_shell() {
+    let h = seeded();
+    assert_issues_card_layout(&h);
+    assert!(!h.state().dock.is_folded(&Tab::Issues), "the card starts open");
+}
+
+#[test]
+fn a_stale_operation_gives_one_row_with_regenerate() {
+    let mut h = seeded();
+    make_stale(&mut h);
+    let stale: Vec<_> = rows_of(&h).into_iter().filter(|r| r.level == Level::Stale).collect();
+    assert_eq!(stale.len(), 1, "one stale row: {stale:?}");
+    assert_eq!(stale[0].fix, Fix::Regenerate("Contour1".into()));
+    assert!(stale[0].cause.starts_with("Contour1 is stale: "), "the cause names the operation: {}", stale[0].cause);
+    h.get_by_label("Regenerate").click();
+    h.run_steps(4);
+    let w = &h.state().state.world;
+    let e = model::find_by_name(w, "Contour1").expect("the seed's op");
+    assert_ne!(camcraft_app::operation::status_of(w, &e), camcraft_app::operation::OpStatus::Stale, "Regenerate generated it again");
+    assert!(rows_of(&h).iter().all(|r| r.level != Level::Stale), "no stale row is left");
+}
+
+#[test]
+fn a_missing_machine_gives_one_row_with_choose_machine() {
+    let mut h = seeded();
+    let machine: Vec<_> = rows_of(&h).into_iter().filter(|r| matches!(r.fix, Fix::ChooseMachine(_))).collect();
+    assert_eq!(machine.len(), 1, "the seed has no machine: one row {machine:?}");
+    assert_eq!(machine[0].level, Level::Note);
+    assert!(machine[0].cause.starts_with("No machine"), "{}", machine[0].cause);
+    h.get_by_label("Choose machine").click();
+    h.run_steps(2);
+    assert!(
+        matches!(h.state().state.ui_target, UiTarget::SetupNode(_, crate::state::SetupPage::Machine)),
+        "Choose machine opens the Machine page: {:?}",
+        h.state().state.ui_target
+    );
+    assert!(h.state().state.history.is_empty(), "opening a page is no command");
+}
+
+#[test]
+fn the_folded_pill_shows_the_counts_as_text() {
+    let mut h = seeded();
+    make_stale(&mut h);
+    let counts = Counts::of(&h.state().state);
+    assert!(counts.stale == 1 && counts.notes >= 1, "a stale op and the missing machine: {counts:?}");
+    assert!(h.state_mut().dock.fold(&Tab::Issues));
+    h.run_steps(3);
+    assert!(h.state().dock.is_folded(&Tab::Issues), "the card is folded");
+    assert!(h.state().dock.rect_of(&Tab::Issues).is_none(), "the folded card leaves the engine");
+    let texts = chip_texts(&h, &Tab::Issues);
+    let want = format!("\u{26A0} {}", counts.text());
+    assert!(want.contains("1 stale"), "{want}");
+    assert!(texts.contains(&want), "the pill paints the counts as text: {texts:?}");
+    let pill = h.get_by_label(&camcraft_ui_kit::fold::chip_label("Issues")).rect();
+    let view = h.state().dock.rect_of(&Tab::Viewport).expect("the view");
+    assert!(pill.left() < view.center().x && pill.bottom() > view.center().y, "the pill is at the lower left: {pill:?}");
+    h.get_by_label(&camcraft_ui_kit::fold::chip_label("Issues")).click();
+    h.run_steps(3);
+    assert!(!h.state().dock.is_folded(&Tab::Issues), "a click on the pill unfolds the card");
+    assert!(h.state().dock.rect_of(&Tab::Issues).is_some());
+    // The card's close folds it too: the counts never leave the screen.
+    h.state_mut().dock.close(&Tab::Issues);
+    h.run_steps(3);
+    assert!(h.state().dock.is_folded(&Tab::Issues), "a closed card is its pill");
+    assert!(!chip_texts(&h, &Tab::Issues).is_empty());
+}
+
+#[test]
+fn the_counts_match_the_browser_pill() {
+    let mut h = seeded();
+    make_stale(&mut h);
+    let counts = Counts::of(&h.state().state);
+    assert!(h.state_mut().dock.fold(&Tab::Browser));
+    h.run_steps(3);
+    let browser = chip_texts(&h, &Tab::Browser).join(" ");
+    let number = |word: &str| -> usize {
+        let at = browser.find(&format!(" {word}")).map_or("", |i| &browser[..i]);
+        at.rsplit(|c: char| !c.is_ascii_digit()).next().and_then(|n| n.parse().ok()).unwrap_or(0)
+    };
+    assert_eq!(counts.stale, number("stale"), "stale: Issues {counts:?}, Browser {browser:?}");
+    assert_eq!(counts.failed, number("blocked") + number("post refused"), "failed: Issues {counts:?}, Browser {browser:?}");
+}
+
+#[test]
+fn a_refused_post_stays_a_failed_row() {
+    let mut h = seeded();
+    let refusal = crate::egui_app::post_refusal::PostRefusal::new(
+        &h.state().state,
+        std::path::PathBuf::from("out.nc"),
+        "Contour1: the tool collides with the fixture".to_owned(),
+    );
+    h.state_mut().state.post_refusal = Some(refusal);
+    h.run_steps(2);
+    let failed = |h: &H| rows_of(h).into_iter().find(|r| r.fix == Fix::ShowRefusal);
+    let row = failed(&h).expect("the refusal is a row");
+    assert_eq!(row.level, Level::Failed, "a refusal is never softened");
+    assert_eq!(rows_of(&h)[0].level, Level::Failed, "failed rows come first");
+    // An edit does not lift it: only the gate does.
+    h.state_mut().state.doc_version += 1;
+    h.run_steps(2);
+    let row = failed(&h).expect("the refusal stays after an edit");
+    assert_eq!(row.level, Level::Failed);
+    assert!(row.cause.ends_with("The document has changed since."), "{}", row.cause);
+    // Folded, the pill still counts it as failed.
+    assert!(h.state_mut().dock.fold(&Tab::Issues));
+    h.run_steps(3);
+    let texts = chip_texts(&h, &Tab::Issues).join(" ");
+    assert!(texts.contains("failed"), "the pill keeps the failed count: {texts}");
+}

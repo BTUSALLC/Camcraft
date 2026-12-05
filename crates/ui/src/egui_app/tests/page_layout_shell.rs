@@ -1,6 +1,7 @@
 //! #5228 (UI revD slice 3): the shell's workspace frame. The panes draw
 //! as cards a gap apart and a gap from the window edge, in the order
-//! Browser | Viewport | Properties, at the plan's 1366 x 768 and at
+//! Browser | Viewport | Properties, the Issues card under them (#5503),
+//! at the plan's 1366 x 768 and at
 //! 1280 x 720. And the seam holds: no UI source file outside
 //! `egui_app/workspace/` names the panel engine. #5229: the old dock
 //! crate is gone from the build; only the converter of old saved
@@ -19,7 +20,15 @@ fn assert_cards(w: f32, h_px: f32) {
     h.run_steps(3);
     let gap = workspace::CARD_GAP;
     let mut cards = h.state().dock.rects();
-    assert_eq!(cards.len(), 3, "{w}x{h_px}: three cards by default: {cards:?}");
+    // #5503: the Issues card is the bottom row, under the three others,
+    // across the window (the host's bottom row is full width).
+    let at = cards.iter().position(|c| c.tab == Tab::Issues).expect("the Issues card by default");
+    let issues = cards.remove(at);
+    assert_eq!(cards.len(), 3, "{w}x{h_px}: three cards on the top row by default: {cards:?}");
+    let low = cards.iter().map(|c| c.card.bottom()).fold(f32::MIN, f32::max);
+    assert!(issues.card.top() - low >= gap - 1.0, "{w}x{h_px}: the Issues card {:?} is a gap under the row", issues.card);
+    assert!(issues.card.left() >= gap - 0.5 && issues.card.right() <= w - gap + 0.5, "{w}x{h_px}: the Issues card keeps the edge gaps");
+    assert!(issues.card.width() > w / 2.0, "{w}x{h_px}: the Issues card spans the window: {:?}", issues.card);
     cards.sort_by(|a, b| a.card.left().total_cmp(&b.card.left()));
     let order: Vec<Tab> = cards.iter().map(|c| c.tab.clone()).collect();
     assert_eq!(order, [Tab::Browser, Tab::Viewport, Tab::Properties], "{w}x{h_px}: card order");
