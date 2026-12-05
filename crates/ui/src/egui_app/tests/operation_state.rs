@@ -125,7 +125,7 @@ fn a_refused_generate_shows_failed_with_the_reason_on_every_surface() {
 
     // The Browser row.
     let suffix = browser_row_suffix(&h);
-    assert!(suffix.contains("FAILED") && suffix.contains("the test refuses it"), "{suffix}");
+    assert!(suffix.contains("failed") && suffix.contains("the test refuses it"), "{suffix}");
 
     // The status line keeps the refusal.
     assert!(h.state().state.status.starts_with("generate failed:"), "{}", h.state().state.status);
