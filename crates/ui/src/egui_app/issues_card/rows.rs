@@ -70,9 +70,9 @@ impl Fix {
         match self {
             Fix::Regenerate(_) => "Regenerate",
             Fix::ChooseTool(_) => "Choose tool",
-            Fix::Open(_) => "Open",
+            Fix::Open(_) => "Show warnings",
             Fix::ChooseMachine(_) => "Choose machine",
-            Fix::ShowRefusal => "Show",
+            Fix::ShowRefusal => "Show refusal",
         }
     }
 }
