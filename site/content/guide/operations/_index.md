@@ -17,11 +17,13 @@ milling. A mill-turn (a lathe with live tooling) shows both.
 | Milling 2D | Face, Contour, Pocket, Slot, Trochoidal slot, Slot Undercut, Trace, Adaptive, Offset, Engrave, V-Carve, Chamfer, Circular, Thread |
 | Milling 3D | 3D Pocket, 3D Finish, Deburr |
 | Drilling | Drill, Bore, Probe |
-| Multi-axis | 5-Axis Contour, 5-Axis Parallel, Swarf, Adv. Swarf, Rotary Contour, Rotary Parallel, Rotary Offset, Rotary Flow, Multi-Axis Rough, 5-Axis Flow, Multi-Axis Contour |
+| Multi-axis | 5-Axis Contour, 5-Axis Parallel, Swarf, Adv. Swarf, Rotary Contour, Rotary Parallel, Rotary Offset, Rotary Flow, Multi-Axis Rough, 5-Axis Flow, Multi-Axis Contour, Multi-Axis Deburr |
 | Turning | Facing, Profile Rough, Profile Finish, Groove Rough, Groove Finish, Part, Threading, Chamfer, Taper, Multi-Pass, Form, Bore |
-| Plasma | Plasma Profile |
+| Plasma | Plasma Profile, Center Punch |
 | Wire EDM | Wire Contour |
 | Sinker EDM | Sinker Burn, Side Burn |
+| Waterjet | Waterjet Profile |
+| Laser | Laser Profile |
 
 Each 3D milling kind has its own section, with its settings, defaults
 and common refusals, in [3D milling operations](@/guide/operations/operations-3d.md).
@@ -118,8 +120,10 @@ toolpath and drops the operations that wait.
 The window stays usable meanwhile: you can turn the view, select and edit.
 If you edit, undo or delete the operation while it generates, its result is
 discarded and the status line asks you to generate it again, so an old
-result never overwrites newer settings. **Regenerate all stale** still runs
-in one step, without the panel.
+result never overwrites newer settings. **Regenerate all stale** uses the
+same background worker and progress panel. The batch lands as one undoable
+step. **Cancel generation** stops the batch without replacing the old
+toolpaths.
 
 When CamCraft cannot compute a safe path for some part of an operation {{ <icon name="badge-warning" /> }}, it
 does not hand you a partial or guessed one: generation stops with a
