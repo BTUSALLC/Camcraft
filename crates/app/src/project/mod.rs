@@ -247,7 +247,7 @@ pub use setup_options_dto::SetupPostOptionsDto;
 // #316: setup links (v56), checked before any world write.
 mod setup_links;
 mod part_in_spindle_wire;
-// #4599: the conditional v92 step of the sub-spindle keys.
+// #4599: the conditional v94 step of the sub-spindle keys.
 mod sub_spindle_wire;
 // #368: a tool's modelled body on file (v57).
 mod tool_body_wire;
