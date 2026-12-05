@@ -1,6 +1,6 @@
 ## #5503 - The Issues card under the view, its fix buttons and the Issues pill
 
-Agent: qsmits-wkr-5503 (Opus issue worker), unattended.
+Agent: issue worker, unattended.
 
 **What was decided**
 
