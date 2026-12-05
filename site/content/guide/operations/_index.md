@@ -127,6 +127,24 @@ message that names the setting or the geometry at fault. Moves the checks
 flag as unsafe are marked in the viewport, and a message that names a place
 can be clicked to frame it.
 
+### Failed state, progress and Cancel
+
+A refused generation gives a fourth state, **Failed**: the operation stores
+the reason and the spot, shows them on every surface and never posts. See
+[Reading a refusal](@/guide/reference/refusals.md) for what clears it.
+
+While a job runs, the panel and the Jobs tab of the Issues card show its
+progress. A 3D operation shows a percentage, or "step 7" when only steps are
+counted. A 2D operation shows no percentage: its panel shows the seconds it
+has run and a sweeping bar, and the bar fills only when the total is known.
+**Cancel generation** (or **Cancel** in the Jobs row) stops the worker at its
+next check. A cancelled job writes no toolpath and no history entry, so an
+operation that was never generated stays so, and an old toolpath keeps its
+own word, current or stale. A 2D generator is stopped only at its two checks:
+a cancel after the second one drops the result, but the computation may
+finish in the background. See
+[The Issues card](@/guide/getting-started/first-run.md) for the Jobs tab.
+
 ## Checking
 
 - {{ <icon name="act-show-paths" /> }} **Paths** ({{ <icon name="act-hide-paths" /> }} when hidden) shows every cached toolpath at once.

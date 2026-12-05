@@ -136,6 +136,78 @@ sets how the viewport draws:
 
 Both choices are kept for the next start.
 
+## The Issues card
+
+The **Issues card** is the info and error window under the view. It is a card
+of the panel host like the others, so you can dock, fold and float it. A new
+layout starts with it closed, and a closed card shows as a pill. Its tab
+row has three tabs: **Issues**, **Jobs** and **Checks**.
+
+### Issues
+
+The Issues tab has one row for each open issue. A row has a glyph and a word
+for its level (failed, stale, review or note), the cause in one sentence and
+one fix button. A failed row wraps its whole cause, so the reason is never
+cut. Failed rows come first, and the number on the tab counts all rows.
+
+| The cause | The button | What it does |
+|---|---|---|
+| The tool does not suit the operation | **Choose tool** | Opens the operation page at its Tool row |
+| The post refuses the operation | **Show warnings** | Opens the operation page |
+| A **Post refused** window stands | **Show refusal** | Brings that window to the front |
+| The toolpath is stale | **Regenerate** | Generates the operation again, as its Generate button does |
+| The operation has warnings to read | **Show warnings** | Opens the operation page |
+| The operation has entry notes only | **Show warnings** | Opens the operation page |
+| A setup has no machine | **Choose machine** | Opens that setup's Machine page |
+
+An operation that was never generated has no row; the browser shows it as
+**never**. The rows read the same operation state as the browser, the
+Properties band and the status line, so the four never disagree. A refusal
+row stays after you edit the document, and it adds "The document has changed
+since." Only a post that passes lifts it.
+
+### The Issues pill
+
+Fold or close the card and it becomes the **Issues pill** at the lower left
+of the view. The pill shows the counts as text and a glyph, for example
+"Issues, failed 1, note 1". A standing **Post refused** window counts apart as
+"refused", so the "failed" count equals the failed and refused operations
+in the browser pill. One click on the pill opens the card again.
+
+### Jobs
+
+The Jobs tab lists the background generations.
+
+- **The running job** has a row with the operation, the time it has run
+  (minutes and seconds), its progress and a bar. The progress reads "42 %"
+  when the generator knows its total, or "step 7" when it only counts steps.
+  A 2D operation gives no percentage; its bar is a sweeping segment and the
+  row shows the time. The percentage never goes back, and it reads 100 %
+  only when the toolpath lands.
+- **Each waiting job** has a row that says "waiting" and its place in the
+  queue. Its **Cancel** takes it out of the queue.
+- **Cancel** on the running job stops it at its next check. It leaves no
+  toolpath and no history entry, and the operation keeps its earlier state.
+  The jobs that wait go on.
+- **Recent ends** follow: generated, refused, failed or cancelled. Generated
+  and cancelled show for a few seconds. Failed and refused stay until the
+  operation generates again, and the tab label says so ("Jobs 0 / 1 failed").
+
+While a job runs, and the Issues or Checks tab is open, the tab row also
+shows the running job, its time, its progress and **Cancel**. The folded pill
+adds the job after the counts, so a narrow pill cuts the job and never the
+failed count.
+
+### Checks
+
+The Checks tab has one row each for **Collision**, **Machine travel** and
+**Fixture**, with a glyph and a word: passed, failed or did not run. A check
+passes only when it judged every operation (each has a current toolpath) and
+found nothing. If an operation has no current toolpath, the check says
+"did not run" and names how many operations it skipped. With no machine,
+travel and fixture did not run. The tab label reads "Checks / 1 failed"
+when a check fails.
+
 ## A first toolpath
 
 1. **Import a model.** Click {{ <icon name="folder-open" /> }} **Model** and pick an STL, OBJ or STEP file. If
