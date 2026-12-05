@@ -456,8 +456,8 @@ transport, not other programs or their network activity.
 | A tool is refused | Read its named reason and inspect the current document. A failed tool call is not a successful edit. |
 | A live agent cannot open a project | Open it yourself with File > Open. Live sessions refuse replacing the document through `open_project`. |
 
-Compact read modes and context budgets remain coming work in #1944.
-Single-source agent skills remain coming work in #1947.
+Some read tools, such as `list_features`, take `compact` to keep replies
+small, and local models get a smaller core tool set.
 This guide describes the controls, flags and tools that have shipped.
 
 ## First check
