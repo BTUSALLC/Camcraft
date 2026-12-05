@@ -5,16 +5,26 @@ Agent: qsmits-wkr-5503 (Opus issue worker), unattended.
 **What was decided**
 
 - The Issues card is a panel of the panel host (`Tab::Issues`, kind
-  `camcraft.issues`), docked in the bottom zone of the default layout
-  under the view, 172 pt high (the card header, its tab row and three
-  rows). Its body scrolls in the card like each other card.
+  `camcraft.issues`) in the bottom zone, 172 pt high (the card header, its
+  tab row and three rows). Its body scrolls in the card like each other
+  card.
 - The host's bottom row is full width: the side columns end above it
   (`solidcraft-panel-layout`, `allocate_layout`: the side columns get the
   height less the bottom row). No setting of the host puts a bottom card
-  between full-height side cards, as revD draws it. So the Issues card
-  spans the window under the three top cards (its width bound is the
+  between full-height side cards, as revD draws it. So the open Issues
+  card spans the window under the three top cards (its width bound is the
   window's, not the side cards' 900 pt). Putting it between the columns
   needs a change in the SolidCraft kit, not in this repository.
+- **The default layout starts with the Issues card folded to its pill**
+  (revD-3), and one click on the pill opens it (revD-1). Open, the bottom
+  row takes 178 pt from the Browser and the Properties card at 768 pt: the
+  Properties pages, the Machines pane and the AI Chat lost their lower
+  controls (60 UI tests failed on a default-open layout, against one on
+  the base, mostly controls clipped out of the shorter cards; the UX
+  review of 4 Dec, finding 1, asks for the Properties page to fit). The
+  pill always shows the counts as text with a glyph, so the failed and
+  stale work stays on the screen. To start open is one line in
+  `places::default_layout`; the maintainer can choose it.
 - The rows read the one derived operation state of #5488
   (`OperationState`), the source of the Browser rows, the Browser pill and
   the Properties band:
@@ -48,7 +58,7 @@ Agent: qsmits-wkr-5503 (Opus issue worker), unattended.
   counts of failed and stale work never leave the screen, and a refusal
   cannot hide behind a closed card (Prime Directive: refusals stay
   visible). A setup saved before this change loads without the card, so
-  it shows as the pill.
+  it shows as the pill; a setup saved with the card open keeps it open.
 - The fix buttons add no command: each runs an existing command or opens
   an existing page (`actions::target`). The fold is view state.
 - The card's tab row has one tab, "Issues N", from the enum `CardTab`;
@@ -76,6 +86,10 @@ keeps one truth for every surface (#5488).
   one state glyph; the counts are words.
 - A pill for the closed card only (the close as a real close): it would
   let the counts leave the screen.
+- An open card by default (revD-1): see above; it costs the side cards
+  their height on a 768 pt screen with this host.
+- Opening the card by itself when a new failed row appears: a layout
+  change the user did not ask for; left as an option for #5504.
 
 **Cost to change later**
 

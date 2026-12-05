@@ -62,8 +62,9 @@ fn new_section(tab: &Tab, layout: &Layout, name: &str) -> Result<Mutation, Strin
 }
 
 /// The default layout: the Browser card at the left, the Properties card
-/// at the right, the Issues card under the view (#5503), the view between
-/// them.
+/// at the right, the view between them. The Issues card (#5503) starts
+/// folded to its pill at the view's lower left: open, the host's bottom
+/// row takes its height from both side cards.
 pub(super) fn default_layout() -> Result<Layout, String> {
     let empty = Layout::empty(engine::workspace_id().map_err(|e| engine::err(&e))?);
     let mut fresh = Engine::new(empty)?;
@@ -71,8 +72,6 @@ pub(super) fn default_layout() -> Result<Layout, String> {
     fresh.apply(vec![browser])?;
     let props = new_section(&Tab::Properties, fresh.layout(), "right")?;
     fresh.apply(vec![props])?;
-    let issues = new_section(&Tab::Issues, fresh.layout(), "bottom")?;
-    fresh.apply(vec![issues])?;
     Ok(fresh.layout().clone())
 }
 

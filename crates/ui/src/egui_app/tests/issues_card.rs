@@ -16,23 +16,49 @@ fn rows_of(h: &H) -> Vec<rows::IssueRow> {
     rows::collect(&h.state().state)
 }
 
-/// The Issues card sits under the view, over the status strip, and shows
-/// its tab with the count (the shell layout test calls this).
-pub(super) fn assert_issues_card_layout(h: &H) {
+fn pill_label() -> String {
+    camcraft_ui_kit::fold::chip_label("Issues")
+}
+
+/// Open the Issues card by its pill, as the user does.
+fn open_card(h: &mut H) {
+    h.get_by_label(&pill_label()).click();
+    h.run_steps(3);
+    assert!(!h.state().dock.is_folded(&Tab::Issues), "the pill opens the card");
+}
+
+/// The shell starts with the Issues card folded to its pill at the lower
+/// left of the view, under the Browser side (the shell layout test calls
+/// this).
+pub(super) fn assert_issues_pill_layout(h: &H) {
     let dock = &h.state().dock;
-    let card = dock.rect_of(&Tab::Issues).expect("shell: the Issues card is laid out");
+    assert!(dock.is_folded(&Tab::Issues), "shell: the Issues card starts as its pill");
+    let pill = h.get_by_label(&pill_label()).rect();
     let view = dock.rect_of(&Tab::Viewport).expect("the view's room");
-    assert!(card.top() >= view.bottom(), "shell: the Issues card {card:?} is under the view {view:?}");
-    let n = Counts::of(&h.state().state).total();
-    let tab = h.get_by_label(&format!("Issues {n}")).rect();
-    assert!(card.contains(tab.center()), "shell: the Issues tab {tab:?} is in its card {card:?}");
+    assert!(view.contains_rect(pill), "shell: the Issues pill {pill:?} is on the view {view:?}");
+    assert!(pill.left() < view.center().x && pill.top() > view.center().y, "shell: the Issues pill {pill:?} is at the lower left");
 }
 
 #[test]
-fn issues_card_layout_on_the_seeded_shell() {
-    let h = seeded();
-    assert_issues_card_layout(&h);
-    assert!(!h.state().dock.is_folded(&Tab::Issues), "the card starts open");
+fn issues_card_layout_when_open() {
+    let mut h = seeded();
+    open_card(&mut h);
+    let dock = &h.state().dock;
+    let card = dock.rect_of(&Tab::Issues).expect("the open Issues card is laid out");
+    let view = dock.rect_of(&Tab::Viewport).expect("the view's room");
+    assert!(card.top() >= view.bottom(), "the Issues card {card:?} is under the view {view:?}");
+    for side in [Tab::Browser, Tab::Properties] {
+        let r = dock.rect_of(&side).expect("side card");
+        assert!(r.bottom() <= card.top(), "the host's bottom row is under {side:?} {r:?}: {card:?}");
+    }
+    assert!(card.width() > 1366.0 / 2.0, "the bottom row spans the window: {card:?}");
+    let n = Counts::of(&h.state().state).total();
+    let tab = h.get_by_label(&format!("Issues {n}")).rect();
+    assert!(card.contains(tab.center()), "the Issues tab {tab:?} is in its card {card:?}");
+    for label in ["Show warnings", "Choose machine"] {
+        let b = h.get_by_label(label).rect();
+        assert!(card.contains_rect(b), "the fix button {label:?} {b:?} is whole in the card {card:?}");
+    }
 }
 
 #[test]
@@ -43,6 +69,7 @@ fn a_stale_operation_gives_one_row_with_regenerate() {
     assert_eq!(stale.len(), 1, "one stale row: {stale:?}");
     assert_eq!(stale[0].fix, Fix::Regenerate("Contour1".into()));
     assert!(stale[0].cause.starts_with("Contour1 is stale: "), "the cause names the operation: {}", stale[0].cause);
+    open_card(&mut h);
     h.get_by_label("Regenerate").click();
     h.run_steps(4);
     let w = &h.state().state.world;
@@ -58,6 +85,7 @@ fn a_missing_machine_gives_one_row_with_choose_machine() {
     assert_eq!(machine.len(), 1, "the seed has no machine: one row {machine:?}");
     assert_eq!(machine[0].level, Level::Note);
     assert!(machine[0].cause.starts_with("No machine"), "{}", machine[0].cause);
+    open_card(&mut h);
     h.get_by_label("Choose machine").click();
     h.run_steps(2);
     assert!(
@@ -74,21 +102,21 @@ fn the_folded_pill_shows_the_counts_as_text() {
     make_stale(&mut h);
     let counts = Counts::of(&h.state().state);
     assert!(counts.stale == 1 && counts.notes >= 1, "a stale op and the missing machine: {counts:?}");
-    assert!(h.state_mut().dock.fold(&Tab::Issues));
-    h.run_steps(3);
-    assert!(h.state().dock.is_folded(&Tab::Issues), "the card is folded");
-    assert!(h.state().dock.rect_of(&Tab::Issues).is_none(), "the folded card leaves the engine");
+    assert!(h.state().dock.is_folded(&Tab::Issues), "the card starts folded");
+    assert!(h.state().dock.rect_of(&Tab::Issues).is_none(), "the folded card is out of the engine");
     let texts = chip_texts(&h, &Tab::Issues);
     let want = format!("\u{26A0} {}", counts.text());
     assert!(want.contains("1 stale"), "{want}");
     assert!(texts.contains(&want), "the pill paints the counts as text: {texts:?}");
-    let pill = h.get_by_label(&camcraft_ui_kit::fold::chip_label("Issues")).rect();
-    let view = h.state().dock.rect_of(&Tab::Viewport).expect("the view");
-    assert!(pill.left() < view.center().x && pill.bottom() > view.center().y, "the pill is at the lower left: {pill:?}");
-    h.get_by_label(&camcraft_ui_kit::fold::chip_label("Issues")).click();
-    h.run_steps(3);
-    assert!(!h.state().dock.is_folded(&Tab::Issues), "a click on the pill unfolds the card");
+    open_card(&mut h);
     assert!(h.state().dock.rect_of(&Tab::Issues).is_some());
+    // The kit's collapse button folds it back to the pill.
+    assert!(h.state_mut().dock.fold(&Tab::Issues));
+    h.run_steps(3);
+    assert!(h.state().dock.is_folded(&Tab::Issues), "a folded card is its pill");
+    assert!(h.state().dock.rect_of(&Tab::Issues).is_none(), "the folded card leaves the engine");
+    assert!(chip_texts(&h, &Tab::Issues).contains(&want));
+    open_card(&mut h);
     // The card's close folds it too: the counts never leave the screen.
     h.state_mut().dock.close(&Tab::Issues);
     h.run_steps(3);
@@ -133,8 +161,6 @@ fn a_refused_post_stays_a_failed_row() {
     assert_eq!(row.level, Level::Failed);
     assert!(row.cause.ends_with("The document has changed since."), "{}", row.cause);
     // Folded, the pill still counts it as failed.
-    assert!(h.state_mut().dock.fold(&Tab::Issues));
-    h.run_steps(3);
     let texts = chip_texts(&h, &Tab::Issues).join(" ");
     assert!(texts.contains("failed"), "the pill keeps the failed count: {texts}");
 }
