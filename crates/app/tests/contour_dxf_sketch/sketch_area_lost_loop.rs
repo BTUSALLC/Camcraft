@@ -7,14 +7,14 @@ use super::*;
 use camcraft_app::geometry::sketch_chains::ChainError;
 
 /// A rectangle as (min x, min y, max x, max y), in mm.
-type Rect = (f64, f64, f64, f64);
+pub(super) type Rect = (f64, f64, f64, f64);
 
 /// The 130 x 90 mm outer rectangle.
-const OUTER: Rect = (20.0, 20.0, 150.0, 110.0);
+pub(super) const OUTER: Rect = (20.0, 20.0, 150.0, 110.0);
 /// The 100 x 60 mm island.
-const ISLAND: Rect = (35.0, 35.0, 135.0, 95.0);
+pub(super) const ISLAND: Rect = (35.0, 35.0, 135.0, 95.0);
 /// A 100 x 10 mm rectangle under the island and inside the outer rectangle. Its top edge is the island's bottom edge.
-const UNDER: Rect = (35.0, 25.0, 135.0, 35.0);
+pub(super) const UNDER: Rect = (35.0, 25.0, 135.0, 35.0);
 /// The tool radius of the 4 mm endmill.
 const R: f64 = 2.0;
 /// Slack for a point against a straight edge.
@@ -22,11 +22,11 @@ const TOL: f64 = 1e-3;
 /// Slack round the island's corners. The cutter rounds a corner on short chords, and the middle of a chord lies inside the true arc by its sagitta.
 const CORNER_TOL: f64 = 0.01;
 /// The pocket floor: 3 mm below the top of the 10 mm stock.
-const FLOOR: f64 = 7.0;
+pub(super) const FLOOR: f64 = 7.0;
 /// Points sampled along each straight floor move.
-const SAMPLES: usize = 8;
+pub(super) const SAMPLES: usize = 8;
 
-fn rect_entity(layer: &str, (x0, y0, x1, y1): Rect) -> String {
+pub(super) fn rect_entity(layer: &str, (x0, y0, x1, y1): Rect) -> String {
     format!(
         "0\nLWPOLYLINE\n8\n{layer}\n90\n4\n70\n1\n10\n{x0}\n20\n{y0}\n10\n{x1}\n20\n{y0}\n10\n{x1}\n20\n{y1}\n10\n{x0}\n20\n{y1}\n"
     )
@@ -37,7 +37,7 @@ fn line_entity(layer: &str, (x0, y0, x1, y1): Rect) -> String {
 }
 
 /// A 300 x 240 x 10 mm sheet with the suite's tool, and the profile `part` of the entities.
-fn world_with(entities: &[String]) -> (World, History) {
+pub(super) fn world_with(entities: &[String]) -> (World, History) {
     let world = new_world();
     let mut history = History::default();
     let shape = StockShape::Box { dx: 300.0, dy: 240.0, dz: 10.0 };
@@ -67,7 +67,7 @@ fn pocket_params() -> OpParams {
 }
 
 /// The picks of the layers `outer` and `island` of the profile.
-fn layer_picks() -> Vec<GeoSel> {
+pub(super) fn layer_picks() -> Vec<GeoSel> {
     ["outer", "island"].into_iter().map(|layer| GeoSel { entity: "part".into(), feature: FeatureSel::SketchLayer(layer.into()) }).collect()
 }
 
@@ -105,7 +105,7 @@ fn pocket_floor(world: &World, history: &mut History) -> Vec<(f64, f64)> {
 }
 
 /// The distance from a point to a rectangle. It is zero inside.
-fn dist_to_rect(x: f64, y: f64, r: Rect) -> f64 {
+pub(super) fn dist_to_rect(x: f64, y: f64, r: Rect) -> f64 {
     let dx = (r.0 - x).max(x - r.2).max(0.0);
     let dy = (r.1 - y).max(y - r.3).max(0.0);
     dx.hypot(dy)

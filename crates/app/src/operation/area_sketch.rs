@@ -55,6 +55,13 @@ pub(crate) fn is_sketch_area(world: &World, src: &SrcRef, params: &OpParams) -> 
     is_area_kind(params) && !crate::sketch_model::source_profiles(world, src).is_empty()
 }
 
+/// True when an area kind picks a layer on which the chainer rejected geometry (#5609). A path
+/// cached before the refusal may have been made without a loop of the drawing, so its stamp moves.
+#[must_use]
+pub(crate) fn lost_picked_geometry(world: &World, src: &SrcRef, params: &OpParams) -> bool {
+    is_area_kind(params) && refuse_lost_geometry(world, src).is_err()
+}
+
 /// The region that the picked closed chains and layers bound.
 pub(crate) fn resolve_region(world: &World, src: &SrcRef, params: &OpParams) -> Result<Region, GenError> {
     resolve(world, src, params).map(|r| r.region)

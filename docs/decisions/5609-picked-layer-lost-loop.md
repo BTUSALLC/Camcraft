@@ -23,5 +23,13 @@ Decisions taken without the maintainer:
 - **Not changed: 2D Contour.** A contour on a picked layer still cuts the
   chains that are left. It leaves a loop uncut. It does not cut into one. A
   refusal there is a different change.
+- **A path cached before the refusal reads Stale.** A project saved by an older build can hold
+  a pocket made without the island, with a stamp that still matches. The stamp of an area
+  operation now takes a salt when its picked layer has geometry that the chainer rejected (the
+  condition of the refusal itself), so that cache reads Stale and the post refuses it. A layer
+  that chains whole keeps its stamp: no other cache moves. Dropped: a bump of the generator
+  output version, which would make every cache of every kind Stale once. The sketch-chamfer
+  salt (#4649) is the precedent. The fixture `area_lost_loop_baf2c6e.camproj` is recorded on
+  main `baf2c6ed5`, before the refusal, and is never recorded again.
 - **Cost to change later.** Low: one function in `area_sketch.rs`. No
   document format and no toolpath changes.
