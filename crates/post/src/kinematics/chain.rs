@@ -1,426 +1,300 @@
-//! The turning chain a machine file states (#1973): the rotaries that
-//! turn the work, as the `.mch` tree nests them (`kinematics.default.
-//! parts`, read into `AxisLimits.parent` by #1962) - a table-table
-//! trunnion's A cradle carrying its C platter - with each line where the
-//! machine file puts it, and the track the post runs a path along. The
-//! fixture laws judge the fixed steel through it (`camcraft_sim::verify::
-//! TurningChain`, filled by the app) and the index-swing clauses read the
-//! work's sweep about the real A line.
+// Provenance: clean-room rotary chain model from the product-of-exponentials form (Murray, Li and
+// Sastry 1994, ch. 3) and the ISO 841 / RS-274 rotary sign rule; design in docs/decisions/4597-rotary-chain-solver.md.
+
+//! `RotaryChain`: a two-rotary 5-axis machine stated as data (#4597).
 //!
-//! The laws:
-//! - **Who is a chain.** Two work-turning rotaries (no `head` below
-//!   either) where the second states the first as its `parent`. One
-//!   work-turning rotary, or two that do not nest, are not a chain: the
-//!   one-line laws keep them, word for word. A chain of three or more is
-//!   refused as not judged, by name.
-//! - **Where the lines stand.** The setup law of the 3+2 post (the
-//!   machine's AC section, `assets/posts/mach4.cps`, and the solver's
-//!   `work_datum = A pivot + C offset`): the WCS origin sits on the C
-//!   line at the platter's centre with every joint at zero, and the A
-//!   line stands at the WCS origin less the child's stated `offset` (the
-//!   C centre from the A pivot). The A `pivot` itself is a machine-frame
-//!   position that this frame never needs. An unstated child `offset` is
-//!   named not judged - never read as zero.
-//! - **Which turn** ([`Posting`]). A simultaneous section on a machine
-//!   whose control has no RTCP is posted by the non-RTCP AC trunnion
-//!   pass (`post::trunnion_ik`): its moves (a move that states no tool
-//!   axis is upright), its entry ([`Entry`]: the pose the previous
-//!   simultaneous section ended at, or the last tip of an upright
-//!   section) and its options, so the track is the pass's own solution,
-//!   C included where the pose stands on the C line (the pass keeps the
-//!   C it holds there, or turns it before A tilts).
-//!   Any other section is solved fresh, as the 3+2 post stands it: a pose
-//!   along the C line leaves C free and reads at C's kinematic zero.
-//! - **Which stretches.** Every solved stretch whose joints move the work
-//!   off its home at either end - an inverted (-Z) pose among them. Only
-//!   a stretch with every joint at home at both ends is left out: there
-//!   the path frame is the machine frame.
-//! - **The sign.** A command `cmd` turns the work by `s (cmd - zero)`
-//!   right-handed about the stated direction, `s` +1 for `table_rh` and
-//!   -1 for `tool_rh` (the solver's `forward_machine`); two links stating
-//!   different conventions are named not judged.
-//!
-//! Provenance: rigid motion about fixed lines (Craig, "Introduction to
-//! Robotics"); RS-274 / ISO 841 rotary addresses and sign senses; our own
-//! `.mch` grammar (`assets/machines/AGENTS.md`). No vendor source.
+//! Each rotary is on the table side (it turns the part) or on the head side (it turns the
+//! spindle). Axes and pivots are stated at home (all angles zero) in the machine frame, as the
+//! product-of-exponentials form needs. A head pivot is stated relative to the gauge point (the
+//! spindle nose centre, which the linear axes carry). No code path depends on a machine or a letter.
 
-use camcraft_cl::cl::{MoveKind, Toolpath};
-use camcraft_geometry::geometry::Point3;
+use crate::machine::RotarySignConvention;
 
-use super::math::forward_part;
-use super::path::{solve_path, solve_path_from};
-use super::solve::AcSolver;
-use super::types::{AcTrunnionConfig, MachinePose, PartPose, PathMove, PathOptions, RotaryAxisConfig, RotarySignConvention};
-use crate::machine::{AxisLimits, Machine, RotarySignConvention as MchSign};
-use crate::post::trunnion_ik::{pass_options, same_pose};
+use super::math::{cross, norm, normalize_finite};
+use super::types::KinematicsError;
 
-/// A pose this close to the C line (sine of the angle) is upright: the
-/// solver's own pole tolerance.
-const POLE_SIN: f64 = 1e-6;
-/// Chord tolerance (mm) the track's stretches keep on the part.
-const CHORD_MM: f64 = 0.01;
-/// A joint turn (rad) this close to a whole turn is at home.
-const HOME_RAD: f64 = 1e-12;
+/// Sine of the angle under which two unit vectors count as parallel.
+const PARALLEL_SIN_TOL: f64 = 1e-6;
 
-/// What a machine states about its work-turning chain.
-#[derive(Clone, Debug)]
-pub enum ChainRead {
-    /// No two nested work-turning rotaries: the one-line laws judge.
-    None,
-    /// A chain whose numbers cannot be read: why, naming the key.
-    Unstated(String),
-    /// The chain, ready to judge.
-    Chain(Box<ChainMachine>),
+/// Which part of the machine a rotary turns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    /// Turns the part (a trunnion cradle or a rotary table).
+    Table,
+    /// Turns the spindle (a tilting or swivel head).
+    Head,
 }
 
-/// A two-link chain as the machine file states it.
-#[derive(Clone, Debug)]
-pub struct ChainMachine {
-    /// The parent (the A cradle) and the child it carries (the C platter).
-    pub root: AxisLimits,
-    pub child: AxisLimits,
-    /// The unit directions of the two lines.
-    pub root_dir: [f64; 3],
-    pub child_dir: [f64; 3],
-    /// The child's stated offset from the parent's pivot, mm.
-    pub offset: [f64; 3],
-    /// The post's solver configuration (part origin at the C centre).
-    pub cfg: AcTrunnionConfig,
+/// The layout class of a two-rotary chain.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LayoutClass {
+    /// Two table rotaries: the outer one carries the inner one.
+    TableTable,
+    /// One head rotary and one table rotary.
+    HeadTable,
+    /// Two head rotaries: the outer one carries the inner one.
+    HeadHead,
 }
 
-/// One line of the chain in the world frame, every joint at zero.
+/// One rotary as stated by a machine definition.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ChainLine {
-    /// The rotary's letter.
-    pub name: String,
-    /// A point on the line.
-    pub origin: Point3,
-    /// Its unit direction: a positive joint turns the work right-handed about it.
-    pub dir: [f64; 3],
+pub struct RotarySpec {
+    /// Axis letter for messages and output (`A`, `B` or `C`).
+    pub letter: String,
+    /// Table or head.
+    pub side: Side,
+    /// Axis direction at home, machine frame.
+    pub axis: [f64; 3],
+    /// A point on the axis at home: machine frame for a table rotary, relative to the gauge
+    /// point for a head rotary (mm).
+    pub point: [f64; 3],
+    /// Command angle at the physical zero (deg).
+    pub zero_offset_deg: f64,
+    /// The sign convention stated on this axis, if any.
+    pub sign: Option<RotarySignConvention>,
+    /// Inclusive command travel (deg). `None` = continuous, which only a turn axis may state.
+    pub travel: Option<(f64, f64)>,
 }
 
-/// One stretch of a path move as the machine runs it: the tip and the
-/// tool axis in the path frame, and the physical joint turns (radians,
-/// parent first) at each end; joints move linearly between the ends.
+/// A two-rotary machine stated as data, before validation.
 #[derive(Clone, Debug, PartialEq)]
-pub struct TrackStretch {
-    /// The path move this stretch belongs to.
-    pub at: usize,
-    pub tip: [Point3; 2],
-    pub axis: [[f64; 3]; 2],
-    pub joints: [[f64; 2]; 2],
+pub struct ChainSpec {
+    /// The rotaries. Table rotaries are listed from the machine frame toward the part, head
+    /// rotaries from the machine frame toward the tool. Exactly two are accepted.
+    pub rotaries: Vec<RotarySpec>,
+    /// The machine-level sign convention, used where an axis states none.
+    pub machine_sign: Option<RotarySignConvention>,
+    /// Spindle direction at home (from the tool tip toward the spindle), machine frame.
+    pub spindle_axis: [f64; 3],
+    /// Part origin at home (all angles zero), machine frame (mm).
+    pub part_origin_home: [f64; 3],
+    /// Work datum subtracted from machine coordinates (mm).
+    pub work_datum: [f64; 3],
+    /// Linear travel of X, Y, Z in machine coordinates (mm); `None` = unstated.
+    pub linear_travel: [Option<(f64, f64)>; 3],
+    /// Branch weights for the two rotaries, in the order of `rotaries`.
+    pub weights: [f64; 2],
+    /// Sine of the angle from the pole under which the pole rotary keeps its modal angle.
+    pub pole_sin_tol: f64,
 }
 
-/// The track of a path and the machine pose its last stretch ends at
-/// (the next simultaneous section's seed).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Track {
-    pub stretches: Vec<TrackStretch>,
-    pub end: Option<MachinePose>,
+/// One validated rotary.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChainRotary {
+    /// Axis letter.
+    pub letter: String,
+    /// Table or head.
+    pub side: Side,
+    /// Unit axis at home.
+    pub axis: [f64; 3],
+    /// A point on the axis at home.
+    pub point: [f64; 3],
+    /// Command angle at the physical zero (deg).
+    pub zero_offset_deg: f64,
+    /// `+1` or `-1`: physical rotation of the turned body about `axis` = factor × (command − zero).
+    pub factor: f64,
+    /// Inclusive command travel (deg), `None` = continuous.
+    pub travel: Option<(f64, f64)>,
 }
 
-/// How the post runs a section on the chain.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Posting {
-    /// Solved fresh, a pose on the C line at C's kinematic zero: a 3+2
-    /// index, or a section the non-RTCP pass leaves alone.
-    Indexed,
-    /// The non-RTCP AC trunnion pass: from where the previous section
-    /// left the machine (none: the program's start), its options, C as
-    /// it solves it.
-    Simultaneous { entry: Option<Entry> },
+/// A validated two-rotary chain.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotaryChain {
+    /// The layout class.
+    pub class: LayoutClass,
+    /// The two rotaries, in the order of the spec.
+    pub rotaries: [ChainRotary; 2],
+    /// Unit spindle axis at home.
+    pub spindle_axis: [f64; 3],
+    /// Part origin at home, machine frame.
+    pub part_origin_home: [f64; 3],
+    /// Work datum.
+    pub work_datum: [f64; 3],
+    /// Linear travel of X, Y, Z.
+    pub linear_travel: [Option<(f64, f64)>; 3],
+    /// Branch weights.
+    pub weights: [f64; 2],
+    /// Pole tolerance (sine).
+    pub pole_sin_tol: f64,
 }
 
-/// Where the machine stands when a simultaneous section starts: the
-/// pass's own start (`post::trunnion_ik`), carried from the section
-/// before it in program order.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Entry {
-    /// The last pose the pass solved: the solver starts from it.
-    Solved(MachinePose),
-    /// The last tool tip (program coordinates) of a section the pass
-    /// left alone, with the tool upright: no seed, and the section's
-    /// first move runs from this tip.
-    Upright([f64; 3]),
-}
-
-fn unit(d: [f64; 3]) -> Option<[f64; 3]> {
-    let n = d[0].hypot(d[1]).hypot(d[2]);
-    (n.is_finite() && n > 0.0).then(|| [d[0] / n, d[1] / n, d[2] / n])
-}
-
-/// The rotary's direction: its stated vector, else its RS-274 letter's
-/// (A about X, B about Y, C about Z).
-fn dir_of(a: &AxisLimits) -> Option<[f64; 3]> {
-    if let Some(d) = a.axis {
-        return unit(d);
-    }
-    match a.name.trim().to_ascii_uppercase().as_str() {
-        "A" => Some([1.0, 0.0, 0.0]),
-        "B" => Some([0.0, 1.0, 0.0]),
-        "C" => Some([0.0, 0.0, 1.0]),
-        _ => None,
-    }
-}
-
-/// The nested pair (parent, child) among `axes`' work-turning rotaries:
-/// Ok(None) when none nest, Err when more than two rotaries turn the
-/// work and some nest (a chain this reading does not judge).
-fn nested<'a>(axes: impl IntoIterator<Item = &'a AxisLimits>) -> Result<Option<(&'a AxisLimits, &'a AxisLimits)>, ()> {
-    let turning: Vec<&AxisLimits> = axes.into_iter().filter(|a| a.rotary && a.turns_part == Some(true)).collect();
-    let pairs: Vec<(&AxisLimits, &AxisLimits)> = turning
-        .iter()
-        .filter_map(|c| {
-            let p = c.parent.as_deref()?;
-            turning.iter().find(|a| a.name == p).map(|a| (*a, *c))
-        })
-        .collect();
-    match pairs.as_slice() {
-        [] => Ok(None),
-        [(r, c)] if turning.len() == 2 => Ok(Some((*r, *c))),
-        _ => Err(()),
+fn finite3(v: [f64; 3], field: &'static str) -> Result<[f64; 3], KinematicsError> {
+    if v.iter().all(|x| x.is_finite()) {
+        Ok(v)
+    } else {
+        Err(KinematicsError::NonFiniteInput { field })
     }
 }
 
-/// Where the lines of the nested work-turning rotaries among `axes` meet,
-/// in the world frame of a setup whose WCS origin is `wcs` - the one
-/// point every turn of the chain keeps its distance from (the first
-/// traverse's sphere, #3084). None when no two rotaries nest or the child
-/// states no offset: the first traverse's own law (#3084, #3127) keeps
-/// those, as before. Err (why) when a line is unknown or the lines miss.
+fn parallel(a: [f64; 3], b: [f64; 3]) -> bool {
+    norm(cross(a, b)) < PARALLEL_SIN_TOL
+}
+
+/// The physical-rotation factor of a rotary from its side and its sign convention.
+///
+/// ISO 841 / RS-274 (`ToolRh`): a positive command turns the tool right-handed about the axis
+/// relative to the work. A head rotary turns the tool, so it turns by `+command`; a table rotary
+/// turns the work, so it turns by `-command`. `TableRh` is the reverse statement.
 #[must_use]
-pub fn meeting_point(axes: &[AxisLimits], wcs: [f64; 3]) -> Option<Result<Point3, String>> {
-    let (root, child) = nested(axes).ok().flatten()?;
-    let o = child.offset?;
-    let (Some(u), Some(k)) = (dir_of(root), dir_of(child)) else {
-        return Some(Err(format!("{} or {} states no axis line", root.name, child.name)));
-    };
-    // The A line through wcs - o along u meets the C line through wcs
-    // along k where the offset has no part across both (u x k).
-    let n = [u[1] * k[2] - u[2] * k[1], u[2] * k[0] - u[0] * k[2], u[0] * k[1] - u[1] * k[0]];
-    let nn = n[0].hypot(n[1]).hypot(n[2]);
-    let miss = if nn > 1e-12 { (o[0] * n[0] + o[1] * n[1] + o[2] * n[2]).abs() / nn } else { f64::INFINITY };
-    if !(miss.is_finite() && miss <= 1e-6) {
-        return Some(Err(format!("the {} and {} lines do not meet", root.name, child.name)));
+pub fn sign_factor(side: Side, sign: RotarySignConvention) -> f64 {
+    match (side, sign) {
+        (Side::Head, RotarySignConvention::ToolRh) | (Side::Table, RotarySignConvention::TableRh) => 1.0,
+        (Side::Head, RotarySignConvention::TableRh) | (Side::Table, RotarySignConvention::ToolRh) => -1.0,
     }
-    // The point of the C line wcs + t k on the A line: (t k + o) x u = 0.
-    let (ku, ou) = (k[0] * u[0] + k[1] * u[1] + k[2] * u[2], o[0] * u[0] + o[1] * u[1] + o[2] * u[2]);
-    let t = (ou * ku - (o[0] * k[0] + o[1] * k[1] + o[2] * k[2])) / (1.0 - ku * ku);
-    let x = Point3::new(wcs[0] + t * k[0], wcs[1] + t * k[1], wcs[2] + t * k[2]);
-    Some(if x.is_finite() { Ok(x) } else { Err("the lines meet nowhere that can be stated".into()) })
 }
 
-/// The machine's work-turning chain ([`ChainRead`]).
+fn validate_rotary(
+    r: &RotarySpec,
+    machine_sign: Option<RotarySignConvention>,
+) -> Result<ChainRotary, KinematicsError> {
+    if r.letter.trim().is_empty() {
+        return Err(KinematicsError::ChainShape { message: "a rotary has no letter".to_owned() });
+    }
+    let axis = normalize_finite(r.axis, "rotary axis").map_err(|e| KinematicsError::Degenerate {
+        message: format!("axis {}: {e}", r.letter),
+    })?;
+    let point = finite3(r.point, "rotary point")?;
+    if !r.zero_offset_deg.is_finite() {
+        return Err(KinematicsError::NonFiniteInput { field: "zero_offset_deg" });
+    }
+    let Some(sign) = r.sign.or(machine_sign) else {
+        return Err(KinematicsError::SignUnstated { axis: r.letter.clone() });
+    };
+    if let Some((lo, hi)) = r.travel {
+        if !lo.is_finite() || !hi.is_finite() {
+            return Err(KinematicsError::NonFiniteInput { field: "rotary travel" });
+        }
+        if lo > hi {
+            return Err(KinematicsError::InvalidConfig {
+                message: format!("axis {} travel bounds are inverted ({lo} > {hi})", r.letter),
+            });
+        }
+    }
+    Ok(ChainRotary {
+        letter: r.letter.clone(),
+        side: r.side,
+        axis,
+        point,
+        zero_offset_deg: r.zero_offset_deg,
+        factor: sign_factor(r.side, sign),
+        travel: r.travel,
+    })
+}
+
+/// Index of the turn rotary: the one whose angle is undefined at the pole.
+///
+/// table/table: the inner table; head/table: the table; head/head: the outer head.
 #[must_use]
-pub fn chain_of(m: &Machine) -> ChainRead {
-    let (root, child) = match nested(m.rotary_axes()) {
-        Ok(None) => return ChainRead::None,
-        Ok(Some(pair)) => pair,
-        Err(()) => {
-            return ChainRead::Unstated(format!(
-                "{} turns the work on a chain of more than two rotaries, which is not judged",
-                m.model
-            ));
-        }
-    };
-    let Some(offset) = child.offset else {
-        return ChainRead::Unstated(format!(
-            "{}'s rotary {} states no offset from {}'s pivot, so where {} stands from the work is unknown",
-            m.model, child.name, root.name, root.name
-        ));
-    };
-    let (Some(root_dir), Some(child_dir)) = (dir_of(root), dir_of(child)) else {
-        return ChainRead::Unstated(format!("{} states no axis vector for {} or {}", m.model, root.name, child.name));
-    };
-    let (rs, cs) = (m.effective_sign_convention(Some(root)), m.effective_sign_convention(Some(child)));
-    if rs != cs {
-        return ChainRead::Unstated(format!(
-            "{}'s rotaries {} and {} state different sign conventions",
-            m.model, root.name, child.name
-        ));
+pub(crate) fn turn_index(class: LayoutClass, sides: [Side; 2]) -> usize {
+    match class {
+        LayoutClass::TableTable => 1,
+        LayoutClass::HeadHead => 0,
+        LayoutClass::HeadTable => usize::from(sides[0] != Side::Table),
     }
-    let rotary = |a: &AxisLimits, d: [f64; 3]| RotaryAxisConfig {
-        name: a.name.clone(),
-        axis: d,
-        travel: a.travel,
-        zero_offset_deg: a.zero_offset.unwrap_or(0.0),
-        rollover: a.rollover.unwrap_or(false),
-        // The machine-level `sign` below: the two links state the same one.
-        sign: None,
-    };
-    let cfg = AcTrunnionConfig {
-        a: rotary(root, root_dir),
-        c: rotary(child, child_dir),
-        a_pivot: [0.0; 3],
-        c_offset: offset,
-        work_datum: offset,
-        sign: match rs {
-            MchSign::TableRh => RotarySignConvention::TableRightHand,
-            MchSign::ToolRh => RotarySignConvention::ToolRightHand,
-        },
-        ..AcTrunnionConfig::default()
-    };
-    if let Err(e) = AcSolver::new(&cfg) {
-        return ChainRead::Unstated(format!("{}'s {}-{} chain cannot be solved: {e}", m.model, root.name, child.name));
-    }
-    ChainRead::Chain(Box::new(ChainMachine { root: root.clone(), child: child.clone(), root_dir, child_dir, offset, cfg }))
 }
 
-/// Whether a physical turn `t` (rad) leaves the work at home.
-fn home(t: f64) -> bool {
-    t.sin().abs() <= HOME_RAD && t.cos() > 0.0
-}
-
-impl ChainMachine {
-    /// The chain's lines in the world frame of a setup whose WCS origin
-    /// is `wcs`, parent first: the A line at the origin less the child's
-    /// offset, the C line through the origin.
+impl RotaryChain {
+    /// Index of the turn rotary (see [`turn_index`]); the other one is the tilt rotary.
     #[must_use]
-    pub fn lines(&self, wcs: [f64; 3]) -> [ChainLine; 2] {
-        let o = self.offset;
-        [
-            ChainLine {
-                name: self.root.name.clone(),
-                origin: Point3::new(wcs[0] - o[0], wcs[1] - o[1], wcs[2] - o[2]),
-                dir: self.root_dir,
-            },
-            ChainLine { name: self.child.name.clone(), origin: Point3::new(wcs[0], wcs[1], wcs[2]), dir: self.child_dir },
-        ]
+    pub fn turn_index(&self) -> usize {
+        turn_index(self.class, [self.rotaries[0].side, self.rotaries[1].side])
     }
 
-    /// The physical turn (radians, right-handed about the stated
-    /// direction) a command of `deg` on link `i` makes.
-    #[must_use]
-    pub fn physical(&self, i: usize, deg: f64) -> f64 {
-        let zero = if i == 0 { self.cfg.a.zero_offset_deg } else { self.cfg.c.zero_offset_deg };
-        self.cfg.sign.factor() * (deg - zero).to_radians()
-    }
-
-    /// Whether a unit pose lies along the C line (C free).
-    fn at_pole(&self, a: [f64; 3]) -> bool {
-        let c = self.child_dir;
-        let x = [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]];
-        x[0].hypot(x[1]).hypot(x[2]) <= POLE_SIN
-    }
-
-    /// The command A the first leaning move of `path` asks for (degrees),
-    /// by the post's solver; 0 when nothing leans or it cannot be solved.
-    #[must_use]
-    pub fn first_index(&self, path: &Toolpath) -> f64 {
-        let Some(a) = path.moves.iter().find_map(|m| m.axis.filter(|a| !self.at_pole(*a))) else { return 0.0 };
-        AcSolver::new(&self.cfg)
-            .and_then(|mut s| s.solve_pose(PartPose { tip: [0.0; 3], axis: a }, Default::default()))
-            .map_or(0.0, |p| p.a_deg)
-    }
-
-    /// The track the post runs `path` (world frame, WCS origin `wcs`)
-    /// along, posted as `posting` says ([`Posting`]). Err names the
-    /// solver's refusal.
-    pub fn track(&self, path: &Toolpath, wcs: [f64; 3], posting: Posting) -> Result<Track, String> {
-        let (moves, owner) = match posting {
-            Posting::Indexed => self.path_moves(path, wcs),
-            Posting::Simultaneous { entry } => self.pass_moves(path, wcs, entry)?,
-        };
-        let solved = match posting {
-            Posting::Indexed => solve_path(&self.cfg, &moves, &PathOptions::default()),
-            Posting::Simultaneous { entry } => {
-                let seed = match entry {
-                    Some(Entry::Solved(m)) => Some(m),
-                    _ => None,
-                };
-                solve_path_from(&self.cfg, seed, &moves, &pass_options())
-            }
+    /// Validates a spec. Each degenerate chain is refused by name.
+    pub fn new(spec: &ChainSpec) -> Result<Self, KinematicsError> {
+        if spec.rotaries.len() != 2 {
+            return Err(KinematicsError::ChainShape {
+                message: format!(
+                    "rotary chain has {} rotaries; this solver needs two",
+                    spec.rotaries.len()
+                ),
+            });
         }
-        .map_err(|e| e.to_string())?;
-        let indexed = posting == Posting::Indexed;
-        let tip = |t: [f64; 3]| Point3::new(t[0] + wcs[0], t[1] + wcs[1], t[2] + wcs[2]);
-        let joints = |p: &MachinePose, axis: [f64; 3]| {
-            let c = if indexed && self.at_pole(axis) { 0.0 } else { self.physical(1, p.c_deg) };
-            [self.physical(0, p.a_deg), c]
+        let r0 = validate_rotary(&spec.rotaries[0], spec.machine_sign)?;
+        let r1 = validate_rotary(&spec.rotaries[1], spec.machine_sign)?;
+        let spindle_axis = normalize_finite(spec.spindle_axis, "spindle axis").map_err(|e| {
+            KinematicsError::Degenerate { message: format!("spindle axis: {e}") }
+        })?;
+        let class = match (r0.side, r1.side) {
+            (Side::Table, Side::Table) => LayoutClass::TableTable,
+            (Side::Head, Side::Head) => LayoutClass::HeadHead,
+            _ => LayoutClass::HeadTable,
         };
-        let mut out = Track { stretches: Vec::with_capacity(solved.len()), end: solved.last().map(|s| s.to) };
-        for s in solved {
-            let Some(&at) = owner.get(s.source_index) else { continue };
-            let j = [joints(&s.from, s.axis_from), joints(&s.to, s.axis_to)];
-            if j.iter().flatten().all(|t| home(*t)) {
-                continue;
-            }
-            out.stretches.push(TrackStretch { at, tip: [tip(s.tip_from), tip(s.tip_to)], axis: [s.axis_from, s.axis_to], joints: j });
+        if parallel(r0.axis, r1.axis) {
+            return Err(KinematicsError::Degenerate {
+                message: format!("axis {} and axis {} are parallel", r0.letter, r1.letter),
+            });
         }
-        Ok(out)
-    }
-
-    /// The path as the solver's straight moves (arcs as their chords),
-    /// each with its owner move, for a section solved fresh.
-    fn path_moves(&self, path: &Toolpath, wcs: [f64; 3]) -> (Vec<PathMove>, Vec<usize>) {
-        let rel = |p: Point3| [p.x - wcs[0], p.y - wcs[1], p.z - wcs[2]];
-        let mut held = path.moves.first().and_then(|m| m.axis).unwrap_or([0.0, 0.0, 1.0]);
-        let (mut out, mut owner) = (Vec::new(), Vec::new());
-        for (i, m) in path.moves.iter().enumerate() {
-            let (a0, a1) = (held, m.axis.unwrap_or(held));
-            held = a1;
-            let chords = m.segments3(CHORD_MM);
-            let n = chords.len().max(1) as f64;
-            for (k, (p, q)) in chords.iter().enumerate() {
-                let lerp = |t: f64| unit([0, 1, 2].map(|j| a0[j] + (a1[j] - a0[j]) * t)).unwrap_or(a1);
-                let (f, t) = (rel(*p), rel(*q));
-                let (from_axis, to_axis) = (lerp(k as f64 / n), lerp((k + 1) as f64 / n));
-                let retract = m.kind == MoveKind::Rapid
-                    && t[2] - f[2] > 1e-6
-                    && (t[0] - f[0]).hypot(t[1] - f[1]) <= 1e-6
-                    && from_axis == to_axis;
-                out.push(PathMove { kind: m.kind, from_tip: f, to_tip: t, from_axis, to_axis, feed: m.feed, safe_retract: retract });
-                owner.push(i);
-            }
-        }
-        (out, owner)
-    }
-
-    /// The path as the non-RTCP pass builds it (`post::trunnion_ik`): one
-    /// straight move from the pose held to each move's end (arcs as their
-    /// chords), from the entry's part pose when there is one, the first
-    /// move kept to position the machine, a move to the pose held
-    /// dropped, no safe retract. A move that states no tool axis is
-    /// upright, as the pass reads it (no rotary words: A and C at zero).
-    fn pass_moves(&self, path: &Toolpath, wcs: [f64; 3], entry: Option<Entry>) -> Result<(Vec<PathMove>, Vec<usize>), String> {
-        const UP: [f64; 3] = [0.0, 0.0, 1.0];
-        let rel = |p: Point3| [p.x - wcs[0], p.y - wcs[1], p.z - wcs[2]];
-        let mut held = path.moves.first().and_then(|m| m.axis).unwrap_or(UP);
-        let mut prev: Option<([f64; 3], [f64; 3])> = match entry {
-            Some(Entry::Solved(m)) => {
-                let p = forward_part(&self.cfg, m).map_err(|e| e.to_string())?;
-                Some((p.tip, p.axis))
-            }
-            Some(Entry::Upright(tip)) => Some((tip, UP)),
-            None => None,
+        // The head rotary that carries the spindle directly must not be parallel to it: it would
+        // only spin the tool. (A spindle parallel to the OUTER head axis at home is the pole of a
+        // C/A head and is legal.)
+        let carrier = match class {
+            LayoutClass::HeadHead => Some(&r1),
+            LayoutClass::HeadTable => Some(if r0.side == Side::Head { &r0 } else { &r1 }),
+            LayoutClass::TableTable => None,
         };
-        let (mut out, mut owner) = (Vec::new(), Vec::new());
-        for (i, m) in path.moves.iter().enumerate() {
-            let (a0, a1) = (held, m.axis.unwrap_or(UP));
-            held = a1;
-            let chords = m.segments3(CHORD_MM);
-            let n = chords.len().max(1) as f64;
-            for (k, (_, q)) in chords.iter().enumerate() {
-                let axis = unit([0, 1, 2].map(|j| a0[j] + (a1[j] - a0[j]) * ((k + 1) as f64 / n))).unwrap_or(a1);
-                let now = (rel(*q), axis);
-                let from = match prev {
-                    Some(p) if same_pose(p, now) && !out.is_empty() => continue,
-                    Some(p) => p,
-                    None => now,
-                };
-                out.push(PathMove {
-                    kind: m.kind,
-                    from_tip: from.0,
-                    to_tip: now.0,
-                    from_axis: from.1,
-                    to_axis: now.1,
-                    feed: m.feed,
-                    safe_retract: false,
+        if let Some(h) = carrier
+            && parallel(h.axis, spindle_axis)
+        {
+            return Err(KinematicsError::Degenerate {
+                message: format!("axis {} is parallel to the spindle and only spins the tool", h.letter),
+            });
+        }
+        if class == LayoutClass::TableTable && parallel(r0.axis, spindle_axis) {
+            return Err(KinematicsError::Degenerate {
+                message: format!(
+                    "outer table axis {} is parallel to the spindle; the tool can never tilt",
+                    r0.letter
+                ),
+            });
+        }
+        // Only the turn rotary (the one that owns the pole) may be continuous. A tilt rotary
+        // without travel would tilt the tool past any real machine, so its travel must be stated.
+        let turn = turn_index(class, [r0.side, r1.side]);
+        for (i, r) in [&r0, &r1].into_iter().enumerate() {
+            if r.travel.is_none() && i != turn {
+                return Err(KinematicsError::ChainShape {
+                    message: format!("tilt axis {} states no travel", r.letter),
                 });
-                owner.push(i);
-                prev = Some(now);
             }
         }
-        Ok((out, owner))
+        let weights = spec.weights;
+        if !weights.iter().all(|w| w.is_finite() && *w >= 0.0) || weights[0] + weights[1] <= 0.0 {
+            return Err(KinematicsError::InvalidConfig {
+                message: format!("branch weights {weights:?} must be non-negative with a positive sum"),
+            });
+        }
+        if !(spec.pole_sin_tol > 0.0 && spec.pole_sin_tol < 1.0) {
+            return Err(KinematicsError::InvalidConfig {
+                message: format!("pole_sin_tol must lie in (0, 1), got {}", spec.pole_sin_tol),
+            });
+        }
+        for t in spec.linear_travel.iter().flatten() {
+            if !t.0.is_finite() || !t.1.is_finite() || t.0 > t.1 {
+                return Err(KinematicsError::InvalidConfig {
+                    message: format!("linear travel {t:?} must be finite and ordered"),
+                });
+            }
+        }
+        Ok(Self {
+            class,
+            rotaries: [r0, r1],
+            spindle_axis,
+            part_origin_home: finite3(spec.part_origin_home, "part_origin_home")?,
+            work_datum: finite3(spec.work_datum, "work_datum")?,
+            linear_travel: spec.linear_travel,
+            weights,
+            pole_sin_tol: spec.pole_sin_tol,
+        })
+    }
+
+    /// Indices of the table rotaries, from the machine frame toward the part.
+    pub(crate) fn table_indices(&self) -> Vec<usize> {
+        (0..2).filter(|&i| self.rotaries[i].side == Side::Table).collect()
+    }
+
+    /// Indices of the head rotaries, from the machine frame toward the tool.
+    pub(crate) fn head_indices(&self) -> Vec<usize> {
+        (0..2).filter(|&i| self.rotaries[i].side == Side::Head).collect()
     }
 }

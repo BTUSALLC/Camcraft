@@ -9,7 +9,7 @@
 //! `ac_trunnion_swing` (round numbers, vendor "Camcraft"); rigid motion
 //! about fixed lines.
 //!
-//! Gate map (M4.4): covers app::fixture (chain_turning, turning_chain_of), app::fixture_struck (path_hits), camcraft-post kinematics::chain.
+//! Gate map (M4.4): covers app::fixture (chain_turning, turning_chain_of), app::fixture_struck (path_hits), camcraft-post kinematics::turning_chain.
 
 use camcraft_app::cl::{Move, MoveKind, Toolpath};
 use camcraft_app::fixture_chain::{chain_of, ChainMachine, ChainRead, Entry, Posting};

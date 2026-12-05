@@ -20,7 +20,7 @@ pub mod cutting_turn;
 pub mod smoothing;
 pub use camcraft_motion::drilling;
 pub mod fixture;
-pub use camcraft_post::kinematics::chain as fixture_chain;
+pub use camcraft_post::kinematics::turning_chain as fixture_chain;
 // #744: editable spun & extruded fixture profiles + DXF/STEP integration.
 pub mod fixture_profile;
 // #339 slice 6: the user fixture library file.
