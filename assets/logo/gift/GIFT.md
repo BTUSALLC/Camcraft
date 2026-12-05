@@ -1,6 +1,6 @@
 # Gift: CamCraft icon artwork
 
-These icons are a free gift to the Camcraft community, and given without any expectation or compensation besides creative credit (@withshalom). They are offered solely on the terms in this notice.
+These icons are a free gift to the Camcraft community, and given without any expectation or compensation besides creative credit (@withshalom). They are offered on the terms in this notice and in `LICENSE.md`.
 
 ## Files covered
 
@@ -9,11 +9,11 @@ These icons are a free gift to the Camcraft community, and given without any exp
 
 ## Transfer
 
-As a gift, effective when NeoTech merges this pull request, I assign to the owner of the GitHub account @NeoTech all my right, title and interest worldwide in these files. NeoTech may use, modify, license or restrict them as it chooses.
+As a gift, effective when this pull request is merged, I assign to the owner of the GitHub account @NeoTech all my right, title and interest worldwide in these files. NeoTech may use, modify, license or restrict them as it chooses.
 
 ## Until merge
 
-I reserve all rights, except that NeoTech may copy them to review this pull request. If it is closed unmerged, no transfer occurs.
+The Apache-2.0 OR MIT licence in `LICENSE.md` applies now, to everyone. If this pull request is closed unmerged, no transfer occurs, and that licence stays.
 
 ## Limits
 
