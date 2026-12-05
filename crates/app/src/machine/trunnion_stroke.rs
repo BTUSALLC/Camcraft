@@ -65,7 +65,7 @@ pub(crate) fn judge(
     if machine.controller_rtcp != Some(false) {
         return Judged::default();
     }
-    let ChainRead::Chain(mut cm) = chain_of(machine) else { return Judged::default() };
+    let ChainRead::Chain(cm) = chain_of(machine) else { return Judged::default() };
     let posting = match crate::fixture_turning::chain_posting(world, Some(entity), op, path, machine, &cm) {
         Ok(posting) => posting,
         Err(why) => {
@@ -87,11 +87,7 @@ pub(crate) fn judge(
         say(out, format!("{name}: {why}"));
         return Judged { travel: false, pose: true };
     }
-    if let Ok(Some(m)) = crate::setup_trunnion::effective(world, op.setup.as_deref()) {
-        cm.cfg.a_pivot = m.a_pivot;
-        cm.cfg.wcs_offset = m.wcs_offset;
-        cm.cfg.work_datum = m.work_datum;
-    }
+    let cm = crate::fixture_turning::mounted(world, &cm, op.setup.as_deref());
     // The pass solves the record's world X, Y and Z; with the work offset
     // anywhere but the world origin the solve here cannot be matched to
     // what it posts, so the section is refused by name, never judged.

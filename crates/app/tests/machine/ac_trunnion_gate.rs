@@ -14,6 +14,7 @@
 
 use camcraft_app::cl::{Move, MoveKind, Toolpath};
 use camcraft_app::commands::{AddTool, CreateOperation, GenerateOperation, History, ImportModel, LoadMachine, SelectPost, SetStock, SetWcsOrigin};
+use camcraft_app::geo2d::Point2;
 use camcraft_app::geometry::Point3;
 use camcraft_app::machine::{check_document, Machine};
 use camcraft_app::operation::{Height, OpParams, SrcRef};
@@ -57,6 +58,12 @@ fn doc_at(m: Machine, path: Toolpath, tag: &str, wcs: [f64; 3]) -> World {
 /// [`doc_at`] posted by a script that runs the pass (`declares`) or by
 /// the same script without the declaration.
 fn doc_posted(m: Machine, path: Toolpath, tag: &str, wcs: [f64; 3], declares: bool) -> World {
+    doc_after(m, path, tag, wcs, declares, |_, _| {})
+}
+
+/// [`doc_posted`] with `before` run ahead of the 5-axis contour, so the
+/// operations it makes come first in the program.
+fn doc_after(m: Machine, path: Toolpath, tag: &str, wcs: [f64; 3], declares: bool, before: impl FnOnce(&World, &mut History)) -> World {
     let world = camcraft_app::world::new_world();
     let mut h = History::default();
     h.execute(&world, LoadMachine::new(&world, "test".into(), Some(m)).expect("machine"));
@@ -71,7 +78,19 @@ fn doc_posted(m: Machine, path: Toolpath, tag: &str, wcs: [f64; 3], declares: bo
     h.execute(&world, SetStock::new(&world, StockShape::Box { dx: 40.0, dy: 40.0, dz: 20.0 }, at).expect("stock"));
     let t = camcraft_app::tools::catalog().into_iter().find(|(n, _)| *n == "BN-0600").map(|(_, t)| t).expect("catalog");
     h.execute(&world, AddTool::new(&world, "BN-0600", t).expect("tool"));
-    let five = OpParams::Contour5D {
+    before(&world, &mut h);
+    let five = contour5d();
+    h.execute(&world, CreateOperation::new(&world, "FIVE", "BN-0600", SrcRef::Entity("block".into()), five).expect("op"));
+    h.execute(&world, GenerateOperation::new(&world, "FIVE").expect("generate"));
+    let e = camcraft_app::model::find_by_name(&world, "FIVE").expect("the op");
+    assert!(camcraft_app::model::toolpath_of(&world, &e).is_some(), "FIVE generated");
+    e.entity_view(&world).set(camcraft_app::schema::Toolpath::new(path, Vec::new()));
+    world
+}
+
+/// The 5-axis contour each document makes.
+fn contour5d() -> OpParams {
+    OpParams::Contour5D {
         tolerance: 0.25,
         clearance_z: Height::fixed(45.0),
         retract_z: None,
@@ -86,13 +105,7 @@ fn doc_posted(m: Machine, path: Toolpath, tag: &str, wcs: [f64; 3], declares: bo
         shank_avoid: false,
         chord_tolerance: None,
         picks: Default::default(),
-    };
-    h.execute(&world, CreateOperation::new(&world, "FIVE", "BN-0600", SrcRef::Entity("block".into()), five).expect("op"));
-    h.execute(&world, GenerateOperation::new(&world, "FIVE").expect("generate"));
-    let e = camcraft_app::model::find_by_name(&world, "FIVE").expect("the op");
-    assert!(camcraft_app::model::toolpath_of(&world, &e).is_some(), "FIVE generated");
-    e.entity_view(&world).set(camcraft_app::schema::Toolpath::new(path, Vec::new()));
-    world
+    }
 }
 
 /// A user's post that writes what each motion hook reads, and opts into
@@ -301,4 +314,97 @@ fn a_simultaneous_section_off_the_world_origin_is_refused_by_name() {
     );
     let err = post(&world, "off_origin").expect_err("never silently posted");
     assert!(err.contains("not judged"), "{err}");
+}
+
+#[test]
+fn an_arc_in_a_simultaneous_section_is_refused_by_name_as_the_pass_refuses_it() {
+    // Review of #5219: the pass takes straight moves only and refuses a
+    // move with a centre; the gate read the arc as its chords and passed
+    // it. The lean that passes, with its feed across made a half circle.
+    let m = trunnion_machine((-120.0, 120.0), [None; 3]);
+    let mut path = leaning_path(lean(20.0, [1.0, 0.0]));
+    path.moves[2] = path.moves[2].with_arc(Point2::new(0.0, 0.0), true);
+    let world = doc(m.clone(), path, "arc");
+    let c = check_document(&world, &m).expect("checks");
+    assert!(c.problems.iter().any(|p| p.starts_with("FIVE:") && p.contains("is an arc")), "{:?}", c.problems);
+    let err = post(&world, "arc").expect_err("never silently posted");
+    assert!(err.contains("is an arc"), "{err}");
+}
+
+#[test]
+fn a_section_after_a_tilted_section_the_pass_left_alone_is_refused_by_name() {
+    // Review of #5219: a 3+2 slot at A 30 ends tilted, and the pass does
+    // not solve it, so the machine pose where FIVE starts is not known:
+    // the pass refuses FIVE ("the section starts after a rotated move").
+    // The gate read FIVE as the program's first section and passed it.
+    let m = trunnion_machine((-120.0, 120.0), [None; 3]);
+    let slot_first = |world: &World, h: &mut History| {
+        let mut t = camcraft_app::tools::catalog().into_iter().find(|(n, _)| *n == "EM-0600-4FL").map(|(_, t)| t).expect("catalog");
+        t.rpm = 8000.0;
+        h.execute(world, AddTool::new(world, "EM 6", t).expect("slot tool"));
+        let slot = OpParams::Slot {
+            a: Point2::new(-10.0, 0.0),
+            b: Point2::new(10.0, 0.0),
+            width: 6.0,
+            floor_radius: 0.0,
+            stock_to_leave: 0.0,
+            clearance_z: Height::fixed(35.0),
+            retract_z: Some(Height::fixed(25.0)),
+            top_z: Height::fixed(20.0),
+            bottom_z: Height::fixed(19.5),
+            stepdown: 0.5,
+            stepover: 2.0,
+            feed: 400.0,
+            plunge_feed: 100.0,
+            climb: true,
+            entry: camcraft_app::machining3d::Entry3D::Plunge,
+            helix_radius: 1.0,
+            blend_turns: false,
+            blend_radius: None,
+            links: camcraft_app::links::Links::PLANAR,
+            tilt: Some(camcraft_app::operation::Tilt { basis_version: 1, a_deg: 30.0, b_deg: 0.0, origin: [0.0; 3] }),
+            extend_start: 0.0,
+            extend_end: 0.0,
+            picks: Default::default(),
+        };
+        h.execute(world, CreateOperation::new(world, "SLOT", "EM 6", SrcRef::Stock, slot).expect("slot"));
+        h.execute(world, GenerateOperation::new(world, "SLOT").expect("generate the slot"));
+    };
+    let world = doc_after(m.clone(), leaning_path(lean(20.0, [1.0, 0.0])), "after_tilt", [0.0; 3], true, slot_first);
+    let slot = camcraft_app::model::find_by_name(&world, "SLOT").expect("the slot");
+    let ends = camcraft_app::model::toolpath_of(&world, &slot).and_then(|t| t.path.moves.last().and_then(|mv| mv.axis));
+    assert!(ends.is_some_and(|a| a[2] < 0.99), "the slot ends tilted: {ends:?}");
+    let c = check_document(&world, &m).expect("checks");
+    assert!(
+        c.problems.iter().any(|p| p.starts_with("FIVE:") && p.contains("not judged") && p.contains("ends tilted")),
+        "{:?}",
+        c.problems
+    );
+    // The gate's refusal blocks the post before the pass would refuse it.
+    let err = post(&world, "after_tilt").expect_err("never silently posted");
+    assert!(err.contains("ends tilted"), "{err}");
+}
+
+#[test]
+fn a_section_entered_from_a_solved_section_starts_on_the_setups_work_datum() {
+    // Review of #5219: the pass carries a solved pose from one section to
+    // the next with the work datum added, and reads it less the next
+    // section's datum, so the entry stands on the setup's mount. The gate
+    // solved the section before without the mount: with G54 250 mm toward
+    // -X of the platter centre (as in the datum test above, every posted
+    // X 250 mm larger), FIVE's entry stood 250 mm short in X, outside an
+    // X stroke of (100, 400) that every posted pose is inside.
+    let m = trunnion_machine((-120.0, 120.0), [Some((100.0, 400.0)), None, None]);
+    let first = |world: &World, h: &mut History| {
+        h.execute(world, CreateOperation::new(world, "FIRST", "BN-0600", SrcRef::Entity("block".into()), contour5d()).expect("first op"));
+        h.execute(world, GenerateOperation::new(world, "FIRST").expect("generate the first op"));
+        let e = camcraft_app::model::find_by_name(world, "FIRST").expect("the first op");
+        e.entity_view(world).set(camcraft_app::schema::Toolpath::new(leaning_path(lean(20.0, [1.0, 0.0])), Vec::new()));
+    };
+    let world = doc_after(m.clone(), leaning_path(lean(20.0, [1.0, 0.0])), "datum_entry", [0.0; 3], true, first);
+    crate::ac_trunnion_mount::mount(&world, None, Some(WorkDatum::Machine([-250.0, 0.0, -240.0])));
+    let c = check_document(&world, &m).expect("checks");
+    assert!(c.problems.is_empty(), "{:?}", c.problems);
+    let nc = post(&world, "datum_entry").unwrap_or_else(|e| panic!("both sections post: {e}"));
+    assert!(nc.lines().filter(|l| l.starts_with('L')).count() >= 2, "{nc}");
 }
