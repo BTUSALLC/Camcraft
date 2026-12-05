@@ -207,6 +207,13 @@ pub(super) fn unreached(what: &str) -> GenError {
 /// everything an arm used to refuse at lives on as a stored `Result`
 /// for `run_job` to take at that exact statement.
 pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJob, GenError> {
+    // Raw operations can reach generation without the Create/Edit doors.
+    // Refuse picked Chamfer combinations before a machining frame is built.
+    if matches!(op.params, OpParams::Chamfer2D { .. })
+        && let Some(why) = op.params.pick_refusal()
+    {
+        return Err(GenError::Invalid(why));
+    }
     // #532 / #2011: resolve the mounted library tool (Wire tool for Wire Contour)
     // and, for Wire Contour, the machine condition pair validated against it.
     let (tool, body, lathe_body, neck) = super::tool_gate::job_tool(world, op)?;
@@ -471,8 +478,11 @@ pub fn collect_job(world: &World, op: &Operation, op_name: &str) -> Result<GenJo
     // The axial pilots ahead (#103): a bore pass's approach runs down
     // the hole the drill made, which the facing-only prior cannot read.
     let turned = op.params.kind().info().section == super::kinds::Section::Turning;
-    // #1449: a pocket, a 2D Adaptive or a slot entering down pre-drilled holes reads them too.
-    let predrilled = matches!(op.params, OpParams::Pocket { .. } | OpParams::Adaptive2D { .. } | OpParams::Slot { .. })
+    // #1449: a pocket (2D or 3D), a 2D Adaptive or a slot entering down pre-drilled holes reads them too.
+    let predrilled = matches!(
+        op.params,
+        OpParams::Pocket { .. } | OpParams::Pocket3D { .. } | OpParams::Adaptive2D { .. } | OpParams::Slot { .. }
+    )
         && op.params.links().is_some_and(|l| l.approach.predrilled);
     let drills_ahead =
         if turned || predrilled { crate::rest::drills_ahead(world, op_name, setup) } else { Vec::new() };
