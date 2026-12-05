@@ -282,8 +282,7 @@ impl OpParams {
                 if a.predrilled {
                     h.write_u8(0xC7);
                 }
-                // #1449: "pre-drilled only" turns a stand-down into a
-                // refusal - a byte only when on.
+                // #1449: "pre-drilled only" (refusal) - a byte only when on.
                 if a.predrilled_only {
                     h.write_u8(0xCF);
                 }
