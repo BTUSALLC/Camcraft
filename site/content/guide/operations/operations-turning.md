@@ -21,15 +21,19 @@ refusal means in general, see [Reading a refusal](@/guide/reference/refusals.md)
 >   (Multitasking 5-axis) and the **Mill-turning** tab on the ribbon.
 > - **Turning on a mill**: a mill used as a lathe. The part turns in the
 >   mill spindle, the lathe tools stand on the table, and each tool has
->   its own work offset. CamCraft does not support this yet (#2580).
+>   its own work offset. The setup mode is available through MCP, following
+>   the research in #2580. It permits turning and an on-centre Drill, but
+>   refuses milling and cross-hole drilling. The complete UI and posting
+>   workflow is not available yet.
 >
 > In this guide, "mill-turn" always means the live-tooling kind.
 
 Lengths are in mm (inches in an inch document), feeds in mm/min (in/min).
 The defaults below are what a freshly created operation starts with:
 feed 1200, plunge feed 300, clearance 25 above the stock top, Top of
-Part Z at the model top, the low height (Bottom of Part Z, Facing Plane
-Z or Parting Plane Z) at the model bottom, and tolerance 0.05. A retyped
+Part Z at the model top, the low height (Bottom of Part Z or Parting Plane
+Z) at the model bottom, and tolerance 0.05. Facing is the exception: it
+starts at the stock top and faces down to the model top. A retyped
 operation keeps the numbers it already had.
 
 Blue shows the operation travel; dashed orange shows approach and retract; gray shows the workpiece. These schematics are not generated NC paths and have no scale.
@@ -101,7 +105,7 @@ profiling; a profile kind turns along the bar, not across its end.
 
 | Tab | Setting | Default |
 |---|---|---|
-| Heights | Clearance Z / Top of Part Z / Facing Plane Z | 25 above stock top / model top / model bottom |
+| Heights | Clearance Z / Top of Part Z / Facing Plane Z | 25 above stock top / stock top / model top |
 | Heights | Stepdown (axial infeed per rung) | 0.5 |
 | Passes | Tolerance | 0.05 |
 | Feeds | Feed / Plunge feed | 1200 / 300 |

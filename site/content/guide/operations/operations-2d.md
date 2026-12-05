@@ -7,7 +7,7 @@ aliases = ["guide/operations-2d/"]
 
 This page is the reference for the kinds in the **Milling 2D** and
 **Drilling** groups of the [operations](@/guide/operations/_index.md) ribbon
-(Probe has a page of its own to come). For
+(see [Probing](@/guide/operations/operations-probing.md) for Probe). For
 the tabs themselves and what a click picks, see that page; for what a
 refusal means in general, see [Reading a refusal](@/guide/reference/refusals.md).
 
@@ -341,10 +341,10 @@ the heights from the stock, because a DXF profile has no model heights.
 
 | Tab | Setting | Default |
 |---|---|---|
-| Passes | Strategy | Auto (Zigzag, Waterline, Adaptive, Offset rings); Auto takes Waterline for a round outline, Zigzag otherwise |
+| Passes | Strategy | Auto (Zigzag, Waterline, Offset rings); Auto takes Waterline for a round outline, Zigzag otherwise |
 | Passes | Stepover | 3 |
 | Passes | Stock to leave | 0 |
-| Passes | Optimal load (% of D) | about 14.6 (used by Adaptive and Offset rings) |
+| Passes | Optimal load (% of D) | about 14.6 (used by Offset rings) |
 | Passes | Pass starts at | Auto (Inside, Outside); used by Waterline and Offset rings |
 | Heights | Stepdown | 5 |
 | Lead in / Lead out | Entry | Helix, radius 1 (Plunge, Ramp, Arc) |
