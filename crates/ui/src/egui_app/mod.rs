@@ -55,6 +55,7 @@ mod donate;
 pub(crate) mod home;
 mod tips;
 // #2428: top-band Settings dropdown and startup update-available notice.
+mod settings_about;
 mod settings_drop;
 pub(crate) mod settings_moved;
 pub(crate) mod settings_window;
@@ -333,6 +334,8 @@ pub(crate) mod viewport_layout;
 // heights key card at the view's top-left.
 pub(crate) mod viewport_hint;
 pub(crate) mod heights_key;
+// #5505 (revD slice 11): the move-type key card, same place as the heights key.
+pub(crate) mod move_key;
 pub(crate) mod world;
 mod world_verts;
 
