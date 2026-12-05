@@ -136,6 +136,29 @@ fn an_explicit_new_import_name_still_creates_another_model() {
 }
 
 #[test]
+fn a_missing_unrelated_source_does_not_block_a_free_explicit_import_name() {
+    let (mut client, path) = linked_part("duplicate-missing-unrelated-source");
+    std::fs::remove_file(&path).expect("remove the linked source");
+    let fresh = path.with_file_name("fresh.stl");
+    write_box_stl(&fresh);
+    let imported = client.ok(
+        "import_model",
+        json!({ "path": fresh.display().to_string(), "name": "Fresh" }),
+    );
+    assert_eq!(imported["model"], json!("Fresh"));
+    assert!(imported.get("updated_models").is_none());
+    let rows = models(&mut client);
+    assert!(rows.iter().any(|row| row["name"] == json!("Part")));
+    assert!(rows.iter().any(|row| row["name"] == json!("Fresh")));
+    // An update of an existing model still reads every link and refuses.
+    let refused = client.refused(
+        "import_model",
+        json!({ "path": fresh.display().to_string(), "name": "Part" }),
+    );
+    assert!(refused.contains("cannot resolve linked model path"), "{refused}");
+}
+
+#[test]
 fn duplicate_model_is_live_in_the_tool_catalog() {
     let names = camcraft_app::mcp::catalog::tool_names();
     assert!(names.contains(&"duplicate_model"));

@@ -23,6 +23,16 @@ pub(super) fn land(
 ) -> Result<Landed, String> {
     let automatic_name = import.name.clone();
     let name = given_name.unwrap_or(&automatic_name).to_string();
+    // A free explicit name is a new model. It does not depend on the links
+    // of other models, so an unrelated missing source file cannot block it.
+    if given_name.is_some() && model::name_is_free(&env.world, &name) {
+        env.history.execute(&env.world, import.renamed(&name));
+        return Ok(Landed {
+            name,
+            updated_models: None,
+            picks: None,
+        });
+    }
     let links = crate::model_source::linked_models_at(&env.world, path, env.doc_path.as_deref())
         .map_err(|error| format!("cannot resolve linked model path {}: {error}", path.display()))?;
     let requested_linked_name =
