@@ -321,7 +321,6 @@ fn a_haas_probe_measured_in_a_g154_offset_is_refused() {
     assert!(rec.contains("PARAM WorkOffset 1.000000\n"));
     assert!(engine::run(cps, &Value::Null, rec).is_ok(), "the same probe posts in G54");
     let e = engine::run(cps, &Value::Null, &rec.replace("PARAM WorkOffset 1.000000\n", "PARAM WorkOffset 25\n"))
-        .err()
-        .expect("refused");
+        .expect_err("refused");
     assert!(e.to_string().contains("measured in a G154 work offset is not built"), "{e}");
 }
