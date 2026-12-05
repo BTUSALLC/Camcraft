@@ -20,7 +20,7 @@ pub(crate) const GROUND_SHADOW: &str = "Ground shadow";
 pub(crate) const AMBIENT_OCCLUSION: &str = "Ambient occlusion";
 pub(crate) const PRESET: &str = "Preset";
 
-const NOT_IN_WIREFRAME: &str = "The wireframe modes do not draw this. Select a shaded mode.";
+pub(crate) const NOT_IN_WIREFRAME: &str = "The wireframe modes do not draw this. Select a shaded mode.";
 
 /// The preset radios and the two shading switches. Each change is kept at
 /// once (`persist_view`), as the menu kept it.
@@ -43,15 +43,17 @@ pub(crate) fn rows(ui: &mut Ui, state: &mut State) {
     // The switches keep their values for the next shaded mode.
     let shaded = !state.display.is_wireframe();
     ui.add_enabled_ui(shaded, |ui| {
+        // The reason hangs on each row: a disabled group's own response
+        // is enabled (it is the parent's), so it would never show.
         kept |= layout::check_row(ui, GROUND_SHADOW, &mut state.ground_shadow)
             .on_hover_text("Draw a soft shadow of the model on the floor.")
+            .on_disabled_hover_text(NOT_IN_WIREFRAME)
             .changed();
         kept |= layout::check_row(ui, AMBIENT_OCCLUSION, &mut state.ambient_occlusion)
             .on_hover_text("Make the faces of the model darker in their corners.")
+            .on_disabled_hover_text(NOT_IN_WIREFRAME)
             .changed();
-    })
-    .response
-    .on_disabled_hover_text(NOT_IN_WIREFRAME);
+    });
     if kept {
         state.persist_view();
     }

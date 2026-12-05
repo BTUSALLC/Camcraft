@@ -34,6 +34,15 @@ fn open_graphics(file: &std::path::Path) -> Harness<'static, ShellUi> {
     h
 }
 
+/// The folder of a test's view file; removed when the test ends.
+struct Scratch(std::path::PathBuf);
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(self.0.parent().unwrap_or(&self.0));
+    }
+}
+
 fn temp_file(tag: &str) -> std::path::PathBuf {
     let d = std::env::temp_dir().join(format!("camcraft-5534-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
@@ -57,7 +66,9 @@ fn press(h: &mut Harness<'static, ShellUi>, label: &str) {
 
 #[test]
 fn each_graphics_switch_is_on_the_settings_page_and_sets_the_same_field() {
-    let mut h = open_graphics(&temp_file("fields"));
+    let file = temp_file("fields");
+    let _scratch = Scratch(file.clone());
+    let mut h = open_graphics(&file);
     for label in [PERFORMANCE, QUALITY, rows::GROUND_SHADOW, rows::AMBIENT_OCCLUSION] {
         assert!(h.query_by_label(label).is_some(), "row {label:?}");
     }
@@ -75,7 +86,9 @@ fn each_graphics_switch_is_on_the_settings_page_and_sets_the_same_field() {
 
 #[test]
 fn a_preset_sets_its_switches_and_one_changed_switch_leaves_no_preset() {
-    let mut h = open_graphics(&temp_file("preset"));
+    let file = temp_file("preset");
+    let _scratch = Scratch(file.clone());
+    let mut h = open_graphics(&file);
     let active = |h: &Harness<'static, ShellUi>| (checked(h, PERFORMANCE), checked(h, QUALITY));
     assert_eq!(active(&h), (Some(Toggled::True), Some(Toggled::False)), "the start is Performance");
     press(&mut h, QUALITY);
@@ -91,7 +104,9 @@ fn a_preset_sets_its_switches_and_one_changed_switch_leaves_no_preset() {
 
 #[test]
 fn wireframe_disables_the_two_switches_and_keeps_their_values() {
-    let mut h = open_graphics(&temp_file("wire"));
+    let file = temp_file("wire");
+    let _scratch = Scratch(file.clone());
+    let mut h = open_graphics(&file);
     press(&mut h, QUALITY);
     let off = |h: &Harness<'static, ShellUi>, l: &str| h.get_by_label(l).accesskit_node().is_disabled();
     assert!(!off(&h, rows::GROUND_SHADOW) && !off(&h, rows::AMBIENT_OCCLUSION));
@@ -170,4 +185,43 @@ fn the_display_menu_has_no_graphics_rows_and_fits_1366_by_768() {
     }
     assert!(rect(&top).y0 >= f64::from(y0), "the Look at group is in view");
     assert!(rect(&bottom).y1 <= f64::from(button.min.y), "the last row is above the button, in view");
+}
+
+/// The Graphics reset covers the shading rows that moved into the section:
+/// the preset goes back to Performance and the reset is kept.
+#[test]
+fn graphics_reset_returns_the_shading_rows_to_the_performance_preset() {
+    let file = temp_file("reset");
+    let _scratch = Scratch(file.clone());
+    let mut h = open_graphics(&file);
+    press(&mut h, QUALITY);
+    assert_eq!(switches(&h), (true, true));
+    h.get_by_label(crate::egui_app::settings_window::RESET).click();
+    h.run_steps(2);
+    assert_eq!(switches(&h), (false, false), "the reset clears the shading switches");
+    assert_eq!(QualityPreset::active(h.state().state.effects()), Some(QualityPreset::Performance));
+    let (saved, _) = view::load(&file);
+    assert!(!saved.ground_shadow && !saved.ambient_occlusion, "the reset is kept");
+    // One switch changed by hand is reset too, and nothing else is queued.
+    press(&mut h, rows::GROUND_SHADOW);
+    h.get_by_label(crate::egui_app::settings_window::RESET).click();
+    h.run_steps(2);
+    assert_eq!(switches(&h), (false, false));
+    assert!(h.state().state.pending.is_empty(), "the reset is view state, never a command");
+}
+
+/// A disabled row says why, on the row itself.
+#[test]
+fn a_disabled_switch_names_the_wireframe_reason_on_hover() {
+    let file = temp_file("why");
+    let _scratch = Scratch(file.clone());
+    let mut h = open_graphics(&file);
+    h.ctx.style_mut(|s| s.interaction.tooltip_delay = 0.0);
+    h.state_mut().state.display = DisplayMode::Wireframe;
+    h.run_steps(2);
+    for label in [rows::GROUND_SHADOW, rows::AMBIENT_OCCLUSION] {
+        h.get_by_label(label).hover();
+        h.run_steps(3);
+        assert!(h.query_by_label(rows::NOT_IN_WIREFRAME).is_some(), "{label:?} says why it is off");
+    }
 }
