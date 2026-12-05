@@ -55,6 +55,7 @@ mod donate;
 pub(crate) mod home;
 mod tips;
 // #2428: top-band Settings dropdown and startup update-available notice.
+mod settings_about;
 mod settings_drop;
 pub(crate) mod settings_moved;
 pub(crate) mod settings_window;
@@ -215,6 +216,7 @@ mod setup_sheet_job_row;
 // (user review 2026-11-06): the frame, the Geometry pick block, the
 // params dispatcher and its kind-family pages, the shared widgets.
 mod fields;
+mod fields_search;
 mod geo_page;
 #[cfg(test)]
 pub(crate) use boundary::hints as boundary_hints;
@@ -228,6 +230,7 @@ pub(crate) use pockets_page::row_text as pockets_row_text;
 mod probe_page;
 // #670: the Plasma Profile's page.
 mod plasma_page;
+mod plasma_rules_page;
 mod waterjet_page;
 mod sheet_tabs_page;
 // #4081: the Laser Profile's page.
@@ -307,6 +310,8 @@ pub(crate) mod shell_window;
 pub(crate) mod shell_web;
 // #31: the 3D pass and repaint law both shells share.
 pub(crate) mod view_pass;
+// #5354: the view under the cards - the visible view's lens in the ground.
+pub(crate) mod view_lens;
 // pub past egui_app from M6.1 C: the switcher's resolution seam
 // (state.rs) installs the live table, the format tests read the
 // columns beside their parser, and every draw site already read
@@ -324,6 +329,12 @@ pub(crate) mod display_menu;
 pub(crate) mod move_handles;
 pub(crate) mod turn_handles;
 pub(crate) mod viewport_layout;
+// #5231 (revD slice 5): the hint line under the Display pill and the
+// heights key card at the view's top-left.
+pub(crate) mod viewport_hint;
+pub(crate) mod heights_key;
+// #5505 (revD slice 11): the move-type key card, same place as the heights key.
+pub(crate) mod move_key;
 pub(crate) mod world;
 mod world_verts;
 
@@ -405,6 +416,8 @@ mod plasma_ribbon_tests;
 mod waterjet_ribbon_tests;
 #[cfg(test)]
 mod sheet_tabs_page_tests;
+#[cfg(test)]
+mod plasma_rules_page_tests;
 #[cfg(test)]
 mod machine_mode_tests;
 #[cfg(test)]
