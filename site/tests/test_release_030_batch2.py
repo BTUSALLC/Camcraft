@@ -15,11 +15,11 @@ class Release030BatchB(unittest.TestCase):
             "**Comments on a Grbl-family control:**", "real-time commands",
             "**grblHAL indexed A:**", "separate absolute `G0 A` block",
             "**Tormach indexed A:**", "fixed vertical milling",
-            "`G154 P1` to `G154 P99`", "writes no `F0`".replace("writes", "post writes"),
+            "`G154 P1` to `G154 P99`", "post writes no `F0`",
             "**Haas A about X:**", "G93 inverse time", "**Use rotary brake codes**",
             "**Haas probing on a classic control:**", "`G31 ... M78`", "`G31 ... M79`",
             "`#3026`", "`#<_task>`", "**Rotary words:**", "**Part-in-spindle:**", "**AC trunnion datum:**", "`G91 H.. Z..`", "`CP IPA IZ DR`",
-            "`G43 H` register", "**Fixture strike refusals**", "wire ISO post",
+            "`G43 H` register", "the machine's arc tolerance, capped at 0.016 mm", "**Fixture strike refusals**", "wire ISO post",
         ):
             with self.subTest(fact=fact):
                 self.assertIn(fact, text)

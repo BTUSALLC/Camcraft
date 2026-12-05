@@ -344,7 +344,8 @@ The DIN/ISO post:
 - Each dwell is G04 F.
 - A helix (a helical ramp entry, thread milling) is written as polar
   `G12` or `G13` blocks in the form `G91 H.. Z..`. A helix whose computed end
-  point leaves the end of the path by more than 0.016 mm is refused by name.
+  point leaves the end of the path by more than the machine's arc tolerance,
+  capped at 0.016 mm, is refused by name.
 - On a machine with a manual tool change at the upper position, the post
   retracts with M92, writes M6 and stops with M0 at each tool change.
 
