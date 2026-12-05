@@ -206,6 +206,33 @@ in this version. Use a compatible external MCP agent if it supports your
 runtime. Configure that connection in the external agent. The **--jinja**
 flag belongs to llama-server, not to CamCraft.
 
+### What a Native chat turn sends
+
+In Native mode each turn sends the tool list and a short system prompt of
+three parts: the shared MCP rules (the text that `camcraft-cli mcp prompt`
+prints), the rules of the chat, and one line about the open document. The
+chat rules say that `params` is one flat object that is never wrapped in the
+kind name, that `source` is `"stock"` or a model or profile name from the
+document, to use `edit_operation` instead of delete and add, and to ask you
+before a delete. The document line names the units, models, profiles, tools
+and operations with their kinds, at most twenty names in each list and then
+"and N more (see get_job)". The prompt is capped at 4,000 characters because
+it rides on every request. With these names a model guesses fewer names and
+parameter shapes. The Prompt-JSON and Read-Only modes are not changed.
+
+### External MCP servers in the preferences
+
+The preferences file can list external MCP servers in `externalMcpServers`.
+Each entry has an `id` (the namespace of its tools, which then read
+`<id>__<tool>`), a `command` that is started directly with no shell, its
+`args`, and `enabled`, which is off by default; CamCraft starts only an
+entry with `enabled: true`. CamCraft has a stdio client for them, but there
+is no settings page for them and the chat panel does not use them yet. The
+child gets no environment variable whose name contains KEY, TOKEN, SECRET,
+PASSWORD, PASSWD or CREDENTIAL, and a command line that seems to carry a
+secret is refused. An entry that CamCraft refuses is left out of the list
+with a note, and it is not written back when the preferences are saved next.
+
 ## Connect an external agent
 
 Follow [Setting up an MCP client](@/guide/automate/mcp.md#setting-up-an-mcp-client)

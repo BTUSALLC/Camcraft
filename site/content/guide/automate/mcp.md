@@ -301,6 +301,34 @@ built-in tools and holders an agent can add.
 `compact: true` for short rows. The whole catalog is too long for the reply
 cap of the AI chat panel.
 
+`import_model` answers with `source`, the `path` and the `sha256` of the
+file that the model is linked to, on a first import and on an update. It
+accepts SolidCraft `.sc` and `.solidcraft` files. An update also gives
+`changes`, makes the operations of the model stale, and does not generate
+or post. `set_model_link` belongs to the core tool set that the AI Chat
+panel sends to a local model.
+
+`turn_part` turns a setup's parts as the turn rows of the Setups page do.
+`deg` is three angles about X, Y and Z: the parts turn **to** those angles
+from as modelled, or, with `by: true`, **by** them from where they sit
+now. `pivot` keeps the part's point on the WCS origin (`wcs_origin`, the
+default) or keeps the centre of the parts' bounds in place (`part_centre`).
+`setup` names the setup; without it the active setup is used. A call is
+one undo step. It is refused by name for an unknown setup, a `deg` that is
+not three numbers, another pivot, a setup with no part, and a turn that
+changes nothing.
+
+`add_operation` and `edit_operation` take `rest.source` with either word
+that `list_operation_types` lists, `entered_tool` or
+`previous_operations`. A key that the rest group does not have, such as
+`rest.previous_tool`, is still refused by name.
+
+`add_accessory` takes `preset` for a soft jaw, one of the nine stock sizes
+(see [Workholding](@/guide/set-up/workholding.md)). `add_accessory` and
+`set_accessory` take `bolt_centres`, `screw` and `material` for a soft jaw;
+`null` clears the bolt centres or the screw. An unknown preset, a `preset`
+on another accessory kind and an unknown material are refused by name.
+
 ### Tool reference and local-model prompt
 
 `camcraft-cli mcp reference` prints a Markdown table of every tool, with its
@@ -438,11 +466,15 @@ While a headless `generate` worker runs:
   `{ "requestId": <id> }` cancels a matching headless `generate`: remaining
   queued operations are cleared, no response is sent for the notification or
   the cancelled request id, and any in-flight result is dropped without
-  touching the document or undo history. Supported generators (such as 3D
-  Pocket and waterline finishing Z levels, and the start and post-rest
-  boundaries of a generation job) check cancellation cooperatively to stop
-  early and free the worker slot; other passes finish their current step
-  before releasing the slot. On standard input EOF, the server waits for a
+  touching the document or undo history. Supported generators check
+  cancellation cooperatively to stop early and free the worker slot: the
+  3D Pocket ladder and the waterline rings at each Z level, the raster
+  family (Parallel, Scallop, Blend and Swarf) at its next line, the Morph
+  loft at its next level, the Pencil and Corner passes at their next edge
+  or run, and the start and post-rest boundaries of a generation job. A
+  cancelled generator returns no toolpath. Other passes finish their
+  current step before releasing the slot, so a second `generate` can be
+  refused for a while. On standard input EOF, the server waits for a
   non-cancelled active worker to finish and write its reply before exiting.
 
 ## Example session

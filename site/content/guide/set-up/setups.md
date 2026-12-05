@@ -142,6 +142,17 @@ The import is one undo step. Undo keeps the old model until the file
 changes again. A missing or unreadable file keeps the model and reports
 the problem on the status line.
 
+**Save As** into another folder keeps each relative link on the same file.
+Before the save, CamCraft writes each relative link again relative to the
+new folder (`parts/x.stl` saved from `old/` into `new/` becomes
+`../old/parts/x.stl`), as one undo step that enters the history only when
+the save succeeds. A failed save puts the links back. Absolute links and a
+save into the same folder do not change, and neither does the first save of
+a project that was never saved. A link that cannot be written relative (a
+file on another drive, or a folder that cannot be read) becomes the
+absolute path. The window, the script `cam.save` and the MCP `save_project`
+all do this, and the status line says how many links it wrote again.
+
 To stop updates, right-click the model in the browser and choose
 **Unlink from** followed by its filename. Undo restores the link. MCP `set_model_link` can
 link to another path or clear the link. A moved source file needs a new

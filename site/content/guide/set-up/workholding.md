@@ -36,6 +36,17 @@ and **Open to stock** closes the moving jaw against the stock. MCP:
 clamp or a soft jaw, each generated from a few dimensions you can edit
 later. MCP: `add_accessory`, `set_accessory`.
 
+A soft jaw can start from one of nine stock presets: 4 in jaws of 4 x 2 x 1
+and 4 x 1.5 x 1, a 5 in jaw of 5.2 x 2 x 1, 6 in jaws of 6 x 2 x 0.75,
+6 x 2 x 1, 6 x 2 x 1.5 and 6 x 2.5 x 1, and 8 in jaws of 8 x 3 x 1 and
+8 x 3 x 1.5 (length x height x thickness, in inches). The list is a
+convenience, not a vendor catalog. A jaw also records its bolt centres, its
+screw (plain text of at most 40 characters) and its material, `aluminum` or
+`steel`. The bolt centres must be positive and smaller than the jaw width.
+Nothing reads the material yet. MCP `add_accessory` takes `preset`;
+`add_accessory` and `set_accessory` take `bolt_centres`, `screw` and
+`material`. Older projects load unchanged.
+
 ![Built-in six inch vise holding stock on parallels with face and contour toolpaths clearing the jaws](../../../images/guide/workholding-vise-toolpath.png)
 
 The same dialog adds a lathe chuck: a 3-jaw chuck, a 4-jaw chuck or a

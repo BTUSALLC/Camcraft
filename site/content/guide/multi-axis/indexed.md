@@ -68,6 +68,21 @@ How an index posts depends on the post:
   write the angles (see [Machines, kinematics and TCP](@/guide/multi-axis/machines-and-tcp.md)).
 - Other posts refuse the tilt.
 
+## A DXF in a 3+2 setup
+
+When a second setup carries the stock from the model and turns it with a
+part alignment (for example A -90), the old top face of the stock stands on
+its side. `import_dxf` into that setup lies the profile on the setup's own
+top plane: the height is the highest Z of the turned stock in the setup
+frame, which is the stock top that `get_job` shows. The plane must be flat
+in the setup frame, so the turn is about Z only. The XY origin and the turn
+about Z are those of the stock before the alignment, so the alignment does
+not move the profile. A model stock that is tilted without an alignment that
+explains the tilt, and a stock with no finite top, are refused by name.
+`import_svg`, `insert_text` and `insert_outline_text` name the same reason
+when the stock has no flat top. An upright stock and each plain 3-axis
+setup keep their placement.
+
 ## What is checked
 
 - The machine check at post: a tilt on a machine that states no tilting
