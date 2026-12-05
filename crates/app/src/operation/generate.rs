@@ -1054,6 +1054,11 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     blend_radius: *blend_radius,
             };
             pp.validate()?;
+            // #1449: a typed entry point joins the proved holes on the
+            // user's choice "the hole exists", or refuses by name.
+            let (holes, hole_notes) =
+                super::predrilled_typed::with_typed(holes, hole_notes, &pp.links.approach, d, &region, frame.is_some())
+                    .map_err(GenError::Invalid)?;
             let (relieved_region, zones) = super::corner_relief::check_op_relief(
                 &region,
                 &super::corner_relief::JobReliefCtx {
@@ -1120,6 +1125,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 path = pocket(&pp)?;
             }
             super::predrilled_entry::say(&mut path, hole_notes);
+            // #1449: a typed hole that ends above the deepest cut.
+            super::predrilled_typed::deep_enough(&pp.links.approach, &path).map_err(GenError::Invalid)?;
             // #3354: rest machining walks its own rest areas, not the
             // pocket's rings; it says so by name, never drops the choice
             // silently (the Zigzag rows say it in the planner).
@@ -1429,6 +1436,14 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 Some(fp) => (super::finish_picks::keep_region(region, fp)?, false),
                 None => (region, source_built),
             };
+            // #5181: the picked floor's open edges are air, as on a 2D
+            // pick (#5185): the centre passes them by half a radius.
+            let region = match picked_faces.open_floor {
+                Some(floor) if frame.is_none() => {
+                    super::open_edge::past_open_picks(region, &m_gen.facets, &neighbour_parts, floor, d * 0.5, *stock_to_leave)?
+                }
+                _ => region,
+            };
             // #1749: the silhouette's outside is air, so on a whole model
             // the centre rides up to the silhouette edge - an open-sided
             // notch is cleared past its open edge, never left as a ridge
@@ -1507,6 +1522,17 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             // #3329: the start / exit picks seat each level's passes; no
             // pick is the match below, move for move.
             let seam = machining3d::LevelSeam::of(&params.path_picks());
+            // #1449: the holes the program ahead proves open, for the plain
+            // ladder; each other ladder keeps its entry and says so by name.
+            let unread = [
+                (!seam.is_empty(), "start or exit points"),
+                (troch, "the Trochoidal method"),
+                (avoid_spec.is_some(), "\"Do not touch\" items"),
+                (*shell, "the offset shells"),
+                (*rest_rough, "rest roughing"),
+            ];
+            let (holes, hole_notes) =
+                super::predrilled_entry::rough3d(lk.approach.predrilled, &unread, &drills_ahead, d * 0.5, || verify_prior.get(), frame.is_some());
             let ladder = |pp: &Pocket3DParams| match &avoid_spec {
                 spec if !seam.is_empty() => {
                     machining3d::pocket3d_picked(&material.facets, &region, air_stock, pp, *shell, mask, spec.as_ref(), &seam)
@@ -1534,6 +1560,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 None => match (*shell, *rest_rough) {
                     // The level ladder, and its rest-closing sibling:
                     // planes all the way down (M2.1b).
+                    (false, false) if !holes.is_empty() => {
+                        machining3d::pocket3d_predrilled(&material.facets, &region, air_stock, pp, mask, &holes)
+                    }
                     (false, false) => {
                         machining3d::pocket3d_open_prev(&material.facets, &region, air_stock, pp, mask)
                     }
@@ -1594,6 +1623,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             };
             let mut path = path;
             path.notes.extend(picked_faces.note);
+            super::predrilled_entry::say(&mut path, hole_notes);
             (region, path)
         }
         OpParams::Finish3D {
@@ -3016,6 +3046,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             plunge_feed,
             climb,
             side,
+            picks,
             ..
         } => {
             if tool.kind != crate::tools::ToolKind::Taper {
@@ -3080,8 +3111,16 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 // chains read their actual wall side in the motion arm.
                 inside: *side == Side::Inside,
             };
+            let cut_closed = |region: &Region| {
+                machining2d::chamfer_picked(region, &cp, *tolerance, picks, d * 1.5)
+            };
             match &src {
                 _ if sketch_contour.is_some() => {
+                    if !picks.is_empty() {
+                        return Err(GenError::Invalid(
+                            "2D Chamfer: start and exit points require closed model boundaries; clear them to cut a sketch".into(),
+                        ));
+                    }
                     let plan = sketch_contour.take()
                         .ok_or_else(|| unreached("chamfer sketch geometry"))??;
                     super::chamfer_sketch::generate_plan(plan, &cp, *tolerance, area.take())?
@@ -3090,6 +3129,11 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     let (loops, runs, _) = contour_sel
                         .take()
                         .ok_or_else(|| unreached("chamfer selection geometry"))??;
+                    if !picks.is_empty() && !runs.is_empty() {
+                        return Err(GenError::Invalid(
+                            "2D Chamfer: start and exit points require closed model boundaries; the selection contains an open edge run".into(),
+                        ));
+                    }
                     if loops.is_empty() && runs.is_empty() {
                         return Err(GenError::Empty(
                             "nothing in the selection bounds an area or an edge run".into(),
@@ -3105,10 +3149,10 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     } else {
                         base
                     };
-                    let mut path = if region.is_empty() {
+                    let mut path = if region.is_empty() && picks.is_empty() {
                         Toolpath::new(Vec::new())
                     } else {
-                        machining2d::chamfer_with_tolerance(&region, &cp, *tolerance)?
+                        cut_closed(&region)?
                     };
                     if !runs.is_empty() {
                         let cut = |facets: &[Triangle],
@@ -3145,7 +3189,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                         m_gen,
                         frame.as_ref(),
                     )?;
-                    let path = machining2d::chamfer_with_tolerance(&region, &cp, *tolerance)?;
+                    let path = cut_closed(&region)?;
                     (region, path)
                 }
             }
