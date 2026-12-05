@@ -95,6 +95,67 @@ fn dwells_that_sum_past_finite_time_stop_the_build() {
     assert!(sc.segs.iter().all(|s| (s.secs + s.dwell).is_finite()));
 }
 
+fn dwell_at(first_move: usize, bottom_z: f64, dwell: f64) -> Cycle {
+    Cycle {
+        kind: CycleKind::Drill,
+        xy: Point2::new(0.0, 0.0),
+        r_z: 10.0,
+        bottom_z,
+        entry_z: 0.0,
+        peck: 0.0,
+        dwell,
+        first_move,
+    }
+}
+
+/// The kept prefix is chronological: a dwell the machine ran before
+/// the overflowing move stays in the timeline (review of d1dee48f7).
+#[test]
+fn a_move_overflow_keeps_the_dwell_before_it() {
+    let mut t = Toolpath::default();
+    let (o, bottom) = (p(0.0, 0.0, 0.0), p(0.0, 0.0, -5.0));
+    t.moves.push(Move::new(MoveKind::Plunge, o, bottom, Some(100.0)));
+    t.moves.push(Move::new(MoveKind::Rapid, bottom, p(1e308, 0.0, -5.0), None));
+    t.cycles.push(dwell_at(0, -5.0, 7.0));
+    let sc = script([("P", &t)], &slow());
+    assert_finite(&sc);
+    assert!(sc.truncated);
+    assert_eq!(sc.segs.len(), 1, "the overflowing rapid is not kept");
+    assert_eq!(sc.segs[0].dwell, 7.0, "the earlier dwell is kept");
+    assert_eq!(sc.total, sc.segs[0].secs + 7.0);
+}
+
+/// Nothing after the first overflowing dwell is kept: the move it
+/// rides and every later move are left out (review of d1dee48f7).
+#[test]
+fn a_dwell_overflow_drops_every_later_move() {
+    let mut t = Toolpath::default();
+    let (o, bottom) = (p(0.0, 0.0, 0.0), p(0.0, 0.0, -5.0));
+    t.moves.push(Move::new(MoveKind::Plunge, o, bottom, Some(100.0)));
+    t.moves.push(Move::new(MoveKind::Plunge, bottom, bottom, Some(100.0)));
+    t.moves.push(Move::new(MoveKind::Plunge, bottom, p(0.0, 0.0, -6.0), Some(100.0)));
+    t.cycles.push(dwell_at(0, -5.0, 1e308));
+    t.cycles.push(dwell_at(1, -5.0, 1e308));
+    let sc = script([("D", &t)], &Traverse::default());
+    assert_finite(&sc);
+    assert!(sc.truncated);
+    assert_eq!(sc.segs.len(), 1, "the second dwell's move and the third move are dropped");
+    assert_eq!(sc.segs[0].dwell, 1e308);
+}
+
+/// One listing law: a program none of whose windows is kept is not
+/// listed, with or without a connector before it.
+#[test]
+fn a_first_program_whose_first_move_overflows_is_not_listed() {
+    let mut t = Toolpath::default();
+    let o = p(0.0, 0.0, 0.0);
+    t.moves.push(Move::new(MoveKind::Rapid, o, p(1e308, 0.0, 0.0), None));
+    let sc = script([("F", &t)], &slow());
+    assert_finite(&sc);
+    assert!(sc.truncated);
+    assert!(sc.segs.is_empty() && sc.ops.is_empty(), "ops {:?}", sc.ops);
+}
+
 /// A hand-made script whose total is not finite: `at` answers at every
 /// time and never calls itself.
 #[test]
