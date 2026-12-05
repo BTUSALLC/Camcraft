@@ -136,15 +136,22 @@ can be clicked to frame it.
 A refused generation gives a fourth state, **Failed**: the operation stores the reason and the spot, shows the reason where it shows the operation's state, and never posts. See
 [Reading a refusal](@/guide/reference/refusals.md) for what clears it.
 
-While a job runs, the panel and the Jobs tab of the Issues card show its
-progress. A 3D operation shows a percentage, or "step 7" when only steps are counted. A 2D operation shows no percentage: the progress overlay over the view shows the seconds it has run and a sweeping bar, the operation's status line says only "Generating", and the bar fills only when the total is known.
-**Cancel generation** (or **Cancel** in the Jobs row) stops the worker at its
-next check. A cancelled job writes no toolpath and no history entry, so an
-operation that was never generated stays so, and an old toolpath keeps its
-own word, current or stale. A 2D generator is stopped only at its two checks:
-a cancel after the second one drops the result, but the computation may
-finish in the background. See
-[The Issues card](@/guide/getting-started/first-run.md) for the Jobs tab.
+While a job runs, the operation page and the progress overlay show how far
+it is. A 3D operation shows a percentage, or "step 7" when only steps are
+counted. A 2D operation shows no percentage: the overlay at the top of the
+view shows the operation, the seconds it has run and a sweeping bar, and the
+status line of the operation page says only "Generating". The bar fills, and
+a percentage shows, only when the generator knows its total. The percentage
+never goes back, and it reads 100 % only when the toolpath lands.
+
+**Cancel generation** in the overlay stops the worker at its next check. A
+cancelled job writes no toolpath and no history entry, so an operation that
+was never generated stays so, and an old toolpath keeps its own word,
+current or stale. Cancel also clears the jobs that wait in the queue and a
+Regenerate All round. A 2D generator is stopped only at its two checks: a
+cancel after the second one drops the result, but the computation may finish
+in the background. Open issues of an operation, a failed one included,
+also show on [The Issues card](@/guide/getting-started/first-run.md).
 
 ## Checking
 

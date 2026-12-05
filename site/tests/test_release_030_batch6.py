@@ -1,4 +1,4 @@
-"""Provenance: CamCraft PRs listed in #5703, guide batch 6 (the Failed state, generation progress, the Issues card)."""
+"""Provenance: CamCraft PRs listed in #5703, guide batch 6 (the Failed state, generation progress and Cancel, the Issues card)."""
 
 from pathlib import Path
 import re
@@ -23,20 +23,22 @@ class Release030Batch6(unittest.TestCase):
         self.check("getting-started/first-run.md", (
             "## The Issues card", "### The Issues pill", "**Choose tool**",
             "**Show refusal**", "**Regenerate**", "**Choose machine**",
-            "counts apart as \"refused\"", "### Jobs", "### Checks", "did not run",
-            "\"Jobs 0 \u00b7 1 failed\"", "\"Checks \u00b7 1 failed\"",
-            "when you close the **Post refused** window",
+            "counts apart as \"refused\"", "has one tab, **Issues**",
+            "a stored Failed state", "when you close the **Post refused** window",
         ))
-        self.assertNotIn("Only a post that passes lifts it", page("getting-started/first-run.md"))
+        text = page("getting-started/first-run.md")
+        self.assertNotIn("Only a post that passes lifts it", text)
+        # The Jobs and Checks tabs (#5700) are not in v0.30.0.
+        for gone in ("### Jobs", "### Checks", "did not run", "Recent ends"):
+            self.assertNotIn(gone, text)
 
     def test_progress_and_cancel(self):
-        self.check("getting-started/first-run.md", (
-            "\"step 7\"", "A 2D operation gives no percentage",
-            "no toolpath and no history entry", "The jobs that wait go on.",
-        ))
         self.check("operations/_index.md", (
             "### Failed state, progress and Cancel", "two checks", "**Cancel generation**",
+            "\"step 7\"", "A 2D operation shows no percentage",
+            "no toolpath and no history entry", "clears the jobs that wait",
         ))
+        self.assertNotIn("Jobs tab", page("operations/_index.md"))
 
     def test_failed_state(self):
         self.check("reference/refusals.md", (
