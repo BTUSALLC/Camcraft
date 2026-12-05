@@ -130,3 +130,45 @@ fn the_setup_hint_shows_while_the_program_has_no_operation() {
     assert!(!browser_tree::setup_hint_shown(&s.state().state));
     assert!(s.query_by_label_contains(browser_tree::SETUP_HINT).is_none());
 }
+
+/// Review of #5532: a selected row paints its state word in the body ink
+/// (it sits on `selection_bg`), an unselected warn row in the warn ink.
+#[test]
+fn a_selected_row_paints_the_state_word_in_the_body_ink() {
+    for pal in [Tokens::DARK, Tokens::LIGHT] {
+        for selected in [true, false] {
+            let state = row_state(Word::Stale, "2D Contour", None);
+            let rows = vec![painted::Row {
+                label: "Op".into(),
+                suffix: String::new(),
+                kind: painted::Kind::Op,
+                icon: None,
+                badge: None,
+                state: Some(state.clone()),
+                selected,
+                hidden: false,
+                depth: 2,
+            }];
+            let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(248.0, 20.0));
+            let mut h = Harness::builder().with_size(Vec2::new(300.0, 60.0)).build_ui(move |ui| {
+                painted::tree(ui, rect, &rows, &pal, None);
+            });
+            h.run_steps(2);
+            let mut ink = None;
+            for c in &h.output().shapes {
+                let mut stack = vec![c.shape.clone()];
+                while let Some(s) = stack.pop() {
+                    match s {
+                        egui::Shape::Vec(v) => stack.extend(v),
+                        egui::Shape::Text(t) if t.galley.text() == state.word => {
+                            ink = t.galley.job.sections.first().map(|s| s.format.color);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            let want = if selected { pal.text } else { pal.warn_ink };
+            assert_eq!(ink, Some(want), "selected={selected}");
+        }
+    }
+}

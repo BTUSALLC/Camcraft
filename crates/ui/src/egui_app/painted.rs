@@ -328,7 +328,7 @@ pub fn tree(
         };
         let reserve = if has_eye(row.kind) { eye_reserve } else { pad_x };
         // The state column keeps its room; the name and suffix take the cut.
-        let state_w = row.state.as_ref().map_or(0.0, |st| st.width(painter, pal, font_suffix, glyph_px) + suffix_gap);
+        let state_w = row.state.as_ref().map_or(0.0, |st| st.width(painter, st.ink(pal, row.selected), font_suffix, glyph_px) + suffix_gap);
         let max_w = (rr.right() - reserve - state_w - (gx + label_dx)).max(0.0);
         let mut job = LayoutJob {
             wrap: TextWrapping::truncate_at_width(max_w),
@@ -356,7 +356,7 @@ pub fn tree(
             ink,
         );
         if let Some(st) = &row.state {
-            st.paint(painter, pal, icons, Pos2::new(rr.right() - reserve, rr.center().y), font_suffix, glyph_px);
+            st.paint(painter, st.ink(pal, row.selected), icons, Pos2::new(rr.right() - reserve, rr.center().y), font_suffix, glyph_px);
             if !st.hover.is_empty() {
                 row_resp.clone().on_hover_text(&st.hover);
             }

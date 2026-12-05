@@ -32,7 +32,15 @@ const GAP: f32 = 4.0;
 const GLYPH_SHARE: f32 = 0.75;
 
 impl RowState {
-    fn ink(&self, pal: &Tokens) -> Color32 {
+    /// The ink of the word and the glyph. A selected row sits on
+    /// `selection_bg`, where the dim and warn inks fall under the body tier
+    /// (the warn ink reads 1.46:1 on the light theme): it takes the row's
+    /// body ink, as the name and the suffix do (`painted::row_inks`). The
+    /// word and the glyph stay the cue of the state.
+    pub(super) fn ink(&self, pal: &Tokens, selected: bool) -> Color32 {
+        if selected {
+            return super::painted::row_inks(pal, false, true).0;
+        }
         match self.tone {
             Tone::Quiet => pal.text_dim,
             Tone::Warn => pal.warn_ink,
@@ -40,16 +48,15 @@ impl RowState {
     }
 
     /// Width of the column: word, gap, glyph. Never zero for a real state.
-    pub(super) fn width(&self, painter: &Painter, pal: &Tokens, font: f32, glyph_px: f32) -> f32 {
-        let word = painter.layout_no_wrap(self.word.to_owned(), FontId::proportional(font), self.ink(pal));
+    pub(super) fn width(&self, painter: &Painter, ink: Color32, font: f32, glyph_px: f32) -> f32 {
+        let word = painter.layout_no_wrap(self.word.to_owned(), FontId::proportional(font), ink);
         word.size().x + GAP + glyph_px * GLYPH_SHARE
     }
 
     /// Paint the column with its right edge at `right`, centred on `y`.
-    pub(super) fn paint(&self, painter: &Painter, pal: &Tokens, icons: Option<&IconSet>, at: Pos2, font: f32, glyph_px: f32) {
+    pub(super) fn paint(&self, painter: &Painter, ink: Color32, icons: Option<&IconSet>, at: Pos2, font: f32, glyph_px: f32) {
         // `at`: the right edge and the vertical centre of the column.
         let (right, y) = (at.x, at.y);
-        let ink = self.ink(pal);
         let g = glyph_px * GLYPH_SHARE;
         if let Some(tex) = icons.and_then(|s| s.texture(self.glyph)) {
             let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
