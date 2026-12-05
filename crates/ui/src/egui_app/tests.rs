@@ -135,10 +135,12 @@ mod page_layout_windows;
 mod page_layout_1366;
 // #5228: the workspace card frame and the seam check.
 mod page_layout_shell;
-// #5230: the setup page layout checks, split from page_layout.rs.
-mod page_layout_setup;
 // #5354: the 3D view under the cards, and the pointer routing over it.
 mod view_under_cards;
+// UX review 4 Dec (#5229 panel host): the Properties card body scrolls, the Display strip stays.
+mod small_screens;
+// #5230: the setup page layout checks, split from page_layout.rs.
+mod page_layout_setup;
 mod pocket_climb;
 // #4601: Contour Feeds -> Climb milling through the kit checkbox.
 mod contour_climb;
