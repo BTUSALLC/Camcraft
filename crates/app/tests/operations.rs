@@ -21,6 +21,8 @@ mod hole_over_opening;
 mod coaxial_hole;
 #[path = "operations/chord_tolerance.rs"]
 mod chord_tolerance;
+#[path = "operations/flecs_module.rs"]
+mod flecs_module;
 #[path = "operations/rotary_contact.rs"]
 mod rotary_contact;
 #[path = "operations/rotary_flow_spiral.rs"]
@@ -30,6 +32,8 @@ mod rotary_flow_spiral;
 mod contour_finish;
 #[path = "operations/slot_round_floor.rs"]
 mod slot_round_floor;
+#[path = "operations/contour_arc_lead_ramp.rs"]
+mod contour_arc_lead_ramp;
 // #1449 (third slice): the Slot's pre-drilled entry.
 #[path = "operations/predrilled_slot.rs"]
 mod predrilled_slot;
