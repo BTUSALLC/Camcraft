@@ -57,7 +57,6 @@ class GuideAfter1995(unittest.TestCase):
         self.assertIn("manual", ops)
         self.assertIn("spindle stop", ops)
         self.assertIn("meets its wall at no level", refusals)
-        self.assertIn("tessellation stopped", refusals)
 
 
 if __name__ == "__main__":

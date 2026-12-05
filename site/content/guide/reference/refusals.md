@@ -71,10 +71,9 @@ named field.
 | `the helix in the ... mm hole at (...) descends at ... deg, steeper than 15 deg` | A Helical Bore hole is only a little wider than the tool, so one turn of the helix is short and the helix descends almost as a plunge. | Set the stepdown (the helix pitch) to the value that the message gives, or use the Rings strategy. |
 | `Side Auto cannot tell which side of the picked ring holds the material at Z ...` | Auto read the part at the ring's own level and the two levels disagree, or material is on both sides. | Set **Side** to Inside or Outside yourself. |
 | `the picked ring at (x, y) meets its wall at no level below the part top Z ...` | The chosen side of a picked Contour ring stands in the part at every level, so the cutter would cut only air at the top. | If the ring bounds a hole, set Side to Inside; otherwise check the tool containment. |
-| `bore (G86) requires a spindle stop before rapid retract - expanded boring is not supported by this post` | A Drill with the **Bore** cycle on Heidenhain, TinyG or Carvera, which cannot stop the spindle before the retract. | Use another post or another cycle. Ordinary drilling still posts. |
+| `bore (G86) requires a spindle stop before rapid retract - expanded boring is not supported by this post` | A Drill with the **Bore** cycle on Heidenhain, Grbl, TinyG or Carvera, which cannot stop the spindle before the retract. | Use another post or another cycle. Ordinary drilling still posts. |
 | `operation <operation>: is a left-hand tap, but this post script does not declare leftHandTapping ...` | The selected post writes no left-hand tapping cycle. Only the Haas post writes one (G74 under M04). | Use the Haas post, or use a right-hand tap. |
 | `C rotary ... not along Z` | A machine file's C axis is tilted off Z, or its axis is not a finite vector. | Correct the machine file. A -Z axis is allowed. |
-| `... the tessellation stopped after 3 faces or edges ran out of evaluations; more of the model may be broken` | A STEP import hit its shared evaluation budget on several faces and stopped in bounded time. | Repair or re-export the model; the message names the first face or edge that tripped. |
 | A STEP curve subdivision is refused | An edge or swept generator is discontinuous, non-finite or exceeds the evaluation budget. | Repair or re-export the STEP geometry. The refusal names the edge or face; do not increase tolerances to hide a discontinuity. |
 | `model '...' was imported incomplete` | A STEP closed shell meshes open, so its missing walls prevent a trusted gouge check. Every operation on it is refused at the post. | Re-export a sound model or import an STL. A larger facet budget is not a repair for missing walls. |
 | `mesh may have nested or overlapping shells` | An inward mesh shell can describe a cavity, so automatic orientation is ambiguous. | Re-export separate non-overlapping solids. Isolated closed inward STL and OBJ solids are corrected at import, with a note. |
@@ -100,7 +99,7 @@ hide the finding.
 
 | The message says | What it means | What to do |
 |---|---|---|
-| `a profile stitched from ... open runs ... is not supported` | A 4-axis wire profile has unsupported stitched geometry. | Pick one face or closed edge chain on each plane. Use explicit sync pairs for supported fan spans. |
+| `... has <n> closed rings (<m> openings) - a profile is one ring ...` | A wire profile selection holds more than one ring. | Pick the edge chains of the one ring to cut, or the die face with its one opening. |
 | A 4-axis wire cut asks for tabs or no-core burnout | Those features are supported on one-profile cuts only. | Remove them or use a one-profile contour. |
 | A taper machine does not state its angle or corner rule | The control's lean cannot be determined safely. | Complete the machine's `edm.taper_angle` data from its control documentation. |
 | Sodick refuses taper or 4-axis work | The shipped Sodick post supports 2-axis contours only. | Use a supported vertical contour or a post verified for your control and cut type. |
@@ -108,7 +107,7 @@ hide the finding.
 | Sodick names unsupported control-side compensation | A G41/G42 H offset would change a wire-centre path outside CamCraft's verification. The affected section's cutting blocks are suppressed. | Use the verified generated centre path; do not add unverified control-side offsets. |
 | Heidenhain cannot make a setup-change retract | The section has no safe work clearance above stock. | Correct its heights and regenerate. A setup-change stop must first clear the work. |
 | Sinker overburn or an incomplete orbit vector | Gap and orbit radius cannot produce the requested size, or the machine lacks the needed orbit data. | Review the electrode size, condition, orbit and machine data. See [Wire and sinker EDM](@/guide/operations/operations-edm.md). |
-| `first X/Y traverse with no clearance height stated` | grblHAL, Carvera or TinyG cannot position safely without a clearance or retract plane. | Set the operation heights and generate again. For a standalone CL stream, supply the plane. |
+| `first X/Y traverse with no clearance height stated` | grblHAL, Carvera, TinyG, Tormach or Mazak cannot position safely without a clearance or retract plane. | Set the operation heights and generate again. For a standalone CL stream, supply the plane. |
 | Tormach lathe has no stock or clearance plane | The post cannot establish the safe one-axis approach to or departure from G30. | Supply the stock and required heights. Check the stored G30 position at the control. |
 
 Tool import, numbering and body placement refusals are explained in
