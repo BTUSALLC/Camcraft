@@ -1,5 +1,4 @@
 # Three statements of merge train 1 against the tree (#5731). Provenance: our own checks of our own pages.
-import re
 import unittest
 from pathlib import Path
 
@@ -13,8 +12,8 @@ def text(path):
 class TrainOneFindings(unittest.TestCase):
     def test_rotary_flow_page_names_the_key_that_add_operation_takes(self):
         page = text("site/content/guide/multi-axis/continuous-4-axis.md")
-        # The MCP suite adds the operation by this key.
-        self.assertIn('"kind": "rotary_flow"', text("crates/app/tests/mcp_rotary_flow.rs"))
+        # The key is the snake_case form of this operation type.
+        self.assertIn("ty: OpType::RotaryFlow,", text("crates/app/src/operation/kinds.rs"))
         self.assertIn("`rotary_flow` operation through MCP", page)
         self.assertNotIn("`RotaryFlow`", page)
 
@@ -26,9 +25,10 @@ class TrainOneFindings(unittest.TestCase):
         self.assertIn("!inputs.site_only && startsWith(github.ref, 'refs/tags/')", workflow)
 
     def test_setups_page_names_each_workspace_mode(self):
-        source = (ROOT / "crates/ui/src/machine_modes.rs").read_text(encoding="utf-8")
-        modes = re.findall(r'\(MachineKind::\w+, "([^"]+)", "', source)
-        self.assertEqual(7, len(modes))
+        # The captions of the workspace switch, written out here: their source
+        # file is not an input of the site step, so this test does not read it.
+        modes = ("Milling", "Turning", "Mill-turning", "Plasma cutting", "Wire EDM",
+                 "Sinker EDM", "Laser cutting")
         sentence = text("site/content/guide/set-up/setups.md").split("mounts a built-in machine for", 1)[1]
         sentence = sentence.split("and the ribbon", 1)[0]
         for mode in modes:
