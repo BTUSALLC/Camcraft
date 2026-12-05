@@ -23,25 +23,36 @@ reason on the status line. For real work, install a
 ## The window
 
 Shortcuts on this page are written with Ctrl. On macOS, press Cmd in their place
-(Cmd+N, Cmd+Shift+O and so on): CamCraft binds them to the command key there.
+(Cmd+N, Cmd+O and so on): CamCraft binds them to the command key there.
 
-- **The ribbon** across the top holds the commands, in groups:
-  - **File:** {{ <icon name="file-plus" /> }} **New** (Ctrl+N), {{ <icon name="folder-open" /> }} **Model** (open a mesh model, Ctrl+O), {{ <icon name="file-import" /> }} **Open** (a
-    project, Ctrl+Shift+O), {{ <icon name="device-floppy" /> }} **Save** (Ctrl+S), {{ <icon name="device-floppy" /> }} **Save As** (Ctrl+Shift+S) and {{ <icon name="act-post" /> }} **Post**
-    (Ctrl+P).
-  - **Setup:** {{ <icon name="tree-setup" /> }} **Setups**, {{ <icon name="tree-stock" /> }} **Stock**, {{ <icon name="tree-wcs" /> }} **Origin** (the work offset), {{ <icon name="tools" /> }} **Tools** and the
-    machine button, which switches the workspace between Milling, Turning
-    and Mill-turning (a lathe with live tooling).
-  - **Operation groups** for the machine you are on: Milling 2D, Milling
-    3D, Drilling and Multi-axis on a mill; Turning on a lathe. Each group
-    opens a list of its operations. Right-click (Control-click or a two-finger
-    click on a Mac) an operation to pin it to the ribbon (up to four pins).
-  - **Modify:** {{ <icon name="arrow-back-up" /> }} **Undo** (Ctrl+Z), {{ <icon name="arrow-forward-up" /> }} **Redo** (Ctrl+Y), {{ <icon name="act-generate" /> }} **Generate** (generate the selected
-    operation) and {{ <icon name="trash" /> }} **Delete**.
-  - **Inspect:** {{ <icon name="act-frame-all" /> }} **Frame** (F), {{ <icon name="act-show-paths" /> }} **Paths** (show every toolpath), {{ <icon name="act-simulate" /> }} **Simulate** and
-    {{ <icon name="tree-stock" /> }} **Deviate**.
-  - **View:** Panels (show or hide the browser, properties, machines and
-    AI Chat panes, or reset the layout) and Theme.
+- **The application bar** holds File, Edit and the other menus, quick actions
+  for Save, Undo and Redo, and the Home, Help and Settings buttons.
+- **The ribbon** groups commands into workflow tabs. The machine-mode button
+  beside the tabs switches the workspace, for example to Milling, Turning
+  or Mill-turning (a lathe with live tooling).
+  - **Setup:** the File group has {{ <icon name="file-plus" /> }} **New** (Ctrl+N),
+    {{ <icon name="folder-open" /> }} **Model** (import a model, Ctrl+I),
+    {{ <icon name="file-import" /> }} **Open** (a project, Ctrl+O),
+    {{ <icon name="device-floppy" /> }} **Save** (Ctrl+S) and **Save As** (Ctrl+Shift+S).
+    The Setup group has {{ <icon name="tree-setup" /> }} **Setups**,
+    {{ <icon name="tree-stock" /> }} **Stock**, {{ <icon name="tree-wcs" /> }} **Origin**
+    (the work offset) and {{ <icon name="tools" /> }} **Tools**.
+    The Edit group has **Undo** (Ctrl+Z) and **Redo** (Ctrl+Y).
+    The View group has **Panels** and **Theme**. **Panels** shows or hides
+    Browser, Properties, Machines and AI Chat. **Panel setups...** saves panel
+    arrangements; **Reset layout** restores the default layout.
+  - **Operation tabs** depend on the machine mode. Milling has **2D**, **3D**,
+    **Drill** and **Multi-axis**; a lathe has **Turn**. The Create group lists
+    the operations. Right-click an operation to pin it (up to four pins).
+    The Toolpath group has {{ <icon name="act-generate" /> }} **Generate** (Ctrl+G)
+    and **Delete**. Inspect has {{ <icon name="act-show-paths" /> }} **Paths**,
+    {{ <icon name="act-simulate" /> }} **Simulate** (Ctrl+M) and
+    {{ <icon name="act-frame-all" /> }} **Frame** (F). Output has **Post** (Ctrl+P).
+  - **Simulate:** play the toolpath with **Simulate**, compare the machined stock
+    with **Deviate**, show **Paths**, or **Frame** the scene.
+  - **Post:** {{ <icon name="act-post" /> }} **Post** writes the program;
+    **Save** and **Save As** save the project.
+  - **Search commands:** press S outside a text field to search for a command.
 - **The browser** lists the document: {{ <icon name="tree-part" /> }} models, {{ <icon name="tree-setup" /> }} setups with their {{ <icon name="tree-stock" /> }} stock,
   {{ <icon name="tree-machine" /> }} machine, {{ <icon name="act-post" /> }} post, {{ <icon name="tree-fixture" /> }} fixtures and {{ <icon name="tools" /> }} tools, and the {{ <icon name="tree-op-group" /> }} operations.
 - **The properties pane** shows the page of whatever you selected. For a
@@ -64,18 +75,17 @@ Click a project to open it. A project file that is no longer there is
 greyed and marked **(missing)**; hover it to see where it was. The page
 also has **Open project…**, **New project** and **Back to the project**.
 
-The **Home** button at the left of the application bar, beside the CamCraft name, shows the page
-again at any time. Press it again, or choose **Back to the project**, to
+The **Home** button on the application bar shows the page again at any time. Press it again, or choose **Back to the project**, to
 return to your document. The page closes by itself when the document
 changes, for example when a project opens. Opening a project from the
 page asks first if you have unsaved changes, as any project open does.
-The version number shows at the right end of the ribbon.
+The ribbon shows the version number when there is room.
 
 ### Open an example project
 
 A release package ships example projects in an `examples` folder beside
 the program. Choose {{ <icon name="file-import" /> }} **Open** in the File
-group, then **Open example**, and pick a project. The list shows the
+group on the **Setup** tab, then **Open example**, and pick a project. The list shows the
 `.camproj` files in that folder in name order. If the folder holds none,
 the entry reads **No example projects**. The entry is absent when the
 folder is missing and in the browser build. Opening an example asks first
@@ -112,7 +122,7 @@ not the work offset or the posted program.
 
 The desktop app checks GitHub Releases at startup, at most once in
 24 hours. When it finds a newer version, **Update available: vX.Y.Z**
-appears in the title bar. Select it to open the release notes in your
+appears in the ribbon. Select it to open the release notes in your
 browser. To turn off startup checks, clear **Check for updates** in
 **Settings**.
 
@@ -136,8 +146,8 @@ reader or an automated test can name them.
 
 ### Line width and anti-aliasing
 
-The viewport's **Display** button opens a menu whose **Graphics** group
-sets how the viewport draws:
+Open **Settings** on the application bar, then select **Graphics** to set
+how the viewport draws:
 
 - **Line width** (1, 1.5, 2 or 3 pt; 1.5 is the default) sets the width of
   toolpaths, height planes, outlines and axes. These lines always have
@@ -169,7 +179,7 @@ Both choices are kept for the next start.
    [Tools and tool libraries](@/guide/set-up/tools.md) for holders, tool numbers,
    and import and export of `.camtools` libraries.
 5. **Add an operation.** Pick one from an operation group, for example
-   {{ <icon name="op-face" /> }} **Face** under Milling 2D. Its page opens with tabs: {{ <icon name="sec-geometry" /> }} Geometry, {{ <icon name="sec-heights" /> }} Heights,
+   {{ <icon name="op-face" /> }} **Face** on the **2D** tab. Its page opens with tabs: {{ <icon name="sec-geometry" /> }} Geometry, {{ <icon name="sec-heights" /> }} Heights,
    {{ <icon name="sec-passes" /> }} Passes, {{ <icon name="sec-leads" /> }} Lead in / Lead out, {{ <icon name="sec-feeds" /> }} Feeds (and {{ <icon name="sec-machine" /> }} Machine for a few kinds). A kind
    only shows the tabs it has settings for.
 6. **Generate.** Click {{ <icon name="act-generate" /> }} **Generate** at the bottom of the page. **Apply**
@@ -193,8 +203,8 @@ posts and air-cuts a program that turns A during the feed moves.
 ## Undo
 
 Every change to the document is a command, so Ctrl+Z and Ctrl+Y (Cmd+Z and Cmd+Y on
-macOS) step through all of it: imports, stock, tools, operation settings, setups and
-theme changes. Moving the view, hovering and the simulation's playback
+macOS) step through imports, stock, tools, operation settings and setups.
+Theme changes, moving the view, hovering and the simulation's playback
 position are not part of the history.
 
 Before you import a model, read [Units and coordinates](@/guide/reference/units-and-coordinates.md): an
