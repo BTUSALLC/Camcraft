@@ -17,8 +17,7 @@ The icons come down a chain of three works, each kept under its own licence:
    (the app icon as of 23 Oct 2026; SolidCraft added its brand licence on 10 Nov 2026). Its MIT text with that copyright line is in
    `LICENSE-SolidCraft-mark` in this folder; the Apache-2.0 text is the root `LICENSE`.
 2. **CamCraft's mark,** `assets/logo/camcraft-logo.png`, derived from that icon: Copyright 2026 The
-   CamCraft contributors, Apache-2.0 (root `LICENSE` and `NOTICE`). Its use of the SolidCraft icon's
-   likeness is with permission and satisfies SolidCraft's brand agreement.
+   CamCraft contributors, Apache-2.0 (root `LICENSE` and `NOTICE`).
 3. **These renders** of CamCraft's mark as milled steel (below).
 
 ## Licence of the renders
