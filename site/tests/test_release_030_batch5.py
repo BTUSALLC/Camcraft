@@ -55,7 +55,7 @@ class Release030Batch5(unittest.TestCase):
             "## Browser groups", "**New model group…**", "`create_model_group`", "carried as the column hull",
         ))
         self.check("check-and-post/machines.md", ("**Maxicam S0609**", "600 mm in X, 900 mm in Y"))
-        self.check("fundamentals/feeds-and-speeds.md", ("`camcraft-tools speeds` refuse a tool diameter",))
+        self.check("fundamentals/feeds-and-speeds.md", ("`camcraft-tools speeds` refuses a tool diameter", "It prints no figure then"))
         self.check("reference/post-processors.md", ("table station of its tool", "a word that no station in use states"))
 
 
