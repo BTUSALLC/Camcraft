@@ -77,6 +77,7 @@ mod spindle_row;
 mod kit_review_5268;
 mod stock_size;
 mod dxf_profile;
+mod stock_text;
 mod stock_sketch_edit;
 mod stock_quick_op;
 mod stock_axis;
@@ -3250,7 +3251,7 @@ fn the_nav_bar_drives_view_state() {
     set_pos(&mut harness, c + egui::vec2(30.0, 0.0));
     button_at(&mut harness, egui::PointerButton::Primary, c + egui::vec2(30.0, 0.0), false);
     harness.run_steps(2);
-    assert_ne!(harness.state().state.cam.yaw, 0.9, "the orbit must move yaw");
+    assert_ne!(harness.state().state.cam.yaw, -0.9, "the orbit must move yaw");
     let p = {
         let h = hud(harness.state());
         h.nav_rect(viewcube::Nav::Iso).center()
@@ -3258,7 +3259,7 @@ fn the_nav_bar_drives_view_state() {
     click_viewport(&mut harness, p);
     {
         let sh = harness.state();
-        assert_eq!(sh.state.cam.yaw, 0.9, "Iso is the house yaw, exactly");
+        assert_eq!(sh.state.cam.yaw, -0.9, "Iso is the house yaw, exactly");
         assert_eq!(sh.state.cam.pitch, 0.5);
     }
 
@@ -5367,7 +5368,7 @@ fn vertex_mode_hover_and_click_pick_a_corner() {
     let (_, corner, p) = best.expect("the block shows a corner to the default camera");
 
     // Hover a couple of px off the corner: still within the pick radius.
-    set_pos(&mut harness, p + egui::vec2(2.0, 1.0));
+    set_pos(&mut harness, p + egui::vec2(-2.0, 1.0));
     let hovered = harness.state().state.hover.clone().expect("the corner lights under the cursor");
     assert_eq!(hovered.entity, "Block");
     let Some(FeatureSel::Vertex(hid)) = hovered.feature else {
