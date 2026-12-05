@@ -8,6 +8,8 @@
 
 #[path = "project_roundtrip/model_groups.rs"]
 mod model_groups;
+#[path = "project_roundtrip/model_duplicates.rs"]
+mod model_duplicates;
 
 #[path = "project_roundtrip/row_checks.rs"]
 mod row_checks;

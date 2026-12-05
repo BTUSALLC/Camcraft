@@ -97,13 +97,22 @@ maximum. It is held to this way:
 - Turning the work on the C axis (live tooling) is judged by the machine's
   C rate against the limit.
 
-MCP: `set_workholding_max_rpm`. A lathe holder against chuck jaws and
-standing steel (#1061) and the index swing against standing steel (#1133)
-are in review and not on main yet.
+MCP: `set_workholding_max_rpm`.
+
+A lathe holder body is also judged against the setup's workholding: chuck
+jaws, which turn with the part, and steel that stands still, such as a
+tailstock or a steady rest. When a 4th axis that turns the work about X
+indexes, the post checks that the turning work clears the face the rotary
+is bolted to and the fixed fixtures along it. A strike refuses the post by
+name, and standing steel that the swing check cannot read is named as not
+judged.
 
 ## Router and plasma
 
-CamCraft has no vacuum table, spoilboard, slat or tab model. Fixtures are
+CamCraft has no vacuum table or slat model. For a flat sheet on a router,
+[Sheet job](@/guide/check-and-post/machines.md) states the sheet, where Z
+zero is (the sheet top or the spoilboard), the through-cut allowance into
+the spoilboard and the clamp clearance. Fixtures are
 steel to avoid, so a screw or a clamp can be modelled as an imported or
 accessory fixture, and nothing holds the sheet for you.
 
@@ -126,13 +135,13 @@ Soft jaws for op 2 are an accessory in the second setup. See
 | A fixture cannot be judged (an open mesh) | the fixture is judged by its bounding box, which errs toward a hit | repair the mesh, or accept the box |
 | Placed a fixture inside the part or stock | warning: the part "would sit inside the fixture", or the stock "would sink into the fixture" | re-place it or re-mate |
 | Chuck jaw inside a carried setup's stock | fixture "stands inside the stock carried from" the earlier setup | move the fixture |
-| G97 over the chuck's rating | "turns the work at N rpm (G97), over setup's workholding maximum" | lower the tool's rpm, or state the chuck's real rating |
-| C-axis turning over the rating, or no C rate stated | "turns the work on the C axis ... over setup's workholding maximum", or "the machine states no C rate" | state the chuck's real rating or the machine's C rate |
+| G97 over the chuck's rating | "turns the work at N rpm (G97), over setup 'NAME''s workholding maximum of M rpm" | lower the tool's rpm, or state the chuck's real rating |
+| C-axis turning over the rating, or no C rate stated | "turns the work on the C axis ... over setup 'NAME''s workholding maximum", or "the machine states no C rate" | state the chuck's real rating or the machine's C rate |
 | Edited the opening of an imported fixture | "is not a built-in vise (an imported fixture has a fixed shape)" | model the opening you will use, or use a built-in vise |
 | A limit under 1 rpm or past the cap | "a workholding maximum must be at least 1 rpm" | type a real rating |
 
 ## Left out
 
-Soft-jaw cutting, collets and tailstock centres have no model of their own
-in CamCraft. A stick-out shorter than a vise's depth shows up only as the
+Soft-jaw cutting and tailstock centres have no model of their own in
+CamCraft. A stick-out shorter than a vise's depth shows up only as the
 holder or tool striking the jaw, not as a message of its own.
