@@ -21,6 +21,8 @@ pub mod catalog;
 pub mod tips;
 mod provider_calls;
 mod fallback;
+// #3425: the system prompt of a Native chat turn.
+mod native_system;
 mod nested_keys;
 mod schema_validation;
 
@@ -61,6 +63,8 @@ mod wire;
 mod live;
 mod model_align_tools;
 mod model_tools;
+// #4596: persistent Browser groups over ordinary part models.
+mod model_group_tools;
 // #1862: DXF profiles placed on a setup's stock.
 mod sketch_tools;
 mod sketch_recipe_tools;
@@ -124,6 +128,8 @@ mod thread_infeed_tools;
 mod workholding_tools;
 // #3070: the guided sheet job.
 mod sheet_job_tools;
+// #3543: list_tool_catalog with a kind, diameter and text filter.
+mod tool_catalog_tools;
 // #4608: the New setup guide's Finish as one undo step.
 mod setup_guide_tools;
 // #3406: part-in-spindle mode and table tool stations.
