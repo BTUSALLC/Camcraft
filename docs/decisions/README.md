@@ -21,6 +21,8 @@ files. This file, `README.md`, stays.
 
 | Issue | Decision | File |
 |---|---|---|
+| #5659 | The set-up docs check corrects a stale safety statement that #5697 also edits, and files the two missing guides | [5659-docs-check-set-up.md](5659-docs-check-set-up.md) |
+| #5684 | A cut starts at a split point; main keeps merging; the tag is on the gated release tip | [5684-split-point-cut.md](5684-split-point-cut.md) |
 | #5639 | The Multi-Axis Deburr names its tilt cap and lean by field and range; list_operation_types states the range | [5639-deburr-tilt-range.md](5639-deburr-tilt-range.md) |
 | #5478 | The post-merge hold is a free-runner check, so runners test in parallel | [5478-post-merge-pipeline.md](5478-post-merge-pipeline.md) |
 | #5488 | One derived operation state: one warning count and one state word on every surface | [5488-operation-state.md](5488-operation-state.md) |
@@ -62,3 +64,4 @@ files. This file, `README.md`, stays.
 | #5503 | The Issues card under the view: rows from the one operation state, fix buttons on existing commands, folds to the Issues pill | [5503-issues-card.md](5503-issues-card.md) |
 | #5609 | A layer picked for a pocket refuses by name when the chainer rejected geometry on it; a repeat is let through | [5609-picked-layer-lost-loop.md](5609-picked-layer-lost-loop.md) |
 | #5572 | A planar chord certificate also tries the chord with its ends on the region's micron lattice | [5572-chord-lattice.md](5572-chord-lattice.md) |
+| #5665 | The developer pages docs check corrects the stale process statements and adds the light lane | [5665-docs-check-developers.md](5665-docs-check-developers.md) |

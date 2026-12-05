@@ -32,8 +32,8 @@ shows each tool category. The list has a **Recipes** column and an
 
 To change a document tool in this window, choose **Edit** in the Document
 list. The list becomes a rail of tools; **All tools** returns to the list.
-The **Tool** tab edits the type and geometry. The **Details** tab edits
-the material group, catalog facts and tool number. Change the fields and
+The **Tool** tab edits the type, geometry and tool number. The **Details** tab edits
+the material group and the catalog facts. Change the fields and
 choose **Apply**. A geometry and catalog edit is one undo step. The window
 keeps its own draft; typing there does not overwrite a separate Properties
 draft. Selecting a tool in the window does not retarget Properties.
@@ -60,8 +60,9 @@ posting.
 
 The **Catalog** source in the Tool library window offers built-in tools. Choose
 **Add** beside an available entry to copy it into the document. The copy
-can then be edited. On the **Details** tab, **Tool information** stores
-part number, vendor, coating, helix angle and notes. These facts travel with
+can then be edited. The **Details** tab of the editor stores the material group,
+part number, vendor, coating and notes; the helix angle is on the **Tool**
+tab. In Properties these facts are in the **Catalog** group. They travel with
 the tool in a project and in a library. Import matches tools by name, not
 by part number.
 

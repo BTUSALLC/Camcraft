@@ -211,7 +211,10 @@ shorter or slimmer tool assembly. Then regenerate.
 **Means.** After a tool change the machine does not know where the tool
 stands across the table. It first goes up or down to the clearance height,
 and then moves across to the start of the operation at that height. That
-move can pass over any part of the stock or any fixture. Here the clearance
+move can pass over any part of the stock or any fixture. (The Haas post
+goes up to the machine's safe height instead when the machine file states
+one, and comes down at the start of the operation. The check is the same.)
+Here the clearance
 height `Z<h>` is lower than the top of the stock or of a fixture (`Z<t>`),
 so the move could run into it. The check reads the whole stock as it was
 at the start and every fixture in the setup, wherever they stand, because
@@ -377,13 +380,6 @@ of spending unbounded time subdividing it.
 
 **Fix.** Repair or re-export the source geometry. A joined B-spline knot
 can be valid; an actual jump cannot be made safe by a coarse tolerance.
-
-All faces and edges of one shell share one evaluation budget. When three
-of them run out, the import stops and says: "the tessellation stopped
-after 3 faces or edges ran out of evaluations; more of the model may be
-broken". The message names the first face or edge that really tripped. A
-file with many broken faces is refused in bounded time. Fix the whole
-model, not only the named face.
 
 ### model '<model>' was `imported incomplete - <hole> - so it has walls missing and no gouge check against it can be trusted; ...`
 

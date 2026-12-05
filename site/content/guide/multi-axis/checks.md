@@ -31,7 +31,7 @@ program, so you can find it in the toolpath.
 The reach laws treat a tool as upright when its tilt off +Z is within 1e-9
 radians (`UPRIGHT_TILT_RAD`), so a move tilted only by float noise (about
 1e-10 degrees, as a rotated setup can produce) is judged as upright and does
-not raise a false holder collision (issue #938). A real tilt larger than that
+not raise a false holder collision. A real tilt larger than that
 takes the tilted-tool path.
 
 ## Shank, holder and fixture collision
@@ -69,20 +69,23 @@ little clearance refuses the post by name.
   (C) keeps every height. A leaning line refuses by name.
 - It does not apply to a rotary that carries the head (a tilt-head).
 
-**Known gap (#1107):** the check judges the tool against the swept work. It
-does not judge the swept work against what stands still beneath it: the
-machine table, a fixture plate or a rotary subplate. A long or wide
-workpiece on a low rotary can swing into the table or plate and the program
-still posts. Check that clearance yourself.
+The gate also checks the swept work against the rotary's mounting face
+and fixed fixtures. The machine's `axis_to_table` states the distance from
+the rotary centreline to its mounting face. A collision refuses the post.
+An unstated mounting-face height, or fixed steel the radius check cannot
+judge, gives a named "not judged" result. Check those clearances yourself;
+"not judged" is not a safety pass.
 
 ## Refused or only warned
 
 | Condition | Result |
 |---|---|
-| Tilt on a machine with no tilting rotary | Refused (machine check; also each non-TCP post) |
+| Tilt on a machine with no tilting rotary | Refused by the machine check and post |
 | Rotary angle outside the machine's travel | Refused |
-| Post with no RTCP output given a tilted move | Refused by the post, counted warning, blocks the post |
+| Tilt outside the selected post's supported indexed or simultaneous modes | Refused by the post; a counted warning blocks the post |
 | Index swing clearance too small, or `nose_to_axis` unstated | Refused by name |
 | Shank or holder in the part or stock | Warning that blocks the post |
 | Stock simulation of a posed program | "Not judged", by name: the column engine cannot judge a tilted tool, so no pass is claimed |
-| Spindle body against the work, swept work against the table | Not checked |
+| Swept work against a stated mounting face or a fixed fixture the gate can judge | A collision refuses the post; unknown geometry gives "not judged" |
+| Stated spindle body against fixture geometry | A detected collision blocks the post |
+| Spindle or complete machine body against the part and stock | Not checked by the spindle-to-fixture check |
