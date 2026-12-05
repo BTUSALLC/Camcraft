@@ -24,6 +24,18 @@ class Release030BatchB(unittest.TestCase):
             with self.subTest(fact=fact):
                 self.assertIn(fact, text)
 
+    def test_haas_probing_option_names_are_post_titles(self):
+        text = re.sub(r"\s+", " ", (GUIDE / "check-and-post/posting.md").read_text())
+        post = (GUIDE.parents[1].parent / "assets/posts/haas.cps").read_text()
+        titles = set(re.findall(r'title: "([^"]+)"', post))
+        start = text.index("**Haas probing on a classic control:**")
+        bullet = text[start:text.index("- **LinuxCNC and Tormach probing:**")]
+        names = re.findall(r"\*\*([^*]+)\*\*", bullet)[1:8]
+        self.assertEqual(len(names), 7)
+        for name in names:
+            with self.subTest(name=name):
+                self.assertIn(name, titles)
+
 
 if __name__ == "__main__":
     unittest.main()

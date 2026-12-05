@@ -98,9 +98,9 @@ path in the label. Check this path when two scripts have similar names.
   program them.
   The wire ISO post refuses a text value for a wire number (an empty text,
   `true` or `0x1A`) by name, where it once posted it as a number. The Sodick
-  starter files mark their example guide heights and AWT as examples, and
-  the posts warn when a program uses them: replace them with the values of
-  your machine.
+  starter files mark their example values as examples, and the posts warn
+  when a program uses them (guide heights: the LN2W post, which writes taper
+  U V words; AWT: both posts): replace them with the values of your machine.
 - **Fanuc and Doosan DNM:** the Fanuc mill post writes G17 and G94 in
   each section preamble, and the Doosan DNM post writes G94. A control
   left in G18, G19 or G95 then runs the program in the XY plane and in
@@ -202,9 +202,10 @@ path in the label. Check this path when two scripts have similar names.
   table about +X that indexes between operations. The post retracts to the
   machine's Z, writes a separate absolute `G0 A` block before the XY
   traverse, and cuts the indexed linear moves in G94. An angle that the
-  declared A travel or positioning step cannot reach, an unknown position,
-  and a simultaneous (wrapped) A move are refused by name. The three-axis
-  grblHAL machine refuses an indexed program by name.
+  declared A travel or positioning step cannot reach, an indexed move
+  without a starting angle or without X Y Z, and a simultaneous (wrapped) A
+  move are refused by name. The three-axis grblHAL machine refuses a tilted
+  move by name.
 - **Tormach indexed A:** after an index, a section that does not state its
   first A angle is refused, unless the section declares fixed vertical
   milling.
@@ -220,28 +221,29 @@ path in the label. Check this path when two scripts have similar names.
   Parallel) is written in G93 inverse time. With the option **Use rotary
   brake codes** the post wraps the move in `M11` (unclamp) and `M10`
   (clamp). The Haas VF-2 + HRT210 machine states an A rate of 4500 deg/min.
-- **Haas probing on a classic control:** seven options, all off by default,
-  let the probing macros run on a classic control with a spindle probe that
-  its own macros switch on and off. **Skip Z** `length` keeps a touch's Z as
-  `#5063` less the active tool's length and wear; **Skip alarm** `mcode`
-  writes `G31 ... M78` on a protected move and `G31 ... M79` on a touch
-  instead of reading `#5061` to `#5063`; **Probe on** and **Probe off**
-  are the blocks written before a section's first probe move and after its
-  last (a probe on block without a probe off block is refused by name);
-  **Touch variable** (default `#100`) and **Result variable** (default
-  `#190`) set the first macro variable of the trips and of the results (a
-  touch whose variables would pass `#999` or run into the result variables is
-  refused); **Tool in spindle** names a tool that you loaded by hand: the
-  program checks `#3026`, writes no `T.. M6`, and a stream that calls
-  another tool is refused. These are options of their own, not part of the
-  **Classic** control generation.
+- **Haas probing on a classic control:** seven options, whose defaults keep
+  the earlier behaviour, let the probing macros run on a classic control
+  with a spindle probe that its own macros switch on and off. **Probe skip Z
+  (#5063)** `length` (default `work`) keeps a touch's Z as `#5063` less the
+  active tool's length and wear; **Probe trip checks** `mcode` (default
+  `position`) writes `G31 ... M78` on a protected move and `G31 ... M79` on
+  a touch instead of reading `#5061` to `#5063`; **Probe on block** and
+  **Probe off block** (empty by default) are the blocks written before a
+  section's first probe move and after its last (a probe on block without a
+  probe off block is refused by name); **First probe touch variable**
+  (default `#100`) and **First probe result variable** (default `#190`) set
+  the first macro variable of the trips and of the results (a touch whose
+  variables would pass `#999` or run into the result variables is
+  refused); **Tool loaded by hand** (default `0`) names a tool that you
+  loaded by hand: the program checks `#3026`, writes no `T.. M6`, and a
+  stream that calls another tool is refused. These are options of their
+  own, not part of the **Classic** control generation.
 - **LinuxCNC and Tormach probing:** the `G10 L20` offset writes and the
   deviation `DEBUG` lines are guarded by `#<_task>`, so a preview run does
   not write an offset.
 - **Rotary words:** the posted A and B words take the branch that is nearest
   the letters that the machine holds and that lies inside the stated rotary
-  strokes. The simulation replay and the checks walk the same letters, and
-  the travel check refuses a resolved branch that the machine cannot hold.
+  strokes. The travel check refuses a resolved branch that the machine cannot hold.
   A program near a pole, or one with a limited stroke, can therefore post
   different rotary words than before.
 - **AC trunnion datum:** a setup can state where its AC trunnion A pivot
