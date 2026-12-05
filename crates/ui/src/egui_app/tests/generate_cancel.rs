@@ -108,3 +108,84 @@ fn a_real_worker_cancelled_at_once_leaves_no_toolpath() {
     let r = progress.reading();
     assert!(r.percent != Some(100) || r.complete, "a reading of 100 % is only a complete result");
 }
+
+/// The overlay bar of the last frame: the track rect and the accent rect
+/// that starts where the track starts (the fill, or the activity sweep).
+fn overlay_bar(h: &Harness<'static, ShellUi>) -> Option<(egui::Rect, Option<egui::Rect>)> {
+    fn walk(shape: &egui::Shape, out: &mut Vec<(egui::Rect, egui::Color32)>) {
+        match shape {
+            egui::Shape::Rect(r) => out.push((r.rect, r.fill)),
+            egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+            _ => {}
+        }
+    }
+    let pal = super::super::theme::current();
+    let mut rects = Vec::new();
+    for s in &h.output().shapes {
+        walk(&s.shape, &mut rects);
+    }
+    let track = rects.iter().find(|(_, c)| *c == pal.overlay_track)?.0;
+    let fill = rects
+        .iter()
+        .find(|(r, c)| *c == pal.accent && (r.min.y - track.min.y).abs() < 0.01 && (r.height() - track.height()).abs() < 0.01)
+        .map(|(r, _)| *r);
+    Some((track, fill))
+}
+
+#[test]
+fn the_overlay_bar_fills_to_the_percent() {
+    let mut h = shell_harness();
+    h.run();
+    let (_tx, rx) = mpsc::channel();
+    h.state_mut().state.gen_jobs.run_with("Contour1", rx);
+    let (_, progress) = h.state().state.gen_jobs.running_handles().expect("a running job");
+    progress.add_total(5);
+    progress.add_steps(2); // 40 %
+    h.run_steps(2);
+    let (track, fill) = overlay_bar(&h).expect("the overlay paints its track");
+    let fill = fill.expect("a known percent paints a fill");
+    assert!((fill.min.x - track.min.x).abs() < 0.01, "the fill starts at the track's start");
+    assert!((fill.width() - track.width() * 0.4).abs() < 0.5, "40 % of {} is {}", track.width(), fill.width());
+}
+
+#[test]
+fn a_2d_job_with_no_generator_count_shows_no_percent_and_no_filled_bar() {
+    let mut h = shell_harness();
+    h.run();
+    let (_tx, rx) = mpsc::channel();
+    h.state_mut().state.gen_jobs.run_with("Contour1", rx);
+    let (_, progress) = h.state().state.gen_jobs.running_handles().expect("a running job");
+    // run_job's own two cancel points, both passed: the 2D generator runs.
+    progress.add_job(2);
+    progress.add_steps(2);
+    h.run_steps(2);
+    let text = overlay(&h).expect("the overlay shows");
+    assert!(text.starts_with("Generating Contour1 - "), "{text}");
+    assert!(!text.contains('%') && !text.contains("step"), "a 2D job never reads nearly done: {text}");
+    let (line, _, _) = status_text(&h.state().state, "Contour1");
+    assert!(line.starts_with("Generating \u{b7} "), "the op page says only that it works: {line}");
+    let (track, fill) = overlay_bar(&h).expect("the overlay paints its track");
+    // The activity sweep is a quarter of the track at most, never a fill.
+    assert!(fill.is_none_or(|f| f.width() <= track.width() * 0.25 + 0.5), "{fill:?} on {track:?}");
+    // A generator that does announce its count gives the percent.
+    progress.add_total(4);
+    progress.add_steps(1);
+    h.run_steps(2);
+    assert!(overlay(&h).expect("shows").contains(" - 50 % - "), "3 of 6 steps");
+}
+
+#[test]
+fn a_queued_operation_says_waiting_to_generate_and_a_running_one_does_not() {
+    let mut h = shell_harness();
+    h.run();
+    let (_tx, rx) = mpsc::channel();
+    h.state_mut().state.gen_jobs.run_with("Contour1", rx);
+    h.state_mut().state.gen_jobs.queue_for_test("Pocket9");
+    let st = &h.state().state;
+    assert!(st.generation_queued("Pocket9"));
+    assert_eq!(st.generation_word("Pocket9").as_deref(), Some("Waiting to generate"));
+    assert_eq!(st.generation_word("Contour1").as_deref(), Some("Generating"));
+    assert_eq!(st.generation_word("Other"), None);
+    let (line, _, _) = status_text(st, "Pocket9");
+    assert!(line.starts_with("Waiting to generate \u{b7} "), "{line}");
+}

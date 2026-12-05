@@ -2,8 +2,10 @@
 //! generates - the operation's name, its place in the batch, the elapsed
 //! time, a progress bar and a Cancel button. #4444: the bar fills to the
 //! job's percentage when its generator announced a step count; else it is
-//! an activity sweep and the text says the step count. View state only: it reads `State::gen_progress` and starts no
-//! work; the shell repaints on a timer only while a job runs.
+//! an activity sweep and the text says the step count (or nothing, for a
+//! generator without steps). View state only: it reads
+//! `State::gen_progress` and starts no work; the shell repaints on a
+//! timer only while a job runs.
 //! Provenance: our own code over egui's painter; no HSMWorks material.
 
 use egui::{Align2, FontId, Rect, Stroke, Ui, Vec2};

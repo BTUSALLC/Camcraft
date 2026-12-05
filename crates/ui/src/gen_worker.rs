@@ -96,7 +96,8 @@ pub struct GenProgress {
     /// 0..=99 while it runs, when the generator announced its step count;
     /// `None` when only a step count is known. It never decreases.
     pub percent: Option<u8>,
-    /// The steps (levels, lines, edges) done so far.
+    /// The steps (levels, lines, edges) done so far, past the job's own
+    /// cancel points. 0 for a generator that has none (a 2D job).
     pub steps: u64,
 }
 
@@ -140,6 +141,12 @@ impl GenJobs {
         self.running.as_ref().map(|r| (Arc::clone(&r.cancel), Arc::clone(&r.progress)))
     }
 
+    /// For tests: an operation that waits in the queue.
+    #[cfg(test)]
+    pub(crate) fn queue_for_test(&mut self, name: &str) {
+        self.queue.push_back(name.to_owned());
+    }
+
     /// For tests: a running job whose result arrives through `rx`. Its
     /// entity is found at the next poll, as a started job's is.
     #[cfg(test)]
@@ -178,7 +185,8 @@ impl State {
             secs: running.started.elapsed().as_secs_f64(),
             // A result shows when it lands, not as 100 % before it.
             percent: reading.percent.map(|p| p.min(99)),
-            steps: reading.steps,
+            // The job's own cancel points are not work the user can see.
+            steps: reading.steps.saturating_sub(reading.job),
         })
     }
 

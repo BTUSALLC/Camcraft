@@ -27,6 +27,11 @@ thread_local! {
 pub struct Progress {
     steps: AtomicU64,
     total: AtomicU64,
+    /// The cancel points of the job's own wrapper (`run_job`): they count
+    /// as steps and as total, but they do not make a percentage by
+    /// themselves, so a job whose generator announced nothing never reads
+    /// "nearly done".
+    job: AtomicU64,
     /// The highest percentage a reading gave, so a reading never goes
     /// back when a later pass adds to the total.
     shown: AtomicU8,
@@ -38,10 +43,13 @@ pub struct Progress {
 pub struct Reading {
     /// Steps done so far.
     pub steps: u64,
-    /// Steps announced so far; 0 when no generator announced a count.
+    /// Steps announced so far, the job's own included.
     pub total: u64,
-    /// 0..=100 when a total is known or the work is complete, else `None`
-    /// (show the step count). Below 100 until [`Progress::complete`].
+    /// The job's own cancel points, which are part of `steps` and `total`.
+    pub job: u64,
+    /// 0..=100 when a generator announced a count or the work is
+    /// complete, else `None` (show the step count, or just "working").
+    /// Below 100 until [`Progress::complete`].
     pub percent: Option<u8>,
     /// The work ended with a result.
     pub complete: bool,
@@ -63,6 +71,12 @@ impl Progress {
         self.total.fetch_add(n, Ordering::Relaxed);
     }
 
+    /// Announce `n` cancel points of the job's own wrapper. They add to the
+    /// total but alone give no percentage.
+    pub fn add_job(&self, n: u64) {
+        self.job.fetch_add(n, Ordering::Relaxed);
+    }
+
     /// The work ended with a result: the reading is 100 %.
     pub fn complete(&self) {
         self.complete.store(true, Ordering::Relaxed);
@@ -73,12 +87,14 @@ impl Progress {
     #[must_use]
     pub fn reading(&self) -> Reading {
         let steps = self.steps.load(Ordering::Relaxed);
-        let total = self.total.load(Ordering::Relaxed);
+        let announced = self.total.load(Ordering::Relaxed);
+        let job = self.job.load(Ordering::Relaxed);
+        let total = announced.saturating_add(job);
         let complete = self.complete.load(Ordering::Relaxed);
         let percent = if complete {
             self.shown.fetch_max(100, Ordering::Relaxed);
             Some(100)
-        } else if total > 0 {
+        } else if announced > 0 {
             // Integer math, clamped: 99 is the most an unfinished job shows.
             let raw = steps.saturating_mul(100).checked_div(total).unwrap_or(0).min(99);
             let raw = u8::try_from(raw).unwrap_or(99);
@@ -87,7 +103,7 @@ impl Progress {
         } else {
             None
         };
-        Reading { steps, total, percent, complete }
+        Reading { steps, total, job, percent, complete }
     }
 }
 
@@ -118,6 +134,17 @@ pub fn step() {
     SINK.with(|s| {
         if let Some(p) = s.borrow().as_ref() {
             p.add_steps(1);
+        }
+    });
+}
+
+/// Announce the job's own `n` cancel points on this thread's sink, if it
+/// has one. They give no percentage without a generator's count.
+pub fn expect_job(n: usize) {
+    let n = u64::try_from(n).unwrap_or(u64::MAX);
+    SINK.with(|s| {
+        if let Some(p) = s.borrow().as_ref() {
+            p.add_job(n);
         }
     });
 }
@@ -178,6 +205,22 @@ mod tests {
         assert_eq!(p.reading().percent, Some(50));
         expect(8); // a second pass announces more work: raw 10 %
         assert_eq!(p.reading().percent, Some(50));
+    }
+
+    #[test]
+    fn the_jobs_own_steps_alone_give_no_percent_and_a_generator_count_does() {
+        let p = Arc::new(Progress::new());
+        let _s = Scope::install(Arc::clone(&p));
+        expect_job(2);
+        step();
+        step();
+        let r = p.reading();
+        assert_eq!((r.steps, r.total, r.job, r.percent), (2, 2, 2, None), "a 2D job never reads nearly done");
+        expect(8);
+        step();
+        let r = p.reading();
+        assert_eq!((r.steps, r.total), (3, 10));
+        assert_eq!(r.percent, Some(30));
     }
 
     #[test]
