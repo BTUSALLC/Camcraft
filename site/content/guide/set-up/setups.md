@@ -30,6 +30,32 @@ Below the pages, {{ <icon name="tree-op-group" /> }} **Operations** lists the se
 
 ![CamCraft setup overview showing browser tree, part, stock outline, work offset, and generated 2D toolpaths](../../../images/guide/setup-overview.png)
 
+## Browser groups
+
+Models can be organised in persistent **model groups** in the browser. A
+group has a stable key (`ModelGroup1`, `ModelGroup2`, ...) that never
+changes and a display label that you can rename. A model belongs to at most
+one group, and a group holds no geometry: it is never a source of an
+operation, and it does not change stock, simulation or posted output.
+
+Right-click a model and, under **Group**, choose **Add to group…** (it
+offers **New model group…** and the existing groups), **Move to group…**
+or **Remove from group**. Right-click a group row for **Rename**, **Add
+models…**, **Hide group** or **Show group**, and **Delete group (keep
+models)**. A group row opens the Model Group page; it selects the group
+and not its members. An expand toggle on the row shows or hides the
+members. **Hide group** hides the members in the view on top of each
+model's own eye, so a model that you had hidden stays hidden when the group
+is shown again. Deleting a group keeps its models, and undoing the delete
+of a model puts it back at its place in its group.
+
+Groups are saved in the `.camproj` file, and a file without groups is
+unchanged. The MCP tools `create_model_group`, `rename_model_group`,
+`set_model_group_members`, `delete_model_group`, `move_model_to_group` and
+`remove_model_from_group` do the same as the browser, each as one undo step.
+Group transforms, copies, arrays and nested groups are not part of this
+release.
+
 ## Place a DXF profile
 
 A DXF drawing is a profile on the stock of one setup, not a solid model.
@@ -210,6 +236,15 @@ a skew turn is refused with both setup names. For a side-on carry the
 column simulation keeps a conservative hull: it can retain extra material,
 but never removes material merely because the setup turned. Read the
 carry note in the verification report.
+
+When the cut history is too large to read exactly (the columns times the
+cuts pass ten million), as after a whole-model rough, a side-on setup is
+carried as the column hull and not refused. The hull is never smaller than
+the body and at most one cell larger on a turned face, and the cuts after
+the turn go into the columns. The next setup is no longer judged against
+the raw block, so its holder and shank checks do not flag uncut stock as
+the part. Any other refusal of the exact read, such as non-finite
+geometry, still refuses by name.
 
 A box stock that keeps its cut history also keeps the machined walls and
 cavities through a side-on quarter turn, not only the column heights. The

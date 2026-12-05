@@ -170,6 +170,36 @@ When earlier cuts cleared the core, CamCraft still tries a clean **Helix** or
 over the cleared core with the note
 `entry: a pass start inside the level has no room for a helix or ramp - the tool is not centre-cutting, plunged over its cleared core`.
 
+**Picked faces limit the clearing.** A 3D Pocket with a face selection
+clears only the footprint of the picked faces, found as 3D Finish finds
+them and cut to the machining region. A selection that cannot limit the
+clearing is refused by name, not read as the whole model: no face, a wall
+seen edge-on along the tool axis, picks on several models, or a footprint
+outside the machining area. A 3D Pocket with no picks, or on the whole
+entity, clears the whole model. A pocket open to the part edge is cut past
+its open edge, as in 2D Pocket; a notch narrower than the tool is refused
+by name.
+
+**A tool that is not centre-cutting (a face mill).** CamCraft enters each
+level, in this order: from the air, clear of the part, then a feed in
+sideways; else a ramp; never a plunge into metal. A whole-model 3D Pocket
+enters each level by a plunge in the air outside the stock for every such
+tool, on Adaptive plans, and on Offset rings and Waterline started
+**Outside**. **Stock to leave** widens that air band, so a level is still
+entered from the air when stock is left. Inside a level, a pass restart
+after a lift first goes down at the nearest end, within one tool diameter,
+of an earlier straight cut, where the disc is already cleared, and feeds in
+from there; where no such end is proved, the entry law above stands. A join
+or restart link never crosses a feed already made at the level's depth.
+The tool may also plunge where the program ahead (or the operation's own
+rest leg, in its coarse pass) has cleared everything under its disc, so a
+face mill finishing after a rough dives straight where the rough cleared
+the stock, instead of ramping from the top.
+
+With **Entry positions (pre-drilled)** on, each level of the plain ladder
+plunges straight down a proved hole of a Drill ahead in the same setup;
+see [Pre-drilled entry](@/guide/operations/operations-2d.md#pre-drilled-entry).
+
 ![CamCraft 3D pocket roughing waterline levels clearing stock above a curved dome surface](../../../images/guide/op-3d-pocket-roughing.png)
 
 ## 3D Finish

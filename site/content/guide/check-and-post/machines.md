@@ -188,6 +188,15 @@ operation, posting and safety rules, using its stated travel, spindle
 range and tool table. The Tormach 24R, xsTECH, Sienci AltMill, Shapeoko, X-Carve and Genmitsu
 3030-PROVer Ultra files declare this kind.
 
+The library also has the **Maxicam S0609** (`maxicam-s0609.mch`), a
+router with strokes of 600 mm in X, 900 mm in Y and 100 mm in Z from the work
+origin, a 6000 mm/min rapid in X and Y, a 1.5 kW spindle, one manual tool
+position and no rigid tapping. The file states no Z rapid, spindle speed,
+feed, coolant, tool mount or safe retract, so set those on the setup where
+the job needs them. Its description records a Weihong NK105 G2 control,
+without a software version, and the file names no post: choose the post in
+the setup.
+
 Router options stay on the **Milling** tab; there is no separate Router
 tab. On the Setups page, **Sheet job** groups the sheet size, thickness,
 Z zero, spoilboard allowance and clamp clearance. The 2D clearing pages
