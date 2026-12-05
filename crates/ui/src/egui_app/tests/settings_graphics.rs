@@ -216,11 +216,15 @@ fn a_disabled_switch_names_the_wireframe_reason_on_hover() {
     let file = temp_file("why");
     let _scratch = Scratch(file.clone());
     let mut h = open_graphics(&file);
-    h.ctx.style_mut(|s| s.interaction.tooltip_delay = 0.0);
+    h.ctx.all_styles_mut(|s| {
+        s.interaction.tooltip_delay = 0.0;
+        s.interaction.show_tooltips_only_when_still = false;
+    });
     h.state_mut().state.display = DisplayMode::Wireframe;
     h.run_steps(2);
     for label in [rows::GROUND_SHADOW, rows::AMBIENT_OCCLUSION] {
-        h.get_by_label(label).hover();
+        let pos = h.get_by_label(label).rect().center();
+        h.hover_at(pos);
         h.run_steps(3);
         assert!(h.query_by_label(rows::NOT_IN_WIREFRAME).is_some(), "{label:?} says why it is off");
     }
