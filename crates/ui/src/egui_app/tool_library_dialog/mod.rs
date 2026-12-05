@@ -127,16 +127,15 @@ pub(crate) fn columns(avail: f32) -> (f32, f32) {
 }
 /// The gap between the window and the screen's edge.
 const MARGIN: f32 = 8.0;
-/// The share of the screen's width left of the Properties pane (the dock's
-/// default split: `layout::BROWSER_FRAC` and `VIEWPORT_FRAC`).
-const BESIDE_PROPS: f32 = 0.77;
 
 /// #3897: the window's width and left edge on a `screen`: [`WIDE_W`] when
 /// it fits left of the Properties pane, else as wide as that space
 /// permits. The window then covers the browser, never Properties.
 #[must_use]
 pub(crate) fn width(screen: egui::Rect) -> (f32, f32) {
-    let right = screen.left() + screen.width() * BESIDE_PROPS - MARGIN;
+    // #5229: the default Properties card has a width in points, at the
+    // right edge of the window.
+    let right = screen.right() - super::workspace::PROPERTIES_ROOM - MARGIN;
     let room = (right - screen.left() - MARGIN).max(320.0);
     let w = WIDE_W.min(room);
     (w, (right - w).max(screen.left() + MARGIN))
@@ -157,7 +156,7 @@ pub(crate) fn tool_library_window(ctx: &egui::Context, state: &mut State) {
     // One window frame for all windows (#4797); the panels give their own margins.
     let frame = super::window_chrome::frame(ctx).inner_margin(0.0);
     super::window_chrome::window(ctx, TITLE)
-        .id(Id::new("tool-library"))
+        .id(Id::unique("tool-library"))
         .title_bar(false)
         .frame(frame)
         .collapsible(false)
@@ -381,10 +380,15 @@ fn tabs(ui: &mut Ui, state: &mut State, tab: &mut ToolEditorTab, col_h: f32, not
         .id_salt("tool_library_editor")
         .auto_shrink([false, false])
         .max_height((col_h - 44.0).max(80.0))
-        .show(ui, |ui| match *tab {
-            ToolEditorTab::Tool => shape = tool_tab::draw(ui, state),
-            ToolEditorTab::Recipes => recipes_tab::draw(ui, state),
-            ToolEditorTab::Details => details_tab::draw(ui, state),
+        .show(ui, |ui| {
+            // egui 0.37's scroll bar takes clicks over the right edge of the
+            // content: keep the flush-right check boxes clear of it (#3384).
+            crate::egui_app::layout::keep_scroll_gutter(ui, 120.0);
+            match *tab {
+                ToolEditorTab::Tool => shape = tool_tab::draw(ui, state),
+                ToolEditorTab::Recipes => recipes_tab::draw(ui, state),
+                ToolEditorTab::Details => details_tab::draw(ui, state),
+            }
         });
     shape
 }

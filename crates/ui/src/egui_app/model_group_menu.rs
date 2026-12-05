@@ -123,7 +123,7 @@ pub(super) fn tree_rename(
             .id(ui.make_persistent_id(("browser-model-group-rename", &key))),
     );
     response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, "Model group name")
+        egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Model group name")
     });
     response.request_focus();
     if state.model_groups.select_all_model_group_name && response.gained_focus() {
@@ -167,8 +167,8 @@ fn draw_picker(
     width: f32,
 ) {
     let id = match &draft {
-        ModelGroupPicker::ChooseGroup { model, .. } => ui.id().with(("model-group-choice", model)),
-        ModelGroupPicker::Members { group, .. } => ui.id().with(("model-group-members", group)),
+        ModelGroupPicker::ChooseGroup { model, .. } => ui.scope_id().with(("model-group-choice", model)),
+        ModelGroupPicker::Members { group, .. } => ui.scope_id().with(("model-group-members", group)),
     };
     let row_anchored = match &draft {
         ModelGroupPicker::ChooseGroup { .. } => true,

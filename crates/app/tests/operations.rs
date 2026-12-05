@@ -14,8 +14,35 @@
 //! -- --ignored`).
 
 mod common;
+// #5189 and its duplicate #5158: an opening under a declared hole is not a wall of it.
+#[path = "operations/hole_over_opening.rs"]
+mod hole_over_opening;
+#[path = "operations/coaxial_hole.rs"]
+mod coaxial_hole;
+#[path = "operations/chord_tolerance.rs"]
+mod chord_tolerance;
+#[path = "operations/flecs_module.rs"]
+mod flecs_module;
 #[path = "operations/rotary_contact.rs"]
 mod rotary_contact;
+#[path = "operations/rotary_flow_spiral.rs"]
+mod rotary_flow_spiral;
+// #4303: the 2D Contour finish sequence.
+#[path = "operations/contour_finish.rs"]
+mod contour_finish;
+#[path = "operations/slot_round_floor.rs"]
+mod slot_round_floor;
+#[path = "operations/contour_dive_stock.rs"]
+mod contour_dive_stock;
+#[path = "operations/contour_dive_carried.rs"]
+mod contour_dive_carried;
+#[path = "operations/contour_dive_carry_precision.rs"]
+mod contour_dive_carry_precision;
+#[path = "operations/contour_arc_lead_ramp.rs"]
+mod contour_arc_lead_ramp;
+// #1449 (third slice): the Slot's pre-drilled entry.
+#[path = "operations/predrilled_slot.rs"]
+mod predrilled_slot;
 
 use flecs_ecs::prelude::World;
 
@@ -87,6 +114,8 @@ fn contour_params() -> OpParams {
         blend_turns: false, blend_radius: None,
         links: camcraft_app::links::Links::PLANAR,
         chain_overrides: Vec::new(),
+        finish: None,
+        finish_feed: None,
         picks: Default::default(),
     }
 }
@@ -115,6 +144,7 @@ fn slot_params() -> OpParams {
         tilt: None,
         extend_start: 0.0,
         extend_end: 0.0,
+        floor_radius: 0.0,
         picks: Default::default(),
     }
 }
@@ -2532,6 +2562,8 @@ fn a_closed_chain_routes_the_boundary_path_not_a_centerline() {
         blend_turns: false, blend_radius: None,
         links: camcraft_app::links::Links::PLANAR,
         chain_overrides: Vec::new(),
+        finish: None,
+        finish_feed: None,
         picks: Default::default(),
     };
     history.execute(
@@ -3355,6 +3387,8 @@ fn selection_notes_report_stitching_and_extension() {
         blend_turns: false, blend_radius: None,
         links: camcraft_app::links::Links::PLANAR,
         chain_overrides: Vec::new(),
+        finish: None,
+        finish_feed: None,
         picks: Default::default(),
     };
     let notes = operation::selection_notes(&world, None, &items, &contour);
@@ -3404,6 +3438,8 @@ fn contour_at(side: Side, z: f64) -> OpParams {
         blend_turns: false, blend_radius: None,
         links: camcraft_app::links::Links::PLANAR,
         chain_overrides: Vec::new(),
+        finish: None,
+        finish_feed: None,
         picks: Default::default(),
     }
 }
@@ -4096,6 +4132,7 @@ fn finish_params(top_z: f64, bottom_z: f64, tolerance: f64) -> OpParams {
         pass_start: camcraft_app::machining2d::PassStart::Auto,
         stepover: None,
         tolerance,
+        chord_tolerance: None,
         clearance_z: Height::fixed(25.0),
         retract_z: None,
         top_z: Height::fixed(top_z),
@@ -4989,6 +5026,7 @@ fn verifies_clean(world: &World, op: &str) {
 fn flow5d_params(top_z: f64, bottom_z: f64) -> OpParams {
     OpParams::Flow5D {
         tolerance: 0.1,
+        chord_tolerance: None,
         stepover: Some(2.0),
         clearance_z: Height::fixed(25.0),
         retract_z: None,
@@ -5008,6 +5046,7 @@ fn flow5d_params(top_z: f64, bottom_z: f64) -> OpParams {
 fn contour5d_params(top_z: f64, bottom_z: f64) -> OpParams {
     OpParams::Contour5D {
         tolerance: 0.1,
+        chord_tolerance: None,
         clearance_z: Height::fixed(25.0),
         retract_z: None,
         top_z: Height::fixed(top_z),
@@ -5072,6 +5111,7 @@ const HILL_RIM_Z: f64 = 6.0;
 fn parallel5d_params(top_z: f64, bottom_z: f64) -> OpParams {
     OpParams::Parallel5D {
         tolerance: 0.1,
+        chord_tolerance: None,
         stepover: Some(2.0),
         clearance_z: Height::fixed(25.0),
         retract_z: None,
@@ -5293,11 +5333,11 @@ fn axis_twins_refuse_nonsense_pose_at_creation() {
             op,
         )
     };
-    let OpParams::Contour5D { tolerance, .. } = contour5d_params(18.0, DOME_RIM_Z) else {
+    let OpParams::Contour5D { tolerance, chord_tolerance: None, .. } = contour5d_params(18.0, DOME_RIM_Z) else {
         unreachable!()
     };
     let mut zero_tol = contour5d_params(18.0, DOME_RIM_Z);
-    if let OpParams::Contour5D { tolerance: t, .. } = &mut zero_tol {
+    if let OpParams::Contour5D { tolerance: t, chord_tolerance: None, .. } = &mut zero_tol {
         *t = 0.0;
     }
     assert!(
@@ -5373,6 +5413,7 @@ fn blade_mesh() -> camcraft_app::geometry::Mesh {
 fn swarf_params(top_z: f64, bottom_z: f64) -> OpParams {
     OpParams::Swarf {
         tolerance: 0.1,
+        chord_tolerance: None,
         stepover: Some(2.0),
         clearance_z: Height::fixed(25.0),
         retract_z: None,
@@ -5393,6 +5434,7 @@ fn swarf_params(top_z: f64, bottom_z: f64) -> OpParams {
 fn advanced_swarf_params(top_z: f64, bottom_z: f64, passes: u32) -> OpParams {
     OpParams::AdvancedSwarf {
         tolerance: 0.1,
+        chord_tolerance: None,
         stepover: Some(2.0),
         clearance_z: Height::fixed(25.0),
         retract_z: None,
@@ -5652,7 +5694,7 @@ fn advanced_swarf_refuses_passes_nonsense_at_creation() {
     mk(advanced_swarf_params(11.0, -11.0, 1), "SwOne").expect("1 is the plain ladder alone");
     mk(advanced_swarf_params(11.0, -11.0, 4), "SwFour").expect("4 is the ladder's reach");
     let mut zero_tol = swarf_params(11.0, -11.0);
-    if let OpParams::Swarf { tolerance, .. } = &mut zero_tol {
+    if let OpParams::Swarf { tolerance, chord_tolerance: None, .. } = &mut zero_tol {
         *tolerance = 0.0;
     }
     assert!(matches!(
@@ -5781,6 +5823,7 @@ fn freeform_box() -> camcraft_app::geometry::Mesh {
 fn rotary_contour_params(top_z: f64, bottom_z: f64) -> OpParams {
     OpParams::RotaryContour {
         tolerance: 0.1,
+        chord_tolerance: None,
         clearance_z: Height::fixed(25.0),
         retract_z: None,
         top_z: Height::fixed(top_z),
@@ -5803,6 +5846,7 @@ fn rotary_contour_params(top_z: f64, bottom_z: f64) -> OpParams {
 fn rotary_parallel_params(top_z: f64, bottom_z: f64) -> OpParams {
     OpParams::RotaryParallel {
         tolerance: 0.1,
+        chord_tolerance: None,
         stepover: Some(2.0),
         clearance_z: Height::fixed(25.0),
         retract_z: None,
@@ -6221,7 +6265,7 @@ fn rotary_twins_refuse_nonsense_pose_at_creation() {
         CreateOperation::new(&world, name, "BN-0600", SrcRef::Entity("lathe".into()), op)
     };
     let mut zero_tol = rotary_contour_params(14.0, -14.0);
-    if let OpParams::RotaryContour { tolerance, .. } = &mut zero_tol {
+    if let OpParams::RotaryContour { tolerance, chord_tolerance: None, .. } = &mut zero_tol {
         *tolerance = 0.0;
     }
     assert!(matches!(
@@ -7548,6 +7592,7 @@ fn rotary_flow_params(clearance: f64) -> OpParams {
         feed: 500.0,
         plunge_feed: 100.0,
         climb: true,
+        link_style: camcraft_app::multiaxis::RotaryLinkStyle::Lift,
         lead_deg: 0.0,
         lag_deg: 0.0,
         max_tilt_deg: 60.0,

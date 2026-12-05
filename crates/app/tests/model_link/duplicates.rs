@@ -291,6 +291,7 @@ fn linked_updates_keep_every_followed_pick_and_review_line_through_undo_redo() {
     let linked = ModelSource {
         path: dir.part().to_string_lossy().into_owned(),
         sha256: "a".repeat(64),
+        base: None,
     };
     for name in ["part", "part (2)"] {
         let mut command = ImportModel::from_mesh(name, old.clone());

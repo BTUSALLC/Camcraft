@@ -5,7 +5,7 @@
 //! Provenance: our own tests over our own ribbon cell.
 
 use egui::{Color32, Pos2, Rect, Shape, Vec2};
-use egui_kittest::Harness;
+use crate::egui_app::test_harness::Harness;
 
 use super::ribbon_rows::{each_theme, line_h};
 use crate::egui_app::ribbon_cell::cell_box;
@@ -31,7 +31,7 @@ fn flat(shape: &Shape, out: &mut Vec<Shape>) {
 fn paint(pal: Tokens, toggled: bool, hover: bool) -> Painted {
     let cell = Rect::from_min_size(Pos2::new(10.0, 10.0), Vec2::new(CELL_W, pal.cell_h));
     let mut h = Harness::builder().with_size(Vec2::new(120.0, 120.0)).build_ui(move |ui| {
-        let _ = painted::cell(ui, egui::Id::new("cell_2752"), cell, "Paths", &pal, true, toggled, None);
+        let _ = painted::cell(ui, egui::Id::unique("cell_2752"), cell, "Paths", &pal, true, toggled, None);
     });
     h.run_steps(2);
     if hover {
@@ -102,8 +102,11 @@ fn the_cell_box_stops_clear_of_the_caption_row() {
         let label_bottom = pal.glyph_px + 2.0 + line_h(pal.font_label);
         let bx = cell_box(cell, label_bottom, &pal);
         assert!(bx.bottom() >= cell.bottom(), "{name}: the box is never shorter than the cell");
-        assert!(bx.bottom() >= label_bottom.min(cell.bottom() + pal.ribbon_caption_gap - 2.0), "{name}: label cut");
+        // #5500: the revD rows put the caption row right under the cell
+        // (gap 0), so the box may reach the cell's bottom and no further.
+        let floor = cell.bottom() + (pal.ribbon_caption_gap - 2.0).max(0.0);
+        assert!(bx.bottom() >= label_bottom.min(floor), "{name}: label cut");
         let huge = cell_box(cell, 1000.0, &pal);
-        assert!(huge.bottom() <= cell.bottom() + pal.ribbon_caption_gap - 2.0 + 0.01, "{name}: box enters the caption row");
+        assert!(huge.bottom() <= floor + 0.01, "{name}: box enters the caption row");
     }
 }

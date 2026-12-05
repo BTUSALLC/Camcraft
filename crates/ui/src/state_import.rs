@@ -39,7 +39,9 @@ impl State {
                                 command = command.renamed(&linked);
                             }
                             if let Some(source) = command.source.as_mut() {
+                                // #3691: the folder the text is read against rides too.
                                 source.path = link.path;
+                                source.base = link.base;
                             }
                         }
                         Ok(None) => {}

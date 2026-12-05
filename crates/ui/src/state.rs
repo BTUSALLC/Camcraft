@@ -49,6 +49,8 @@ mod linked_import_ui;
 mod import_ui;
 #[path = "state_per_op.rs"]
 mod per_op;
+#[path = "state_paste.rs"]
+mod paste;
 pub use model_group_ui::{ModelGroupAction, ModelGroupPicker, ModelGroupViewState};
 #[path = "state_stock_pose.rs"]
 mod stock_pose;
@@ -73,6 +75,8 @@ mod tool_library_dialog;
 #[path = "state_tool_rename.rs"]
 mod tool_rename;
 pub use tool_rename::RenameDraft;
+#[path = "state_tool_drafts.rs"]
+mod tool_drafts;
 pub use tool_library_dialog::{
     EditorFace, HoldersView, LibraryPage, PreviewMode, ToolCategory, ToolEditorTab, ToolLibraryView, ToolSource,
 };
@@ -98,6 +102,9 @@ mod holder_search;
 pub(crate) use holder_search::{HolderHits, HolderItem, holder_hits};
 #[cfg(test)]
 pub(crate) use holder_search::holder_searches;
+#[path = "state_component_mesh.rs"]
+mod component_mesh_ui;
+pub use component_mesh_ui::{MeshDraft, MeshFrameDraft, MeshJob};
 #[path = "state_component_views.rs"]
 mod component_views;
 pub use component_views::{
@@ -177,12 +184,17 @@ pub use tool_cutter_ui::ToolCutterUi;
 mod recent_ui;
 #[path = "state_read_only.rs"]
 mod read_only_ui;
+#[path = "state_save.rs"]
+mod save_ui;
 #[path = "state_wcs.rs"]
 mod wcs_ui;
 #[path = "state_view.rs"]
 mod view_prefs_ui;
+#[path = "state_components_location.rs"]
+mod components_location_ui;
 #[path = "state_prefs.rs"]
 mod prefs_ui;
+pub use prefs_ui::theme_label;
 #[path = "state_setups.rs"]
 mod setups_ui;
 #[path = "state_step_budget.rs"]
@@ -346,6 +358,13 @@ pub enum CommandKind {
         setup: String,
         value: Option<f64>,
     },
+    /// #3592: a setup states (or clears) where its trunnion A pivot stands
+    /// and the point its work offset is set on (`SetSetupTrunnion`).
+    SetupTrunnion {
+        setup: String,
+        pivot: Option<[f64; 3]>,
+        datum: Option<camcraft_app::setup_trunnion::WorkDatum>,
+    },
     /// #1031: state (`Some`) or clear a setup's workholding maximum rpm
     /// (`SetSetupWorkholdingRpm`).
     SetSetupWorkholdingRpm { setup: String, max_rpm: Option<f64> },
@@ -492,6 +511,8 @@ pub enum CommandKind {
     /// #3898: a component action of the tool library window (the
     /// component table, a tool's component stack, the user library file).
     Component(ComponentAction),
+    /// #3643: the component editor's "Body from file…" - one `SetComponentMesh`.
+    SetComponentMesh(Box<MeshJob>),
     /// The document's workpiece material (M13.2); `None` states none.
     SetWorkMaterial(Option<camcraft_app::tools::WorkMaterial>),
     /// The op page's "Apply suggestion" (M13.2): feed + spindle speed
@@ -855,8 +876,14 @@ pub enum CommandKind {
     ImportDxf { source: DxfSource, units: Option<camcraft_app::units::Unit> },
     /// #1863: the units prompt's answer (`None` - Cancel).
     ResolveDxfUnits(Option<camcraft_app::units::Unit>),
+    /// #2679: place typed text on the setup's stock top - one `InsertText`.
+    InsertTextProfile { setup: Option<String>, options: camcraft_app::commands::TextOptions },
     /// #1863: move and turn a DXF profile on its stock top - one `MoveSketch`.
     MoveSketch { name: String, x: f64, y: f64, angle_deg: f64 },
+    /// #5049: move chains of a DXF or SVG profile to a layer - one `MoveChainsToLayer`.
+    MoveChainsToLayer { name: String, chains: Vec<camcraft_app::geometry::sketch_chains::ChainId>, layer: String },
+    /// #5049: split a profile into one profile for each part - one `SplitSketch`.
+    SplitSketch { name: String },
     /// #4464: place a recipe profile and a 2D Contour in one undo step. Depth is in mm below stock top.
     AddQuickOp { recipe: Result<SketchRecipe, CommandError>, tool: String, depth: f64 },
     /// #4464: give an existing recipe profile new dimensions.
@@ -1797,6 +1824,13 @@ pub struct State {
     /// Viewport image rect in logical screen coords; the shell publishes it
     /// each frame, `interact` hit-tests pointer events against it.
     pub viewport_rect: ([f32; 2], [f32; 2]),
+    /// #5354: the workspace ground in logical screen coords - the whole
+    /// central area the 3D target covers, under the cards. Only drawing
+    /// reads it (`egui_app::view_lens`); picks read `viewport_rect`.
+    pub ground_rect: ([f32; 2], [f32; 2]),
+    /// #5354 review: the frame's one lens decision, made right after the
+    /// 3D target is sized; the 3D pass and the viewport pane both read it.
+    pub(crate) view_cut: crate::egui_app::view_lens::Cut,
     /// Live viewport drag (orbit/pan/zoom), driven by the shell's pointer layer.
     pub drag: Option<DragMode>,
     /// The nav tool latched on the viewport's control ribbon: `None`
@@ -1941,7 +1975,7 @@ pub struct State {
     /// click or command writes over that line; this keeps the reason.
     pub post_refusal: Option<crate::egui_app::post_refusal::PostRefusal>,
     /// #157, #2262: the Debug info panel is in the dock (docked or
-    /// floating). Mirrored from the dock each frame by `layout::settle`;
+    /// floating). Mirrored from the dock each frame by `Workspace::settle`;
     /// view state - never a command.
     pub debug_info_open: bool,
     /// #1696: the Report an issue window is open. View state - never a
@@ -2001,20 +2035,21 @@ pub struct State {
     /// not undoable, not saved; the ribbon's draw retires it when a
     /// machine or document change takes the section away.
     pub ribbon_more: Option<camcraft_app::operation::Section>,
-    /// The machine door's open flag (the ribbon law): same law as
-    /// `ribbon_more` - a frame fact, not a document fact, retired by
-    /// any choice or outside press; at most one dropdown is open at a
-    /// time, so the two toggles close each other.
-    pub ribbon_mode_open: bool,
-    /// The View door's open flag: the same dropdown law as
-    /// `ribbon_mode_open` (one door open at a time, a frame fact).
+    /// The View door's open flag. At most one ribbon dropdown is open.
     pub ribbon_view_open: bool,
     /// The Theme door's open flag (#441): the same dropdown law as
     /// `ribbon_view_open` - a frame fact, one door open at a time.
     pub ribbon_theme_open: bool,
+    /// #5500: the ribbon's workflow tab and mode list (view state).
+    pub ribbon_view: crate::ribbon_tabs::RibbonView,
     /// #2384: the start page is up, opened over this `doc_version`; a
     /// changed document closes it (`egui_app::home::is_open`). View state.
     pub home_page: Option<u64>,
+    /// #3030: manual Help window, ephemeral and never saved in a project.
+    pub tips_open: bool,
+    pub shortcuts_open: bool,
+    /// #3030: per-user start-page tip preference.
+    pub show_start_tip: bool,
     /// The open recent-files drop-down (#662) under the Open (projects)
     /// or Model (models) button - the same door law, one open at a time.
     pub ribbon_recent_open: Option<camcraft_app::recent::RecentKind>,
@@ -2062,9 +2097,10 @@ pub struct State {
     pub setup_name_draft: String,
     /// The window's pending dock ask (see [`PanelSetupAsk`]).
     pub panel_setup_ask: Option<PanelSetupAsk>,
-    /// #4483: each folded side pane, its open share and its split width
-    /// (`layout::fold::PaneFolds`). View state, like the dock it belongs to.
-    pub(crate) pane_folds: Vec<(crate::egui_app::shell::Tab, f32, f32)>,
+    /// #5231 on #5230: the bottom edge (screen y) of the lowest fold pill
+    /// at the view's left, as the last frame drew it; `None` when no pill
+    /// stands there. The heights key card starts below it. View state.
+    pub(crate) left_pill_bottom: Option<f32>,
     /// The browser row whose retype menu stands open (M9.1): the op's
     /// name, anchored to its row and recomputed per frame like the
     /// ribbon's dropdowns - a frame fact, not a document fact; the
@@ -2477,6 +2513,8 @@ impl State {
             doc_version: 0,
             selection_version: 0,
             viewport_rect: ([0.0, 0.0], [0.0, 0.0]),
+            ground_rect: ([0.0, 0.0], [0.0, 0.0]),
+            view_cut: crate::egui_app::view_lens::Cut::default(),
             drag: None,
             nav_tool: None,
             pick_box: None,
@@ -2552,12 +2590,15 @@ impl State {
             field_mode: None,
             stock_mesh: camcraft_app::stock_export::MeshCache::default(),
             ribbon_more: None,
-            ribbon_mode_open: false,
             ribbon_view_open: false,
             ribbon_theme_open: false,
+            ribbon_view: crate::ribbon_tabs::RibbonView::default(),
             settings_open: false,
             settings_section: crate::egui_app::settings_window::Section::Appearance,
             home_page: None,
+            tips_open: false,
+            shortcuts_open: false,
+            show_start_tip: true,
             ribbon_recent_open: None,
             recent: camcraft_app::recent::RecentFiles::default(),
             recent_store: None,
@@ -2575,7 +2616,7 @@ impl State {
             panel_setups_open: false,
             setup_name_draft: String::new(),
             panel_setup_ask: None,
-            pane_folds: Vec::new(),
+            left_pill_bottom: None,
             tree_menu: None,
             retype_confirm: None,
             rename_draft: None,
@@ -3208,7 +3249,7 @@ impl State {
                     }
                 };
                 if !missing && let Some(k) = stitched.get(gi).copied().flatten() {
-                    label.push_str(&format!(" · → ring {}", k + 1));
+                    label.push_str(&format!(" · -> ring {}", k + 1));
                 }
                 GeoChip {
                     sel: g.clone(),
@@ -3301,31 +3342,6 @@ impl State {
             needs_review: model::operation_meta_of(&self.world, &entity).needs_review,
         });
         self.status = format!("copied operation {label}");
-    }
-
-    pub(crate) fn paste_operation(&mut self) {
-        let Some(clip) = self.operation_clipboard.clone() else {
-            self.status = String::from("nothing to paste: copy an operation first");
-            return;
-        };
-        let base = format!("{} Copy", clip.label);
-        let mut suffix = 1usize;
-        let name = loop {
-            let candidate = if suffix == 1 { base.clone() } else { format!("{base} {suffix}") };
-            let taken = !model::name_is_free(&self.world, &candidate)
-                || camcraft_app::setup::operation_order(&self.world)
-                    .into_iter()
-                    .any(|(key, entity)| model::operation_label(&self.world, &key, &entity) == candidate);
-            if !taken {
-                break candidate;
-            }
-            let Some(next) = suffix.checked_add(1) else {
-                self.status = String::from("paste failed: too many copies of this operation");
-                return;
-            };
-            suffix = next;
-        };
-        self.pending.push_back(CommandKind::PasteOperation { name, operation: clip.operation, needs_review: clip.needs_review });
     }
 
     /// Names of the tool entities, in document order.
@@ -3449,9 +3465,12 @@ impl State {
         self.ai_mcp_inbox = Some(inbox);
     }
 
-    fn reset_ai_document(&mut self) {
+    /// Retire pending work and drafts for the document being replaced.
+    fn reset_document_work(&mut self) {
         self.ai_chat.invalidate_document();
         self.reset_ai_inbox();
+        self.abandon_imports();
+        self.sketch_ui.text = None;
     }
 
     fn project_snapshot_json(&mut self) -> serde_json::Value {
@@ -3568,8 +3587,7 @@ impl State {
             CommandKind::ImportFile(path) => self.import_path(path),
             CommandKind::NewDocument => {
                 self.guided_tool = None;
-                self.reset_ai_document();
-                self.abandon_imports();
+                self.reset_document_work();
                 self.setups_ui.guide = None;
                 self.project_path = None;
                 self.project_read_only = false;
@@ -3751,6 +3769,7 @@ impl State {
             CommandKind::SetupOwnPost { setup, own } => self.own_post(&setup, own),
             CommandKind::SetupOwnPostOptions { setup, own } => self.own_post_options(&setup, own),
             CommandKind::SetupNoseToAxis { setup, value } => self.set_setup_nose(&setup, value),
+            CommandKind::SetupTrunnion { setup, pivot, datum } => self.set_setup_trunnion(&setup, pivot, datum),
             CommandKind::SetSetupWorkholdingRpm { setup, max_rpm } => self.set_workholding_rpm(&setup, max_rpm),
             CommandKind::SetSheetJob { setup, job } => self.set_sheet_job(&setup, job),
             CommandKind::FaceToSize(spec) => self.face_to_size(&spec),
@@ -3864,6 +3883,7 @@ impl State {
                 self.run_set_tool_holder(&name, &entry, gauge, projection)
             }
             CommandKind::Component(action) => self.run_component(action),
+            CommandKind::SetComponentMesh(job) => self.run_set_component_mesh(*job),
             CommandKind::ChangeTool { name, tool } => {
                 match ChangeTool::new(&self.world, &name, tool) {
                     Ok(command) => {
@@ -4448,7 +4468,10 @@ impl State {
             CommandKind::AddDxfProfileDialog => self.add_dxf_profile_dialog(),
             CommandKind::ImportDxf { source, units } => self.import_dxf(source, units),
             CommandKind::ResolveDxfUnits(units) => self.resolve_dxf_units(units),
+            CommandKind::InsertTextProfile { setup, options } => self.insert_text_profile(setup.as_deref(), &options),
             CommandKind::MoveSketch { name, x, y, angle_deg } => self.move_sketch(&name, x, y, angle_deg),
+            CommandKind::MoveChainsToLayer { name, chains, layer } => self.move_chains_to_layer(&name, &chains, &layer),
+            CommandKind::SplitSketch { name } => self.split_sketch(&name),
             CommandKind::AddQuickOp { recipe, tool, depth } => self.add_quick_op(recipe, &tool, depth),
             CommandKind::EditSketchRecipe { name, recipe } => self.edit_sketch_recipe(&name, recipe),
             CommandKind::InsertBuiltinVise { setup, params, fit_stock, pos, yaw_deg } => {
@@ -4810,8 +4833,7 @@ impl State {
         use camcraft_app::commands::{color_vision_of, color_vision_set, theme_set};
         theme_set(&loaded, &theme_of(&self.world));
         color_vision_set(&loaded, color_vision_of(&self.world));
-        self.reset_ai_document();
-        self.abandon_imports();
+        self.reset_document_work();
         self.setups_ui.guide = None;
         self.project_path = None;
         self.project_read_only = false;
@@ -4840,29 +4862,6 @@ impl State {
         // #1997: the orbit pivot is the new document's part and stock, never
         // the old document's target (the envelope is not in the bounds).
         self.frame_all();
-    }
-
-    pub(crate) fn save_project_path(&mut self, path: PathBuf) {
-        if self.refuse_read_only_save(&path) {
-            return;
-        }
-        // #3608: when the file on disk changed after the open or the last
-        // save, the save waits for the Overwrite prompt; nothing is written.
-        if !self.may_save_over(&path) {
-            return;
-        }
-        match project::save(&self.world, &path) {
-            Ok(()) => {
-                // What is on disk now matches the history position (#107).
-                self.history.mark_clean();
-                self.save_guard.stamp = camcraft_app::project::DiskStamp::of(&path);
-                self.status = format!("saved {}", path.display());
-                self.note_recent(camcraft_app::recent::RecentKind::Project, &path);
-                self.project_path = Some(path);
-                self.project_read_only = false;
-            }
-            Err(err) => self.status = format!("save failed: {err}"),
-        }
     }
 
     #[must_use]
@@ -4962,11 +4961,7 @@ impl State {
             Err(err) => {
                 let reason = err.to_string();
                 self.status = format!("post refused: {reason}");
-                self.post_refusal = Some(crate::egui_app::post_refusal::PostRefusal {
-                    path,
-                    reason,
-                    doc_version: self.doc_version,
-                });
+                self.post_refusal = Some(crate::egui_app::post_refusal::PostRefusal::new(self, path, reason));
             }
         }
     }
@@ -5083,19 +5078,6 @@ fn pick_post_file() -> Option<PathBuf> {
     crate::file_dialog::FileDialog::new()
         .add_filter("Post Script", &["cps"])
         .pick_file()
-}
-
-/// What the status line calls the document's theme: built-ins by name,
-/// a file by path - the `post_label` law, one truth for what the screen
-/// wears. (The switcher's row labels may read richer for a discovered
-/// file; the reference is the law, the label is furniture.)
-#[must_use]
-pub fn theme_label(world: &World) -> String {
-    match theme_of(world) {
-        ThemeRef::Dark => "Dark".to_owned(),
-        ThemeRef::Named(name) => titled(&name),
-        ThemeRef::File(path) => path,
-    }
 }
 
 fn titled(s: &str) -> String {

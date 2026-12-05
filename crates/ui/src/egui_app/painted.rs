@@ -49,16 +49,16 @@ pub use super::ribbon_cell::cell;
 /// Attach an AccessKit `MenuItem` node to a custom-painted dropdown row.
 pub(super) fn menu_item(resp: &Response, label: &str, enabled: bool, checked: Option<bool>) {
     resp.widget_info(|| match checked {
-        Some(on) => egui::WidgetInfo::selected(egui::WidgetType::Button, enabled, on, label),
-        None => egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, label),
+        Some(on) => egui::WidgetInfo::selected(egui::Role::Button, enabled, on, label),
+        None => egui::WidgetInfo::labeled(egui::Role::Button, enabled, label),
     });
     resp.ctx
         .accesskit_node_builder(resp.id, |b| b.set_role(egui::accesskit::Role::MenuItem));
 }
 
 /// A group caption in its own row, its top at `row_top`, centred on
-/// `mid_x`, faint ink. Painted only when it fits inside `width` (the
-/// group's own span): a caption wider than its group would run under the
+/// `mid_x`, dim ink. Painted only when it fits inside `width` (the
+/// group's own span and its half of each divider gap): a caption wider than its group would run under the
 /// neighbour's, so single-door groups - whose cell already names the
 /// section - skip it (#948). Returns whether it was painted.
 pub fn caption(
@@ -115,6 +115,8 @@ pub struct Row {
     pub icon: Option<Icon>,
     /// An op row's status badge (#661), painted small over `icon`.
     pub badge: Option<Icon>,
+    /// The fixed state column at the right of the row (#5498): word and glyph.
+    pub state: Option<super::tree_state::RowState>,
     /// Selection band - the WORLD's selection mirrored, never a local flag.
     pub selected: bool,
     pub hidden: bool,
@@ -162,8 +164,8 @@ pub struct TreeHit {
 /// label ink and its eye the suffix ink (#524). The label is body text; the
 /// suffix and a hidden row step down to the dim tier - never the faint
 /// (disabled) one, which reads ~3:1 on the light strip. A selected row is
-/// all body text: the dim tier does not clear the selection fill. Every
-/// ink here clears `contrast::BODY` on the ground it is painted on,
+/// all body text. The label clears `contrast::BODY` and the suffix
+/// `contrast::DIM` (#655 contrast rule) on the ground it is painted on,
 /// pinned by tree_ink_tests.
 #[must_use]
 pub fn row_inks(pal: &Tokens, hidden: bool, selected: bool) -> (Color32, Color32) {
@@ -214,16 +216,19 @@ pub fn tree(
         // Row first, eye after: egui allocates topmost right-first by
         // creation order; the eye pixel is created later so the eye
         // claims the click, not the row.
-        let row_resp = ui.interact(rr, ui.id().with(("tree-row", ix)), Sense::click_and_drag());
+        let row_resp = ui.interact(rr, ui.scope_id().with(("tree-row", ix)), Sense::click_and_drag());
         row_resp.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("Browser: {}", row.label))
+            let mut info = egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Browser: {}", row.label));
+            // The state word is the accessible value (#5498); the name stays the label.
+            info.current_text_value = row.state.as_ref().map(|st| st.word.to_owned());
+            info
         });
         let eye_rect = if has_eye(row.kind) {
             let er = Rect::from_center_size(
                 Pos2::new(rr.right() - eye_reserve * 0.5, rr.center().y),
                 Vec2::new(eye_w, glyph_px),
             );
-            let r = ui.interact(er.intersect(rr), ui.id().with(("tree-eye", ix)), Sense::click());
+            let r = ui.interact(er.intersect(rr), ui.scope_id().with(("tree-eye", ix)), Sense::click());
             if r.clicked() {
                 hit.eye = Some(ix);
             }
@@ -260,7 +265,7 @@ pub fn tree(
         }
         if matches!(row.kind, Kind::Setup(_)) {
             let radio_rect = Rect::from_center_size(Pos2::new(gx, rr.center().y), Vec2::splat(glyph_px));
-            if ui.interact(radio_rect.intersect(rr), ui.id().with(("tree-radio", ix)), Sense::click()).clicked() {
+            if ui.interact(radio_rect.intersect(rr), ui.scope_id().with(("tree-radio", ix)), Sense::click()).clicked() {
                 hit.radio = Some(ix);
             }
         }
@@ -322,7 +327,9 @@ pub fn tree(
             _ => ink,
         };
         let reserve = if has_eye(row.kind) { eye_reserve } else { pad_x };
-        let max_w = (rr.right() - reserve - (gx + label_dx)).max(0.0);
+        // The state column keeps its room; the name and suffix take the cut.
+        let state_w = row.state.as_ref().map_or(0.0, |st| st.width(painter, st.ink(pal, row.selected), font_suffix, glyph_px) + suffix_gap);
+        let max_w = (rr.right() - reserve - state_w - (gx + label_dx)).max(0.0);
         let mut job = LayoutJob {
             wrap: TextWrapping::truncate_at_width(max_w),
             ..LayoutJob::default()
@@ -348,6 +355,12 @@ pub fn tree(
             galley,
             ink,
         );
+        if let Some(st) = &row.state {
+            st.paint(painter, st.ink(pal, row.selected), icons, Pos2::new(rr.right() - reserve, rr.center().y), font_suffix, glyph_px);
+            if !st.hover.is_empty() {
+                row_resp.clone().on_hover_text(&st.hover);
+            }
+        }
         if row_resp.clicked()
             && hit.eye != Some(ix)
             && hit.radio != Some(ix)
@@ -367,19 +380,8 @@ pub fn tree(
     // after the loop so the response lives past its borrow of `ui`.
     for (ix, r) in eye_resps {
         let tip = if rows[ix].hidden { "Show" } else { "Hide" };
-        r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{tip} {}", rows[ix].label)));
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{tip} {}", rows[ix].label)));
         r.on_hover_text(format!("{tip} in the viewport (view state; geometry still cuts)"));
     }
     hit
-}
-
-/// Ground and hairline under a painted strip (ribbon rows, the status
-/// line): the caller sizes the panel, this makes it read as chrome.
-pub fn strip_bg(painter: &egui::Painter, rect: Rect, pal: &Tokens) {
-    painter.rect_filled(rect, 0.0, pal.strip_fill());
-    let y = rect.bottom() - 0.5;
-    painter.line_segment(
-        [Pos2::new(rect.left(), y), Pos2::new(rect.right(), y)],
-        Stroke::new(1.0, pal.border),
-    );
 }

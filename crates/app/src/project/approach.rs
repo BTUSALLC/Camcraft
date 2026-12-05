@@ -8,7 +8,7 @@
 
 use super::*;
 
-use crate::links::{Approach, Compensation};
+use crate::links::{Approach, Compensation, FeedStart};
 use crate::machining2d::Lead;
 
 /// The changed fields of an op's [`Approach`]; every field absent is
@@ -35,6 +35,11 @@ pub struct ApproachDto {
     pub arc_sweep: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plunge_height: Option<f64>,
+    /// Where a plunge changes from rapid to feed (#4720): written only
+    /// when stated; absent is `Auto` (the plunge height), every earlier
+    /// file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feed_start: Option<FeedStartDto>,
     /// The approach distance outside the stock (#3745), mm: written only
     /// when it differs from the default; absent is the default, every
     /// earlier file.
@@ -86,6 +91,52 @@ pub struct ApproachDto {
     /// absent is the remainder ladder, every earlier file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equal_steps: Option<bool>,
+    /// A typed pre-drilled entry point (#1449): written only when set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub predrilled_point: Option<TypedHoleDto>,
+}
+
+/// A typed pre-drilled entry point (#1449): the hole centre, its diameter
+/// and the Z it is open to at full diameter (mm, world coordinates; the
+/// WCS origin does not shift them), and
+/// the explicit choice "the hole exists". `hole_exists` is always
+/// written, so an MCP patch of `false` reads back.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct TypedHoleDto {
+    pub x: f64,
+    pub y: f64,
+    pub diameter: f64,
+    pub bottom_z: f64,
+    #[serde(default)]
+    pub hole_exists: bool,
+}
+
+/// A stated feed-start height (#4720):
+/// `{"mode": "above_material", "value": mm}` or
+/// `{"mode": "absolute_z", "value": z}` - one flat shape, so an MCP patch
+/// that changes only the mode merges.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(tag = "mode", content = "value", rename_all = "snake_case")]
+pub enum FeedStartDto {
+    AboveMaterial(f64),
+    AbsoluteZ(f64),
+}
+
+fn feed_start_dto(f: FeedStart) -> Option<FeedStartDto> {
+    match f {
+        FeedStart::Auto => None,
+        FeedStart::AboveMaterial(v) => Some(FeedStartDto::AboveMaterial(v)),
+        FeedStart::AbsoluteZ(v) => Some(FeedStartDto::AbsoluteZ(v)),
+    }
+}
+
+fn feed_start_of(d: Option<FeedStartDto>) -> FeedStart {
+    match d {
+        None => FeedStart::Auto,
+        Some(FeedStartDto::AboveMaterial(v)) => FeedStart::AboveMaterial(v),
+        Some(FeedStartDto::AbsoluteZ(v)) => FeedStart::AbsoluteZ(v),
+    }
 }
 
 fn lead_dto(l: Lead) -> LeadDto {
@@ -125,6 +176,7 @@ pub fn approach_to_dto(a: &Approach) -> Option<ApproachDto> {
         arc_radius: num(a.arc_radius, d.arc_radius),
         arc_sweep: num(a.arc_sweep, d.arc_sweep),
         plunge_height: num(a.plunge_height, d.plunge_height),
+        feed_start: feed_start_dto(a.feed_start),
         approach_distance: num(a.approach_distance, d.approach_distance),
         ramp_feed: num(a.ramp_feed, d.ramp_feed),
         plunge_feed: num(a.plunge_feed, d.plunge_feed),
@@ -144,6 +196,13 @@ pub fn approach_to_dto(a: &Approach) -> Option<ApproachDto> {
         start_point: None,
         exit_point: None,
         equal_steps: flag(a.equal_steps, d.equal_steps),
+        predrilled_point: a.typed_hole.map(|h| TypedHoleDto {
+            x: h.x,
+            y: h.y,
+            diameter: h.diameter,
+            bottom_z: h.bottom_z,
+            hole_exists: h.exists,
+        }),
     };
     (dto != ApproachDto::default()).then_some(dto)
 }
@@ -167,6 +226,7 @@ pub fn approach_from_dto(d: Option<&ApproachDto>) -> Approach {
         arc_radius: d.arc_radius.unwrap_or(a.arc_radius),
         arc_sweep: d.arc_sweep.unwrap_or(a.arc_sweep),
         plunge_height: d.plunge_height.unwrap_or(a.plunge_height),
+        feed_start: feed_start_of(d.feed_start),
         approach_distance: d.approach_distance.unwrap_or(a.approach_distance),
         ramp_feed: d.ramp_feed.unwrap_or(a.ramp_feed),
         plunge_feed: d.plunge_feed.unwrap_or(a.plunge_feed),
@@ -189,6 +249,13 @@ pub fn approach_from_dto(d: Option<&ApproachDto>) -> Approach {
             Compensation::Computer
         },
         equal_steps: d.equal_steps.unwrap_or(a.equal_steps),
+        typed_hole: d.predrilled_point.map(|h| crate::links::TypedHole {
+            x: h.x,
+            y: h.y,
+            diameter: h.diameter,
+            bottom_z: h.bottom_z,
+            exists: h.hole_exists,
+        }),
         center_cutting: true,
         // #4739: runtime only - the generation lays the tool's corner over it.
         tool_corner: 0.0,

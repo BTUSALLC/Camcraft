@@ -19,6 +19,7 @@ fn duplicate_rows_keep_pose_links_fidelity_and_group_membership() {
     source.source = Some(ModelSource {
         path: "models/part.stl".to_string(),
         sha256: "b".repeat(64),
+        base: None,
     });
     history.execute(&world, source);
     history.execute(
@@ -87,6 +88,7 @@ fn duplicate_rows_keep_pose_links_fidelity_and_group_membership() {
             Some(ModelSource {
                 path: "models/part.stl".to_string(),
                 sha256: "b".repeat(64),
+                base: None,
             })
         );
     }

@@ -70,3 +70,22 @@ saved files, undo references and MCP clients.
 Adding transforms or geometry later requires a separate kind law and must
 review rendering, fitting, picking, simulation and posting. That work is
 outside this slice.
+
+**Project file version (takeover, 2026-12-02)**
+
+The maintainer decided that a file with a model group must raise the
+project version, so that an older build refuses it with the version
+refusal and not with a serde error on the unknown kind.
+
+- Chosen: a conditional step, v91 (`MODEL_GROUP_PROJECT_VERSION`). Only a
+  file that holds a model group says 91. A file without a group keeps its
+  version. This is the same form as the v86, v89 and v90 steps.
+- Why 91: v89 (trunnion mount, #3592) and v90 (contour finish, #4303) are
+  conditional steps that current builds already read. A compile-time
+  assert keeps `PROJECT_VERSION` below 89. A group file at 89 or 90 would
+  open in those builds and fail on the unknown kind.
+- Dropped: an unconditional step of `PROJECT_VERSION` (88 to 89 is refused
+  by the assert; 88 to 91 makes each file of this build unreadable by
+  current builds and must fold the v89 and v90 steps into the ladder).
+- Compatibility: a file with a group is refused by earlier builds. That is
+  a project-file compatibility break for those files.

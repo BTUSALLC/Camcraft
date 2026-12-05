@@ -46,6 +46,7 @@ fn source_world() -> (flecs_ecs::prelude::World, History) {
     import.source = Some(ModelSource {
         path: "parts/part.step".to_string(),
         sha256: "a".repeat(64),
+        base: None,
     });
     import.source_faces = Some(Arc::clone(&faces));
     history.execute(&world, import);

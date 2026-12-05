@@ -56,6 +56,7 @@ fn tree_click(label: &str) -> painted::TreeHit {
         kind: painted::Kind::ModelGroup(false),
         icon: None,
         badge: None,
+        state: None,
         selected: false,
         hidden: false,
         depth: 1,
@@ -334,13 +335,13 @@ fn paste_operation_names_skip_group_and_operation_labels() {
 #[test]
 fn duplicate_model_reopens_a_closed_properties_panel() {
     let mut harness = shell_harness();
-    crate::egui_app::layout::apply(
-        &mut harness.state_mut().dock,
-        LayoutRequest::Toggle(Panel::Properties),
-    );
+    harness
+        .state_mut()
+        .dock
+        .apply(LayoutRequest::Toggle(Panel::Properties));
     harness.run_steps(2);
     assert!(
-        harness.state().dock.find_tab(&Tab::Properties).is_none(),
+        !harness.state().dock.is_open(&Tab::Properties),
         "Properties starts closed"
     );
 
@@ -352,7 +353,7 @@ fn duplicate_model_reopens_a_closed_properties_panel() {
     harness.run_steps(3);
 
     assert!(
-        harness.state().dock.find_tab(&Tab::Properties).is_some(),
+        harness.state().dock.is_open(&Tab::Properties),
         "duplicating a model opens Properties"
     );
     assert!(matches!(
@@ -376,5 +377,41 @@ fn a_grouped_model_is_not_silently_converted_to_a_fixture() {
     assert_eq!(
         model_group::group_members(&state.world, "ModelGroup1"),
         Some(vec!["A".into()])
+    );
+}
+
+/// The quick-add naming law (M9.1): a press names its operation after the
+/// kind's own label, and the number runs past taken entity names and
+/// reserved group labels, not the count. The names may carry spaces
+/// ("2D Pocket1"): the label is quoted verbatim, exactly what the
+/// ribbon cell and the retype menu row say.
+#[test]
+fn quick_add_names_past_taken_names_and_group_labels() {
+    let mut harness = shell_harness();
+    {
+        let sh = harness.state_mut();
+        for name in ["2D Pocket1", "2D Pocket3"] {
+            sh.state.pending.push_back(CommandKind::CreateOperation {
+                name: name.into(),
+                tool: "EM-0600-4FL".into(),
+                src: SrcRef::Stock,
+                params: crate::operations::quick_params(2),
+            });
+        }
+        sh.state.pending.push_back(CommandKind::ModelGroup(crate::state::ModelGroupAction::Create { label: Some("2D Pocket2".into()), members: vec!["Block".into()] }));
+    }
+    harness.run_steps(2);
+    crate::actions::add_operation(&mut harness.state_mut().state, 2);
+    harness.run_steps(2);
+    let st = &harness.state().state;
+    assert!(
+        model::find_by_name(&st.world, "2D Pocket4").is_some(),
+        "quick-add must advance past the reserved group label (status: {})",
+        st.status
+    );
+    assert!(
+        matches!(&st.ui_target, UiTarget::Operation(n) if n == "2D Pocket4"),
+        "the press click-throughs to the op it just named: {:?}",
+        st.ui_target
     );
 }

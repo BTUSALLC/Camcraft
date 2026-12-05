@@ -52,6 +52,8 @@ impl LinkedModelUpdate {
             let source = ModelSource {
                 path: link.path,
                 sha256: digest.clone(),
+                // #3691: the folder the link text is read against stays.
+                base: link.base,
             };
             let update = match update(world, &name, import, source) {
                 Ok(update) => update,

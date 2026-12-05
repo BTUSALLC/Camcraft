@@ -30,18 +30,6 @@ pub fn of(world: &World, entity: &Entity) -> Option<ModelSource> {
         .filter(|s| !s.path.is_empty())
 }
 
-/// Resolve a stored link. Relative text belongs to the saved project's
-/// folder; an absolute link, or an unsaved project, keeps the path as it
-/// was written.
-#[must_use]
-pub fn resolve(path: &str, project: Option<&Path>) -> PathBuf {
-    let path = Path::new(path);
-    match project.and_then(Path::parent) {
-        Some(folder) if path.is_relative() => folder.join(path),
-        _ => path.to_path_buf(),
-    }
-}
-
 /// Every model linked to `path`, with each model's original link text.
 /// The caller can therefore update every copy and preserve relative links.
 pub fn linked_models_at(
@@ -53,7 +41,7 @@ pub fn linked_models_at(
     let mut links = Vec::new();
     for (name, entity) in crate::model::model_entities(world) {
         let Some(source) = of(world, &entity) else { continue };
-        let linked = identity(&resolve(&source.path, project))?;
+        let linked = identity(&resolve(&source, project))?;
         if linked == opened {
             links.push((name, source));
         }
@@ -74,10 +62,24 @@ pub fn set(world: &World, entity: &Entity, src: Option<&ModelSource>) {
     }
 }
 
+/// The file a link names (#3686, #3691). A relative link is read against
+/// the folder the link records (`base`, set by a save into another
+/// folder), else against the folder of the open project file `project`.
+/// An absolute link, or a relative one with neither folder, keeps the
+/// path as it is.
+#[must_use]
+pub fn resolve(src: &ModelSource, project: Option<&Path>) -> std::path::PathBuf {
+    let p = Path::new(&src.path);
+    match src.base.as_deref().or_else(|| project.and_then(Path::parent)) {
+        Some(dir) if p.is_relative() => dir.join(p),
+        _ => p.to_path_buf(),
+    }
+}
+
 /// The source record for the bytes `data` read from `path`.
 #[must_use]
 pub fn of_bytes(path: &Path, data: &[u8]) -> Option<ModelSource> {
-    digest(data).map(|sha256| ModelSource { path: path.to_string_lossy().into_owned(), sha256 })
+    digest(data).map(|sha256| ModelSource { path: path.to_string_lossy().into_owned(), sha256, base: None })
 }
 
 /// Read `path` and give its source record. An unreadable file is an error
@@ -97,7 +99,7 @@ pub fn read(path: &Path) -> Result<ModelSource, String> {
             Some(got) => hash.update(got),
         }
     }
-    Ok(ModelSource { path: path.to_string_lossy().into_owned(), sha256: hash.finish_hex() })
+    Ok(ModelSource { path: path.to_string_lossy().into_owned(), sha256: hash.finish_hex(), base: None })
 }
 
 /// A browser has no file to read again.
