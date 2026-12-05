@@ -77,6 +77,7 @@ mod spindle_row;
 mod kit_review_5268;
 mod stock_size;
 mod dxf_profile;
+mod stock_text;
 mod stock_sketch_edit;
 mod stock_quick_op;
 mod stock_axis;
@@ -316,6 +317,7 @@ mod window_chrome;
 // #1431: the browser build's Save, Save As and Post as downloads; the rest refused by name.
 mod browser_files;
 mod browser_delete;
+mod browser_rows;
 mod model_groups;
 mod model_groups_picker;
 // #1450: a model file dropped on the window.
@@ -357,6 +359,8 @@ mod setup_post_options_bleed;
 mod import_outward;
 // #1988: painted ribbon cells, tabs, and dropdown rows expose AccessKit nodes.
 mod ribbon_accesskit;
+mod ribbon_fold;
+mod ribbon_search;
 mod ribbon_tabs;
 // #4484: the one command table, the menu bar and its layout test.
 mod command_table;
@@ -2300,15 +2304,15 @@ fn file_keys_queue_their_commands() {
         &mut harness,
         ctrl,
         Key::O,
-        |c| matches!(c, CommandKind::OpenModelDialog),
+        |c| matches!(c, CommandKind::OpenProjectDialog),
         "Ctrl+O",
     );
     expect(
         &mut harness,
-        ctrl_shift,
-        Key::O,
-        |c| matches!(c, CommandKind::OpenProjectDialog),
-        "Ctrl+Shift+O",
+        ctrl,
+        Key::I,
+        |c| matches!(c, CommandKind::OpenModelDialog),
+        "Ctrl+I",
     );
     expect(
         &mut harness,
@@ -2898,8 +2902,10 @@ fn tips_match_the_imgui_table() {
     // The command keys are the platform's: Cmd on macOS, Ctrl elsewhere.
     use crate::shortcut_keys::chord;
     let new_doc = format!("New document\t{}", chord("N"));
-    let model_open = format!("Open a mesh model\t{}", chord("O"));
-    let project_open = format!("Open a project\t{}", chord("Shift+O"));
+    let model_open = format!("Open a mesh model\t{}", chord("I"));
+    let project_open = format!("Open a project\t{}", chord("O"));
+    let run_tip = format!("Generate the selected operation\t{}", chord("G"));
+    let sim_tip = format!("Simulate tool moves (transport bar)\t{}", chord("M"));
     let save = format!("Save the project\t{}", chord("S"));
     let save_as = format!("Save the project under a new name\t{}", chord("Shift+S"));
     let post = format!("Post NC program (validation gate), then review it\t{}", chord("P"));
@@ -2918,11 +2924,11 @@ fn tips_match_the_imgui_table() {
         (Cmd::Tools, "Tool library"),
         (Cmd::Undo, undo.as_str()),
         (Cmd::Redo, redo.as_str()),
-        (Cmd::Run, "Generate the selected operation"),
+        (Cmd::Run, &run_tip),
         (Cmd::Delete, "Delete the selection\tDel"),
         (Cmd::Frame, "Frame all\tF"),
         (Cmd::Paths, "Show every cached toolpath"),
-        (Cmd::Simulate, "Simulate tool moves (transport bar)"),
+        (Cmd::Simulate, &sim_tip),
         (Cmd::Deviate, "Judge the program's stock against the model (deviation map)"),
         (
             Cmd::View,
@@ -3251,7 +3257,7 @@ fn the_nav_bar_drives_view_state() {
     set_pos(&mut harness, c + egui::vec2(30.0, 0.0));
     button_at(&mut harness, egui::PointerButton::Primary, c + egui::vec2(30.0, 0.0), false);
     harness.run_steps(2);
-    assert_ne!(harness.state().state.cam.yaw, 0.9, "the orbit must move yaw");
+    assert_ne!(harness.state().state.cam.yaw, -0.9, "the orbit must move yaw");
     let p = {
         let h = hud(harness.state());
         h.nav_rect(viewcube::Nav::Iso).center()
@@ -3259,7 +3265,7 @@ fn the_nav_bar_drives_view_state() {
     click_viewport(&mut harness, p);
     {
         let sh = harness.state();
-        assert_eq!(sh.state.cam.yaw, 0.9, "Iso is the house yaw, exactly");
+        assert_eq!(sh.state.cam.yaw, -0.9, "Iso is the house yaw, exactly");
         assert_eq!(sh.state.cam.pitch, 0.5);
     }
 
@@ -4998,10 +5004,13 @@ fn a_deleted_tool_marks_the_row_and_the_page_blocked() {
         let (rows, _) = panes::browser_rows(st);
         rows.iter()
             .find(|r| r.label == "Contour1")
-            .map(|r| r.suffix.clone())
+            .map(|r| {
+                let st = r.state.as_ref().expect("state column");
+                format!("{} {} {}", r.suffix, st.word, st.hover)
+            })
             .expect("the op row stays visible")
     };
-    assert!(!row_suffix(&harness.state().state).contains("BLOCKED"));
+    assert!(!row_suffix(&harness.state().state).contains("blocked"));
     harness
         .state_mut()
         .state
@@ -5009,14 +5018,14 @@ fn a_deleted_tool_marks_the_row_and_the_page_blocked() {
         .push_back(CommandKind::DeleteByName("EM-0600-4FL".into()));
     harness.run();
     let suffix = row_suffix(&harness.state().state);
-    assert!(suffix.contains("BLOCKED") && suffix.contains(why), "{suffix}");
+    assert!(suffix.contains("blocked") && suffix.contains(why), "{suffix}");
     let page = format!("Blocked · {why}");
     assert!(harness.query_by_label_contains(&page).is_some(), "the page names the block");
 
     harness.state_mut().state.pending.push_back(CommandKind::Undo);
     harness.run();
     let suffix = row_suffix(&harness.state().state);
-    assert!(!suffix.contains("BLOCKED") && suffix.contains("POST REFUSED"), "the seed is refused, not blocked: {suffix}");
+    assert!(!suffix.contains("blocked") && suffix.contains("refused"), "the seed is refused, not blocked: {suffix}");
     assert!(harness.query_by_label_contains("Status: BLOCKED").is_none(), "undo clears the page");
 }
 
@@ -5303,8 +5312,11 @@ fn rename_button_edits_the_browser_label_through_the_command() {
     harness.get_by_label("Rename").click();
     harness.run();
     assert_eq!(harness.state().state.rename_draft.as_ref().map(|(key, _)| key.as_str()), Some("Contour1"));
+    // The ribbon's command search (#5499) is a text input too: skip it.
+    use egui_kittest::kittest::NodeT as _;
+    let not_search = |n: &egui_kittest::Node<'_>| n.accesskit_node().label().as_deref() != Some(panes::SEARCH_NAME);
     let field = harness.get_all_by_role(egui::accesskit::Role::TextInput)
-        .next().expect("rename field under Name");
+        .find(not_search).expect("rename field under Name");
     field.click();
     harness.run();
     harness.input_mut().events.push(Event::ModifiersChanged(Modifiers::COMMAND));
@@ -5315,7 +5327,7 @@ fn rename_button_edits_the_browser_label_through_the_command() {
     harness.run();
     harness.input_mut().events.push(Event::ModifiersChanged(Modifiers::NONE));
     harness.get_all_by_role(egui::accesskit::Role::TextInput)
-        .next().expect("focused rename field")
+        .find(not_search).expect("focused rename field")
         .type_text("Finish contour");
     harness.run();
     let apply = harness.get_by_label("Apply name").rect().center();
@@ -5365,7 +5377,7 @@ fn vertex_mode_hover_and_click_pick_a_corner() {
     let (_, corner, p) = best.expect("the block shows a corner to the default camera");
 
     // Hover a couple of px off the corner: still within the pick radius.
-    set_pos(&mut harness, p + egui::vec2(2.0, 1.0));
+    set_pos(&mut harness, p + egui::vec2(-2.0, 1.0));
     let hovered = harness.state().state.hover.clone().expect("the corner lights under the cursor");
     assert_eq!(hovered.entity, "Block");
     let Some(FeatureSel::Vertex(hid)) = hovered.feature else {

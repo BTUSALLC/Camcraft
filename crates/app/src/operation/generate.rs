@@ -1081,6 +1081,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             let (holes, hole_notes) =
                 super::predrilled_typed::with_typed(holes, hole_notes, &pp.links.approach, d, &region, frame.is_some())
                     .map_err(GenError::Invalid)?;
+            super::predrilled_typed::clear_of_avoid(&pp.links.approach, avoid_spec.as_ref(), pp.bottom_z, pp.clearance_z.max(pp.top_z))
+                .map_err(GenError::Invalid)?;
             let (relieved_region, zones) = super::corner_relief::check_op_relief(
                 &region,
                 &super::corner_relief::JobReliefCtx {
@@ -3855,6 +3857,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             plunge_feed,
             tolerance,
             kerf,
+            picks,
             ..
         } => {
             if tool.kind != crate::tools::ToolKind::Groove {
@@ -3899,6 +3902,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     kerf: *kerf,
                 },
                 turn_stock,
+            )?;
+            let path = crate::turning::with_radial_picks(
+                path, &material.facets, stock_facets.as_deref(), picks, crate::turning::RadialCut::Part, tool.width, *tolerance,
             )?;
             // #3452: the revolved-blade scan reads a cutoff's kerf as
             // scrap BY DESIGN, so it cannot see a kerf that stands in
@@ -4116,6 +4122,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             feed,
             plunge_feed,
             tolerance,
+            picks,
             ..
         } => {
             if tool.kind != crate::tools::ToolKind::Form {
@@ -4146,6 +4153,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 },
                 turn_stock,
             )?;
+            let path = crate::turning::with_radial_picks(
+                path, &material.facets, stock_facets.as_deref(), picks, crate::turning::RadialCut::Form, tool.width, *tolerance,
+            )?;
             (region, path)
         }
         // M5.2 stage F: turning boring. The tool door names the boring
@@ -4158,6 +4168,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             feed,
             plunge_feed,
             tolerance,
+            picks,
             ..
         } => {
             if tool.kind != crate::tools::ToolKind::Bore {
@@ -4189,6 +4200,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     head_d: tool.diameter,
                     shank_d: tool.shank_d,
                 },
+            )?;
+            let path = crate::turning::with_radial_picks(
+                path, &material.facets, stock_facets.as_deref(), picks, crate::turning::RadialCut::Bore, tool.width, *tolerance,
             )?;
             (region, path)
         }
@@ -4573,6 +4587,11 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             super::turning_holder::judge(&params, &path, &meridian, lathe_body.as_deref(), &tool, &mut verify_prior, &mut warns)
                 .map_err(GenError::Invalid)?;
             warns.extend(workholding_warnings(&path, (&steel_geom, &holder), &fixture_boxes, &workholding, rotary_axis, spindle, mesh_steel));
+            for w in super::turning_pick_steel::hits(
+                &params, &path, &material.facets, &tool, (&workholding.0, &workholding.1),
+            ).map_err(GenError::Invalid)? {
+                if !warns.contains(&w) { warns.push(w); }
+            }
             // ...and the lathe holder against that steel (#1037): the chuck
             // revolved, the tailstock standing.
             if let Some(b) = lathe_body.as_deref() {
@@ -4794,6 +4813,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             // #3525: a cut deeper than the flute length is named by its
             // cause, FIRST - before the move findings that it explains.
             super::flute_law::name_first(&params, &mut path, &mut warns, &geom, &tool_name, stock_top_z);
+            if let Some(why) = super::turning_pick_verdict::refusal(&params, &path, &warns, &material.facets) {
+                return Err(GenError::Invalid(why));
+            }
             Ok((path, warns))
         }
         Some(f) => {
