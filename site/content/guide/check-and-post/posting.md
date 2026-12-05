@@ -244,6 +244,14 @@ path in the label. Check this path when two scripts have similar names.
   the travel check refuses a resolved branch that the machine cannot hold.
   A program near a pole, or one with a limited stroke, can therefore post
   different rotary words than before.
+- **AC trunnion datum:** a setup can state where its AC trunnion A pivot
+  stands and the point its work offset is set on (Setup > Machine; MCP
+  `set_setup_trunnion`). The Mach4 post writes the program from that datum,
+  and a post that cannot read it is refused by name. One file refuses setups
+  that share one work offset with different resolved datum shifts. The
+  non-RTCP AC trunnion pass also refuses, by name, a simultaneous 5-axis
+  section whose work offset origin is not at the world origin, because it
+  would post motion about the wrong point.
 - **Part-in-spindle:** two setups that post one work offset word with
   different work zeros, or one `G43 H` register with different stick-outs,
   are refused by name, because the control holds one value for each word or
@@ -334,6 +342,9 @@ The DIN/ISO post:
 - G200 and G205 follow the control. The iTNC 530 340 49x and older
   controls get no Q395 on G200, and no Q208 or Q395 on G205.
 - Each dwell is G04 F.
+- A helix (a helical ramp entry, thread milling) is written as polar
+  `G12` or `G13` blocks in the form `G91 H.. Z..`. A helix whose computed end
+  point leaves the end of the path by more than 0.016 mm is refused by name.
 - On a machine with a manual tool change at the upper position, the post
   retracts with M92, writes M6 and stops with M0 at each tool change.
 
@@ -350,6 +361,9 @@ and 207 are `206 TAPPING` and `207 RIGID TAPPING` from 34059x-11
 cycle, because the manuals of these releases show two name forms. The
 post refuses the TNC 320, the TNC 620 and the TNC7, and a TNC 640 with
 an automatic tool changer.
+A helix, for example a helical ramp entry, posts as `CC` followed by
+`CP IPA IZ DR`. A helix whose computed end point leaves the path end by more
+than the arc tolerance is refused by name.
 Peck and deep holes post as explicit moves. An arc
 whose radii differ inside the arc tolerance of machine parameter MP 7431
 is accepted. Both posts refuse a tool number above the

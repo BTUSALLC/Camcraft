@@ -18,7 +18,7 @@ class Release030BatchB(unittest.TestCase):
             "`G154 P1` to `G154 P99`", "writes no `F0`".replace("writes", "post writes"),
             "**Haas A about X:**", "G93 inverse time", "**Use rotary brake codes**",
             "**Haas probing on a classic control:**", "`G31 ... M78`", "`G31 ... M79`",
-            "`#3026`", "`#<_task>`", "**Rotary words:**", "**Part-in-spindle:**",
+            "`#3026`", "`#<_task>`", "**Rotary words:**", "**Part-in-spindle:**", "**AC trunnion datum:**", "`G91 H.. Z..`", "`CP IPA IZ DR`",
             "`G43 H` register", "**Fixture strike refusals**", "wire ISO post",
         ):
             with self.subTest(fact=fact):
