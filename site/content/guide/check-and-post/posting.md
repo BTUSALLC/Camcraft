@@ -96,6 +96,11 @@ path in the label. Check this path when two scripts have similar names.
   [Wire and sinker EDM](@/guide/check-and-post/machines.md#wire-and-sinker-edm)).
   Set tank and flushing functions at the control; these posts do not
   program them.
+  The wire ISO post refuses a text value for a wire number (an empty text,
+  `true` or `0x1A`) by name, where it once posted it as a number. The Sodick
+  starter files mark their example guide heights and AWT as examples, and
+  the posts warn when a program uses them: replace them with the values of
+  your machine.
 - **Fanuc and Doosan DNM:** the Fanuc mill post writes G17 and G94 in
   each section preamble, and the Doosan DNM post writes G94. A control
   left in G18, G19 or G95 then runs the program in the XY plane and in
@@ -186,6 +191,65 @@ path in the label. Check this path when two scripts have similar names.
   the spindle speed or the pitch so that the two words hold the pitch.
 - **Indexed work offsets:** grblHAL and TinyG accept G54 through G59
   for indexed work. An offset beyond that range is refused.
+- **Comments on a Grbl-family control:** the Grbl, grblHAL, FluidNC,
+  Carvera, Grbl laser and G-EDM posts write no `?`, `!` or `~` and no
+  non-ASCII byte into a comment, because a Grbl control reads those
+  characters as real-time commands (status, feed hold, cycle start). A
+  non-ASCII character in a name or note is written as `_`. The TinyG post
+  also leaves out `%` and writes `_` for a non-ASCII character in a user name
+  or note.
+- **grblHAL indexed A:** the generic grblHAL four-axis machine has one A
+  table about +X that indexes between operations. The post retracts to the
+  machine's Z, writes a separate absolute `G0 A` block before the XY
+  traverse, and cuts the indexed linear moves in G94. An angle that the
+  declared A travel or positioning step cannot reach, an unknown position,
+  and a simultaneous (wrapped) A move are refused by name. The three-axis
+  grblHAL machine refuses an indexed program by name.
+- **Tormach indexed A:** after an index, a section that does not state its
+  first A angle is refused, unless the section declares fixed vertical
+  milling.
+- **Haas work offsets:** offsets 7 to 105 are written as `G154 P1` to
+  `G154 P99`, on a line of their own. A probe result that is measured in a
+  G154 offset is refused until the variables of that offset are built.
+- **Haas feeds:** a stated feed that rounds to zero in the output unit, is
+  not positive or is not finite is refused by name, and the post writes no
+  `F0`. Later moves and checks of that program are not written.
+- **Haas A about X:** with an A rotary about X, the post indexes between
+  operations (3+1): `G53 G0 Z`, then `G0 A`, and it returns the table to A0
+  at the end. An A that turns inside an operation (wrapped A, Rotary
+  Parallel) is written in G93 inverse time. With the option **Use rotary
+  brake codes** the post wraps the move in `M11` (unclamp) and `M10`
+  (clamp). The Haas VF-2 + HRT210 machine states an A rate of 4500 deg/min.
+- **Haas probing on a classic control:** seven options, all off by default,
+  let the probing macros run on a classic control with a spindle probe that
+  its own macros switch on and off. **Skip Z** `length` keeps a touch's Z as
+  `#5063` less the active tool's length and wear; **Skip alarm** `mcode`
+  writes `G31 ... M78` on a protected move and `G31 ... M79` on a touch
+  instead of reading `#5061` to `#5063`; **Probe on** and **Probe off**
+  are the blocks written before a section's first probe move and after its
+  last (a probe on block without a probe off block is refused by name);
+  **Touch variable** (default `#100`) and **Result variable** (default
+  `#190`) set the first macro variable of the trips and of the results (a
+  touch whose variables would pass `#999` or run into the result variables is
+  refused); **Tool in spindle** names a tool that you loaded by hand: the
+  program checks `#3026`, writes no `T.. M6`, and a stream that calls
+  another tool is refused. These are options of their own, not part of the
+  **Classic** control generation.
+- **LinuxCNC and Tormach probing:** the `G10 L20` offset writes and the
+  deviation `DEBUG` lines are guarded by `#<_task>`, so a preview run does
+  not write an offset.
+- **Rotary words:** the posted A and B words take the branch that is nearest
+  the letters that the machine holds and that lies inside the stated rotary
+  strokes. The simulation replay and the checks walk the same letters, and
+  the travel check refuses a resolved branch that the machine cannot hold.
+  A program near a pole, or one with a limited stroke, can therefore post
+  different rotary words than before.
+- **Part-in-spindle:** two setups that post one work offset word with
+  different work zeros, or one `G43 H` register with different stick-outs,
+  are refused by name, because the control holds one value for each word or
+  register.
+- **Fixture strike refusals** name each fixture that reproduces the strike,
+  and the machine table when it is one of them.
 
 Post options can belong to the document or to one setup. A setup can
 follow the document or keep its own options. Agents can inspect and edit
