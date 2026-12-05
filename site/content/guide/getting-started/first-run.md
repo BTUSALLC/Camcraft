@@ -38,7 +38,9 @@ Shortcuts on this page are written with Ctrl. On macOS, press Cmd in their place
     {{ <icon name="tree-stock" /> }} **Stock**, {{ <icon name="tree-wcs" /> }} **Origin**
     (the work offset) and {{ <icon name="tools" /> }} **Tools**.
     The Edit group has **Undo** (Ctrl+Z) and **Redo** (Ctrl+Y).
-    The View group has **Panels** and **Theme**.
+    The View group has **Panels** and **Theme**. **Panels** shows or hides
+    Browser, Properties, Machines and AI Chat. **Panel setups...** saves panel
+    arrangements; **Reset layout** restores the default layout.
   - **Operation tabs** depend on the machine mode. Milling has **2D**, **3D**,
     **Drill** and **Multi-axis**; a lathe has **Turn**. The Create group lists
     the operations. Right-click an operation to pin it (up to four pins).
