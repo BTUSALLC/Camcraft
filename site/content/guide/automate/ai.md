@@ -220,6 +220,14 @@ and operations with their kinds, at most twenty names in each list and then
 it rides on every request. With these names a model guesses fewer names and
 parameter shapes. The Prompt-JSON and Read-Only modes are not changed.
 
+On **Offline local (Ollama)** the mode of a turn follows the model. Before
+it builds the tools payload, the worker asks Ollama about the model once
+for each turn: a model with tools gets Native, and a chat model without
+tools gets Prompt-JSON. A probe error stops the turn, and a model that
+cannot chat is refused by name. **Local Prompt-JSON** and **Local Q&A
+(Read-Only)** keep their own mode, and the probe never selects read-only.
+The provider list has one OpenAI row, **OpenAI (ChatGPT models)**.
+
 ### External MCP servers in the preferences
 
 The preferences file can list external MCP servers in `externalMcpServers`.

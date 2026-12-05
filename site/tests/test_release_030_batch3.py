@@ -35,12 +35,12 @@ class Release030BatchCDEG(unittest.TestCase):
     def test_automation_and_checks(self):
         self.check("automate/mcp.md", (
             "`source`, the `path` and the `sha256`", "`turn_part`", "`by: true`", "`part_centre`",
-            "`rest.source`", "`entered_tool`", "`preset` for a soft jaw",
+            "`rest.source`", "`entered_tool`", "`list_tips` returns the Help tips", "`preset` for a soft jaw",
             "the Morph loft at its next level", "Pencil and Corner passes",
         ))
         self.check("automate/ai.md", (
             "What a Native chat turn sends", "4,000 characters",
-            "`externalMcpServers`", "`<id>__<tool>`",
+            "`externalMcpServers`", "`<id>__<tool>`", "the mode of a turn follows the model",
         ))
         self.check("automate/cli.md", (
             "refuses a symbolic link", "camcraft-sim check", "`P` on `G84`", "`G97`", "`G92.1`",

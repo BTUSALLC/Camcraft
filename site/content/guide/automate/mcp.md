@@ -293,6 +293,14 @@ time. The current, authoritative tool list is whatever the client's
 | Generate, verify, post | `generate`, `verify`, `render_stock`, `get_post_options`, `set_post_options`, `list_posts`, `select_post`, `preview_post`, `save_post_script`, `post` |
 | Agie nominal inspection | `create_agie_inspection`, `export_agie_inspection` |
 
+`list_tips` returns the Help tips as data. It is read-only and changes
+neither the document nor the undo history. The same four tips are in
+**Help > Tips** in the window, and the start page can show one tip below the
+normal actions. The start-page tip is hidden while a generation, an import,
+AI work or a stock precalculation runs. **Don't show again** is kept in the
+per-user preferences, and **Help > Tips** stays available and can restore
+the start-page tip. **Show me** opens the guide page of a tip.
+
 `list_operation_types` returns each operation kind's parameters, their
 types and defaults; `list_tool_catalog` and `list_holder_library` return the
 built-in tools and holders an agent can add.
