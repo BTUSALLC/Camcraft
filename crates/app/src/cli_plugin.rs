@@ -110,12 +110,15 @@ fn import(target: &str, file: &str, flags: &Flags) -> Result<Result<Value, Strin
     {
         return Err(format!("--save takes a .camproj project, not {}", path.display()));
     }
-    // `--save` names a new project: a file there already is never replaced. Checked before the plugin
-    // runs and again before the save, as a run can take minutes.
+    // `--save` names a new project: a file there already is never replaced. The save publishes the
+    // project only while the name is free (`project::save_new`), so a file that another process
+    // creates during the run is kept too. The name is also checked before the plugin runs, so a
+    // taken name is refused before a run that can take minutes.
+    let taken = |path: &Path| format!("{} exists already; --save writes a new project, so give another name", path.display());
     let new_file = |path: &Path| -> Result<(), String> {
         match std::fs::symlink_metadata(path) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            _ => Err(format!("{} exists already; --save writes a new project, so give another name", path.display())),
+            _ => Err(taken(path)),
         }
     };
     let run = || -> Result<Value, String> {
@@ -125,8 +128,10 @@ fn import(target: &str, file: &str, flags: &Flags) -> Result<Result<Value, Strin
         let req = PluginImport { plugin: id, entry, path: Path::new(file), options, name: flags.value("--name") };
         let mut out = plugin::import_with_plugin(&mut env, &root, &req)?;
         if let Some(path) = &save {
-            new_file(path)?;
-            crate::project::save(&env.world, path).map_err(|e| format!("the project was not saved: {e}"))?;
+            crate::project::save_new(&env.world, path).map_err(|e| match e {
+                crate::project::ProjectError::Io(io) if io.kind() == std::io::ErrorKind::AlreadyExists => taken(path),
+                e => format!("the project was not saved: {e}"),
+            })?;
             out["saved"] = json!(path.display().to_string());
         }
         Ok(out)

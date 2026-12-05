@@ -63,7 +63,10 @@ is in `camcraft-plugin-wasm` (docs/decisions/plugins-2-wasm-host.md).
 - **CLI.** `camcraft-cli plugin check <dir>`, `list`, `install <dir> [--dry-run]`,
   `approve <id> --hash <hex> [--limits <json>] [--input-folder]`, `remove <id>`, and
   `import <id>.<entry> <file> [--options <json>] [--name <model>] [--save <project.camproj>]`. The import
-  runs in a new document; `--save` saves it as a project. The answer is JSON on stdout; a refusal is
+  runs in a new document; `--save` saves it as a new project and never replaces a file: the name is
+  checked before the plugin runs, and `project::save_new` publishes the file only while the name is still
+  free (a hard link of the finished temp file), so a file that another process creates during the run is
+  kept. The answer is JSON on stdout; a refusal is
   exit 1, a wrong command line exit 2. The lane is in `HELP_LANES`, so `plugin --help` and the CLI skill
   name it.
 - **MCP.** `list_plugins`, `check_plugin`, `install_plugin` (`dry_run`), `approve_plugin`,
