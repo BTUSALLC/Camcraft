@@ -30,6 +30,7 @@ files. This file, `README.md`, stays.
 | #1690 | The gate builds without sccache when its server does not answer | [1690-sccache-fallback.md](1690-sccache-fallback.md) |
 | #4500 | The sim replay turns the tilt chain's joint angles (r2, on main's canonical letters) | [4500-sim-joint-angles-r2.md](4500-sim-joint-angles-r2.md) |
 | #3803 | The live-ai lane: ignored provider smoke tests that skip without a key or a server | [3803-live-ai-smoke.md](3803-live-ai-smoke.md) |
+| #5169 | Suppress single automatic tabs of a sheet profile by a world X, Y point | [5169-suppress-tabs.md](5169-suppress-tabs.md) |
 | #4095 | Klartext post: helix as CC + CP IPA IZ DR | [4095-klartext-helix.md](4095-klartext-helix.md) |
 | #4095 | Klartext post: every iTNC 530 release from 340422, flags decide the words | [4095-itnc530-releases.md](4095-itnc530-releases.md) |
 | #4095 | Klartext post: the TNC 640 on a manual change machine; cycle names, M137 and cycle 9 as flags | [4095-tnc640.md](4095-tnc640.md) |
