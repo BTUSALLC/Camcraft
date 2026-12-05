@@ -98,9 +98,10 @@ point:
 - A tap is judged at its thread core. A tap whose pitch is too coarse to
   leave a core is refused by name ("tap leaves no thread core").
 
-Checks that look at the order itself (for example, refusing to thread mill a
-hole the program has not yet drilled) are not part of this release. Until
-they land, sequence spot, drill, then thread or tap yourself, and use the
+The order is judged too. A tap or a thread mill is read against the stock
+that the program ahead of it leaves: a hole that no earlier operation of
+the setup opened deep enough is refused by name ("the hole at (x, y) is not
+drilled yet"). Sequence spot, drill, then thread or tap, and use the
 simulation to confirm.
 
 ### The simulation as the check

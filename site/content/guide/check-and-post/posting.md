@@ -14,8 +14,8 @@ G-code viewer.
 
 The post is chosen on the **Post** page: a setup can pick its own, and a
 setup that picks none uses the document's. Select a post for your machine
-kind and control. The 0.26.0 release includes these scripts in
-`assets/posts/`; machine filenames below are in `assets/machines/`.
+kind and control. The scripts below are in `assets/posts/`; machine
+filenames are in `assets/machines/`.
 A machine template is a starting point, not proof of the installed control
 or machine configuration. Check its travel, tools and clearance before use.
 
@@ -28,13 +28,14 @@ or machine configuration. Check its travel, tools and clearance before use.
 | Heidenhain | `heidenhain.cps` | Heidenhain TNC DIN/ISO | None dedicated |
 | Mazak | `mazak.cps` | Mazak ISO milling | None dedicated |
 | Tormach PathPilot | `tormach.cps` | PathPilot milling | `tormach-770mx.mch`, `tormach-770mx-ml.mch`, `tormach-770mx-microarc4.mch`, `tormach-770m.mch`, `tormach-770m-plus.mch`, `tormach-1100mx.mch`, `tormach-1100m.mch`, `tormach-1100m-plus.mch`, `tormach-1500mx.mch`, `tormach-pcnc440.mch`, `tormach-24r.mch`, `tormach-xstech.mch`, `tormach-xstech-pro.mch` |
-| grblHAL | `grblhal.cps` | grblHAL | `grblhal-3axis.mch`, `sienci-altmill-2x4.mch`, `sienci-altmill-4x4.mch`, `sienci-altmill-4x8.mch` |
+| grblHAL | `grblhal.cps` | grblHAL | `grblhal-3axis.mch`, `grblhal-4axis.mch`, `sienci-altmill-2x4.mch`, `sienci-altmill-4x4.mch`, `sienci-altmill-4x8.mch` |
 | TinyG | `tinyg.cps` | Synthetos TinyG | `tinyg-3axis.mch` |
 | LinuxCNC | `linuxcnc.cps` | LinuxCNC RS274NGC | `linuxcnc-3axis.mch` |
 | Grbl 1.1 | `grbl.cps` | Grbl 1.1 | `grbl-3axis.mch` |
 | FluidNC | `fluidnc.cps` | FluidNC; not verified on a machine | `fluidnc-3040.mch` (typical 3040 router values; confirm them for your machine) |
+| Grbl 1.1 Laser | `grbl-laser.cps` | Grbl 1.1 laser mode; not verified on a control | `grbl-laser.mch` |
 | Doosan DNM | `doosan-dnm.cps` | Fanuc 0i/31i-M on Doosan DNM | `doosan-dnm-3axis.mch`, `doosan-dnm.mch` |
-| Makera Carvera | `carvera.cps` | Makera Carvera | `makera-carvera.mch`, `makera-carvera-air.mch`, `makera-z1.mch` |
+| Makera Carvera | `carvera.cps` | Makera Carvera | `makera-carvera.mch`, `makera-carvera-air.mch`, `makera-z1.mch`, `makera-z1-pro.mch` |
 | Mach4 | `mach4.cps` | Mach4 Mill | None dedicated |
 | RichAuto DSP A11 | `richauto.cps` | RichAuto DSP A11 router | None dedicated |
 | Mach3 | `mach3.cps` | Mach3 Mill | Mach3-era templates: `tormach-pcnc770.mch`, `tormach-pcnc770-s3.mch`, `tormach-pcnc1100-s1.mch`, `tormach-pcnc1100-s2.mch`, `tormach-pcnc1100-s3.mch`; select the post manually and check the installed control |
@@ -48,11 +49,11 @@ or machine configuration. Check its travel, tools and clearance before use.
 | Agie Wire EDM (AgieVision) | `agie-native.cps` | AgieVision ISO, SBR and SBL job files for the AGIECUT Classic 2S | `agiecut-classic-2s.mch` template; select the post manually |
 | G-EDM Wire EDM | `g-edm.cps` | G-EDM G-RBLv3, 2-axis wire | None dedicated |
 | Sinker EDM (ISO) | `sinker-iso.cps` | Generic ISO-style sinker; EDM words from machine codes | `sinker-edm.mch` template; fill its EDM code templates |
-| Load by file | `waterjet-iso.cps` | Generic ISO abrasive waterjet | None dedicated; this supplied script is not a built-in picker entry in 0.26.0 |
+| Load by file | `waterjet-iso.cps` | Generic ISO abrasive waterjet | None dedicated; not a built-in picker entry, and CamCraft refuses waterjet posting |
 
 The generic `tilthead.mch` and `millturn.mch` templates do not name a
 control-specific post. The `ooznest-workbee-1000x1500.mch` file describes
-an Estlcam machine, but 0.26.0 supplies no Estlcam post. A machine file
+an Estlcam machine, but CamCraft supplies no Estlcam post. A machine file
 alone does not establish that a compatible post exists.
 
 A post is a `.cps` script, so you can load your own with
@@ -235,8 +236,10 @@ define the blank at the control; CamCraft does not substitute a box.
 
 Tick **Explain G-code (add a comment to each block)** on the document or
 setup post page to append plain-English
-comments to supported blocks. Tormach PathPilot milling, Fanuc, Haas,
-Mazak, Doosan DNM and Fanuc Lathe support this option. The comments do
+comments to supported blocks. These posts support this option: Fanuc, Fanuc
+Lathe, Haas, Mazak, Doosan DNM, Tormach PathPilot (milling, lathe and
+plasma), LinuxCNC, grblHAL, TinyG, Makera Carvera, Mach4, Siemens 840D,
+Siemens 810M, Generic ISO Wire EDM and Sinker EDM (ISO). The comments do
 not change executable words or motion. Fanuc-family posts omit an
 explanation when it would exceed the block length budget. Explain is off
 by default; a post without explanation support refuses the option. The
@@ -298,7 +301,8 @@ Select **Fehlmann Picomax 55 (iTNC 530)** as the setup's machine and
 `.H` program for NC software `340490-03`. The **Heidenhain** entry
 writes DIN/ISO `.I` programs.
 
-Use one metric setup, a defined stock blank, and one preset row (1–6).
+Use one metric setup, a defined stock blank, and one preset row that the machine's control
+holds (1–5 on the Picomax 55 machine file).
 Place the clearance plane above the stock. Each operation must start and
 finish at or above that plane. The post supports three-axis straight moves, plunges, and constant-height
 XY arcs. It applies the work origin to the blank, points, and arc centers.
