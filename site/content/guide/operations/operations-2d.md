@@ -1227,6 +1227,11 @@ Drill cycle (`G81`) to one diameter of material, the chip-break Peck
 Choose **Deep peck (full retract)** to get `G83` on any hole, for example
 in a gummy material that packs chips.
 
+Drilling refuses a non-finite hop height, bottom, peck or resolved bottom
+by name, before it plans the pecks. A Cross Drill also checks each rapid
+that enters the feed against the stock radius, and refuses a rapid that
+crosses the spindle or puts the drill edge inside the stock radius.
+
 A cross drill can use a reduced-fidelity model when its mesh error leaves
 a positive verification tolerance. CamCraft increases the required
 stand-off, entry, reach and holder clearance to account for that error.

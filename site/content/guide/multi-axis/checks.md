@@ -52,7 +52,20 @@ On a machine with a work-turning rotary (for example a table A), the
 simulation playback draws the real kinematics. The part, the stock and
 the workholding turn about the stated rotary axis line. The tool stays
 upright. Earlier builds drew the tool swung about its own tip. This is a
-display change only: no check reads it.
+display change only: no check reads it. The traced stock that the
+playback shows in place of the plain stock box turns with the work too, so
+the box, the part and the traced cut stock stand in one frame instead of
+the stock staying where it was while the part turns.
+
+## Playback on a tilt-head machine
+
+On a tilt-head machine where one rotary carries the other, the post writes
+and the travel check judges the joint angles that the tilt chain solves.
+The simulation replay reads the same solve: the rotary band and the leg
+times use the joint angles, and the transport readout states those angles,
+not the A and B letters of the stream. A machine without a tilt chain is
+unchanged. This is a display and time estimate only; the posted words do
+not change.
 
 ## Index swing
 
