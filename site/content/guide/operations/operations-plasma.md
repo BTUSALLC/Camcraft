@@ -5,8 +5,8 @@ weight = 5
 aliases = ["guide/operations-plasma/"]
 +++
 
-This page is the reference for **Plasma Profile**, the one kind in the
-**Plasma** group of the [operations](@/guide/operations/_index.md) ribbon. For
+This page is the reference for **Plasma Profile** and **Center Punch** in
+the **Plasma** group of the [operations](@/guide/operations/_index.md) ribbon. For
 the tabs themselves and what a click picks, see that page; for what a
 refusal means in general, see [Reading a refusal](@/guide/reference/refusals.md).
 
