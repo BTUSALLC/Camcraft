@@ -23,11 +23,9 @@ use std::path::PathBuf;
 use camcraft_app::view::{self, Antialias, FILE_NAME, LineWidth};
 use egui_kittest::kittest::{NodeT, Queryable};
 
-use super::display_mode_pick::pick_mode;
 use super::*;
 use crate::egui_app::display_menu as menu;
 use crate::egui_app::settings_window as settings;
-use crate::state::DisplayMode;
 
 fn open_menu() -> Harness<'static, ShellUi> {
     let mut h = shell_harness();
