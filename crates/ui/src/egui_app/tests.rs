@@ -244,6 +244,7 @@ mod viewport_overlays;
 // #2834 and #2958: the Display menu's quality, line width and
 // anti-aliasing entries.
 mod display_quality;
+mod settings_graphics;
 mod see_through;
 // #1198 b: move handles drag a body - one undo step per drag.
 mod body_drag;

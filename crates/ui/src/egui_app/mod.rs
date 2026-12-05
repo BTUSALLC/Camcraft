@@ -59,6 +59,7 @@ mod settings_about;
 mod settings_drop;
 pub(crate) mod settings_moved;
 pub(crate) mod settings_window;
+pub(crate) mod settings_graphics;
 // #4563: the UI scale (egui zoom) and its keys.
 pub(crate) mod ui_scale;
 mod update_notice;

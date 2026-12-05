@@ -277,6 +277,7 @@ fn graphics(ui: &mut Ui, state: &mut State) {
             }
         },
     );
+    super::settings_graphics::rows(ui, state);
     super::settings_moved::origin_names_row(ui, state);
     if reset_button(
         ui,
