@@ -8,6 +8,8 @@
 
 #[path = "project_roundtrip/model_groups.rs"]
 mod model_groups;
+#[path = "project_roundtrip/model_duplicates.rs"]
+mod model_duplicates;
 
 #[path = "project_roundtrip/row_checks.rs"]
 mod row_checks;
@@ -17,6 +19,9 @@ mod contour_finish;
 // #4480: the stored record of a failed generation.
 #[path = "project_roundtrip/gen_failure.rs"]
 mod gen_failure;
+// #4719: the 2D Pocket vertical retract feed and its conditional version step.
+#[path = "project_roundtrip/pocket_retract_feed.rs"]
+mod pocket_retract_feed;
 
 use std::path::PathBuf;
 
