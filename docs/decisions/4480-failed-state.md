@@ -18,8 +18,7 @@ for reference, worded "N moves from an earlier run, not current".
 **Choices where the design note leaves one.**
 
 - *Where the record lives.* A separate optional component, not a field of
-  `Operation`: every literal and comparison of `Operation` stays as it is,
-  and `still_current` of a background generation is unchanged.
+  `Operation`: every literal and comparison of `Operation` stays as it is.
 - *The stamp of a background failure.* The record takes the stamp that the
   run read when it staged (`StagedGeneration::inputs_stamp`), and is
   written only while the operation still has that stamp

@@ -175,8 +175,9 @@ pub(crate) fn collect(state: &State) -> Vec<IssueRow> {
 /// The counts of each level: the pill's text and the tab's number.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Counts {
-    /// Failed operations (blocked or post refused): the number the Browser
-    /// pill shows as blocked plus post refused.
+    /// Failed operations: blocked, post refused, or Failed (a stored
+    /// generation failure, #4480). The Browser chip shows the first two as
+    /// blocked and post refused, and Failed as its own "N failed" part.
     pub(crate) failed: usize,
     /// A standing "Post refused" window, its own item: it is not one more
     /// failed operation, and it is never left out of the pill.
