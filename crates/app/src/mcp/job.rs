@@ -174,6 +174,7 @@ pub(super) fn get_job(env: &mut Env, a: &Map<String, Value>) -> Result<Value, St
         "work_material": super::cutting_tools::material_view(env),
         "setups": setups_view(env),
         "models": models,
+        "model_groups": super::model_group_tools::groups_view(env),
         // #1862: DXF profiles placed on a setup's stock - not models.
         "profiles": super::sketch_tools::profiles_view(env),
         "tools": tools,
@@ -338,14 +339,6 @@ fn start_exit(k: &KindInfo) -> Value {
         _ => out["field"] = json!("picks"),
     }
     out
-}
-
-pub(super) fn list_tool_catalog(_env: &mut Env, _a: &Map<String, Value>) -> Result<Value, String> {
-    let tools: Vec<Value> = crate::tools::catalog()
-        .iter()
-        .map(|(n, t)| json!({ "name": n, "definition": project::tool_to_json(t) }))
-        .collect();
-    Ok(json!({ "tools": tools }))
 }
 
 /// One verifier warning as data. Exhaustive on purpose: a new warning
