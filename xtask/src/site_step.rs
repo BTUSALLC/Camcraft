@@ -44,6 +44,7 @@ pub const INPUTS: &[&str] = &[
     "crates/sim/src/stock_sim/cut.rs",
     "crates/motion/src/multiaxis/rotary.rs",
     "crates/post/src/post/js_host.rs",
+    "crates/post/src/post/work_offset.rs",
 ];
 
 /// What a missing tool does to the step: a visible `SKIP` row (quick, batch) or a `FAIL` row (release:
