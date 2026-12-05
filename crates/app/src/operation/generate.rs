@@ -91,6 +91,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         radial,
         mut stock_facets,
         mut stock_aabb,
+        stock_cover_allowance,
+        mut stock_cover_carried,
         analytic_stock,
         stock_fidelity_known,
         mut section_z,
@@ -332,6 +334,10 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         None => None,
     };
     let was_yaw = yaw_ctx.is_some();
+    // #5438: the carried dive cover rides into `W_gen` with the stock.
+    if let (Some((yw, _)), Some(cover)) = (&yaw_ctx, &mut stock_cover_carried) {
+        *cover = yw.enter_facets(cover);
+    }
 
     // Source stock, when it is not the source itself: the swarf column
     // around a smaller model. The world reads that chose it rode into
@@ -685,6 +691,21 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     )));
                 }
             }
+            // #5438: in a setup entered with carried stock the cover also
+            // holds the uncut incoming block (`contour_stock::carried_cover`).
+            let cover_stock = stock_cover_carried.as_deref().or(stock_facets.as_deref());
+            let stock_footprint = if tool.center_cutting
+                || (cover_stock.is_none() && !matches!(&src, SrcRef::Stock))
+            {
+                None
+            } else {
+                camcraft_geometry::geometry::stock_cover::footprint(
+                    cover_stock,
+                    &m_gen.facets,
+                    stock_cover_allowance,
+                    |s| frame.as_ref().map_or_else(|| s.to_vec(), |f| f.local_facets(s)),
+                )
+            };
             let cp = ContourParams {
                 tool_diameter: d,
                 stock_to_leave: *stock_to_leave,
@@ -707,6 +728,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 blend_turns: *blend_turns, blend_radius: *blend_radius,
                 links: lk,
                 picks: picks.clone(),
+                stock_footprint,
             };
             let (region, path) = if let Some(plan_res) = sketch_contour.take() {
                 let mut carry = |reach: &Region, candidate: &Toolpath| -> Option<f64> {
@@ -1059,6 +1081,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             let (holes, hole_notes) =
                 super::predrilled_typed::with_typed(holes, hole_notes, &pp.links.approach, d, &region, frame.is_some())
                     .map_err(GenError::Invalid)?;
+            super::predrilled_typed::clear_of_avoid(&pp.links.approach, avoid_spec.as_ref(), pp.bottom_z, pp.clearance_z.max(pp.top_z))
+                .map_err(GenError::Invalid)?;
             let (relieved_region, zones) = super::corner_relief::check_op_relief(
                 &region,
                 &super::corner_relief::JobReliefCtx {

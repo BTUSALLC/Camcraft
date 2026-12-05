@@ -254,6 +254,7 @@ mod wcs_yaw;
 pub(crate) mod corner_relief;
 mod pass_start_stock;
 mod corner_relief_sim;
+mod contour_stock;
 mod job;
 pub use job::*;
 mod generate;

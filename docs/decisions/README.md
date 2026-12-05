@@ -22,6 +22,7 @@ files. This file, `README.md`, stays.
 | Issue | Decision | File |
 |---|---|---|
 | #4480 | A stored Failed state: a refused generation is a record on its operation, kept through undo, redo, save and load | [4480-failed-state.md](4480-failed-state.md) |
+| #5478 | The post-merge hold is a free-runner check, so runners test in parallel | [5478-post-merge-pipeline.md](5478-post-merge-pipeline.md) |
 | #5488 | One derived operation state: one warning count and one state word on every surface | [5488-operation-state.md](5488-operation-state.md) |
 | #5505 | The move-type key card lists the move kinds of the shown paths and yields to the heights key | [5505-move-type-key.md](5505-move-type-key.md) |
 | #4498 | The menu bar is the revD set (File, Edit, View, Operations, Window, Help) from the command table | [4498-menu-bar.md](4498-menu-bar.md) |
@@ -42,6 +43,7 @@ files. This file, `README.md`, stays.
 | #4095 | DIN/ISO post: helix as pole + G12/G13 G91 H Z, then G01 G90 | [4095-din-iso-helix.md](4095-din-iso-helix.md) |
 | #4081 | Grbl 1.1 laser-mode post, laser machine template and machine-mode row | [4081-grbl-laser-post.md](4081-grbl-laser-post.md) |
 | #1449 | The setup sheet names the holes of a pre-drilled entry, read from the cached paths | [1449-predrilled-setup-sheet.md](1449-predrilled-setup-sheet.md) |
+| #5499 | Ribbon command search over the tab commands and Fold / Open as view state | [5499-ribbon-search-fold.md](5499-ribbon-search-fold.md) |
 | #5228 | Workspace layout seam; panes draw as cards over the view ground | [5228-floating-frame.md](5228-floating-frame.md) |
 | #5354 | The 3D view renders under the workspace cards through an off-axis lens | [5354-viewport-under-cards.md](5354-viewport-under-cards.md) |
 | #5258 | Heidenhain posts: a verified manual tool change is machine-file data | [5258-manual-change-verified.md](5258-manual-change-verified.md) |
