@@ -2787,10 +2787,18 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 .ok_or_else(|| unreached("drive chains"))??;
             // #2772 parts 1-2: a stated rotation axis first - the op's
             // own direction, else the machine's stated rotary lines,
-            // each anchored through the work offset origin and judged
-            // against the model's faces (`axis_stated::judged_any`);
-            // nothing stated keeps the twins' free fit, whose own
-            // refusal names a model that says nothing of turning.
+            // each anchored through the work offset origin. The Rotary
+            // Flow kind judges through the SCOPED law
+            // (`axis_stated::judged_any_scoped`): the conflict
+            // detector, not the whole-model revolution gate - this
+            // kind's band contact is the radial ball drop, proved
+            // against every facet by the swept-ball guard, so a
+            // freeform with a stated axis (the screw rotor) is
+            // accepted, a miter end or a D-flat is set aside the way
+            // the lathe fit learned, and a revolve placed off the
+            // stated line still refuses by name. Nothing stated keeps
+            // the twins' free fit, whose own refusal names a model
+            // that says nothing of turning.
             let lines = crate::rotary_stated::lines_of(
                 crate::rotary_stated::op_stated(&params),
                 machine_rotaries.as_ref().map(|(_, r)| r.as_slice()),
@@ -2799,7 +2807,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             .transpose()
             .map_err(|e| GenError::Invalid(format!("Rotary Flow: {e}")))?;
             let ax = match &lines {
-                Some(ls) => crate::multiaxis::axis_stated::judged_any(&material.facets, ls)?,
+                Some(ls) => crate::multiaxis::axis_stated::judged_any_scoped(&material.facets, ls)?,
                 None => crate::multiaxis::axis::fit(&material.facets)?,
             };
             let axis = crate::multiaxis::AxisControl {
