@@ -128,7 +128,8 @@ impl std::fmt::Display for LinearBreach {
 
 /// The linear axes that `pose` puts outside their stated travel, X first.
 /// A linear `travel` is a stroke in program coordinates
-/// (`assets/machines/AGENTS.md`, #457), so the check reads the posted XYZ
+/// (`assets/machines/AGENTS.md`, #457), the machine's own (an inverted
+/// axis is judged as `-v`, #373), so the check reads the posted XYZ
 /// (the machine's less the work datum). An axis that states no travel is
 /// not checked. The trunnion pass refuses on the first breach; the machine
 /// gate (`trunnion_stroke`) names each axis once.
@@ -136,7 +137,9 @@ pub fn linear_breaches(machine: &Machine, pose: &MachinePose) -> Vec<LinearBreac
     const TOL: f64 = 1e-6;
     let mut out = Vec::new();
     for (axis, name) in ["X", "Y", "Z"].into_iter().enumerate() {
-        let travel = machine.axes.iter().find(|a| !a.rotary && a.name == name).and_then(|a| a.travel);
+        // The stated stroke is the machine's own: an inverted axis reaches
+        // program `v` at `-v` (#373), so it is read in the program frame.
+        let travel = machine.axes.iter().find(|a| !a.rotary && a.name == name).and_then(|a| a.program_travel());
         let Some((lo, hi)) = travel else { continue };
         let at = pose.xyz[axis];
         if !(at >= lo - TOL && at <= hi + TOL) {
