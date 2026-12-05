@@ -41,7 +41,12 @@ class Release030BatchCDEG(unittest.TestCase):
         self.check("automate/ai.md", (
             "What a Native chat turn sends", "4,000 characters",
             "`externalMcpServers`", "`<id>__<tool>`", "the mode of a turn follows the model",
+            "a cleared environment", "`passEnv` holds variable names only",
+            "The file keeps the entry's text, unchanged",
+            "while the preset does not pin a mode",
         ))
+        self.assertNotIn("is not written back when the preferences are saved", page("automate/ai.md"))
+        self.assertNotIn("no environment variable whose name contains", page("automate/ai.md"))
         self.check("automate/cli.md", (
             "refuses a symbolic link", "camcraft-sim check", "`P` on `G84`", "`G97`", "`G92.1`",
             "`--indexed-a +X`", "part frame, A90", "`kinematics.default.urdf`", "mechanical limit",
