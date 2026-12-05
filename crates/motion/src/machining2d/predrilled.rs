@@ -140,7 +140,7 @@ pub(super) fn only_restart(e: Point2, z: f64) -> String {
 /// The plan re-seated on the deepest proved hole inside `center` (see
 /// the module law); the plan unchanged when pre-drilled entry is off,
 /// no hole is inside, or no pass has a segment.
-pub(super) fn reseat(passes: Vec<Vec<Point2>>, holes: &[PreHole], center: &Region, on: bool) -> Vec<Vec<Point2>> {
+pub(crate) fn reseat(passes: Vec<Vec<Point2>>, holes: &[PreHole], center: &Region, on: bool) -> Vec<Vec<Point2>> {
     let inside = |h: &&PreHole| h.usable() && (center.contains(h.at) || super::ring::on_boundary(center, h.at));
     let Some(h) = holes.iter().filter(inside).filter(|_| on).min_by(|a, b| a.floor.total_cmp(&b.floor)) else {
         return passes;
