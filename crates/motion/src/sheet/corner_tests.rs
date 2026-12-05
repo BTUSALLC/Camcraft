@@ -327,7 +327,7 @@ fn the_door_refuses_each_bad_number_and_the_control_offset_by_name() {
 
 #[test]
 fn a_tabbed_contour_takes_no_loop_and_no_overcut_and_says_so() {
-    let tabs = Some(JetTabs { count: 1, width: 6.0, at: vec![Point2::new(50.0, 0.0)], auto: None, overrides: Vec::new() });
+    let tabs = Some(JetTabs { count: 1, width: 6.0, at: vec![Point2::new(50.0, 0.0)], auto: None, overrides: Vec::new(), suppress: Vec::new() });
     let finish = ContourFinish { overcut: 4.0, ..loops_of(5.0, 60.0, LoopShape::Triangle) };
     let (plain, asked) = (cut(&square(), &WaterjetParams { tabs: tabs.clone(), ..jet(ContourFinish::default()) }).unwrap(), cut(&square(), &WaterjetParams { tabs, ..jet(finish) }).unwrap());
     assert!((lit_len(&plain) - lit_len(&asked)).abs() < 1e-9, "the tabbed cut is the plain tabbed cut");
@@ -372,6 +372,41 @@ fn a_loop_too_long_to_sample_densely_is_never_called_clear() {
     // run across, 707 mm, is the longest piece then).
     let path = cut(&square(), &jet(loops_of(2000.0, 60.0, LoopShape::Triangle))).unwrap();
     assert!(path.notes.iter().any(|n| n.contains("shortened to 500.000 mm - the stated 2000.000 mm is too long to test for room")), "{:?}", path.notes);
+}
+
+#[test]
+fn an_arc_loop_too_long_to_sample_is_shortened_and_never_called_clear() {
+    // #5068 review: a 300 mm arc loop turns 270 degrees on a 300 mm
+    // circle, 1414 mm of arc: more than 4096 samples at the 0.25 mm
+    // step, while its straight legs sample well. It is too long to test
+    // and is halved, never cut as stated.
+    let path = cut(&square(), &jet(loops_of(300.0, 60.0, LoopShape::Arc))).unwrap();
+    assert!(path.notes.iter().any(|n| n.contains("shortened to 150.000 mm - the stated 300.000 mm is too long to test for room")), "{:?}", path.notes);
+    assert!(path.moves.iter().filter_map(|m| m.arc.as_ref()).all(|arc| !near(arc.center, (401.0, 401.0))), "the stated 300 mm loop is not cut");
+}
+
+#[test]
+fn a_neighbour_on_the_ride_onto_the_loop_refuses_the_loop_by_name() {
+    // #5068 review: a 30 degree tip at (100, 100). The ride leaves the
+    // kerf ring at (100, 101) and runs 3.732 mm on to where the offset
+    // edges meet, (103.732, 101), before the loop starts. A small
+    // neighbour stands 0.6 mm off the middle of that run: clear of the
+    // plain cut and of the loop itself at each size, but the kerf of the
+    // ride onto the loop would reach it.
+    let tip = poly(&[(0.0, 100.0), (100.0, 100.0), (100.0 - 100.0 * 30f64.to_radians().cos(), 50.0)]);
+    let (cx, cy, rad) = (101.866, 101.9, 0.3);
+    let disc = Loop::new((0..12).map(|k| std::f64::consts::TAU * f64::from(k) / 12.0).map(|t| Point2::new(cx + rad * t.cos(), cy + rad * t.sin())).collect()).unwrap();
+    let plate = vec![tip, disc];
+    assert!(cut(&plate, &jet(ContourFinish::default())).is_ok(), "the plain cuts pass each other");
+    for shape in [LoopShape::Triangle, LoopShape::Arc] {
+        let why = cut(&plate, &jet(loops_of(5.0, 60.0, shape))).map(|p| p.notes).unwrap_err();
+        assert!(why.contains("contour C0: the corner loop at X100.000 Y100.000 finds no room in the scrap, even shortened to 0.625 mm"), "{shape:?}: {why}");
+    }
+    // Without the neighbour the same tip takes its loop, full size.
+    let alone = cut(&plate[..1], &jet(loops_of(5.0, 60.0, LoopShape::Triangle))).unwrap();
+    assert_eq!(loop_count(&alone, "contour C0"), 3, "{:?}", alone.notes);
+    assert!(alone.notes.iter().all(|n| !n.contains("shortened")), "{:?}", alone.notes);
+    assert!(feeds(&alone).iter().any(|q| (q.x - (100.0 + 75f64.to_radians().tan() + 5.0)).hypot(q.y - 101.0) < 1e-6), "the loop's run-out past the tip");
 }
 
 #[test]
