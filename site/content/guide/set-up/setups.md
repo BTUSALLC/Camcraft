@@ -14,19 +14,21 @@ machine the other side.
 
 ## The setup in the browser
 
-Each setup appears in the browser with its own pages:
+Each setup appears in the browser. Click the setup's own row
+{{ <icon name="tree-setup" /> }} for its **Settings** page: whether it is
+the active setup, where its stock comes from, how the part is aligned, and
+the WCS label the post writes. Below it are the setup's rows:
 
-- {{ <icon name="tree-setup" /> }} **Settings:** whether it is the active setup, where its stock comes from,
-  how the part is aligned, and the WCS label the post writes.
+- {{ <icon name="tree-wcs" /> }} **WCS:** the setup's work offset.
+- {{ <icon name="tree-stock" /> }} **Stock:** the setup's stock.
+- {{ <icon name="tree-op-group" /> }} **Operations:** the setup's operations.
 - {{ <icon name="tree-machine" /> }} **Machine:** the setup's machine. It can follow the document's machine
   or carry its own. **Load machine (.mch)** loads a machine file.
 - {{ <icon name="act-post" /> }} **Post:** the post processor the setup writes with: a built-in post, or
   **Load post (.cps)** for a script of your own.
 - {{ <icon name="tree-fixture" /> }} **Fixtures:** vises, clamps and other workholding, imported or placed
   from the fixture library. See [Workholding and fixtures](@/guide/set-up/workholding.md).
-- {{ <icon name="tools" /> }} **Tools:** the tools this setup's operations use, in change order.
-
-Below the pages, {{ <icon name="tree-op-group" /> }} **Operations** lists the setup's operations.
+- {{ <icon name="tools" /> }} **Tool list:** the tools this setup's operations use, in change order.
 
 ![CamCraft setup overview showing browser tree, part, stock outline, work offset, and generated 2D toolpaths](../../../images/guide/setup-overview.png)
 
@@ -93,7 +95,7 @@ inner loop, such as the hole in O, stays a hole. The shapes are stored in
 the project as a profile on the setup's stock top; the font is not needed
 to reopen that profile.
 
-In 0.26.0 there is no desktop outline-font dialog or font picker. Create
+There is no desktop outline-font dialog or font picker yet. Create
 the stock first, then use an [MCP agent](@/guide/automate/mcp.md) connected
 to the app to call `insert_outline_text`. For example, the tool arguments
 below place the left end of the baseline 10 mm across and 5 mm along the
