@@ -22,6 +22,7 @@ files. This file, `README.md`, stays.
 | Issue | Decision | File |
 |---|---|---|
 | #5488 | One derived operation state: one warning count and one state word on every surface | [5488-operation-state.md](5488-operation-state.md) |
+| #5505 | The move-type key card lists the move kinds of the shown paths and yields to the heights key | [5505-move-type-key.md](5505-move-type-key.md) |
 | #4498 | The menu bar is the revD set (File, Edit, View, Operations, Window, Help) from the command table | [4498-menu-bar.md](4498-menu-bar.md) |
 | #5425 | The view cube in the kit look; face labels printed on their faces as a mapped glyph mesh | [5425-view-cube.md](5425-view-cube.md) |
 | #5468 | Path kernel rule states the two missing points of decision D2 | [5468-path-kernel-d2-points.md](5468-path-kernel-d2-points.md) |
@@ -44,6 +45,7 @@ files. This file, `README.md`, stays.
 | #5198 | Refuse two part-in-spindle setups on one G43 H register with different stick-outs | [5198-shared-g43-h.md](5198-shared-g43-h.md) |
 | #1449 | Slot pre-drilled entry: split the walk at its point nearest a proved hole | [1449-predrilled-slot.md](1449-predrilled-slot.md) |
 | #5417 | DIN/ISO post: NC 340 420 writes G62 P01 only with software option 2 | [5417-itnc420-option2.md](5417-itnc420-option2.md) |
+| #5439 | 2D Contour ramps in the lead-in air first and posts arc leads as helical arcs | [5439-contour-arc-lead-ramp.md](5439-contour-arc-lead-ramp.md) |
 | #5441 | A DXF profile in a 3+2 setup lies on the setup's own top plane | [5441-dxf-3plus2-plane.md](5441-dxf-3plus2-plane.md) |
 | #4882 | Path-kernel contributor rules on main | [4882-path-kernel-contributor-rules.md](4882-path-kernel-contributor-rules.md) |
 | #5494 | WCS page turns state why they are off; view cube TOP upright and a caption (#5495) | [5494-wcs-cube-polish.md](5494-wcs-cube-polish.md) |
