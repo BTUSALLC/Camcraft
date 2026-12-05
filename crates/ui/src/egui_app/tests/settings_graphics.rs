@@ -227,5 +227,13 @@ fn a_disabled_switch_names_the_wireframe_reason_on_hover() {
         h.hover_at(pos);
         h.run_steps(3);
         assert!(h.query_by_label(rows::NOT_IN_WIREFRAME).is_some(), "{label:?} says why it is off");
+        // Not on the box only: the caption, left of the box, says it too.
+        h.hover_at(egui::pos2(0.0, 0.0));
+        h.run_steps(3);
+        assert!(h.query_by_label(rows::NOT_IN_WIREFRAME).is_none(), "{label:?}: the reason goes away");
+        let rect = h.get_by_label(label).rect();
+        h.hover_at(egui::pos2(rect.left() - 30.0, rect.center().y));
+        h.run_steps(3);
+        assert!(h.query_by_label(rows::NOT_IN_WIREFRAME).is_some(), "{label:?} says why on its caption");
     }
 }

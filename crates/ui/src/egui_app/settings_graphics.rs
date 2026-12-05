@@ -32,6 +32,7 @@ pub(crate) fn rows(ui: &mut Ui, state: &mut State) {
         "Performance draws fastest. Quality turns on the ground shadow and the ambient occlusion. One switch changed by hand leaves no preset chosen.",
         |ui| {
             let active = QualityPreset::active(state.effects());
+            // The row lays out right to left, so the reversed list reads Performance first.
             for preset in QualityPreset::ALL.into_iter().rev() {
                 if ui.radio(active == Some(preset), preset.label()).on_hover_text(preset.tooltip()).clicked() {
                     preset.apply(state);
@@ -43,18 +44,29 @@ pub(crate) fn rows(ui: &mut Ui, state: &mut State) {
     // The switches keep their values for the next shaded mode.
     let shaded = !state.display.is_wireframe();
     ui.add_enabled_ui(shaded, |ui| {
-        // The reason hangs on each row: a disabled group's own response
-        // is enabled (it is the parent's), so it would never show.
-        kept |= layout::check_row(ui, GROUND_SHADOW, &mut state.ground_shadow)
-            .on_hover_text("Draw a soft shadow of the model on the floor.")
-            .on_disabled_hover_text(NOT_IN_WIREFRAME)
-            .changed();
-        kept |= layout::check_row(ui, AMBIENT_OCCLUSION, &mut state.ambient_occlusion)
-            .on_hover_text("Make the faces of the model darker in their corners.")
-            .on_disabled_hover_text(NOT_IN_WIREFRAME)
-            .changed();
+        // The reason hangs on each row, caption and box: a disabled group's
+        // own response is enabled (it is the parent's), so it would never show.
+        kept |= switch_row(ui, GROUND_SHADOW, &mut state.ground_shadow, "Draw a soft shadow of the model on the floor.");
+        kept |= switch_row(
+            ui,
+            AMBIENT_OCCLUSION,
+            &mut state.ambient_occlusion,
+            "Make the faces of the model darker in their corners.",
+        );
     });
     if kept {
         state.persist_view();
     }
+}
+
+/// One check row. `help` is the hover of the box; a disabled row says
+/// `NOT_IN_WIREFRAME` on the box and on its caption. Returns whether the value changed.
+fn switch_row(ui: &mut Ui, label: &str, value: &mut bool, help: &str) -> bool {
+    let top = ui.cursor().min;
+    let r = layout::check_row(ui, label, value).on_hover_text(help).on_disabled_hover_text(NOT_IN_WIREFRAME);
+    let caption = egui::Rect::from_min_max(top, egui::pos2(r.rect.left(), r.rect.bottom()));
+    if !ui.is_enabled() && caption.is_positive() {
+        ui.interact(caption, r.id.with("caption-why"), egui::Sense::hover()).on_disabled_hover_text(NOT_IN_WIREFRAME);
+    }
+    r.changed()
 }
