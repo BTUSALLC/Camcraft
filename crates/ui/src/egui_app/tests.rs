@@ -4990,7 +4990,6 @@ fn selecting_a_post_script_is_a_command_with_the_pane_labels() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-
 /// M10.1 C, the ui half of the honest after-state: delete the seed's one
 /// tool out from under Contour1 and the op stays in the tree, its row's
 /// status column reads BLOCKED with the app's sentence, and the open
@@ -5499,7 +5498,6 @@ fn a_lathe_over_a_mill_post_offers_the_lathe_post_and_rides_undo() {
         "and the offer stands again over the mounted lathe"
     );
 }
-
 
 #[test]
 fn clipboard_keeps_review_notes_after_source_is_deleted() {
