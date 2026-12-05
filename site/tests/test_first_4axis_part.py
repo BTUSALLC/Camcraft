@@ -61,7 +61,7 @@ UI_STRINGS = {
     "Add tool": UI + "tool_settings.rs",
     "Tool number": UI + "tool_settings_grid.rs",
     "Slot": "crates/app/src/operation/kinds.rs",
-    "Milling 2D": "crates/app/src/operation/kinds.rs",
+    "2D": "crates/ui/src/ribbon_tabs.rs",
     "Tool": UI + "op_page/header.rs",
     "Source": UI + "op_page/header.rs",
     "Coolant": UI + "op_page/header.rs",
@@ -328,7 +328,7 @@ class FirstFourAxisPart(unittest.TestCase):
 
     def test_continuous_work_is_pointed_at_not_walked_through(self):
         text = flat(page())
-        self.assertIn("issues/796", text)
+        self.assertNotRegex(text, r"(?:issues/|#)[0-9]+")
         self.assertIn("is not walked through here", text)
         for section in (text.split("## The part and how it is held")[0],
                         text.split("## What the post refuses")[1]):
