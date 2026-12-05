@@ -24,6 +24,7 @@ mod arc_biarc;
 mod arc_cross;
 mod arc_proof;
 mod arc_side;
+mod arc_sweep;
 mod arc_touch;
 mod arc_leads;
 mod arcs;
@@ -57,6 +58,7 @@ mod contour_avoid_open;
 mod contour_avoid_piece;
 mod contour_avoid_whole;
 mod contour_region;
+mod contour_finish;
 mod contour_auto;
 mod contour_bore;
 mod contour_chain;
@@ -69,6 +71,7 @@ mod contour_entry;
 mod contour_link;
 mod contour_params;
 mod contour_peck;
+mod contour_run_pick;
 mod contour_run_side;
 mod contour_run_stock;
 mod contour_start;
@@ -119,6 +122,7 @@ mod pocket_troch;
 mod predrilled;
 mod adaptive;
 mod adaptive_method;
+mod adaptive_predrilled;
 mod adaptive_troch;
 mod adaptive_avoid;
 mod adaptive_troch_check;
@@ -140,10 +144,13 @@ mod sketch_trace;
 mod slots;
 mod slot_band;
 mod trace_avoid;
+mod trace_picks;
 mod slot_ends;
 mod slot_lap;
 mod slot_picks;
 mod slot_room;
+mod slot_predrilled;
+mod slot_round;
 mod slot_turns;
 mod undercut;
 mod unreached;
@@ -181,7 +188,7 @@ pub use bore_helix::{
     MAX_HELIX_ANGLE_DEG,
 };
 pub use bore_core::{bore_core_gap, bore_floor_reach, bore_leaves_core, cutting_radius_at, max_bore_diameter};
-pub use chamfer::{chamfer, chamfer_with_tolerance, ChamferParams};
+pub use chamfer::{chamfer, chamfer_picked, chamfer_with_tolerance, ChamferParams};
 pub use chamfer_body::ChamferBody;
 pub use chamfer_open::{chamfer_open_runs, chamfer_open_runs_with_body};
 pub use chamfer_ride::{ride_loops as chamfer_ride_loops, wall_lean as chamfer_wall_lean};
@@ -191,6 +198,10 @@ pub use contour_avoid::{contour_avoid, contour_on_bodies_avoid, contour_on_part_
 pub use contour_avoid_open::{contour_along_chain_avoid, contour_open_run_avoid, contour_open_run_sided_avoid};
 pub use contour_avoid_whole::contour_whole_bodies_with_avoid;
 pub use contour_whole::{contour_whole_bodies, contour_whole_bodies_with};
+pub use contour_finish::{
+    BandKind, ContourFinish, MAX_CONTOUR_SPRING_PASSES, MAX_FINISH_PASSES, PickedPart, RadialBand, contour_finish_bands, contour_finish_each,
+    finish_feed_refusal, finish_schedule,
+};
 pub use contour_auto::{auto_side, AutoSide, AUTO_BAND, AUTO_PROBE_DZ};
 pub use contour_chain::contour_along_chain;
 pub use contour_chain_room::{
@@ -231,6 +242,7 @@ pub use pocket_avoid::{
     pocket_avoid_started_on, pocket_avoid_with_relief,
 };
 pub use predrilled::PreHole;
+pub(crate) use predrilled::reseat as reseat_on_hole;
 pub use rest2d::{
     rest_plan, rest_pocket, rest_pocket_avoid_with_relief, rest_pocket_with_relief, rest_strategy, RestParams,
     RestPlan, RestSource, REST_FILM, REST_MARGIN, REST_NEEDS_STOCK, REST_REACH,
@@ -244,12 +256,15 @@ pub use ring::{on_boundary, ring_is_circular};
 pub use sketch_trace::TraceStrokes;
 pub use slot_band::slot_centre_band;
 pub use pocket_plan::pocket_tool_fits;
-pub use slots::{chord_clears, slot, trace, SlotParams, TraceParams};
+pub use slot_predrilled::slot;
+pub use slots::{chord_clears, slot_drilled, trace, SlotParams, TraceParams};
 pub use trace_avoid::trace_avoid;
+pub use trace_picks::trace_picked;
 pub use slot_ends::extended_ends as slot_extended_ends;
 pub use slot_picks::picked_ends as slot_picked_ends;
 pub use slot_picks::trochoidal_slot_starts_at_a;
 pub use slot_room::{SlotBound, SlotFit, FIT_TOL as SLOT_FIT_TOL};
+pub use slot_round::{round_floor_refusal, slot_round, FLOOR_TOL as SLOT_FLOOR_TOL};
 pub use undercut::{undercut, undercut_band, undercut_station, undercut_with_entry_neck, UndercutParams, MAX_BULGE as UNDERCUT_MAX_BULGE};
 pub use vcarve::{v_carve, VCarveParams};
 pub use unreached::{unreached_corner_note, unreached_corners, unreached_note, unreached_pieces};

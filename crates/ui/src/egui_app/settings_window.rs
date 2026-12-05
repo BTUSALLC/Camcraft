@@ -1,7 +1,7 @@
 //! The Settings window (#4493, design on #3025): one in-app window for the
-//! per-user application settings, in six sections - Appearance (with the
+//! per-user application settings - Appearance (with the
 //! UI scale of #4563), Graphics, Graphics device (read-only), Tools and
-//! import, AI and Updates. #4494 (F2) moved the last three per-user rows in
+//! import, AI, Updates and About. #4494 (F2) moved the last three per-user rows in
 //! (`settings_moved.rs`). Each choice applies at once and
 //! goes to the per-user file (`prefs.json`, `view.json`), outside the
 //! project file and the undo history (#877). Each section that holds a
@@ -51,11 +51,14 @@ pub enum Section {
     /// #4494: the AI Chat policy.
     Ai,
     Updates,
+    About,
 }
 
 impl Section {
-    pub(crate) const ALL: [Section; 6] =
-        [Section::Appearance, Section::Graphics, Section::Device, Section::Tools, Section::Ai, Section::Updates];
+    pub(crate) const ALL: [Section; 7] = [
+        Section::Appearance, Section::Graphics, Section::Device, Section::Tools, Section::Ai, Section::Updates,
+        Section::About,
+    ];
 
     /// The section's name in the list.
     pub(crate) const fn label(self) -> &'static str {
@@ -66,6 +69,7 @@ impl Section {
             Section::Tools => "Tools and import",
             Section::Ai => "AI",
             Section::Updates => "Updates",
+            Section::About => "About",
         }
     }
 }
@@ -75,7 +79,6 @@ impl Section {
 pub(crate) fn open(state: &mut State) {
     state.settings_open = true;
     state.ribbon_more = None;
-    state.ribbon_mode_open = false;
     state.ribbon_view_open = false;
     state.ribbon_theme_open = false;
     state.ribbon_recent_open = None;
@@ -127,7 +130,7 @@ pub(crate) fn window(ctx: &egui::Context, state: &mut State) {
     }
     let mut open = true;
     super::window_chrome::window(ctx, TITLE)
-        .id(egui::Id::new("settings-window"))
+        .id(egui::Id::unique("settings-window"))
         .open(&mut open)
         .collapsible(false)
         .resizable(true)
@@ -154,6 +157,7 @@ pub(crate) fn window(ctx: &egui::Context, state: &mut State) {
                     Section::Tools => super::settings_moved::tools(ui, state),
                     Section::Ai => super::settings_moved::ai(ui, state),
                     Section::Updates => updates(ui, state),
+                    Section::About => super::settings_about::draw(ui),
                 });
             });
         });

@@ -49,7 +49,7 @@
 //! Provenance: our own port, specced from imgui operations.rs/setup.rs
 //! (our code) and the egui vendored sources; no HSMWorks material involved.
 
-use egui::{DragValue, Id, ScrollArea, Ui};
+use egui::{Id, ScrollArea, Ui};
 
 use camcraft_app::geometry::{quat_from_axis_angle, quat_from_euler, quat_mul, quat_to_euler};
 use camcraft_app::model;
@@ -109,7 +109,7 @@ fn properties_body(ui: &mut Ui, state: &mut State, pal: &Tokens) {
         return;
     }
     let is_wcs = matches!(t, UiTarget::Wcs);
-    let has_close = matches!(&t, UiTarget::Stock | UiTarget::Wcs | UiTarget::Model(_) | UiTarget::SetupNode(..));
+    let has_close = matches!(&t, UiTarget::Stock | UiTarget::Wcs | UiTarget::Model(_) | UiTarget::ModelGroup(_) | UiTarget::SetupNode(..));
     let content_height = (ui.available_height() - if has_close { 40.0 } else { 0.0 }).max(80.0);
     ScrollArea::vertical()
         .auto_shrink([false, false])
@@ -153,6 +153,10 @@ fn properties_body(ui: &mut Ui, state: &mut State, pal: &Tokens) {
             UiTarget::Model(n) => {
                 state.sync_setup_ui();
                 model_page(ui, state, n);
+                setup_error(ui, state);
+            }
+            UiTarget::ModelGroup(key) => {
+                super::model_group_page::page(ui, state, key, pal);
                 setup_error(ui, state);
             }
             // #343: a setup's own node pages.
@@ -211,7 +215,8 @@ pub(super) fn post_section(ui: &mut Ui, state: &mut State) {
     // #2380: the folder as last scanned - a removed file has no entry,
     // an added `.cps` has one (loaded as a file, like "Load post").
     let scan = super::post_pick::scan();
-    ui.horizontal(|ui| {
+    // Keep the actions reachable when a selected file uses most of the row.
+    ui.horizontal_wrapped(|ui| {
         // The registry by name; the combo OFFERS only the dialects
         // that serve the mounted machine's kind (M13.5: a lathe lists
         // its turning post, a mill-turn lists both), while the
@@ -221,7 +226,8 @@ pub(super) fn post_section(ui: &mut Ui, state: &mut State) {
         let mut pick: Option<String> = None;
         let mut pick_file: Option<std::path::PathBuf> = None;
         let r = egui::ComboBox::from_id_salt("post_registry")
-            .selected_text(text)
+            .truncate()
+            .selected_text(text.as_str())
             .show_ui(ui, |ui| {
                 for (i, n) in names.iter().enumerate() {
                     if !posting::post_serves(n, kind) && sel != Some(i) {
@@ -238,7 +244,7 @@ pub(super) fn post_section(ui: &mut Ui, state: &mut State) {
                 }
             });
         // #1119: the "Post" caption above names the combo.
-        let _ = super::fields::named(r.response, "Post");
+        let _ = super::fields::named(r.response.on_hover_text(text.as_str()), "Post");
         let refresh = ui.button("Refresh").on_hover_text("Read the post folder again");
         if super::fields::named(refresh, REFRESH_POSTS).clicked() {
             posting::rescan();
@@ -499,7 +505,7 @@ pub(crate) fn tool_shape_editor_window(ctx: &egui::Context, state: &mut State) {
     let mut open = true;
     let mut close_clicked = false;
     super::window_chrome::window(ctx, title)
-        .id(Id::new("tool-shape-editor"))
+        .id(Id::unique("tool-shape-editor"))
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
@@ -637,7 +643,8 @@ fn model_page(ui: &mut Ui, state: &mut State, name: String) {
     ui.label("Mesh repair");
     captioned(ui, "Weld tolerance", |ui| num(ui, u, &mut state.repair_ui.weld_tol));
     captioned(ui, "Largest hole to fill (edges)", |ui| {
-        let r = ui.add(DragValue::new(&mut state.repair_ui.max_hole_edges).range(3..=100_000));
+        // #5038: the seam's commit policy - focus without typing writes nothing.
+        let r = super::fields::numeric::add(ui, &mut state.repair_ui.max_hole_edges, 3..=100_000, super::fields::numeric::Field::new(1.0));
         super::layout::name_by_row(ui, r)
     });
     hint(

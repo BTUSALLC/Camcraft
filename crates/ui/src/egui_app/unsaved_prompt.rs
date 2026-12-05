@@ -23,13 +23,13 @@ pub(crate) fn window(ctx: &egui::Context, state: &mut State) {
         .and_then(|path| path.file_name())
         .map_or_else(|| String::from("Untitled"), |n| n.to_string_lossy().into_owned());
     let mut choice = None;
-    let response = super::window_chrome::modal(ctx, Id::new("unsaved-prompt")).show(ctx, |ui| {
+    let response = super::window_chrome::modal(ctx, Id::unique("unsaved-prompt")).show(ctx, |ui| {
         ui.set_max_width(360.0);
         ui.heading("Unsaved changes");
         ui.label(format!("Save the changes to {name} before {verb}?"));
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            if ui.button("Save").clicked() {
+            if super::layout::kit_primary(ui, true, "Save").clicked() {
                 choice = Some(UnsavedChoice::Save);
             }
             if ui.button("Don't Save").clicked() {
@@ -39,6 +39,9 @@ pub(crate) fn window(ctx: &egui::Context, state: &mut State) {
                 choice = Some(UnsavedChoice::Cancel);
             }
         });
+        if choice.is_none() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter)) {
+            choice = Some(UnsavedChoice::Save);
+        }
     });
     if choice.is_none() && response.should_close() {
         choice = Some(UnsavedChoice::Cancel);
