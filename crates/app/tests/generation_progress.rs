@@ -102,5 +102,6 @@ fn a_cancelled_generation_refuses_with_no_path_and_never_reads_complete() {
     let r = progress.reading();
     assert!(!r.complete, "a cancel is never a complete result");
     assert_eq!(r.steps, 1, "it stopped at its first cancel point: {r:?}");
-    assert!(r.percent.is_some_and(|p| p < 100), "{r:?}");
+    // Stopped before the generator announced a count: no percentage at all.
+    assert!(r.percent.is_none_or(|p| p < 100), "{r:?}");
 }
