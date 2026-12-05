@@ -178,7 +178,9 @@ fn a_notes_only_operation_reads_review_in_the_row_and_the_folded_browser() {
     h.run_steps(2);
     let os = contour_state(&h);
     assert_eq!((os.word, os.warnings), (Word::Review, 0), "{os:?}");
-    assert!(browser_row_suffix(&h).contains("Review"), "row: {}", browser_row_suffix(&h));
+    let (rows, _) = panes::browser_rows(&h.state().state);
+    let word = rows.iter().find(|r| r.label == "Contour1").and_then(|r| r.state.as_ref().map(|s| s.word));
+    assert_eq!(word, Some("review"), "row: {}", browser_row_suffix(&h));
     fold_both(&mut h);
     let browser = chip_texts(&h, &Tab::Browser);
     assert!(browser.iter().any(|t| t.contains("to review")), "folded Browser: {browser:?}");
