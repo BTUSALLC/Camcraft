@@ -21,6 +21,7 @@ files. This file, `README.md`, stays.
 
 | Issue | Decision | File |
 |---|---|---|
+| #5684 | A cut starts at a split point; main keeps merging; the tag is on the gated release tip | [5684-split-point-cut.md](5684-split-point-cut.md) |
 | #5478 | The post-merge hold is a free-runner check, so runners test in parallel | [5478-post-merge-pipeline.md](5478-post-merge-pipeline.md) |
 | #5488 | One derived operation state: one warning count and one state word on every surface | [5488-operation-state.md](5488-operation-state.md) |
 | #5505 | The move-type key card lists the move kinds of the shown paths and yields to the heights key | [5505-move-type-key.md](5505-move-type-key.md) |
