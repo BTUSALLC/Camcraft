@@ -166,7 +166,12 @@ pub(crate) fn collect(state: &State) -> Vec<IssueRow> {
 /// The counts of each level: the pill's text and the tab's number.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Counts {
+    /// Failed operations (blocked or post refused): the number the Browser
+    /// pill shows as blocked plus post refused.
     pub(crate) failed: usize,
+    /// A standing "Post refused" window, its own item: it is not one more
+    /// failed operation, and it is never left out of the pill.
+    pub(crate) refused: usize,
     pub(crate) stale: usize,
     pub(crate) review: usize,
     pub(crate) notes: usize,
@@ -177,6 +182,7 @@ impl Counts {
         let mut c = Self::default();
         for r in rows {
             match r.level {
+                Level::Failed if r.fix == Fix::ShowRefusal => c.refused += 1,
                 Level::Failed => c.failed += 1,
                 Level::Stale => c.stale += 1,
                 Level::Review => c.review += 1,
@@ -191,13 +197,13 @@ impl Counts {
     }
 
     pub(crate) fn total(self) -> usize {
-        self.failed + self.stale + self.review + self.notes
+        self.failed + self.refused + self.stale + self.review + self.notes
     }
 
-    /// "1 failed · 1 stale · 1 note", or empty with no issue.
+    /// "1 failed · 1 refused · 1 stale · 1 note", or empty with no issue.
     pub(crate) fn text(self) -> String {
         let note = if self.notes == 1 { "note" } else { "notes" };
-        [(self.failed, "failed"), (self.stale, "stale"), (self.review, "to review"), (self.notes, note)]
+        [(self.failed, "failed"), (self.refused, "refused"), (self.stale, "stale"), (self.review, "to review"), (self.notes, note)]
             .iter()
             .filter(|(n, _)| *n > 0)
             .map(|(n, word)| format!("{n} {word}"))

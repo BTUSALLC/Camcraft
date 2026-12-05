@@ -15,16 +15,24 @@ Agent: qsmits-wkr-5503 (Opus issue worker), unattended.
   card spans the window under the three top cards (its width bound is the
   window's, not the side cards' 900 pt). Putting it between the columns
   needs a change in the SolidCraft kit, not in this repository.
-- **The default layout starts with the Issues card folded to its pill**
-  (revD-3), and one click on the pill opens it (revD-1). Open, the bottom
-  row takes 178 pt from the Browser and the Properties card at 768 pt: the
+- **The default layout starts with the Issues card closed, and a closed
+  card shows as its pill** (revD-3). `places::default_layout` does not open
+  `Tab::Issues` at all; `issues_fold::is_pilled` treats closed and folded
+  alike, so the pill stands. One click on the pill opens the card (revD-1).
+  Open, the bottom row takes 172 pt from the Browser and the Properties card at 768 pt: the
   Properties pages, the Machines pane and the AI Chat lost their lower
   controls (60 UI tests failed on a default-open layout, against one on
   the base, mostly controls clipped out of the shorter cards; the UX
   review of 4 Dec, finding 1, asks for the Properties page to fit). The
   pill always shows the counts as text with a glyph, so the failed and
-  stale work stays on the screen. To start open is one line in
-  `places::default_layout`; the maintainer can choose it.
+  stale work stays on the screen. To start open, add a
+  section for `Tab::Issues` (bottom zone, `engine::ISSUES_HEIGHT`) to
+  `places::default_layout`, the way it builds the Browser and Properties
+  cards; the maintainer can choose it. A saved layout keeps what it was
+  saved with: a layout saved with the card open loads it open; a layout
+  saved with the card closed or folded (a folded card leaves the engine,
+  so it saves as closed), and each layout saved before this change, loads
+  it as the pill.
 - The rows read the one derived operation state of #5488
   (`OperationState`), the source of the Browser rows, the Browser pill and
   the Properties band:
@@ -45,8 +53,18 @@ Agent: qsmits-wkr-5503 (Opus issue worker), unattended.
 - A never generated operation is no row: generating it is the next step of
   the work, not an issue, and revD shows "never" in the Browser but no
   Issues row for it. The pill's failed and stale counts therefore match the
-  Browser pill (failed = blocked + post refused), and its "not generated"
-  count has no Issues twin.
+  Browser pill (failed = blocked + post refused operations), and its "not
+  generated" count has no Issues twin.
+- **A standing "Post refused" window is its own item on the pill**, counted
+  as "refused", not as one more failed operation. Its row is still a failed
+  row (error ink, band, first in the list). So the "failed" count of the
+  two pills agrees with or without the window, and the Issues pill adds
+  "1 refused" while it stands. It is never dropped from the pill: the
+  refusal stays on the screen with the card folded or closed. The test
+  `the_counts_match_the_browser_pill` pins both cases.
+- Only a failed row wraps its whole cause. The cause of a stale, review or
+  note row is cut to one line (it truncates), with the whole text on hover;
+  the level word and the fix button are never clipped.
 - The levels show as a glyph and a word ("failed", "stale", "review",
   "note"), never as a colour alone. A failed row has the error ink and an
   error band (the status strip's alert band, #192). The inks come from the
@@ -65,7 +83,7 @@ Agent: qsmits-wkr-5503 (Opus issue worker), unattended.
   #5504 adds Jobs and Checks there.
 - The #5491 stop-gap (a click on the status line opened the whole message
   in a popup) is removed, as its issue said. The strip keeps one line, its
-  hover text and "Copy message". Its test went with it; the five new
+  hover text and "Copy message". Its test went with it; the new
   tests of `tests/issues_card.rs` keep the `#[test]` count up.
 
 **Why**

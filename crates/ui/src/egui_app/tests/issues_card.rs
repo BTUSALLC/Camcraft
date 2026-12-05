@@ -125,20 +125,83 @@ fn the_folded_pill_shows_the_counts_as_text() {
     assert!(!chip_texts(&h, &Tab::Issues).is_empty());
 }
 
+/// The number before `word` in the Browser pill's text, 0 when absent.
+fn pill_number(pill: &str, word: &str) -> usize {
+    let at = pill.find(&format!(" {word}")).map_or("", |i| &pill[..i]);
+    at.rsplit(|c: char| !c.is_ascii_digit()).next().and_then(|n| n.parse().ok()).unwrap_or(0)
+}
+
+/// Both pills fold; the Browser pill's text and the Issues counts.
+fn browser_pill(h: &mut H) -> String {
+    if !h.state().dock.is_folded(&Tab::Browser) {
+        assert!(h.state_mut().dock.fold(&Tab::Browser));
+    }
+    h.run_steps(3);
+    chip_texts(h, &Tab::Browser).join(" ")
+}
+
 #[test]
 fn the_counts_match_the_browser_pill() {
     let mut h = seeded();
     make_stale(&mut h);
-    let counts = Counts::of(&h.state().state);
-    assert!(h.state_mut().dock.fold(&Tab::Browser));
-    h.run_steps(3);
-    let browser = chip_texts(&h, &Tab::Browser).join(" ");
-    let number = |word: &str| -> usize {
-        let at = browser.find(&format!(" {word}")).map_or("", |i| &browser[..i]);
-        at.rsplit(|c: char| !c.is_ascii_digit()).next().and_then(|n| n.parse().ok()).unwrap_or(0)
+    let check = |h: &mut H, refused: usize| {
+        let counts = Counts::of(&h.state().state);
+        let browser = browser_pill(h);
+        assert_eq!(counts.stale, pill_number(&browser, "stale"), "stale: Issues {counts:?}, Browser {browser:?}");
+        assert_eq!(
+            counts.failed,
+            pill_number(&browser, "blocked") + pill_number(&browser, "post refused"),
+            "failed operations: Issues {counts:?}, Browser {browser:?}"
+        );
+        assert_eq!(counts.refused, refused, "the standing refusal window is its own item: {counts:?}");
+        let texts = chip_texts(h, &Tab::Issues).join(" ");
+        assert_eq!(texts.contains("refused"), refused > 0, "the Issues pill names the refusal: {texts}");
     };
-    assert_eq!(counts.stale, number("stale"), "stale: Issues {counts:?}, Browser {browser:?}");
-    assert_eq!(counts.failed, number("blocked") + number("post refused"), "failed: Issues {counts:?}, Browser {browser:?}");
+    // Without a refusal window.
+    check(&mut h, 0);
+    // With one standing: the failed count of the two pills still agrees, and
+    // the Issues pill adds the refusal as its own "refused" item.
+    let before = Counts::of(&h.state().state);
+    let refusal = crate::egui_app::post_refusal::PostRefusal::new(
+        &h.state().state,
+        std::path::PathBuf::from("out.nc"),
+        "Contour1: the tool collides with the fixture".to_owned(),
+    );
+    h.state_mut().state.post_refusal = Some(refusal);
+    h.run_steps(2);
+    check(&mut h, 1);
+    let after = Counts::of(&h.state().state);
+    assert_eq!(after.failed, before.failed, "the refusal window is not one more failed operation");
+    assert_eq!(after.total(), before.total() + 1, "but it is counted, not dropped");
+}
+
+#[test]
+fn choose_tool_opens_the_page_of_a_blocked_operation() {
+    let mut h = seeded();
+    h.state_mut().state.pending.push_back(CommandKind::DeleteByName("EM-0600-4FL".into()));
+    h.run_steps(4);
+    let row = rows_of(&h).into_iter().find(|r| r.fix == Fix::ChooseTool("Contour1".into())).expect("a blocked op is a Choose tool row");
+    assert_eq!(row.level, Level::Failed);
+    assert!(row.cause.starts_with("Contour1 failed: "), "{}", row.cause);
+    open_card(&mut h);
+    let done = h.state().state.history.done_len();
+    h.get_by_label("Choose tool").click();
+    h.run_steps(3);
+    assert_eq!(h.state().state.ui_target, UiTarget::Operation("Contour1".into()), "Choose tool opens the operation page");
+    assert_eq!(h.state().state.history.done_len(), done, "opening a page is no command");
+}
+
+#[test]
+fn show_warnings_opens_the_page_of_the_operation() {
+    let mut h = seeded();
+    let row = rows_of(&h).into_iter().find(|r| matches!(r.fix, Fix::Open(_))).expect("the seed's op has warnings to read");
+    assert_eq!(row.fix, Fix::Open("Contour1".into()));
+    open_card(&mut h);
+    let done = h.state().state.history.done_len();
+    h.get_by_label("Show warnings").click();
+    h.run_steps(3);
+    assert_eq!(h.state().state.ui_target, UiTarget::Operation("Contour1".into()), "Show warnings opens the operation page");
+    assert_eq!(h.state().state.history.done_len(), done, "opening a page is no command");
 }
 
 #[test]
@@ -161,7 +224,7 @@ fn a_refused_post_stays_a_failed_row() {
     let row = failed(&h).expect("the refusal stays after an edit");
     assert_eq!(row.level, Level::Failed);
     assert!(row.cause.ends_with("The document has changed since."), "{}", row.cause);
-    // Folded, the pill still counts it as failed.
+    // Folded, the pill still counts it, as its own "refused" item.
     let texts = chip_texts(&h, &Tab::Issues).join(" ");
-    assert!(texts.contains("failed"), "the pill keeps the failed count: {texts}");
+    assert!(texts.contains("1 refused"), "the pill keeps the refusal: {texts}");
 }
