@@ -66,6 +66,7 @@ fn params(leave: f64) -> ContourParams {
         blend_radius: None,
         links: camcraft_motion::links::Links::PLANAR,
         picks: Default::default(),
+        stock_footprint: None,
     }
 }
 
@@ -95,10 +96,20 @@ fn offsets(path: &Toolpath, feed: f64) -> (Vec<f64>, Vec<f64>) {
     (top, base)
 }
 
-/// The lowest Z the cuts around the top block reach.
-fn top_floor(path: &Toolpath) -> f64 {
-    let around = path.moves.iter().filter(|m| m.kind == MoveKind::Feed && m.to.x.abs().max(m.to.y.abs()) < 20.0);
-    around.map(|m| m.to.z).fold(f64::INFINITY, f64::min)
+/// The distinct Z levels of the level straight cuts around the top block
+/// and around the base, over every band. A band whose ring stops higher
+/// than the plain path's adds a level, so no band can hide behind another.
+fn levels(path: &Toolpath) -> (Vec<f64>, Vec<f64>) {
+    let (mut top, mut base) = (Vec::new(), Vec::new());
+    let cuts = path.moves.iter().filter(|m| m.kind == MoveKind::Feed && m.arc.is_none());
+    for m in cuts.filter(|m| (m.from.z - m.to.z).abs() < 1e-9) {
+        if m.to.x.abs().max(m.to.y.abs()) < 20.0 { top.push(m.to.z) } else { base.push(m.to.z) }
+    }
+    for v in [&mut top, &mut base] {
+        v.sort_by(f64::total_cmp);
+        v.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+    }
+    (top, base)
 }
 
 #[test]
@@ -123,13 +134,20 @@ fn every_ring_and_depth_band_is_cut_at_one_radial_band_before_the_next() {
 
 #[test]
 fn the_finish_allowance_never_moves_a_floor() {
+    // S = 0.2: the top block's ring stops at the shoulder plus S. A radial
+    // band that read its own allowance A as the floor leave would stop at
+    // the shoulder plus S + A instead.
     let p = params(0.2);
-    let base = top_floor(&plain(&p));
-    assert!(base > SHOULDER && base < 0.0, "the top block's ring stops over the shoulder: {base}");
+    let (top, base) = levels(&plain(&p));
+    assert_eq!(top.len(), 1, "the top block's ring is cut at one level: {top:?}");
+    assert!((top[0] - (SHOULDER + 0.2)).abs() < 1e-9, "the top block's ring stops at the shoulder + S: {top:?}");
     for a in [0.0, 0.5, 2.0] {
         let f = ContourFinish { allowance: a, passes: 2, spring_passes: 1 };
-        let path = banded(&p, &f, None).expect("bands");
-        assert!((top_floor(&path) - base).abs() < 1e-9, "allowance {a} moved the shoulder floor");
+        let (t, b) = levels(&banded(&p, &f, None).expect("bands"));
+        assert_eq!(t.len(), top.len(), "allowance {a} moved a floor of the top block's ring: {t:?} vs {top:?}");
+        assert!(t.iter().zip(&top).all(|(x, y)| (x - y).abs() < 1e-9), "allowance {a}: {t:?} vs {top:?}");
+        assert_eq!(b.len(), base.len(), "allowance {a} moved a level of the base ring: {b:?} vs {base:?}");
+        assert!(b.iter().zip(&base).all(|(x, y)| (x - y).abs() < 1e-9), "allowance {a}: {b:?} vs {base:?}");
     }
 }
 
