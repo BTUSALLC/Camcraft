@@ -10,7 +10,7 @@
 //! Provenance: our own code; no HSMWorks material involved.
 
 use camcraft_ui_kit::fold::FoldSide;
-use camcraft_ui_kit::pill::{self, PILL_HEIGHT, PILL_INSET, PillText};
+use camcraft_ui_kit::pill::{self, PILL_GAP, PILL_HEIGHT, PILL_INSET, PillText};
 use solidcraft_panel_layout::Mutation;
 
 use super::engine::{self, Engine};
@@ -18,7 +18,26 @@ use super::places;
 use crate::egui_app::issues_card;
 use crate::egui_app::shell::Tab;
 use crate::egui_app::theme::Tokens;
+use crate::egui_app::viewcube;
 use crate::state::State;
+
+/// The pill's top edge: at the view's lower left, or just over the view's
+/// control bar when a narrow view would put the pill beside the bar.
+fn pill_top(ui: &egui::Ui, view: egui::Rect, text: &PillText<'_>, pal: &Tokens) -> f32 {
+    let low = view.bottom() - PILL_INSET - PILL_HEIGHT;
+    let Some(hud) = viewcube::Hud::with_controls(view, false) else { return low };
+    // The width the kit's pill takes: its parts, their gap and its padding.
+    let font = egui::FontId::proportional(pal.font_row);
+    let lead = ui.painter().layout_no_wrap(text.title.to_owned(), font.clone(), pal.text).size().x;
+    let line = text.state.map_or(0.0, |st| ui.painter().layout_no_wrap(st.line(), font, pal.text).size().x);
+    let want = (lead + line + PILL_PARTS).min(view.width() * PILL_SHARE);
+    if view.left() + PILL_INSET + want + PILL_GAP > hud.bar.left() { hud.bar.top() - PILL_GAP - PILL_HEIGHT } else { low }
+}
+
+/// The kit pill's padding at both ends and the gap between its two parts.
+const PILL_PARTS: f32 = 28.0;
+/// The kit pill's largest share of the view width.
+const PILL_SHARE: f32 = 0.4;
 
 /// Whether the Issues card shows as its pill: closed, or its card folded.
 pub(super) fn is_pilled(engine: &Engine) -> bool {
@@ -54,7 +73,7 @@ pub(super) fn pill(ui: &mut egui::Ui, engine: &mut Engine, state: &State, pal: &
     }
     let line = issues_card::rows::Counts::of(state).chip();
     let text = PillText { title: Tab::Issues.title(), subject: None, state: Some(&line) };
-    let top = view.bottom() - PILL_INSET - PILL_HEIGHT;
+    let top = pill_top(ui, view, &text, pal);
     let id = egui::Id::unique("issues-fold-pill");
     let Some(resp) = pill::fold_pill(ui, view, FoldSide::Left, top, id, &text, pal) else { return Ok(false) };
     if resp.clicked() {

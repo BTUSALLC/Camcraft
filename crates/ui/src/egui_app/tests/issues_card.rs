@@ -86,6 +86,7 @@ fn a_missing_machine_gives_one_row_with_choose_machine() {
     assert_eq!(machine[0].level, Level::Note);
     assert!(machine[0].cause.starts_with("No machine"), "{}", machine[0].cause);
     open_card(&mut h);
+    let done = h.state().state.history.done_len();
     h.get_by_label("Choose machine").click();
     h.run_steps(2);
     assert!(
@@ -93,7 +94,7 @@ fn a_missing_machine_gives_one_row_with_choose_machine() {
         "Choose machine opens the Machine page: {:?}",
         h.state().state.ui_target
     );
-    assert!(h.state().state.history.is_empty(), "opening a page is no command");
+    assert_eq!(h.state().state.history.done_len(), done, "opening a page is no command");
 }
 
 #[test]
