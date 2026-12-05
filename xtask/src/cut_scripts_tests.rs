@@ -47,6 +47,11 @@ fn the_tag_stage_tags_the_gated_tip_and_marks_the_split_point() {
     assert!(tag.contains("cut-branch-check.sh \"$tip\" origin/main"));
     // The head of main is not read: main keeps merging during the cut.
     assert!(!tag.contains("git rev-parse HEAD") && !tag.contains("^2"));
+    // The release PR must have the gated tip as its head.
+    assert!(tag.contains("pull-requests: read"));
+    assert!(tag
+        .contains("gh pr list -R \"$REPO\" --state open --base main --head \"release/v$VERSION\""));
+    assert!(tag.contains("if [ \"$pr_head\" != \"$tip\" ]; then"));
     // The marker must not start the release build.
     assert!(read(".github/workflows/release.yml").contains("tags: ['v[0-9]+.[0-9]+.0']"));
 }

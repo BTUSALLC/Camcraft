@@ -33,6 +33,17 @@ merge:
   after it.** The old order gave the review before the tag; it stays. Until
   the tag the PR has `held-for-merge`, and no agent refreshes it, also when it
   conflicts: a merge from `main` would move the split point.
+- **The tag stage reads the head of the release PR, not its review.** The
+  tag now comes before the merge, thus the merge conditions no longer stand
+  before the tag. The stage refuses when no open PR of the release branch
+  into `main` has the gated tip as its head (`pull-requests: read`). The
+  counted review stays a rule of the text: the maintainer starts
+  `stage=tag` by hand and reads it. Dropped: read the review marker in the
+  workflow (it must also judge the account, the independence and an open
+  change request). Cost to add later: one more step.
+- **A copied fix is trusted by its `-x` line.** The content is not compared
+  with its source (`git patch-id`): a legal copy with a hand edit differs
+  too, and the review of the release PR reads each commit.
 - **A correction of a release commit** (notes, changelog row, version,
   golden) has no copy on `main`. It is made on the release branch.
 - **No refresh of the release PR before the tag; the next cut waits for the

@@ -185,6 +185,8 @@ Review and merge:
 3. It takes `tip`, the commit of the newest green gate run for X.Y.0. It
    refuses unless all of these are true:
    - `release/vX.Y.0` on origin is at `tip`.
+   - The release PR (open, into `main`, from this repository) has `tip` as
+     its head. The workflow does not read its review: item 1 is yours.
    - `.github/scripts/cut-branch-check.sh` accepts `tip`. It prints the
      split point. A tip that `main` already has is refused.
    - `Cargo.toml` at `tip` says X.Y.0.
@@ -199,7 +201,9 @@ Review and merge:
    gate run (step 3). No merge to `main` causes a refusal.
 7. Fallback when the runner is down, or when GitHub refuses the tag push of
    the workflow: after a green gate of `tip` (local when the runner is
-   down), run `bash .github/scripts/cut-branch-check.sh <tip> origin/main`,
+   down), check the conditions of item 1 and that the open release PR has
+   `tip` as its head. Then run
+   `bash .github/scripts/cut-branch-check.sh <tip> origin/main`,
    make the two annotated tags as in item 4 and
    `git push --atomic origin refs/tags/vX.Y.0 refs/tags/split/vX.Y.0`. A
    hand push of `vX.Y.0` starts `release.yml`: do not start it a second time.

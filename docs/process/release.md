@@ -137,7 +137,9 @@ in time: `main` continues while the cut runs on its own branch. The
     `main`. It refuses a release branch that is not at the gated tip, a
     merge commit after the split point, and a commit there that is neither
     a release commit nor a copy of a commit of `main`
-    (`.github/scripts/cut-branch-check.sh`).
+    (`.github/scripts/cut-branch-check.sh`). It also refuses when no open PR
+    of the release branch into `main` has the gated tip as its head. It does
+    not read the review of that PR.
 - **The release PR.** The PR of `release/vX.Y.0` to `main` gets its counted
   review of the gated tip before the tag stage starts. From its opening to
   the tag it has `held-for-merge`, with a comment "until the tag vX.Y.0".
