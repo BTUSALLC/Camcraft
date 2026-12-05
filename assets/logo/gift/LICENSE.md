@@ -27,7 +27,7 @@ Rendered by Shalom (@withshalom), who claims no copyright in them; credit is all
 What the renders add (the milled-steel material, lighting and finish) is licensed to everyone under the Apache License, Version 2.0 (root `LICENSE`)
 or the MIT License (`LICENSE-MIT` in this folder), at your option. Any rights that do exist are
 licensed now, to everyone, and that stays in place whatever happens to them afterwards; the gift to
-NeoTech is in `COPYRIGHT-TRANSFER.md`.
+NeoTech is in `GIFT.md`.
 
 ## Notes
 

@@ -1,4 +1,4 @@
-# Copyright notice and transfer: CamCraft icon artwork
+# Gift: CamCraft icon artwork
 
 These icons are a free gift to the Camcraft community, and given without any expectation or compensation besides creative credit (@withshalom). They are offered solely on the terms in this notice.
 
@@ -9,7 +9,7 @@ These icons are a free gift to the Camcraft community, and given without any exp
 
 ## Transfer
 
-As a gift, effective when NeoTech merges this pull request, I assign to the owner of the GitHub account @NeoTech all my right, title and interest worldwide in the copyright in these files. NeoTech may use, modify, license or restrict them as it chooses.
+As a gift, effective when NeoTech merges this pull request, I assign to the owner of the GitHub account @NeoTech all my right, title and interest worldwide in these files. NeoTech may use, modify, license or restrict them as it chooses.
 
 ## Until merge
 
