@@ -31,6 +31,7 @@ pub const INPUTS: &[&str] = &[
     "examples/",
     "crates/ui/src/egui_app/",
     "crates/ui/src/operations.rs",
+    "crates/ui/src/ribbon_tabs.rs",
     "crates/app/src/operation/types/sel.rs",
     "crates/app/src/operation/types/height.rs",
     "crates/app/src/operation/kinds.rs",
