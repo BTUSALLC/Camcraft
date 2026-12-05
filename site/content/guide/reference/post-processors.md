@@ -65,6 +65,16 @@ tests that behavior. A declaration does not implement controller support.
 
 Define `workOffsetName(n)` to show the controller's name for indexed
 offset `n` in the UI. It is a display helper, not a motion hook.
+A part-in-spindle setup posts each section at the work offset of the table
+station of its tool, not at the work offset slot of the setup. The turned
+work offset refusal names that station word. The NC simulation does the
+same for an active part-in-spindle setup: a program that states a station
+word is refused by name (the word, the table tool and the setup, and a
+caller-supplied origin does not lift it), and a word that no station in use
+states is refused as a mismatch that names the station words. The post
+lays such a section on the XZ meridian and mirrors a `+X` station, which the
+simulation frame cannot invert. The posted G-code does not change.
+
 An undeclared `serves` does not admit plasma or EDM work. On other machines,
 the app also checks whether the post uses a milling or turning dialect.
 
