@@ -165,7 +165,9 @@ fn the_display_menu_has_no_graphics_rows_and_fits_1366_by_768() {
     // button: nothing waits behind a scroll.
     let (top, bottom) = (h.get_by_label(crate::egui_app::display_menu::GROUP_TOOLS), h.get_by_label(crate::egui_app::display_menu::ORTHOGRAPHIC));
     let ([_, y0], _) = h.state().state.viewport_rect;
-    let rect = |n: &egui_kittest::kittest::Node<'_>| n.accesskit_node().bounding_box().expect("bounds");
+    fn rect<'t>(n: &impl NodeT<'t>) -> egui::accesskit::Rect {
+        n.accesskit_node().bounding_box().expect("bounds")
+    }
     assert!(rect(&top).y0 >= f64::from(y0), "the first group is in view");
     assert!(rect(&bottom).y1 <= f64::from(button.min.y), "the last row is above the button, in view");
 }
