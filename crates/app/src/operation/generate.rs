@@ -667,15 +667,13 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 )));
             }
             // #4303: the finish sequence rides picked closed rings cut in
-            // computer, without tabs (#4308: or picked open runs, below);
-            // every other form is refused by name.
+            // computer, without tabs (#4308: or picked open runs, or a
+            // whole-model source, below); every other form is refused by name.
             if finish.is_some() {
                 let why = if sketch_contour.is_some() {
                     Some("a DXF sketch source".to_string())
                 } else if contour_open {
                     Some("an open boundary".into())
-                } else if !matches!(&src, SrcRef::Selection(_)) {
-                    Some("a whole-model source - pick the closed rings".into())
                 } else if control_comp {
                     Some(format!("{comp_name} compensation - choose In computer"))
                 } else if *tab_count > 0 {
@@ -687,7 +685,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 };
                 if let Some(why) = why {
                     return Err(GenError::Invalid(format!(
-                        "the finish sequence cuts picked closed rings only, not {why}; turn the finish sequence off"
+                        "the finish sequence cuts picked closed rings, picked open runs or a whole-model source, not {why}; turn the finish sequence off"
                     )));
                 }
             }
@@ -971,24 +969,20 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                         frame.as_ref(),
                     )?;
                     let mut cp = cp;
-                    let run_whole = |cp: &ContourParams| -> Result<(Toolpath, Region), GenError> {
+                    // #4308: a finish sequence cuts every ring and depth
+                    // band of the source at one radial band, then the next;
+                    // the floor stays at the operation's stock to leave.
+                    // The gate above leaves no tabs, no 'Do not touch' and
+                    // no control comp beside it.
+                    let run = |cp: &ContourParams| -> Result<(Toolpath, Region), GenError> {
+                        let avoid = avoid_spec.as_ref().filter(|s| !s.is_empty());
                         if part_solid {
-                            let (path, bands) = match avoid_spec.as_ref().filter(|s| !s.is_empty()) {
-                                Some(spec) => machining2d::contour_whole_bodies_with_avoid(
-                                    &region,
-                                    &m_gen.facets,
-                                    &m_gen.bodies,
-                                    cp,
-                                    spec,
-                                    &mut |r| apply_area_full(r, whole_contour_area.as_ref()).map(|a| a.region),
-                                )?,
-                                None => machining2d::contour_whole_bodies_with(
-                                    &region,
-                                    &m_gen.facets,
-                                    &m_gen.bodies,
-                                    cp,
-                                    &mut |r| apply_area_full(r, whole_contour_area.as_ref()).map(|a| a.region),
-                                )?,
+                            let mut area_at = |r: Region| apply_area_full(r, whole_contour_area.as_ref()).map(|a| a.region);
+                            let (facets, bodies) = (&m_gen.facets[..], &m_gen.bodies[..]);
+                            let (path, bands) = match (avoid, finish) {
+                                (Some(spec), _) => machining2d::contour_whole_bodies_with_avoid(&region, facets, bodies, cp, spec, &mut area_at)?,
+                                (None, Some(f)) => machining2d::contour_finish_whole(&region, facets, bodies, cp, f, *finish_feed, &mut area_at)?,
+                                (None, None) => machining2d::contour_whole_bodies_with(&region, facets, bodies, cp, &mut area_at)?,
                             };
                             let inside = cp.side == Side::Inside;
                             let mut reach = Region::empty();
@@ -1001,19 +995,20 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                             }
                             Ok((path, reach))
                         } else {
-                            let path = match avoid_spec.as_ref().filter(|s| !s.is_empty()) {
-                                Some(spec) => machining2d::contour_avoid(&region, cp, spec)?,
-                                None => machining2d::contour(&region, cp)?,
+                            let path = match (avoid, finish) {
+                                (Some(spec), _) => machining2d::contour_avoid(&region, cp, spec)?,
+                                (None, Some(f)) => machining2d::contour_finish_bands(&region, None, cp, f, *finish_feed)?,
+                                (None, None) => machining2d::contour(&region, cp)?,
                             };
                             let reach = super::top_stock::contour_reach(&region, cp.side == Side::Inside, d);
                             Ok((path, reach))
                         }
                     };
-                    let (mut path, reach) = run_whole(&cp)?;
+                    let (mut path, reach) = run(&cp)?;
                     if let Some(m) = carry_need!(&reach, &path) {
                         cp.links.approach.material_top = Some(m);
                         lk = cp.links;
-                        (path, _) = run_whole(&cp)?;
+                        (path, _) = run(&cp)?;
                     }
                     (region, path)
                 }
