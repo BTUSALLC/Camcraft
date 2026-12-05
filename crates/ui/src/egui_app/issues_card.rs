@@ -82,12 +82,20 @@ fn draw_row(ui: &mut Ui, state: &State, pal: &Tokens, row: &IssueRow) -> bool {
     let mut clicked = false;
     egui::Frame::new().fill(fill).inner_margin(egui::Margin::same(ROW_MARGIN)).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let button = ui.button(row.fix.label()).on_hover_text(hover(&row.fix));
-            clicked = button.clicked();
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                ui.label(RichText::new(format!("{} {}", row.level.glyph(), row.level.word())).color(ink).strong());
-                ui.add(egui::Label::new(RichText::new(row.cause.as_str()).color(pal.text)).wrap());
+        // One row high, as the status strip: the button first at the right,
+        // so a long cause never pushes it out of the card.
+        ui.horizontal(|ui| {
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let button = ui.button(row.fix.label()).on_hover_text(hover(&row.fix));
+                clicked = button.clicked();
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    ui.label(RichText::new(format!("{} {}", row.level.glyph(), row.level.word())).color(ink).strong());
+                    // A failed row is never cut: its whole cause wraps.
+                    // Other rows keep one line, the whole cause on hover.
+                    let cause = egui::Label::new(RichText::new(row.cause.as_str()).color(pal.text));
+                    let cause = if row.level == Level::Failed { cause.wrap() } else { cause.truncate() };
+                    ui.add(cause).on_hover_text(row.cause.as_str());
+                });
             });
         });
     });
