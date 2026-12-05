@@ -26,8 +26,8 @@ camcraft-ui job.camproj
 camcraft-ui --mcp-port 7915 part.stl
 ```
 
-The window accepts `.stl`, `.obj`, `.step`, `.stp`, native `.sc`
-Solidcraft designs, and `.camproj` projects. A model goes through the
+The window accepts `.stl`, `.obj`, `.step`, `.stp`, native `.sc` and
+`.solidcraft` Solidcraft designs, and `.camproj` projects. A model goes through the
 normal import command; a project goes through the normal open command.
 An option's value is not treated as a file path.
 
@@ -118,7 +118,9 @@ $ echo $?
 ## Generate and post a project
 
 `process` loads a `.camproj`, generates its toolpaths, runs the same checks
-as Post, and, with `-o`, writes the NC program.
+as Post, and, with `-o`, writes the NC program. With `-o`,
+`--post-option <key=value>` overrides one option of the post script; repeat
+it for more options.
 
 ```sh
 $ camcraft-cli process examples/first-part.camproj -o scratch/first.nc
@@ -152,7 +154,8 @@ $ echo $?
 
 ## Run a script
 
-`script` runs a JavaScript job through the `cam` verbs (typed in
+`script` runs a JavaScript job (a `.js` or `.camscript` file) through the
+`cam` verbs (typed in
 `assets/scripts/cam.d.ts`; a runnable shape is `assets/scripts/example-batch.js`).
 Every world change goes through the same undoable commands as the window.
 `cam.log` writes to the log, and the script's last verb answer is printed as
@@ -265,7 +268,7 @@ camcraft-cli: cannot read scratch/nofile.js: No such file or directory (os error
 $ echo $?
 2
 $ camcraft-cli script
-camcraft-cli: script takes exactly one .js file
+camcraft-cli: script takes exactly one .js or .camscript file
 $ echo $?
 2
 $ camcraft-cli process examples/first-part.camproj -o
@@ -273,6 +276,8 @@ camcraft-cli: -o needs a path
 $ echo $?
 2
 ```
+
+The `script` argument line above shows the current text.
 
 In a shell script, test the code, not the text: `camcraft-cli process job.camproj -o out.nc || exit 1`.
 

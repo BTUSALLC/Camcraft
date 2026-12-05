@@ -485,9 +485,13 @@ What the pane offers:
   viewport screenshot capture is unavailable.
 - A **Prompt** box with **Send** and **Cancel**. Each tool the model calls
   shows as a card with its status.
-- A model with tools runs them directly, but asks first for **post**,
-  **open_project**, **save_project**, **import_model**,
-  **import_tool_library** and **export_tool_library**. A local model without
+- A model with tools runs most of them directly, but asks first for a tool
+  that posts, deletes something (each `delete_` tool), replaces the
+  document, reads or writes a file (any call with a `path` or `output`), or
+  changes the machine, the post, the trunnion, the sheet job, part-in-spindle
+  mode or the workholding rating. Examples: **post**, **open_project**,
+  **save_project**, **import_model**, **import_tool_library**,
+  **export_tool_library** and **load_machine**. A local model without
   tools, and **Local Prompt-JSON**, ask before every tool that changes the
   document. **Local Q&A (Read-Only)** runs no tools and shows a banner. A
   prompt shows **Confirmation required**, the tool and its arguments, with
