@@ -25,29 +25,130 @@ reason on the status line. For real work, install a
 Shortcuts on this page are written with Ctrl. On macOS, press Cmd in their place
 (Cmd+N, Cmd+Shift+O and so on): CamCraft binds them to the command key there.
 
-- **The ribbon** across the top holds the commands, in groups:
-  - **File:** {{ <icon name="file-plus" /> }} **New** (Ctrl+N), {{ <icon name="folder-open" /> }} **Model** (open a mesh model, Ctrl+O), {{ <icon name="file-import" /> }} **Open** (a
-    project, Ctrl+Shift+O), {{ <icon name="device-floppy" /> }} **Save** (Ctrl+S), {{ <icon name="device-floppy" /> }} **Save As** (Ctrl+Shift+S) and {{ <icon name="act-post" /> }} **Post**
-    (Ctrl+P).
-  - **Setup:** {{ <icon name="tree-setup" /> }} **Setups**, {{ <icon name="tree-stock" /> }} **Stock**, {{ <icon name="tree-wcs" /> }} **Origin** (the work offset), {{ <icon name="tools" /> }} **Tools** and the
-    machine button, which switches the workspace between Milling, Turning
-    and Mill-turning (a lathe with live tooling).
-  - **Operation groups** for the machine you are on: Milling 2D, Milling
-    3D, Drilling and Multi-axis on a mill; Turning on a lathe. Each group
-    opens a list of its operations. Right-click (Control-click or a two-finger
-    click on a Mac) an operation to pin it to the ribbon (up to four pins).
-  - **Modify:** {{ <icon name="arrow-back-up" /> }} **Undo** (Ctrl+Z), {{ <icon name="arrow-forward-up" /> }} **Redo** (Ctrl+Y), {{ <icon name="act-generate" /> }} **Generate** (generate the selected
-    operation) and {{ <icon name="trash" /> }} **Delete**.
-  - **Inspect:** {{ <icon name="act-frame-all" /> }} **Frame** (F), {{ <icon name="act-show-paths" /> }} **Paths** (show every toolpath), {{ <icon name="act-simulate" /> }} **Simulate** and
-    {{ <icon name="tree-stock" /> }} **Deviate**.
-  - **View:** Panels (show or hide the browser, properties, machines and
-    AI Chat panes, or reset the layout) and Theme.
-- **The browser** lists the document: {{ <icon name="tree-part" /> }} models, {{ <icon name="tree-setup" /> }} setups with their {{ <icon name="tree-stock" /> }} stock,
-  {{ <icon name="tree-machine" /> }} machine, {{ <icon name="act-post" /> }} post, {{ <icon name="tree-fixture" /> }} fixtures and {{ <icon name="tools" /> }} tools, and the {{ <icon name="tree-op-group" /> }} operations.
+- **The application bar** is the dark strip at the very top. At its left it
+  has the CamCraft name and the menus **File**, **Edit**, **View**,
+  **Operations**, **Window** and **Help**; then the quick actions **Save**,
+  **Undo** and **Redo**, the **Home** button (the start page, below) and a tab
+  for the open document with a close button. At its right are **Donate**,
+  **Feedback**, **Help** and **Settings**. Each menu is built from the same
+  command table as the ribbon, so a command is on one menu only, and a row that
+  opens a dialog ends with "…". **Operations** lists Setups, Stock and Origin,
+  one submenu for each operation section, Generate, and Simulate, Paths and
+  Deviate. **View** has the **Panels** submenu (show or hide the browser,
+  properties, machines and AI Chat panes, panel setups, reset layout) and the
+  **Theme** submenu (the themes, **Browse…** and the colour-vision modes).
+  When the window is too narrow, the menus that do not fit move behind a
+  **More** menu.
+- **The ribbon** is a card under the application bar. Its tabs follow the
+  order of the work: **Setup**, one tab for each operation section that the
+  machine can run, **Simulate** and **Post**. A milling machine has Setup, 2D,
+  3D, Drill, Multi-axis, Simulate and Post; a lathe has Setup, Drill, Turn,
+  Simulate and Post. Opening an operation selects the tab of its section.
+  The group name is printed in capitals under its buttons (on the Setup tab
+  FILE, SETUP, EDIT and VIEW; on a section tab CREATE, TOOLPATH, INSPECT and
+  OUTPUT; on Simulate PLAYBACK, STOCK and VIEW; on Post OUTPUT and FILE). In a
+  window shorter than 740 points the group names are hidden and the buttons
+  and their labels stay. A tab that does not fit the row goes into the **»**
+  menu at its end, and the Left and Right keys move between the tabs.
+  - The **machine mode** (Milling, Turning, Mill-turning) is one button at
+    the left of the tab row. Click it, then a row, to switch the workspace.
+  - A section tab shows its operations in a row. If the tab is too narrow, the
+    last ones fold behind a **More** door that lists all of them. A greyed
+    operation says why in its tooltip.
+  - **Search commands** is the field at the right end of the tab row. Press
+    **S** (when no text field has the keyboard) or click it, type a part of a
+    name, a tab, a group or a menu path, and press Enter or click a row to run
+    the command, whichever tab it is on. A command that cannot run now is
+    listed greyed.
+  - **Fold** folds the ribbon to its tab row so that the view gains the
+    command row; **Open** brings it back. CamCraft keeps the choice for the
+    next start.
+- **The browser** lists the document: models, setups with their stock, machine,
+  post, fixtures and tools, and the operations.
+  - Each operation row ends in a fixed state column: a glyph and one word,
+    **current**, **never** (not generated yet), **stale**, **review**,
+    **refused** (the post refuses it) or **blocked**. The word is never cut;
+    a long name is cut first. The kind of the operation, and the reason of a
+    blocked row, are in the hover text.
+  - The Machine row reads **not set** with a warning mark when the setup has
+    no machine; a click opens the machine page.
+  - While the program has no operation, a hint at the foot of the browser
+    reads "Setup first: machine, stock and work zero, then the operations in
+    program order."
+  - The same state, warning count and post-refusal count show in the
+    Properties band, the pills, the browser row and the status line. An
+    operation that the post refuses never reads "OK" or "up to date".
 - **The properties pane** shows the page of whatever you selected. For a
   tool, it shows that tool's settings; browsing the tool library happens in
   the separate **Tool library** window (see [Tools](@/guide/set-up/tools.md)).
-- **The viewport** shows the model, stock, toolpaths and simulation.
+- **The viewport** shows the model, stock, toolpaths and simulation. It is
+  the room that the browser and properties cards leave free, and it is drawn
+  under them. It has no tab bar.
+- **The status strip** at the bottom shows the last message at the left and
+  three chips at the right: the **units**, the **work offset** that the
+  setup's post uses (for example G54, or `preset 1` on a Heidenhain post) and
+  the **post**. Hover a chip to read what it is. The strip does not show an
+  operation count. **Regenerate all stale** runs in the background with a
+  progress overlay and **Cancel**, and the window stays usable.
+
+### Cards, folds and pills
+
+The browser, the properties pane and the other panes are cards with rounded
+corners, a small gap between them and a soft shadow. The workspace runs on
+SolidCraft's panel host: you can open, close, fold, resize, stack and float
+a card, and save the layout as a panel setup (**View > Panels**). Panel setups
+saved by an older build are converted when they load. A setup that cannot be
+converted is refused by name and the default layout stays; loading never
+rewrites the saved file, so an older build can still read it.
+
+Fold a side card and it becomes a **pill** at its own top corner of the
+view: the browser at the top left, the properties pane at the top right
+under the view cube. The pill shows the title and the state as text, or, for
+properties, the open operation and its state. One click on the pill unfolds
+the card. A folded card takes no room, so the view uses it. Where the view
+has no room for a pill, the card keeps a small strip with an unfold button.
+
+### In the viewport
+
+- **The Display pill** at the bottom centre holds **Display** and four view
+  buttons: fit all, toolpaths, iso view and the wireframe switch. The other
+  tools (Move, Rotate, pick through, Orbit, Pan, Zoom, world axes, projection)
+  are in the Display menu, in the group **Tools** at its top. In a narrow
+  view the pill shrinks to the Display button alone, and its menu lists the
+  four view buttons as rows. It stays visible down to a view of about
+  128 x 260 pixels.
+- **The hint line** under the pill reads "Left pick, drag orbit, middle pan,
+  wheel zoom, F fit all", and names the gesture while you drag.
+- **The heights key** at the top left lists the height planes of the open
+  operation, each with its colour and value.
+- **The Move types key** at the top left lists the kinds of move of the
+  toolpaths that the view shows (Feed, Plunge, Rapid), each with its path
+  colour. It shows when paths show, and on the Simulate tab. It gives way to
+  the heights key while the Heights group of an operation is open, so the two
+  cards never stand together.
+- **Direction arrows** on a path are small filled arrows in a second colour
+  (teal on the dark viewport). Their size stays about the same at every zoom
+  level, and a long path has one arrow for a long run of feed.
+- **The view cube** shows its face labels printed on the faces: they turn,
+  tilt and shrink with the cube, and a face that points away shows none. The
+  TOP label reads upright. A caption under the cube names the active work
+  offset and the view, for example "G54 · Top front right".
+- **The default view** looks from the operator side, from the front and
+  above (+X, -Y, +Z).
+- The **WCS page** states, in the hover text of a greyed quarter-turn
+  button, why it is greyed. The Flip X, Flip Y and Flip Z rows look like
+  buttons.
+
+### Look and contrast
+
+The interface uses SolidCraft's palette, the IBM Plex faces and its contrast
+rule: body text reads at least 4.5:1 and secondary labels at least 3:1 on the
+built-in themes. The open operation tab, the Donate pill and the enabled
+**New blank** button use a darker accent fill so that their labels meet that
+rule. Warnings, errors and success keep their own colours. Windows, dialogs
+and menus have a hairline border, rounder corners and a shadow, and the
+form controls (check boxes, buttons, drop-downs, number fields) are the kit's;
+a number field that you leave without typing keeps its exact value.
 
 Hover any ribbon button to read what it does. A greyed-out operation says
 why in its tooltip, for example "No tool yet - add one (Setup > Tools)" or
