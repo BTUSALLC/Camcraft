@@ -2041,6 +2041,7 @@ pub struct State {
     pub home_page: Option<u64>,
     /// #3030: manual Help window, ephemeral and never saved in a project.
     pub tips_open: bool,
+    pub shortcuts_open: bool,
     /// #3030: per-user start-page tip preference.
     pub show_start_tip: bool,
     /// The open recent-files drop-down (#662) under the Open (projects)
@@ -2585,6 +2586,7 @@ impl State {
             settings_section: crate::egui_app::settings_window::Section::Appearance,
             home_page: None,
             tips_open: false,
+            shortcuts_open: false,
             show_start_tip: true,
             ribbon_recent_open: None,
             recent: camcraft_app::recent::RecentFiles::default(),
