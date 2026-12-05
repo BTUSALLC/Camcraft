@@ -32,6 +32,12 @@ class Release030BatchA(unittest.TestCase):
     def test_old_ribbon_group_list_is_gone(self):
         text = flat("getting-started/first-run.md")
         self.assertNotIn("**Operation groups** for the machine", text)
+        self.assertNotIn("128 x 260 pixels", text)
+
+    def test_pill_sizes_are_in_points(self):
+        text = flat("getting-started/first-run.md")
+        self.assertIn("below about 254 points of width", text)
+        self.assertIn("128 points wide and 260 points high", text)
 
 
 if __name__ == "__main__":

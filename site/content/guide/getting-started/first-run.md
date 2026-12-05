@@ -114,9 +114,10 @@ has no room for a pill, the card keeps a small strip with an unfold button.
   buttons: fit all, toolpaths, iso view and the wireframe switch. The other
   tools (Move, Rotate, pick through, Orbit, Pan, Zoom, world axes, projection)
   are in the Display menu, in the group **Tools** at its top. In a narrow
-  view the pill shrinks to the Display button alone, and its menu lists the
-  four view buttons as rows. It stays visible down to a view of about
-  128 x 260 pixels.
+  view (below about 254 points of width) the pill shrinks to the Display
+  button alone, and its menu lists the four view buttons as rows. It stays
+  visible down to a view 128 points wide and 260 points high; below that the
+  view shows no pill and no view cube.
 - **The hint line** under the pill reads "Left pick, drag orbit, middle pan,
   wheel zoom, F fit all", and names the gesture while you drag.
 - **The heights key** at the top left lists the height planes of the open
