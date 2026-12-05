@@ -66,7 +66,8 @@ class Release030BatchCDEG(unittest.TestCase):
     def test_multi_axis(self):
         self.check("multi-axis/operations-multiaxis.md", (
             "**Resolved rotation axis.**", "**Fitted from model**", "miter-cut cylinder",
-            "0 to 85 degrees", "`list_operation_types` states the range",
+            "The tilt cap, the lead and the lag are each limited to 0 to 85 degrees, and 0 is allowed.",
+            "`list_operation_types` states the range",
         ))
         self.check("multi-axis/indexed.md", ("## A DXF in a 3+2 setup", "`import_dxf`"))
 
