@@ -2,7 +2,7 @@
 //! mode it shows, and pick a mode from its list as a user does.
 //! Provenance: our own test helpers over our own menu; no vendor material.
 
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 
 use super::*;
 

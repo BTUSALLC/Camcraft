@@ -22,7 +22,7 @@ use std::path::PathBuf;
 use camcraft_app::view::{self, Antialias, FILE_NAME, LineWidth};
 use egui_kittest::kittest::{NodeT, Queryable};
 
-use super::display_mode_pick::{mode_combo, pick_mode};
+use super::display_mode_pick::pick_mode;
 use super::*;
 use crate::display_quality::QualityPreset;
 use crate::egui_app::display_menu as menu;
