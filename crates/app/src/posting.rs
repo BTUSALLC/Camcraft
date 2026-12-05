@@ -1028,10 +1028,11 @@ pub fn verification_report_by(world: &World, voice: &dyn Fn(Option<&str>) -> pos
         (Some(s), Some(w)) => Some(format!("{s}; {w}")),
         (s, w) => s.or(w),
     };
-    let not_judged = match (not_judged, pattern::not_judged(world)) {
-        (Some(s), Some(p)) => Some(format!("{s}; {p}")),
-        (s, p) => s.or(p),
-    };
+    // #3012 pattern copies, and #5722 the part-in-spindle contacts.
+    let not_judged = [pattern::not_judged(world), crate::part_in_spindle::not_judged(world)]
+        .into_iter()
+        .flatten()
+        .fold(not_judged, |all, line| Some(all.map_or(line.clone(), |all| format!("{all}; {line}"))));
     GateReport { problems, not_judged, warnings: plasma.warnings }
 }
 
