@@ -48,6 +48,27 @@ fn tree_row_ink_clears_body_contrast_on_every_row_ground() {
     }
 }
 
+/// #5498 review: the state column of a selected row sits on `selection_bg`.
+/// Its word and glyph take the row's body ink there, for each tone, in both
+/// built-in themes, at the body tier (4.5:1). Before the fix the warn ink
+/// read 1.46:1 on the light theme.
+#[test]
+fn state_column_ink_on_a_selected_row_clears_body_contrast() {
+    use super::tree_state::{RowState, Tone};
+    use super::icons::Icon;
+    for (name, t) in THEMES {
+        for tone in [Tone::Quiet, Tone::Warn] {
+            let st = RowState { word: "stale", glyph: Icon::BadgeStale, tone, hover: String::new() };
+            let ink = st.ink(&t, true);
+            let r = contrast::ratio(ink, t.selection_bg);
+            assert!(r >= contrast::BODY, "{name}: {tone:?} state ink on a selected row reads {r:.2}:1");
+            // An unselected row keeps the tone's own ink.
+            let own = if tone == Tone::Quiet { t.text_dim } else { t.warn_ink };
+            assert_eq!(st.ink(&t, false), own, "{name}: {tone:?} unselected ink");
+        }
+    }
+}
+
 /// The root cause: egui keeps a dark AND a light style and follows the
 /// OS appearance. A light-mode system must not swap the table out from
 /// under the painted tree - both slots carry the applied table.
@@ -59,7 +80,8 @@ fn applied_theme_fills_both_egui_theme_slots() {
         for slot in [egui::Theme::Dark, egui::Theme::Light] {
             let v = &ctx.style_of(slot).visuals;
             assert_eq!(v.panel_fill, t.ink, "{name}: {slot:?} slot's panel is the table's ink");
-            assert_eq!(v.window_fill, t.ink_alt, "{name}: {slot:?} slot's window is the table's");
+            // #655: SolidCraft's model - windows on the panel ground.
+            assert_eq!(v.window_fill, t.ink, "{name}: {slot:?} slot's window is the table's");
             assert_eq!(v.override_text_color, Some(t.text), "{name}: {slot:?} slot's text");
             let (label, _) = row_inks(&t, false, false);
             let r = contrast::ratio(label, v.panel_fill);
