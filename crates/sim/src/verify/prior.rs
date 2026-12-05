@@ -92,7 +92,8 @@ pub fn acquit_plunge_by_prior(path: &Toolpath, prior: &Columns<'_>, tool_r: f64,
 /// law (c) reads ([`reach_points`]), a band whose bottom stands over the
 /// HIGHEST prior column under its whole disc - the flutes' own kerf
 /// included - meets nothing there. A conviction stands while any band at
-/// any point does not, on a rapid or a leaning move, on a cycle's first
+/// any point does not, on a rapid or a leaning move, on a move that
+/// changes the held pose (its mid-turn sweep was not asked), on a cycle's first
 /// move (the cycle depth law's word, not the band law's), and wherever
 /// [`prior_surface`] cannot read a disc that stands over columns - an
 /// unknown prior is the raw stock. A disc wholly past the stock is not
@@ -109,9 +110,18 @@ pub(super) fn acquit_reach_by_prior(path: &Toolpath, cx: &VerifyContext, prior: 
         cutter.shank_bands().into_iter().chain(cutter.holder_bands()).filter(|b| b.2 > 0.0 && b.1 > r).collect();
     let (chord_tol, grow) = (cx.gouge_tol, cx.band_growth());
     let step = reach_step(r, &bands, chord_tol);
+    // A move that changes the held pose keeps its conviction (#5381
+    // review): law (c3) skipped its mid-turn sweep (or dropped the
+    // sweep's stock word) because law (c) had convicted it, and the
+    // upright test below reads only the END pose - a return home from
+    // a lean swings the holder through material outside this disc.
+    let turning = super::sweep::turning_moves(path);
     warns.retain(|w| {
         let Warning::ShankHit { at, .. } = *w else { return true };
         let Some(m) = path.moves.get(at) else { return true };
+        if turning.get(at).is_none_or(|&t| t) {
+            return true;
+        }
         if m.kind == MoveKind::Rapid || m.axis.is_some_and(|a| !is_upright(&a)) || path.cycles.iter().any(|c| c.first_move == at) {
             return true;
         }
