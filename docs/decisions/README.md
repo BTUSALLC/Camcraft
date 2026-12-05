@@ -33,6 +33,7 @@ files. This file, `README.md`, stays.
 | #4095 | Klartext post: every iTNC 530 release from 340422, flags decide the words | [4095-itnc530-releases.md](4095-itnc530-releases.md) |
 | #4095 | Klartext post: the TNC 640 on a manual change machine; cycle names, M137 and cycle 9 as flags | [4095-tnc640.md](4095-tnc640.md) |
 | #5184 | 3D Pocket keeps to its picked faces; a pick that cannot limit it is refused | [5184-pocket3d-picked-faces.md](5184-pocket3d-picked-faces.md) |
+| #1449 | 3D Pocket: pre-drilled entry on the plain ladder, by the 2D Pocket's proof | [1449-predrilled-3d-rough.md](1449-predrilled-3d-rough.md) |
 | #5137 | Haas left-hand tap as G74 under M4; `PARAM TapHand` and the `leftHandTapping` flag | [5137-haas-g74.md](5137-haas-g74.md) |
 | #5366 | The tap editor says Left-hand tap; the hint names the leftHandTapping refusal | [5366-tap-hand-label.md](5366-tap-hand-label.md) |
 | #4627 | Separate chord tolerance from cusp height | [4627-chord-tolerance.md](4627-chord-tolerance.md) |
