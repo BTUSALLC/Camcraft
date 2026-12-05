@@ -91,6 +91,7 @@ mod stock_fit_sides;
 mod raw_stock_row;
 mod layout;
 mod pane_fold;
+mod operation_state;
 mod fold_pill;
 mod panel_setups;
 mod machines_pane;
@@ -4033,14 +4034,14 @@ fn finish3d_waterlines_radio_consequence_apply_undo_and_status_note() {
     harness.run();
     let (line, tone, details) = super::op_page::status_text(&harness.state().state, "3D Finish1");
     assert_eq!(tone, super::layout::Tone::Warn, "status banner tone: {line}");
-    assert!(line.contains("warning"), "status banner line: {line}");
+    assert!(line.starts_with("Review"), "status banner line: {line}");
     assert!(
         details.iter().any(|d| d.starts_with("warning: ") && d.contains(camcraft_app::finishing3d::WATERLINES_OFF_NOTE)),
         "status details must expose uncut steep flanks: {details:?}"
     );
-    harness.get_by_label_contains("OK ·").scroll_to_me();
+    harness.get_by_label_contains(&line).scroll_to_me();
     harness.run();
-    harness.get_by_label_contains("OK ·").click();
+    harness.get_by_label_contains(&line).click();
     harness.run();
     assert!(
         harness.query_by_label_contains(camcraft_app::finishing3d::WATERLINES_OFF_NOTE).is_some(),
@@ -5013,7 +5014,7 @@ fn a_deleted_tool_marks_the_row_and_the_page_blocked() {
     harness.state_mut().state.pending.push_back(CommandKind::Undo);
     harness.run();
     let suffix = row_suffix(&harness.state().state);
-    assert!(!suffix.contains("BLOCKED") && suffix.contains("ok"), "{suffix}");
+    assert!(!suffix.contains("BLOCKED") && suffix.contains("POST REFUSED"), "the seed is refused, not blocked: {suffix}");
     assert!(harness.query_by_label_contains("Status: BLOCKED").is_none(), "undo clears the page");
 }
 
