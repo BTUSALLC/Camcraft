@@ -14,8 +14,8 @@ use flecs_ecs::prelude::World;
 
 use camcraft_app::cl::{MoveKind, Toolpath};
 use camcraft_app::commands::{
-    AddTool, AlignPartToSetup, CreateOperation, CreateSetup, GenerateOperation, History,
-    ImportModel, MoveModel, SetSetupStockSource, SetStock, SetWcsOrigin,
+    AddTool, CreateOperation, CreateSetup, GenerateOperation, History, ImportModel,
+    SetSetupStockSource, SetStock, SetWcsOrigin,
 };
 use camcraft_app::geometry::{Point3, cube, quat_from_yaw};
 use camcraft_app::machining2d::Lead;
