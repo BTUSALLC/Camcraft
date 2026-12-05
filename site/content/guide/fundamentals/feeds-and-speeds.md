@@ -63,6 +63,12 @@ On an operation's **Feeds** tab:
   stated, **Suggested** shows a starting rpm and feed from
   the formulas above. Nothing changes until you click **Apply
   suggestion**, and the apply is one undoable step.
+- `camcraft-tools speeds` refuses a tool diameter that is zero, negative,
+  not finite or above 1000 mm, and a diameter so small that the spindle
+  speed or the feed overflows. It prints no figure then. The refusal names
+  the tool material and the diameter. The command takes a diameter above 0
+  and up to 1000 mm. The tool library's **Suggest feeds and speeds** also
+  refuses a diameter that is not above zero.
 - The suggestion's numbers come from a small built-in table of workpiece
   groups, including metals, plastics and wood-based router materials, with
   conservative starting values. They are a starting point, not a limit.
