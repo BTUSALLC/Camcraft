@@ -71,7 +71,8 @@ program before you run it.
   the drawing looks as it does in Inkscape or Illustrator. Circular arcs
   stay arcs; Beziers and other ellipses become short lines within
   0.005 mm. Import applies group transforms and uses top-level group
-  labels or IDs as sketch layers. For an SVG without a physical size,
+  labels or IDs as sketch layers. The unit
+  suffix of a size such as `10MM` is read without regard to case. For an SVG without a physical size,
   pass `units: "mm"` or `units: "in"` in the import options. For a
   sized SVG, omit `units`. Import skips text, images, clip paths, masks
   and markers and counts them in the reply. Convert text to paths in

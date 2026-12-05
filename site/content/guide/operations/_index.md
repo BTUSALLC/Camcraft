@@ -44,6 +44,11 @@ tabs it has settings for:
 - {{ <icon name="sec-geometry" /> }} **Geometry:** the tool and what to cut. Pick faces, edges or loops in
   the viewport, then set containment, offset, extension and extra or open
   boundaries where the kind has an area.
+  With **Source** set to Selection, the **Align WCS (3-2-1)** button shows
+  only for kinds that take datum picks (a flat face, a straight edge chain
+  and a vertex or bore). Rotary Flow, Multi-Axis Contour, Wire Contour,
+  Sinker Burn and Sinker Side Burn take no such picks, so they show no
+  button.
 - {{ <icon name="sec-heights" /> }} **Heights:** clearance, retract, top and bottom heights, and where each
   is measured from.
 - {{ <icon name="sec-passes" /> }} **Passes:** stepover, stepdown, stock to leave and the kind's own
@@ -118,8 +123,10 @@ toolpath and drops the operations that wait.
 The window stays usable meanwhile: you can turn the view, select and edit.
 If you edit, undo or delete the operation while it generates, its result is
 discarded and the status line asks you to generate it again, so an old
-result never overwrites newer settings. **Regenerate all stale** still runs
-in one step, without the panel.
+result never overwrites newer settings. **Regenerate all stale** runs the same way, in the background, one round
+at a time, with the same panel and **Cancel generation**; the window does
+not freeze on a large job. A single Generate that you start meanwhile waits
+until the batch ends. The whole batch is one undo step.
 
 When CamCraft cannot compute a safe path for some part of an operation {{ <icon name="badge-warning" /> }}, it
 does not hand you a partial or guessed one: generation stops with a

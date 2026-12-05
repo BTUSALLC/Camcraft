@@ -385,6 +385,24 @@ broken". The message names the first face or edge that really tripped. A
 file with many broken faces is refused in bounded time. Fix the whole
 model, not only the named face.
 
+### STEP import refused for a vertex off its edges
+
+**Means.** After healing, the solid still has an endpoint gap larger than
+the import limit (0.001 mm). The refusal gives the gap and the
+coordinates of the worst-gap vertex in millimetres, for example
+`vertex (40.000000, 40.000000, 60.500000) mm`, so you can find it in the
+CAD program.
+
+**Fix.** Repair or re-export the model at that vertex.
+
+Some files are read with less trouble than before. A solid is no longer
+refused when the kernel ends a made curve on a face a rounding short of
+its edge (a Fusion ellipse edge on a corner radius). A file whose curved
+edges lie off their surfaces is meshed once finer, and it is imported when
+the measured deviation is within the tolerance asked; otherwise it is
+refused, and the message names the tolerance asked. Cancelling a STEP read
+now also stops inside the curve making of a face with many edges.
+
 ### model '<model>' was `imported incomplete - <hole> - so it has walls missing and no gouge check against it can be trusted; ...`
 
 **Means.** The model loaded for inspection, but a closed STEP shell has
