@@ -79,8 +79,10 @@ pub fn acquit_plunge_by_prior(path: &Toolpath, prior: &Columns<'_>, tool_r: f64,
     });
 }
 
-/// `warns` without law (c)'s shank and holder convictions that the
-/// material standing before this operation cannot make. Law (c) holds a
+/// `warns` contains only the output of `reach::band_reach`, before the
+/// engine joins it with the other laws. Remove law (c)'s shank and holder
+/// convictions that the material standing before this operation cannot
+/// make. Law (c) holds a
 /// part sample as material up to the stock top - it cannot know how high
 /// the part stands there - so beside any wall a band below that top
 /// convicts on every pass, whatever the program ahead cleared over it: a
@@ -99,7 +101,7 @@ pub fn acquit_plunge_by_prior(path: &Toolpath, prior: &Columns<'_>, tool_r: f64,
 /// acquittal for the stretch where its holder is over what the program
 /// ahead cleared. The grid reads as the rapid law's acquittal reads it: a
 /// sliver thinner than a cell between two cut column centres is below it.
-pub fn acquit_reach_by_prior(path: &Toolpath, cx: &VerifyContext, prior: &Columns<'_>, z_tol: f64, warns: &mut Vec<Warning>) {
+pub(super) fn acquit_reach_by_prior(path: &Toolpath, cx: &VerifyContext, prior: &Columns<'_>, z_tol: f64, warns: &mut Vec<Warning>) {
     let cutter = super::Cutter::judged(cx.tool, cx.cutter);
     let r = cx.tool.radius;
     // The bands law (c) judges upright: a length, and wider than the cutter.
