@@ -156,6 +156,8 @@ pub use operation::{
     RenameOperation, ReorderOperation, SetOperationDoNotTouch, SetOperationGeometry,
     StagedGeneration,
 };
+// #4444: the live progress of a background generation, for the UI.
+pub use camcraft_motion::progress::{Progress as GenerationProgress, Reading as ProgressReading};
 pub use post::SelectPost;
 pub use post_options::SetPostOptions;
 pub use post_script_options::{
