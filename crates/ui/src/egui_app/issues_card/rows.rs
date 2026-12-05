@@ -106,6 +106,12 @@ fn operation_row(state: &State, name: &str, e: &flecs_ecs::prelude::Entity) -> O
             let line = st.refusal_line().unwrap_or_default();
             row(Level::Failed, format!("{name}: the post refuses it - {line}."), Fix::Open(name))
         }
+        // #4480: a refused generation stands as a failure of the operation,
+        // with the generator's own reason; generating again is the fix.
+        Word::Failed => {
+            let why = st.failure.unwrap_or_else(|| "its generation was refused".to_owned());
+            row(Level::Failed, format!("{name} failed: {why}"), Fix::Regenerate(name))
+        }
         Word::Stale => {
             let why = operation::stale_reason(w, e).unwrap_or_else(|| "its inputs changed".to_owned());
             row(Level::Stale, format!("{name} is stale: {why}. The old path shows as not current."), Fix::Regenerate(name))

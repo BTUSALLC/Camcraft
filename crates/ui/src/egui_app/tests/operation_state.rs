@@ -183,6 +183,19 @@ fn a_failure_on_old_inputs_is_not_recorded_for_edited_inputs() {
     assert!(h.state().state.status.starts_with("generate failed:"), "{}", h.state().state.status);
 }
 
+/// #4480 with #5503: the Issues card lists a failed operation as one failed
+/// row with the generator's reason and a way to generate it again.
+#[test]
+fn the_issues_card_lists_a_failed_operation_with_its_reason() {
+    use crate::egui_app::issues_card::rows::{self, Fix, Level};
+    let mut h = seeded();
+    refuse_contour(&mut h);
+    let failed: Vec<_> = rows::collect(&h.state().state).into_iter().filter(|r| r.level == Level::Failed).collect();
+    assert_eq!(failed.len(), 1, "one failed row: {failed:?}");
+    assert_eq!(failed[0].cause, "Contour1 failed: Contour1: the test refuses it");
+    assert_eq!(failed[0].fix, Fix::Regenerate("Contour1".into()));
+}
+
 #[test]
 fn undo_of_a_refused_generate_gives_the_old_state_and_redo_the_failed_one() {
     let mut h = seeded();
