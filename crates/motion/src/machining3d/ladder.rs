@@ -74,7 +74,7 @@ pub(super) fn ladder(
     footprint: &Region,
     p: &Pocket3DParams,
     zs: &[f64],
-    rest: Option<&Columns<'_>>,
+    rest: Option<(&Columns<'_>, &[f64])>,
     mask: Option<&Columns<'_>>,
     start: Point3,
     shell: bool,
@@ -87,6 +87,11 @@ pub(super) fn ladder(
     holes: &[PreHole],
 ) -> Result<Toolpath, GenError> {
     let r = p.tool_diameter * 0.5;
+    // #5624: a rest leg brings its coarse leg's planes with its lattice.
+    let (rest, coarse_planes): (Option<&Columns<'_>>, &[f64]) = match rest {
+        Some((cols, planes)) => (Some(cols), planes),
+        None => (None, &[]),
+    };
     let hop_z = p.retract_z.unwrap_or(p.clearance_z).min(p.clearance_z);
     // The shell's roof query boxes the model once per call; the plain
     // ladder never pays for it and never reads it (every leg then
@@ -152,26 +157,31 @@ pub(super) fn ladder(
         // islands act as walls (#1749); a mask boundary is air an
         // earlier op cut, never a wall. `mask_center` then keeps only
         // centers whose disc meets material still standing in `mask`.
-        // #5624: a rest leg erodes the unmasked level too - the coarse
-        // leg's cut is air, never a wall - so a rest band narrower than
-        // the tool (a stair on a slope, a sliver beside a pin) keeps the
-        // centers whose disc reaches it, by the same `mask_center` law.
+        // #5624: between the coarse leg's planes a rest leg erodes the
+        // unmasked level too - the coarse leg's cut is air, never a wall
+        // - so a rest band narrower than the tool (the stair on a slope, a
+        // sliver beside a pin) keeps the centers whose disc reaches it, by
+        // the same `mask_center` law. On a coarse plane that level already
+        // cut all its centers reach: what still reads standing there is
+        // the lattice's, and rings for it would cross the level's own
+        // passes, so the rest target is eroded as it always was.
         // #4739: by the tool's true tip where the flat law finds no room.
-        let center = tool_fit::center(facets, footprint, p, z, axial_leave, &full)?;
+        let between = rest.is_some() && !coarse_planes.iter().any(|c| (c - z).abs() < 1e-6);
+        let center = tool_fit::center(facets, footprint, p, z, axial_leave, if between { &full } else { &target })?;
         if center.is_empty() {
             narrow.level(z);
             continue; // narrower than the tool at this level: named in
                       // the path's note, never a silent skip (#4739)
         }
         let center = match rest {
-            None => center,
-            Some(dex) => {
+            Some(dex) if between => {
                 let c = mask_center(center, dex, z, r)?;
                 if c.is_empty() {
                     continue; // what stands here is out of every disc's reach
                 }
                 c
             }
+            _ => center,
         };
         let center = match avoid.filter(|a| !a.is_empty()) {
             None => center,
