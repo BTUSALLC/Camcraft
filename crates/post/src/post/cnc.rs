@@ -710,6 +710,7 @@ pub fn parse(text: &str) -> Result<Vec<Record>, CncError> {
     let mut out = Vec::new();
     let mut move_idx = 0usize;
     let mut last_z = 0.0f64;
+    let mut known = super::arc_start::ArcStart::default();
     let mut in_section = false;
     for (lineno, raw) in text.lines().enumerate() {
         let line = raw.trim_end();
@@ -729,6 +730,7 @@ pub fn parse(text: &str) -> Result<Vec<Record>, CncError> {
             if let Some(c) = t.strip_prefix("CYCLE") {
                 let mut wit = c.split_whitespace().peekable();
                 let r = parse_cycle_rec(&mut wit, move_idx).map_err(fail)?;
+                known.param("StartZ", None); // a legacy cycle marker may be interleaved later
                 out.push(Record::Cycle(r));
                 continue;
             }
@@ -779,7 +781,9 @@ pub fn parse(text: &str) -> Result<Vec<Record>, CncError> {
                 if parts.is_empty() {
                     return Err(fail("PARAM needs a name and a value".into()));
                 }
-                out.push(Record::Param { name: name.into(), value: param_value(&parts.join(" ")) });
+                let value = param_value(&parts.join(" "));
+                known.param(name, value.as_f64());
+                out.push(Record::Param { name: name.into(), value });
             }
             "WARN" => {
                 let Some(text) = line.strip_prefix("WARN") else {
@@ -831,6 +835,7 @@ pub fn parse(text: &str) -> Result<Vec<Record>, CncError> {
                     Err(_) => return Err(fail("START needs numbers".into())),
                 };
                 last_z = nums.last().map_or(0.0, |v| v / 1000.0);
+                known.param("StartZ", (nums.len() == 3).then_some(last_z));
             }
             "Rapid" | "Feed" | "Plunge" | "Arc" => {
                 let mut ccw = false;
@@ -893,7 +898,21 @@ pub fn parse(text: &str) -> Result<Vec<Record>, CncError> {
                 let (Some(x), Some(y)) = (x, y) else {
                     return Err(fail("move needs at least X and Y".into()));
                 };
-                let z = z.unwrap_or(last_z);
+                let z = match z {
+                    Some(stated) => {
+                        known.reach([x, y, stated]);
+                        stated
+                    }
+                    None if tilted => known.known_z().ok_or_else(|| fail("rotary move without Z or a known modal Z".into()))?,
+                    None => {
+                        // An unposed legacy move keeps its old endpoint. A synthetic
+                        // Z there does not establish a Z for a later indexed move.
+                        if known.known_z() != Some(last_z) {
+                            known.param("StartZ", None);
+                        }
+                        last_z
+                    }
+                };
                 last_z = z;
                 // The center pair names the plane (M11.2 A): exactly
                 // two of I J K, or none. One alone, or all three, is
@@ -932,6 +951,7 @@ pub fn parse(text: &str) -> Result<Vec<Record>, CncError> {
             }
             "CYCLE" => {
                 let r = parse_cycle_rec(&mut it, move_idx).map_err(fail)?;
+                known.param("StartZ", None); // the cycle returns to its own plane
                 out.push(Record::Cycle(r));
                 in_section = true;
             }
@@ -1072,18 +1092,21 @@ pub fn parse(text: &str) -> Result<Vec<Record>, CncError> {
             }
             "TOUCH" => {
                 let t = super::probe_rec::parse_touch(&mut it).map_err(fail)?;
+                known.probe();
                 out.push(Record::Touch(t));
                 move_idx += 1;
                 in_section = true;
             }
             "RETREAT" => {
                 let r = super::probe_rec::parse_retreat(&mut it).map_err(fail)?;
+                known.probe();
                 out.push(Record::Retreat(r));
                 move_idx += 1;
                 in_section = true;
             }
             "GUARD" => {
                 let g = super::probe_rec::parse_guard(&mut it).map_err(fail)?;
+                known.probe();
                 out.push(Record::Guard(g));
                 move_idx += 1;
                 in_section = true;

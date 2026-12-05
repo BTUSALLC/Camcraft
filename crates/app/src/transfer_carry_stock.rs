@@ -95,13 +95,14 @@ fn holds(outer: (Point3, Point3), inner: (Point3, Point3)) -> bool {
 type Shell = (Vec<Triangle>, (Point3, Point3));
 
 /// The stock an operation of `setup` reads when a transfer hands that setup the part: the
-/// envelope of the kept piece and its box (frame of `setup`). `None` when the setup is not
+/// envelope of the kept piece and its box (frame of `setup`), with the setup it comes from (the
+/// contour dive cover reads that stock's mesh error, #5438). `None` when the setup is not
 /// entered through a transfer.
 ///
 /// # Errors
 /// The carry's refusal, a stage-1 stock with no shell, and a stated stock of `setup` that does
 /// not hold the kept piece, by name.
-pub(crate) fn job_stock(world: &World, setup: Option<&str>) -> Result<Option<Shell>, String> {
+pub(crate) fn job_stock(world: &World, setup: Option<&str>) -> Result<Option<(Shell, String)>, String> {
     let Some(to) = crate::setup::effective(world, setup) else { return Ok(None) };
     let Some(grab) = entered(world, &to)? else { return Ok(None) };
     let from = &grab.from;
@@ -118,5 +119,5 @@ pub(crate) fn job_stock(world: &World, setup: Option<&str>) -> Result<Option<She
             grab.transfer, lo.x, hi.x, lo.y, hi.y, lo.z, hi.z
         ));
     }
-    Ok(Some((grab.handover.envelope(&shell), kept)))
+    Ok(Some(((grab.handover.envelope(&shell), kept), from.clone())))
 }
