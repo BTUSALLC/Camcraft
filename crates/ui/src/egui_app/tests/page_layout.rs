@@ -104,7 +104,7 @@ pub(super) fn assert_shell_layout(h: &H) {
         texts.iter().any(|(t, q)| t.starts_with("Contour1") && in_browser(*q)),
         "shell: the seed's operation row is in the browser"
     );
-    for t in ["TOP", "RIGHT", "BACK"] {
+    for t in ["TOP", "RIGHT", "FRONT"] {
         let q = at(&texts, t);
         assert!(q.x > v.x && q.x < p.x, "shell: view cube face {t:?} belongs to the viewport");
     }
