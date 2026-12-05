@@ -272,7 +272,7 @@ pub(super) fn rest_top(lvl: &LevelCtx, xy: Point2, z: f64, top: f64) -> f64 {
     for iy in y0..y1 {
         for ix in x0..x1 {
             let q = m.center(ix, iy);
-            if (q.x - xy.x).hypot(q.y - xy.y) < r && !(m.top_at(ix, iy) <= z + 1e-9) {
+            if (q.x - xy.x).hypot(q.y - xy.y) < r && m.top_at(ix, iy).partial_cmp(&(z + 1e-9)).is_none_or(std::cmp::Ordering::is_gt) {
                 return top;
             }
         }
