@@ -32,7 +32,7 @@ fn flush_avoid(
     avoid: &AvoidSpec,
     sink: &mut AvoidSink,
 ) -> Result<(), GenError> {
-    let rooms = (0..planned.len()).map(|i| room(planned, i)).collect::<Result<Vec<_>, _>>()?;
+    let rooms = (0..planned.len()).map(|i| room(planned, i, false)).collect::<Result<Vec<_>, _>>()?;
     for (mut pl, rm) in planned.drain(..).zip(rooms) {
         pl.band.room = rm;
         emit_band_avoid(b, &pl.band, p, &pl.lad, pl.pick, pl.exit, avoid, sink)?;
@@ -94,7 +94,7 @@ pub fn contour_whole_bodies_with_avoid(
             check_unread(&lad, remaining, p, &b)?;
         }
         let lad = reach_up(&band, lad, &cover, &flat, part, bodies, p)?;
-        let split = if mid { Some(0) } else { first_split(&band, &lad, remaining, part, bodies, p)? };
+        let split = if mid { Some(0) } else { first_split(&band, &lad, remaining, part, bodies, p, p.stock_to_leave)? };
         match split {
             Some(0) if mid || (band_idx == 0 && !used_fallback) => {
                 let trimmed = trim_ladder(&lad, remaining[0]);

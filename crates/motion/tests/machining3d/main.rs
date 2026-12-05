@@ -5,6 +5,7 @@
 mod blind_floor;
 mod engagement_3d;
 mod entry_arc_3d;
+mod generation_cancel;
 mod islands_model_fault;
 mod machining3d;
 mod offset_shells;
@@ -19,5 +20,7 @@ mod pocket3d_stock_to_leave;
 mod pocket3d_troch;
 mod pocket_refusal;
 mod posed_subtract;
+mod predrilled;
+mod rest_narrow_band;
 mod solid_law;
 mod stock_seam;

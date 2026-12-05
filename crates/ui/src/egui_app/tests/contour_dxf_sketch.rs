@@ -1,4 +1,4 @@
-//! #1864: `egui_kittest::Harness` shell test for DXF sketch layer picking
+//! #1864: `crate::egui_app::test_harness::Harness` shell test for DXF sketch layer picking
 //! and `mill2d_page` per-chain overrides driving `GenerateOperation` to `OpStatus::Ok`.
 //!
 //! Provenance: our own page harness test; no vendor material consulted.
@@ -56,6 +56,10 @@ fn sketch_shell() -> ShellUi {
     state.pending.push_back(CommandKind::Select(Some("Contour1".into())));
     state.drain_actions();
     state.sync_ops_ui();
+    // #5229: a card keeps its width in points, not a share of the window;
+    // the per-chain rows want the wide Properties card that the old share
+    // gave at this window size, so the user widens it by its handle.
+    sh.dock.set_width(&Tab::Properties, 560.0);
     sh
 }
 
