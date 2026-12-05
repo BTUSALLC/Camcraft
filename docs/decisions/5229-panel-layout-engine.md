@@ -118,6 +118,16 @@ found).
 absent and bound to the regular faces; fonts with no regular face are
 refused by name on the status line, with no repaint loop.
 
+**Delete row (final round, 5 Dec).** The action bar's destructive row
+(Delete operation) is one button high. Before, its right-to-left layout
+took all of the height under the working verbs and centred the button in
+it. Thus the band under the page took all of the room under it, and the
+scroll could not keep the band's measured height free. Now Delete
+operation stands one row under Generate, and the band has a fixed measured
+height. The other action bars (the home page, the guides, the Post window)
+use the same row. Dropped: Delete at the card's bottom edge (the band then
+has no height to measure, and the reserve stays the fixed guess).
+
 **Dialog placement (UX finding 11).** Not changed here: the Post and Post
 refused windows have no default position on main either (egui places them
 at the top left of the screen); the Tool library keeps its #3897 place left
