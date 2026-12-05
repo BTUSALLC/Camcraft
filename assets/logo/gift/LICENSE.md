@@ -23,11 +23,11 @@ The icons come down a chain of three works, each kept under its own licence:
 
 ## Licence of the renders
 
-Copyright 2026 Shalom (@withshalom), for what these renders add (the milled-steel material,
-lighting and finish). Licensed to everyone under the Apache License, Version 2.0 (root `LICENSE`)
-or the MIT License (`LICENSE-MIT` in this folder), at your option. This licence is granted now, to
-everyone, and stays in place whatever happens to the copyright afterwards; the gift and transfer to
-NeoTech are in `COPYRIGHT-TRANSFER.md`.
+Rendered by Shalom (@withshalom), who claims no copyright in them; credit is all that is asked.
+What the renders add (the milled-steel material, lighting and finish) is licensed to everyone under the Apache License, Version 2.0 (root `LICENSE`)
+or the MIT License (`LICENSE-MIT` in this folder), at your option. Any rights that do exist are
+licensed now, to everyone, and that stays in place whatever happens to them afterwards; the gift to
+NeoTech is in `COPYRIGHT-TRANSFER.md`.
 
 ## Notes
 

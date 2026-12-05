@@ -2,8 +2,6 @@
 
 These icons are a free gift to the Camcraft community, and given without any expectation or compensation besides creative credit (@withshalom). They are offered solely on the terms in this notice.
 
-Copyright © 2026 Shalom (@withshalom).
-
 ## Files covered
 
 - `assets/logo/gift/camcraft-icon-steel.png`: steel on dark (primary)
