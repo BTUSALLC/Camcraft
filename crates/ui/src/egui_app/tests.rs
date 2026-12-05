@@ -57,6 +57,7 @@ use super::panes::{self, Cmd};
 use super::painted;
 use super::shell::{Tab, headless, shell_layout};
 use super::viewcube;
+use super::viewport_bar;
 use super::{theme, world};
 
 mod gpu_meshes;
@@ -70,6 +71,7 @@ mod selection_frame_cost;
 mod generate_progress;
 mod frame_cost_caches;
 mod frame_cost_probe;
+mod display_mode_pick;
 mod pick_mode;
 mod spindle_row;
 mod kit_review_5268;
@@ -89,6 +91,7 @@ mod stock_fit_sides;
 mod raw_stock_row;
 mod layout;
 mod pane_fold;
+mod operation_state;
 mod fold_pill;
 mod panel_setups;
 mod machines_pane;
@@ -641,8 +644,7 @@ fn click_toggles_view_state() {
     assert_eq!(harness.state().state.display, crate::state::DisplayMode::ShadedEdges);
     let p = hud(harness.state()).nav_rect(viewcube::Nav::Display).center();
     click_viewport(&mut harness, p);
-    harness.get_by_label("Wireframe").click();
-    harness.run();
+    display_mode_pick::pick_mode(&mut harness, crate::state::DisplayMode::Wireframe);
     assert_eq!(harness.state().state.display, crate::state::DisplayMode::Wireframe);
     assert!(harness.state().state.pending.is_empty(), "a view toggle queues nothing");
 }
@@ -1647,6 +1649,19 @@ fn click_viewport(h: &mut Harness<'static, ShellUi>, p: egui::Pos2) {
     button_at(h, egui::PointerButton::Primary, p, true);
     button_at(h, egui::PointerButton::Primary, p, false);
     h.run_steps(2);
+}
+
+/// Press a bar button as a user does: a click on the pill's button, or, for
+/// a tool that now lives in the Display menu (#5497), its row's effect
+/// (`display_menu::nav_rows` calls the same `viewport_bar::act`).
+fn press_nav(h: &mut Harness<'static, ShellUi>, kind: viewcube::Nav) {
+    let r = hud(h.state()).nav_rect(kind);
+    if r == egui::Rect::ZERO {
+        viewport_bar::act(&mut h.state_mut().state, kind);
+        h.run_steps(2);
+    } else {
+        click_viewport(h, r.center());
+    }
 }
 
 /// The pane's screen center, once a frame has laid it out.
@@ -3269,11 +3284,7 @@ fn the_nav_bar_drives_view_state() {
         (viewcube::Nav::Axes, false, false),
         (viewcube::Nav::Axes, false, true),
     ] {
-        let p = {
-            let h = hud(harness.state());
-            h.nav_rect(kind).center()
-        };
-        click_viewport(&mut harness, p);
+        press_nav(&mut harness, kind);
         let sh = harness.state();
         assert_eq!(sh.state.show_all_paths, want_paths);
         assert_eq!(sh.state.show_world_axes, want_axes);
@@ -4025,14 +4036,14 @@ fn finish3d_waterlines_radio_consequence_apply_undo_and_status_note() {
     harness.run();
     let (line, tone, details) = super::op_page::status_text(&harness.state().state, "3D Finish1");
     assert_eq!(tone, super::layout::Tone::Warn, "status banner tone: {line}");
-    assert!(line.contains("warning"), "status banner line: {line}");
+    assert!(line.starts_with("Review"), "status banner line: {line}");
     assert!(
         details.iter().any(|d| d.starts_with("warning: ") && d.contains(camcraft_app::finishing3d::WATERLINES_OFF_NOTE)),
         "status details must expose uncut steep flanks: {details:?}"
     );
-    harness.get_by_label_contains("OK ·").scroll_to_me();
+    harness.get_by_label_contains(&line).scroll_to_me();
     harness.run();
-    harness.get_by_label_contains("OK ·").click();
+    harness.get_by_label_contains(&line).click();
     harness.run();
     assert!(
         harness.query_by_label_contains(camcraft_app::finishing3d::WATERLINES_OFF_NOTE).is_some(),
@@ -5005,7 +5016,7 @@ fn a_deleted_tool_marks_the_row_and_the_page_blocked() {
     harness.state_mut().state.pending.push_back(CommandKind::Undo);
     harness.run();
     let suffix = row_suffix(&harness.state().state);
-    assert!(!suffix.contains("BLOCKED") && suffix.contains("ok"), "{suffix}");
+    assert!(!suffix.contains("BLOCKED") && suffix.contains("POST REFUSED"), "the seed is refused, not blocked: {suffix}");
     assert!(harness.query_by_label_contains("Status: BLOCKED").is_none(), "undo clears the page");
 }
 

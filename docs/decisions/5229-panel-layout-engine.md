@@ -77,7 +77,7 @@ engine: two engines behind one seam, and revD wants the kit's cards.
 **Cost to change later.** The seam keeps every caller engine-free; another
 engine is again one implementation plus a converter from `LayoutEnvelope`.
 
-## #5229 - Card bodies scroll with a visible bar; the view strip wraps; unknown panels are refused
+## #5229 - Card bodies scroll with a visible bar; the view strip (superseded, see below); unknown panels are refused
 
 Taken unattended on 4 Dec 2026 after the UX review of the integrated UI PRs
 and the pre-review of #5484.
@@ -99,13 +99,26 @@ Dropped: a smaller kit header (`header_height` under the control height
 shrinks the header's buttons below the kit's control size); a fixed larger
 reserve (it wastes room on every page that has no refusal).
 
-**View strip (UX finding 2).** The Display strip wraps onto two rows when
-the view is narrower than one row (446 pt); the view furniture now needs
-286 pt, not 466 pt. Only the panel host showed the fault: on main the dock's
-shares give the view 581 pt at 1024 x 640, while the host's point widths
-(229 + 296 pt cards) leave less than 466 pt, and the strip and the cube were
-dropped. Dropped: folding the other buttons into the Display menu (revD's
-long-term shape, a larger change to the menu and its tests).
+**View strip (UX finding 2) - superseded on 5 Dec by main's Display pill.**
+The branch made the old 13-button ribbon wrap onto two rows when the view was
+narrower than one row (446 pt), so that the view furniture needed 286 pt, not
+466 pt. Only the panel host showed the fault: on main the dock's shares gave
+the view 581 pt at 1024 x 640, while the host's point widths (229 + 296 pt
+cards) leave less. Main then replaced that ribbon with the pill and the
+Display drop-down (#5497; the UI owner confirmed it in #5524), which is
+narrow by construction (`FULL_W` / `COMPACT_W`, `bar_width()`, and
+`viewcube::min_width` on `COMPACT_W`). Merging main into this branch
+conflicted in `viewport_bar.rs` and `viewcube.rs`. Chosen (coordinator's
+decision): main's pill wins, both files are main's version. Why: the wrap
+fixed a ribbon that no longer exists. Dropped: the wrapping ribbon
+(`BAR_W`, `BAR_MIN_W`, `SIDE`, `rows()`, `row_width`, `nav_width`, the
+two-row `bar_rect` and `buttons`) and the test
+`a_narrow_view_wraps_the_ribbon_and_keeps_every_button`, which only tested the
+wrap. Main's `a_narrow_view_keeps_the_pill_and_every_button_reachable` already
+pins the same need (the furniture stays in a narrow view, every button stays
+reachable) against the pill constants, down to `viewcube::min_width()`, so no
+test was adapted. Also dropped: folding the other buttons into the Display
+menu as a part of this PR (main did it).
 
 **Unknown panels (pre-review should-fix 1).** A saved setup of this build
 that names a panel kind the registry does not hold, or an instance id that
