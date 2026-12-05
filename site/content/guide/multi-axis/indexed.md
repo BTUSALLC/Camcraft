@@ -66,6 +66,9 @@ How an index posts depends on the post:
   [Continuous 4-axis](@/guide/multi-axis/continuous-4-axis.md)).
 - `fanuc.cps` and `doosan-dnm.cps` with `machine.rtcp` true arm `G43.4` and
   write the angles (see [Machines, kinematics and TCP](@/guide/multi-axis/machines-and-tcp.md)).
+- `mach4.cps` supports indexed AC table-table work with measured pivot
+  data. It refuses simultaneous rotary motion. Use the example trunnion
+  only after replacing its invented dimensions with measured values.
 - Other posts refuse the tilt.
 
 ## What is checked
@@ -112,10 +115,10 @@ On a machine with an A table (for example the Tormach microARC 4 file).
 4. Op 3: the same with A = -90.
 5. Run each operation, then Post.
 
-The tilt letters stop at +-90 degrees, so an index reaches the top and the two
-sides, not the face opposite the top. For that face, flip the part: set the
-setup's part alignment to **Flip over X** in a second setup. (A part
-alignment is supported on Face, 2D Contour, 2D Pocket and 2D Adaptive.)
+On a one-A-axis table, this tilted-plane control reaches A angles from
+-90 to 90 degrees. To reach the opposite face, use a second setup with
+**Flip over X** part alignment. Use planar operations without a tilted plane
+in that aligned setup; combining setup alignment with a tilted plane is refused.
 
 ## Recipe: an angled hole, 3+2
 
