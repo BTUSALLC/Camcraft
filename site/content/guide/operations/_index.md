@@ -129,14 +129,11 @@ can be clicked to frame it.
 
 ### Failed state, progress and Cancel
 
-A refused generation gives a fourth state, **Failed**: the operation stores
-the reason and the spot, shows them on every surface and never posts. See
+A refused generation gives a fourth state, **Failed**: the operation stores the reason and the spot, shows the reason where it shows the operation's state, and never posts. See
 [Reading a refusal](@/guide/reference/refusals.md) for what clears it.
 
 While a job runs, the panel and the Jobs tab of the Issues card show its
-progress. A 3D operation shows a percentage, or "step 7" when only steps are
-counted. A 2D operation shows no percentage: its panel shows the seconds it
-has run and a sweeping bar, and the bar fills only when the total is known.
+progress. A 3D operation shows a percentage, or "step 7" when only steps are counted. A 2D operation shows no percentage: the progress overlay over the view shows the seconds it has run and a sweeping bar, the operation's status line says only "Generating", and the bar fills only when the total is known.
 **Cancel generation** (or **Cancel** in the Jobs row) stops the worker at its
 next check. A cancelled job writes no toolpath and no history entry, so an
 operation that was never generated stays so, and an old toolpath keeps its

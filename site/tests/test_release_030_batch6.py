@@ -24,7 +24,10 @@ class Release030Batch6(unittest.TestCase):
             "## The Issues card", "### The Issues pill", "**Choose tool**",
             "**Show refusal**", "**Regenerate**", "**Choose machine**",
             "counts apart as \"refused\"", "### Jobs", "### Checks", "did not run",
+            "\"Jobs 0 \u00b7 1 failed\"", "\"Checks \u00b7 1 failed\"",
+            "when you close the **Post refused** window",
         ))
+        self.assertNotIn("Only a post that passes lifts it", page("getting-started/first-run.md"))
 
     def test_progress_and_cancel(self):
         self.check("getting-started/first-run.md", (

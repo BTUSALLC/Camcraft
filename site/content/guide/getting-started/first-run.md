@@ -164,13 +164,12 @@ An operation that was never generated has no row; the browser shows it as
 **never**. The rows read the same operation state as the browser, the
 Properties band and the status line, so the four never disagree. A refusal
 row stays after you edit the document, and it adds "The document has changed
-since." Only a post that passes lifts it.
+since." The row goes when a post passes, when you close the **Post refused** window, or when you open or start another document.
 
 ### The Issues pill
 
 Fold or close the card and it becomes the **Issues pill** at the lower left
-of the view. The pill shows the counts as text and a glyph, for example
-"Issues, failed 1, note 1". A standing **Post refused** window counts apart as
+of the view. The pill reads "Issues" and then a glyph and the counts as text, for example "1 failed · 1 note". A standing **Post refused** window counts apart as
 "refused", so the "failed" count equals the failed and refused operations
 in the browser pill. One click on the pill opens the card again.
 
@@ -191,7 +190,7 @@ The Jobs tab lists the background generations.
   The jobs that wait go on.
 - **Recent ends** follow: generated, refused, failed or cancelled. Generated
   and cancelled show for a few seconds. Failed and refused stay until the
-  operation generates again, and the tab label says so ("Jobs 0 / 1 failed").
+  operation generates again, and the tab label says so ("Jobs 0 · 1 failed").
 
 While a job runs, and the Issues or Checks tab is open, the tab row also
 shows the running job, its time, its progress and **Cancel**. The folded pill
@@ -205,7 +204,7 @@ The Checks tab has one row each for **Collision**, **Machine travel** and
 passes only when it judged every operation (each has a current toolpath) and
 found nothing. If an operation has no current toolpath, the check says
 "did not run" and names how many operations it skipped. With no machine,
-travel and fixture did not run. The tab label reads "Checks / 1 failed"
+travel and fixture did not run. The tab label reads "Checks · 1 failed"
 when a check fails.
 
 ## A first toolpath
