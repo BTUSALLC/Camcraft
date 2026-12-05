@@ -103,7 +103,7 @@ pub fn apply(records: Vec<Record>, mch: &Value, script: &mut Script) -> Result<(
 
 /// The solver options of the pass. A rapid that turns A or C is
 /// subdivided as a feed is: else the tip leaves the stated line during
-/// the block. The fixture track solves with them too (`kinematics::chain`).
+/// the block. The fixture track solves with them too (`kinematics::turning_chain`).
 pub(crate) fn pass_options() -> PathOptions {
     PathOptions { subdivide_rapids: true, ..PathOptions::default() }
 }
@@ -175,7 +175,7 @@ fn within_travel(machine: &Machine, solved: &[SolvedMove]) -> Result<(), String>
 
 /// Whether two part poses (tip, unit axis) are one for the pass: a move
 /// from one to the other is not posted. The fixture track reads it too
-/// (`kinematics::chain`).
+/// (`kinematics::turning_chain`).
 pub(crate) fn same_pose(a: ([f64; 3], [f64; 3]), b: ([f64; 3], [f64; 3])) -> bool {
     let near = |p: [f64; 3], q: [f64; 3], tol: f64| p.iter().zip(q).all(|(x, y)| (x - y).abs() <= tol);
     near(a.0, b.0, 1e-9) && near(a.1, b.1, 1e-12)

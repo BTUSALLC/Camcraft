@@ -159,5 +159,5 @@ section is named not judged, by name, never read as the pass's motion
 itself. No shipped post declares the pass yet.
 
 **Cost to change later.** Low: the chain is built in one place
-(`camcraft_post::kinematics::chain`), the sim law takes it as data, and
+(`camcraft_post::kinematics::turning_chain`), the sim law takes it as data, and
 the one-line path is untouched.

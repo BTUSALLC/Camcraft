@@ -8,7 +8,7 @@
 //! The laws:
 //! - **Who.** A machine whose control states `rtcp: false` and whose
 //!   work-turning rotaries nest as one chain (C riding on A,
-//!   `kinematics::chain`). Every other machine keeps the canonical
+//!   `kinematics::turning_chain`). Every other machine keeps the canonical
 //!   letters and the tip's travel, word for word (a controller-RTCP
 //!   head, a 4th axis, 3 axes).
 //! - **Which sections.** A simultaneous section that the non-RTCP AC
