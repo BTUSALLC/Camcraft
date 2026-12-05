@@ -387,7 +387,8 @@ fn a_lifted_circular_ring_link_plunging_into_stock_warns() {
 }
 
 /// #5581: a tool that is not centre-cutting never takes that plunge: the
-/// lifted ring links re-enter by a named helix.
+/// lifted ring links re-enter by a named helix, so no note names a plunge
+/// and no stand-in entry is warned.
 #[test]
 fn a_non_centre_cutting_tool_never_plunges_at_a_lifted_ring_link() {
     for entry in [Entry3D::Helix, Entry3D::Ramp] {
@@ -401,6 +402,9 @@ fn a_non_centre_cutting_tool_never_plunges_at_a_lifted_ring_link() {
             let helix = path.notes.iter().any(|n| n.contains("not centre-cutting") && n.ends_with("helix entry instead"));
             assert!(helix, "{case}: the lifted links re-enter by a named helix: {:?}", path.notes);
             assert_eq!(lifted_link_plunges(&path), Vec::<usize>::new(), "{case}: no plunge between rings");
+            let named = path.notes.iter().filter(|n| n.contains("plunged into material at the plunge feed")).count();
+            assert_eq!(named, 0, "{case}: no lifted ring link names a plunge: {:?}", path.notes);
+            assert_eq!(entry_warnings(&path, false), Vec::new(), "{case}: no stand-in entry is warned");
         }
     }
 }
