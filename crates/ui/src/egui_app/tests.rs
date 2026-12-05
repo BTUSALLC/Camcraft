@@ -2299,15 +2299,15 @@ fn file_keys_queue_their_commands() {
         &mut harness,
         ctrl,
         Key::O,
-        |c| matches!(c, CommandKind::OpenModelDialog),
+        |c| matches!(c, CommandKind::OpenProjectDialog),
         "Ctrl+O",
     );
     expect(
         &mut harness,
-        ctrl_shift,
-        Key::O,
-        |c| matches!(c, CommandKind::OpenProjectDialog),
-        "Ctrl+Shift+O",
+        ctrl,
+        Key::I,
+        |c| matches!(c, CommandKind::OpenModelDialog),
+        "Ctrl+I",
     );
     expect(
         &mut harness,
@@ -2897,8 +2897,10 @@ fn tips_match_the_imgui_table() {
     // The command keys are the platform's: Cmd on macOS, Ctrl elsewhere.
     use crate::shortcut_keys::chord;
     let new_doc = format!("New document\t{}", chord("N"));
-    let model_open = format!("Open a mesh model\t{}", chord("O"));
-    let project_open = format!("Open a project\t{}", chord("Shift+O"));
+    let model_open = format!("Open a mesh model\t{}", chord("I"));
+    let project_open = format!("Open a project\t{}", chord("O"));
+    let run_tip = format!("Generate the selected operation\t{}", chord("G"));
+    let sim_tip = format!("Simulate tool moves (transport bar)\t{}", chord("M"));
     let save = format!("Save the project\t{}", chord("S"));
     let save_as = format!("Save the project under a new name\t{}", chord("Shift+S"));
     let post = format!("Post NC program (validation gate), then review it\t{}", chord("P"));
@@ -2917,11 +2919,11 @@ fn tips_match_the_imgui_table() {
         (Cmd::Tools, "Tool library"),
         (Cmd::Undo, undo.as_str()),
         (Cmd::Redo, redo.as_str()),
-        (Cmd::Run, "Generate the selected operation"),
+        (Cmd::Run, &run_tip),
         (Cmd::Delete, "Delete the selection\tDel"),
         (Cmd::Frame, "Frame all\tF"),
         (Cmd::Paths, "Show every cached toolpath"),
-        (Cmd::Simulate, "Simulate tool moves (transport bar)"),
+        (Cmd::Simulate, &sim_tip),
         (Cmd::Deviate, "Judge the program's stock against the model (deviation map)"),
         (
             Cmd::View,
