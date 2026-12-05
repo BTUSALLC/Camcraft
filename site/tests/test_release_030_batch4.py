@@ -24,6 +24,7 @@ class Release030Batch4(unittest.TestCase):
             "**Suppressing one automatic tab.**", "**Corner loops and overcut.**",
             "**Path rules and action points.**", "**Lock THC on small holes**",
             "**Add action point**", "**Lead-in rule**",
+            "A tabbed contour takes no loop and no overcut",
         ))
 
     def test_laser_and_waterjet_pages(self):

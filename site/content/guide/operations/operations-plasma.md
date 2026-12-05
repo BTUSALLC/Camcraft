@@ -153,8 +153,9 @@ its neighbours grown by the kerf radius. A loop with no room is shortened,
 up to four times, and the path notes say so; if no try fits, the operation
 is refused by name. The path note gives the largest reach of the loops
 laid: check it against the plate edge and the clamps. Both are refused with
-**In control** compensation, and a tabbed contour and a small hole take no
-loop (a small hole keeps **Overburn**). A plasma exit point must be at or
+**In control** compensation. A tabbed contour takes no loop and no
+overcut, and a small hole takes no loop (a small hole keeps **Overburn**).
+A plasma exit point must be at or
 past the overcut.
 
 **Path rules and action points.** Rows on the Passes tab and the Lead in /
