@@ -12,7 +12,7 @@ use egui::accesskit::{NodeId, Role};
 use egui_kittest::kittest::NodeT;
 
 use super::*;
-use crate::egui_app::viewport_bar::{self, NAVS};
+use crate::egui_app::viewport_bar;
 
 type H = Harness<'static, ShellUi>;
 
@@ -161,8 +161,9 @@ fn every_properties_control_scrolls_into_the_visible_card_body() {
     }
 }
 
-/// Finding 2: at 1024 x 640 with both cards open, the Display strip stands
-/// in the view with each of its buttons.
+/// Finding 2: at 1024 x 640 with both cards open, the Display pill stands
+/// in the view with each of its buttons (main's #5497 pill: the five view
+/// buttons, or the Display button alone when the view is compact).
 #[test]
 fn the_display_strip_stays_in_a_narrow_view() {
     let _g = snapshot_guard();
@@ -176,7 +177,8 @@ fn the_display_strip_stays_in_a_narrow_view() {
         .unwrap_or_else(|| panic!("no Display strip in the {:.0} pt wide view {view:?}", view.width()))
         .rect();
     assert!(view.expand(0.5).contains_rect(pill), "the strip {pill:?} stands in the view {view:?}");
-    for kind in NAVS {
+    let shown: &[_] = if viewport_bar::is_compact(view) { &viewport_bar::PILL_NAVS[..1] } else { &viewport_bar::PILL_NAVS };
+    for &kind in shown {
         let label = viewport_bar::label(kind);
         let b = h
             .query_all_by(|n| n.role() == Role::Button && n.label().as_deref() == Some(label))
