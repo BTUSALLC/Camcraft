@@ -66,6 +66,7 @@ mod machine_page;
 mod tool_list_page;
 mod stock_page;
 mod stock_profiles;
+mod stock_text;
 mod stock_quick_op;
 mod dxf_units_dialog;
 mod dxf_drop;
@@ -103,6 +104,8 @@ mod machine_edm_editor;
 mod machine_grid;
 // pub(crate) for the same reason: `State::post_refusal` names its type.
 pub(crate) mod post_refusal;
+// #5503: the Issues card (revD slice 10); pub(crate) for the workspace's pill.
+pub(crate) mod issues_card;
 // #867: the one copyable error widget.
 pub(crate) mod error_text;
 // pub(crate) for the same reason: `State::machines_pane` (#287).
@@ -114,7 +117,7 @@ pub(crate) mod machine_axis_chain;
 pub(crate) mod machine_file_editor;
 mod feeds_page;
 mod spindle_row;
-mod approach_page;
+pub(crate) mod approach_page;
 mod lead_page;
 mod start_exit_rows;
 mod turning_start_exit_rows;
@@ -124,6 +127,7 @@ mod painted;
 mod sim_steps;
 mod ribbon_cell;
 mod tree_badges;
+pub(crate) mod tree_state;
 mod tree_glyphs;
 mod pages;
 // #739: the WCS page, split out of pages.rs.
