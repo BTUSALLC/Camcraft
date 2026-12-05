@@ -63,7 +63,9 @@ pub fn turning_chain_at(
     if let Some(why) = off_origin(posting, wcs) {
         return Err(why);
     }
-    Ok(Some(chain_turning(&cm, path, wcs, posting)))
+    // Solved as the pass solves it, with the setup's mount (the lines
+    // do not move with it).
+    Ok(Some(chain_turning(&mounted(world, &cm, op.setup.as_deref()), path, wcs, posting)))
 }
 
 /// Why the track is not judged under the setup's trunnion mount (#5007,
@@ -114,8 +116,10 @@ fn simultaneous(m: &crate::machine::Machine, op: &crate::schema::Operation, path
 /// carries it: the pose a simultaneous section ended at (solved from
 /// its own entry in turn), or the last tip of a section the pass left
 /// alone with the tool upright. After a section that ends tilted the
-/// pass refuses the next one by name, and the program's start has no
-/// entry: none.
+/// pass refuses the next one, and so does this, by name; the program's
+/// start has no entry: none. `cm` is the file's chain: each section is
+/// solved with its own setup's mount, and the entry is given for the
+/// op's ([`mounted`]).
 pub(crate) fn chain_posting(
     world: &World,
     op_entity: Option<&Entity>,
@@ -124,7 +128,7 @@ pub(crate) fn chain_posting(
     m: &crate::machine::Machine,
     cm: &crate::fixture_chain::ChainMachine,
 ) -> Result<crate::fixture_chain::Posting, String> {
-    use crate::fixture_chain::{Entry, Posting};
+    use crate::fixture_chain::Posting;
     if !simultaneous(m, op, path) {
         return Ok(Posting::Indexed);
     }
@@ -163,30 +167,91 @@ pub(crate) fn chain_posting(
     if copied.contains(&ops[at].0) {
         return Err(COPIED.to_string());
     }
-    let mut entry = None;
-    // Whether `entry` was carried from a section posted as copies.
+    // Where the section before left the machine, as the pass carries it
+    // (`post::trunnion_ik`, review of #5219): a solved pose in absolute
+    // machine coordinates (its X, Y and Z with its setup's work datum
+    // added), which each section reads less its own datum.
+    let mut carry: Option<Carry> = None;
+    // Whether `carry` was carried from a section posted as copies.
     let mut from_copies = false;
+    // Whether the section before ended tilted and the pass left it alone.
+    let mut tilted = false;
     for (name, e) in &ops[..at] {
         let Some((o, p)) = read(e) else { continue };
         let Some(last) = p.moves.last() else { continue };
         let (_, at_wcs) = crate::posting::wcs_context(world, o.setup.as_deref());
         let carried = simultaneous(m, &o, &p) && pass_declared(world, o.setup.as_deref()).unwrap_or(false);
-        entry = if carried {
-            cm.track(&p, at_wcs, Posting::Simultaneous { entry }).ok().and_then(|t| t.end).map(Entry::Solved)
-        } else if last.axis.is_none_or(|a| a == [0.0, 0.0, 1.0]) {
+        let upright = last.axis.is_none_or(|a| a == [0.0, 0.0, 1.0]);
+        carry = if carried {
+            // Solved as the pass solves it: with that section's own mount.
+            let theirs = mounted(world, cm, o.setup.as_deref());
+            let entry = carry.map(|c| c.entry(&theirs.cfg));
+            theirs.track(&p, at_wcs, Posting::Simultaneous { entry }).ok().and_then(|t| t.end).map(|end| Carry::Solved {
+                abs: [0, 1, 2].map(|k| end.xyz[k] + theirs.cfg.work_datum[k]),
+                a: end.a_deg,
+                c: end.c_deg,
+            })
+        } else if upright {
             // The pass starts from the stream's last tip, in world
             // coordinates (third review of #5105); a section judged on the
             // track has its work offset at the world origin ([`off_origin`]).
-            Some(Entry::Upright([last.to.x, last.to.y, last.to.z]))
+            Some(Carry::Upright([last.to.x, last.to.y, last.to.z]))
         } else {
             None
         };
-        from_copies = entry.is_some() && (copied.contains(name) || (carried && from_copies));
+        tilted = !carried && !upright;
+        from_copies = carry.is_some() && (copied.contains(name) || (carried && from_copies));
     }
     if from_copies {
         return Err(AFTER_COPIES.to_string());
     }
-    Ok(Posting::Simultaneous { entry })
+    if tilted {
+        return Err(AFTER_TILT.to_string());
+    }
+    let here = mounted(world, cm, op.setup.as_deref());
+    Ok(Posting::Simultaneous { entry: carry.map(|c| c.entry(&here.cfg)) })
+}
+
+/// Where a section left the machine, as the non-RTCP pass carries it to
+/// the next one (`post::trunnion_ik`'s `Start`).
+#[derive(Clone, Copy)]
+enum Carry {
+    /// The last pose the pass solved: X, Y and Z with that section's work
+    /// datum added (a datum change between sections keeps the pose), and
+    /// the A and C.
+    Solved { abs: [f64; 3], a: f64, c: f64 },
+    /// The last tip of a section the pass left alone with the tool upright.
+    Upright([f64; 3]),
+}
+
+impl Carry {
+    /// The entry of a section solved with `cfg`: the pose less its work datum.
+    fn entry(self, cfg: &camcraft_post::kinematics::AcTrunnionConfig) -> crate::fixture_chain::Entry {
+        use crate::fixture_chain::Entry;
+        match self {
+            Carry::Solved { abs, a, c } => Entry::Solved(camcraft_post::kinematics::MachinePose {
+                xyz: [0, 1, 2].map(|k| abs[k] - cfg.work_datum[k]),
+                a_deg: a,
+                c_deg: c,
+            }),
+            Carry::Upright(tip) => Entry::Upright(tip),
+        }
+    }
+}
+
+/// `cm` with the setup's trunnion mount (#5007) in its solver
+/// configuration, as the pass solves that setup's sections; the file's
+/// chain when the setup states none. A mount that does not resolve keeps
+/// the file's: [`mount_refusal`] names it.
+#[must_use]
+pub(crate) fn mounted(world: &World, cm: &crate::fixture_chain::ChainMachine, declared: Option<&str>) -> crate::fixture_chain::ChainMachine {
+    let mut cm = cm.clone();
+    if let Ok(Some(m)) = crate::setup_trunnion::effective(world, declared) {
+        cm.cfg.a_pivot = m.a_pivot;
+        cm.cfg.wcs_offset = m.wcs_offset;
+        cm.cfg.work_datum = m.work_datum;
+    }
+    cm
 }
 
 /// The refusal of a simultaneous section whose post does not run the pass.
@@ -226,6 +291,9 @@ fn pass_declared(world: &World, declared: Option<&str>) -> Result<bool, String> 
     }
     Ok(v)
 }
+
+/// The refusal of a simultaneous section that starts after a section the pass left alone ending tilted.
+const AFTER_TILT: &str = "the trunnion track is not judged: a simultaneous section on a non-RTCP AC trunnion that starts after a section that ends tilted, which the trunnion pass does not solve - the machine pose there is not known, so the pass refuses the section; end that section with the tool upright, or post with RTCP";
 
 /// The refusal of a simultaneous section posted as pattern copies.
 const COPIED: &str = "the trunnion track is not judged: a simultaneous section on a non-RTCP AC trunnion posted as pattern copies - each copy starts where the copy before it left the machine, which the track does not follow";
@@ -281,11 +349,15 @@ pub fn chain_turning_of(
 ) -> camcraft_sim::verify::TurningChain {
     let posting = model::operation_of(world, op_entity)
         .and_then(|op| machine::of_setup(world, op.setup.as_deref()).1.map(|m| chain_posting(world, Some(op_entity), &op, path, &m, cm)));
-    let mounted = || model::operation_of(world, op_entity).is_none_or(|op| mount_refusal(world, op.setup.as_deref()).is_none());
+    let op = model::operation_of(world, op_entity);
+    let resolves = || op.as_ref().is_none_or(|op| mount_refusal(world, op.setup.as_deref()).is_none());
     match posting {
         // A track this reading cannot match to the post is left empty: the
         // caller names its steel not judged.
-        Some(Ok(posting)) if off_origin(posting, wcs).is_none() && mounted() => chain_turning(cm, path, wcs, posting),
+        Some(Ok(posting)) if off_origin(posting, wcs).is_none() && resolves() => {
+            let setup = op.as_ref().and_then(|op| op.setup.as_deref());
+            chain_turning(&mounted(world, cm, setup), path, wcs, posting)
+        }
         Some(Ok(_) | Err(_)) => camcraft_sim::verify::TurningChain { links: chain_links(cm, wcs), track: Vec::new() },
         None => chain_turning(cm, path, wcs, crate::fixture_chain::Posting::Indexed),
     }

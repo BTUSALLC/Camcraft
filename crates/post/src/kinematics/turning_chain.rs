@@ -405,8 +405,8 @@ impl ChainMachine {
     }
 
     /// The path as the non-RTCP pass builds it (`post::trunnion_ik`): one
-    /// straight move from the pose held to each move's end (arcs as their
-    /// chords), from the entry's part pose when there is one, the first
+    /// straight move from the pose held to each move's end (an arc is
+    /// refused, as the pass refuses it), from the entry's part pose when there is one, the first
     /// move kept to position the machine, a move to the pose held
     /// dropped, no safe retract. A move that states no tool axis is
     /// upright, as the pass reads it (no rotary words: A and C at zero).
@@ -424,6 +424,13 @@ impl ChainMachine {
         };
         let (mut out, mut owner) = (Vec::new(), Vec::new());
         for (i, m) in path.moves.iter().enumerate() {
+            // The pass takes straight moves only and refuses a move with a
+            // centre (`post::trunnion_ik`), so the track does too (review of #5219).
+            if m.arc.is_some() {
+                return Err(format!(
+                    "path move {i} is an arc; the non-RTCP AC trunnion pass takes straight moves only - linearize the arc or post with RTCP"
+                ));
+            }
             let (a0, a1) = (held, m.axis.unwrap_or(UP));
             held = a1;
             let chords = m.segments3(CHORD_MM);
