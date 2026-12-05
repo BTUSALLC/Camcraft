@@ -142,9 +142,12 @@ fn setup_rows(state: &State, out: &mut Vec<IssueRow>) {
 /// The row of a refused post, while its window stands.
 fn refusal_row(state: &State) -> Option<IssueRow> {
     let r = state.post_refusal.as_ref()?;
-    let first = r.reason.lines().next().unwrap_or_default();
+    // The whole reason, its lines joined: a refusal is never cut to its
+    // first line. A closing full stop goes, as the sentence adds its own.
+    let whole = r.reason.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" ");
+    let whole = whole.trim_end_matches('.');
     let since = if r.doc_version == state.doc_version { "" } else { " The document has changed since." };
-    Some(row(Level::Failed, format!("Post refused: {first}. Nothing was written.{since}"), Fix::ShowRefusal))
+    Some(row(Level::Failed, format!("Post refused: {whole}. Nothing was written.{since}"), Fix::ShowRefusal))
 }
 
 /// Every open issue of the document, the most urgent first (program order

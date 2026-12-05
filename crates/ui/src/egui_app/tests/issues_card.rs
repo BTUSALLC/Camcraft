@@ -11,6 +11,7 @@
 use super::pane_fold::{chip_texts, make_stale, seeded, H};
 use super::*;
 use crate::egui_app::issues_card::rows::{self, Counts, Fix, Level};
+use crate::state::PanelSetupAsk;
 
 fn rows_of(h: &H) -> Vec<rows::IssueRow> {
     rows::collect(&h.state().state)
@@ -227,4 +228,147 @@ fn a_refused_post_stays_a_failed_row() {
     // Folded, the pill still counts it, as its own "refused" item.
     let texts = chip_texts(&h, &Tab::Issues).join(" ");
     assert!(texts.contains("1 refused"), "the pill keeps the refusal: {texts}");
+}
+
+/// A refusal window stands with `reason` (the test sets `post_refusal`
+/// directly, as the other refusal tests do).
+fn refuse(h: &mut H, reason: &str) {
+    let refusal = crate::egui_app::post_refusal::PostRefusal::new(
+        &h.state().state,
+        std::path::PathBuf::from("out.nc"),
+        reason.to_owned(),
+    );
+    h.state_mut().state.post_refusal = Some(refusal);
+    h.run_steps(2);
+}
+
+#[test]
+fn a_multi_line_refusal_keeps_the_whole_reason_in_its_row() {
+    let mut h = seeded();
+    refuse(&mut h, "Contour1: the tool collides with the fixture\nline 2: the plunge is too deep.\n\nline 3: the spindle is not set\n");
+    let row = rows_of(&h).into_iter().find(|r| r.fix == Fix::ShowRefusal).expect("the refusal is a row");
+    assert_eq!(
+        row.cause,
+        "Post refused: Contour1: the tool collides with the fixture line 2: the plunge is too deep. line 3: the spindle is not set. Nothing was written.",
+        "every line is kept, joined, with no doubled stop"
+    );
+    // A reason that ends in a full stop does not end "..".
+    refuse(&mut h, "the tool collides.");
+    let row = rows_of(&h).into_iter().find(|r| r.fix == Fix::ShowRefusal).expect("row");
+    assert_eq!(row.cause, "Post refused: the tool collides. Nothing was written.");
+}
+
+#[test]
+fn a_failed_row_wraps_its_whole_cause_and_is_not_cut() {
+    let mut h = seeded();
+    let long = "the tool collides with the fixture while it plunges beside the uncut wall and the spindle stops short of the stock, ".repeat(6);
+    refuse(&mut h, &long);
+    open_card(&mut h);
+    let row = rows_of(&h).into_iter().find(|r| r.fix == Fix::ShowRefusal).expect("row");
+    assert!(row.cause.len() > 600, "a long cause: {}", row.cause.len());
+    let cause = h.get_by_label(&row.cause).rect();
+    let button = h.get_by_label("Show refusal").rect();
+    assert!(cause.height() > 3.0 * button.height(), "the cause wraps on many lines, it is not cut to one: {cause:?} vs the button {button:?}");
+    assert!(cause.right() <= button.left() + 1.0, "the cause leaves the fix button whole: {cause:?} {button:?}");
+    // A one-line row of the same card (a note) stays one line.
+    let note = h.get_by_label("Choose machine").rect();
+    assert!(note.height() < cause.height() / 3.0, "a note row stays one line: {note:?}");
+}
+
+/// The topmost "Middle" window layer's rect: the window in front.
+fn front_window_rect(h: &H) -> egui::Rect {
+    let top = h.ctx.memory(|m| m.layer_ids().filter(|l| l.order == egui::Order::Middle).last());
+    let top = top.expect("a window stands");
+    h.ctx.memory(|m| m.area_rect(top.id)).expect("its rect")
+}
+
+#[test]
+fn show_refusal_brings_the_window_to_the_front_again() {
+    let mut h = seeded();
+    refuse(&mut h, "Contour1: the tool collides with the fixture");
+    open_card(&mut h);
+    let refusal = h.get_by_role_and_label(egui::accesskit::Role::Window, "Post refused").rect();
+    assert!(front_window_rect(&h).intersects(refusal) && (front_window_rect(&h).center() - refusal.center()).length() < 2.0, "the refusal window is in front first");
+    // Another window opens over it (the Panel setups window).
+    h.state_mut().state.panel_setups_open = true;
+    h.run_steps(3);
+    let over = front_window_rect(&h);
+    assert!((over.center() - refusal.center()).length() > 2.0, "the Panel setups window is now in front: {over:?} vs {refusal:?}");
+    let done = h.state().state.history.done_len();
+    h.get_by_label("Show refusal").click();
+    h.run_steps(3);
+    let front = front_window_rect(&h);
+    assert!((front.center() - refusal.center()).length() < 2.0, "Show refusal brings the Post refused window to the front: {front:?} vs {refusal:?}");
+    assert!(h.state().state.post_refusal.is_some(), "showing it does not lift it");
+    assert_eq!(h.state().state.history.done_len(), done, "showing a window is no command");
+}
+
+#[test]
+fn close_with_a_standing_refusal_keeps_the_refused_count_on_the_pill() {
+    let mut h = seeded();
+    refuse(&mut h, "Contour1: the tool collides with the fixture");
+    open_card(&mut h);
+    h.state_mut().dock.close(&Tab::Issues);
+    h.run_steps(3);
+    assert!(h.state().dock.is_folded(&Tab::Issues), "a closed card is its pill");
+    let texts = chip_texts(&h, &Tab::Issues).join(" ");
+    assert!(texts.contains("1 refused"), "Close keeps the refusal on the pill: {texts}");
+    // The collapse button does the same.
+    open_card(&mut h);
+    assert!(h.state_mut().dock.fold(&Tab::Issues));
+    h.run_steps(3);
+    assert!(chip_texts(&h, &Tab::Issues).join(" ").contains("1 refused"), "folded: the refusal stays on the pill");
+}
+
+/// A store file of its own, so two runs never share one.
+fn store(tag: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("camcraft-issues-card-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a temp folder for the setups");
+    dir.join(camcraft_app::prefs::SETUPS_FILE_NAME)
+}
+
+/// Save `dock` as `name`, put the default layout back, load `name`.
+fn save_and_load(state: &mut State, dock: &mut Workspace, name: &str) -> Workspace {
+    state.panel_setup_ask = Some(PanelSetupAsk::Save(name.to_owned()));
+    dock.settle(state);
+    assert_eq!(state.status, format!("panel setup '{name}' saved"));
+    let mut back = Workspace::default_layout();
+    assert!(back.is_folded(&Tab::Issues), "the default layout starts as the pill");
+    state.panel_setup_ask = Some(PanelSetupAsk::Load(name.to_owned()));
+    back.settle(state);
+    assert_eq!(state.status, format!("panel setup '{name}' loaded"));
+    back
+}
+
+#[test]
+fn a_saved_layout_keeps_the_card_open_and_loads_closed_or_folded_as_the_pill() {
+    let mut state = State::new();
+    state.load_panel_setups_from(store("layout"));
+    // Saved open: loads open.
+    let mut dock = Workspace::default_layout();
+    dock.unfold(&Tab::Issues);
+    assert!(dock.is_open(&Tab::Issues) && !dock.is_folded(&Tab::Issues), "the card is open to save");
+    let back = save_and_load(&mut state, &mut dock, "Open");
+    assert!(back.is_open(&Tab::Issues) && !back.is_folded(&Tab::Issues), "saved open, it loads open");
+    // Saved folded (a folded card saves as closed): loads as the pill.
+    let mut dock = Workspace::default_layout();
+    dock.unfold(&Tab::Issues);
+    assert!(dock.fold(&Tab::Issues), "the card folds");
+    let back = save_and_load(&mut state, &mut dock, "Folded");
+    assert!(back.is_folded(&Tab::Issues), "saved folded, it loads as the pill");
+    // Saved closed: loads as the pill.
+    let mut dock = Workspace::default_layout();
+    dock.unfold(&Tab::Issues);
+    dock.close(&Tab::Issues);
+    let back = save_and_load(&mut state, &mut dock, "Closed");
+    assert!(back.is_folded(&Tab::Issues), "saved closed, it loads as the pill");
+    // Saved before the card existed: loads as the pill.
+    let old = camcraft_app::prefs::SavedSetup { name: "Old".to_owned(), dock: workspace::old_setup("machines_beside_properties") };
+    state.panel_setups.setups.push(old);
+    let mut back = Workspace::default_layout();
+    state.panel_setup_ask = Some(PanelSetupAsk::Load("Old".to_owned()));
+    back.settle(&mut state);
+    assert_eq!(state.status, "panel setup 'Old' loaded");
+    assert!(back.is_folded(&Tab::Issues), "an older layout loads as the pill");
 }

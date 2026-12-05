@@ -113,3 +113,10 @@ keeps one truth for every surface (#5488).
 
 Small. The rows are one function (`issues_card::rows::collect`); a new
 cause is one arm. The fold is one file (`workspace/issues_fold.rs`).
+
+**Known limits (pre-review of 12cbe20, nits kept as they are)**
+
+- Pre-review nit 3: in a very small window the pill has no room (`fold_pill` returns none, as the Browser pill's `pills_fit`), so the counts, "refused" among them, are off screen. Same limit as the Browser pill.
+- Pre-review nit 4: if Issues is a tab in another card and that card is collapsed, `is_pilled` is true while the section is still in the engine, so the kit's collapsed card and the pill both show. Both show the counts; cosmetic only.
+- Pre-review nit 5: the card body scrolls (the engine's ScrollArea) and the card is 172 pt high. Failed rows sort first and the tab number counts all rows, so no failure is dropped, but a later failed row can be below the fold.
+- Pre-review should-fix 1: a refusal row keeps the whole reason (its lines joined with a space, wrapped), not the first line.
