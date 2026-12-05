@@ -349,8 +349,9 @@ class FirstFourAxisPart(unittest.TestCase):
                       "inverse-time or degrees-per-minute conversion", feed)
         self.assertIn("For those posts, a control that requires inverse-time feed", feed)
         missing = text.split("## Not implemented")[1]
-        self.assertIn("Inverse-time feed in posts other than `tormach.cps`", missing)
-        self.assertIn("Tormach supports `G93` for simultaneous A-about-X moves only", missing)
+        self.assertIn("`haas.cps` uses the same time law for an A about X", feed)
+        self.assertIn("Inverse-time feed for arbitrary rotary configurations", missing)
+        self.assertIn("The Tormach and Haas continuous modes cover an A table about X", missing)
 
 
 if __name__ == "__main__":

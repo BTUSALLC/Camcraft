@@ -25,11 +25,12 @@ Blue shows the operation travel; dashed orange shows approach and retract; gray 
 
 ## What every multi-axis kind shares
 
-**The tool.** Every kind cuts with a ball-nose. A wrong tool is refused
-by name ("'<tool>' is a <kind>; a <operation> operation cuts with a ...").
+**The tool.** The finishing and roughing kinds below use a ball-nose tool.
+Multi-Axis Deburr uses a chamfer mill instead. A wrong tool is refused by name.
 
 **The pose: lead, lag and max tilt.** Each kind carries the same three
-angles on its Passes tab, all 0 / 0 / 90 on a new operation:
+angles on its Passes tab. The defaults are 0 / 0 / 90, except Multi-Axis
+Deburr, whose max tilt starts at 30 degrees:
 
 | Setting | What it does |
 |---|---|
@@ -38,9 +39,9 @@ angles on its Passes tab, all 0 / 0 / 90 on a new operation:
 | Max tilt | the cone the spindle may open from the normal; where the surface asks for more, the lean folds onto the cone's edge |
 
 The ball's centre does not move when the tool leans: the pose decides
-which way the spindle points, not where the cut lands, so every kind's
-cut is verified against the model as a swept ball, within the kind's
-tolerance.
+which way the spindle points, not where the cut lands. The ball-tool kinds
+verify their cuts against the model as a swept ball, within the kind's
+tolerance. Multi-Axis Deburr instead checks its cone, shank and holder.
 
 **Avoid shank collisions** (5-Axis Contour, 5-Axis Parallel, 5-Axis Flow,
 Multi-Axis Contour and Multi-Axis Rough; off by default). Where the posed
@@ -255,7 +256,8 @@ operation, 1 to 4 (the panel clamps it). Refusals as Swarf.
 {{ <icon name="op-rotary-contour" /> }} ![View of ring passes around the fitted rotation axis.](../../../operation-paths.svg#RotaryContour)
 
 **For:** finishing a turned workpiece in rings around its axis, the tool
-posed off the radial. The axis is fitted to the model, not set. Choose it
+posed off the radial. The axis follows the operation's **Rotation axis**,
+else the mounted machine, else a fit to the model. Choose it
 for a part standing on its axis; a bar lying flat is Rotary Parallel work.
 The Rotary Contour and Rotary Parallel toolbar icons show this difference:
 an upright Z part axis and a horizontal X part axis.
