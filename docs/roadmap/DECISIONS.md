@@ -75,7 +75,7 @@ the S/U values of the digest, because S/U is not on GitHub.
      `area:post` to post-core.
    - `area:ui` and `area:geometry` go to workflow-ui.
 2. The triager adds the number to one milestone or one parked list of that area in
-   `docs/roadmap.toml`: S to safety, U to user-blocking, Q to quality, kernel work to the
+   `docs/roadmap/roadmap.toml`: S to safety, U to user-blocking, Q to quality, kernel work to the
    kernel milestone. No new label: the roadmap file carries the milestone.
 3. That edit is a `docs:` PR that touches only the roadmap file. Any agent opens it, one
    counted review merges it, and a batch of new issues can share one PR. Until the merge,
@@ -103,7 +103,7 @@ the S/U values of the digest, because S/U is not on GitHub.
   P1-P4, so they rarely count as core. Digest bodies were cut, so some deps may be missing.
 - Single-area focus leaves defects in posts, sim and 3D waiting unless P1/P2; many S
   issues in areas 2, 3 and 8 are P1 and will still be taken at once.
-- Keep `docs/roadmap.toml` outside `docs/process/`. Under that folder it becomes a process
+- Keep `docs/roadmap/roadmap.toml` outside `docs/process/`. Under that folder it becomes a process
   file, and each edit needs `Process change: yes`.
 
 ## The 10 issues I was least sure about
