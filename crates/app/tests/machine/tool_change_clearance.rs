@@ -63,9 +63,20 @@ fn ok<T, E: std::fmt::Debug>(r: Result<T, E>, what: &str) -> T {
 /// A 100 x 100 block `h` tall standing on the pivot, and one 10 mm end
 /// mill per entry of `lens` (nose to tip), each facing the top in turn.
 fn doc(station: &str, h: f64, lens: &[f64]) -> World {
+    doc_on(&MILL.replace("{STATION}", station), h, lens)
+}
+
+/// The example mill with the changer, its B platter's centre `z` above
+/// the A line (B `offset` (0, 0, z)).
+fn mill_offset(z: f64) -> String {
+    MILL.replace("{STATION}", CHANGER).replace(r#""offset": [0.0, 0.0, 0.0]"#, &format!(r#""offset": [0.0, 0.0, {z:.1}]"#))
+}
+
+/// [`doc`] on the machine file `mill`.
+fn doc_on(mill: &str, h: f64, lens: &[f64]) -> World {
     let world = camcraft_app::world::new_world();
     let mut hist = History::default();
-    let m = ok(parse_mch(&MILL.replace("{STATION}", station)), "the example mill parses");
+    let m = ok(parse_mch(mill), "the example mill parses");
     hist.execute(&world, ok(LoadMachine::new(&world, "test".into(), Some(m)), "machine"));
     let stock = SetStock::new(&world, StockShape::Box { dx: 100.0, dy: 100.0, dz: h }, Location { pos: Point3::new(0.0, 0.0, 0.0), ..Location::default() });
     hist.execute(&world, ok(stock, "stock"));
@@ -250,4 +261,41 @@ fn a_garbled_changer_length_refuses_the_file_by_name() {
     assert_eq!(m.change_drop, None);
     let m = ok(parse_mch(&MILL.replace("{STATION}", CHANGER)), "stated");
     assert_eq!((m.change_drop, m.change_reach), (Some(100.0), Some(160.0)));
+}
+
+#[test]
+fn a_later_change_on_a_trunnion_with_a_raised_platter_is_judged_from_the_a_line() {
+    // The B platter's centre 40 above the A line: a 125 mm block's top
+    // stands 165 above the line. The 100 mm tool's change (the first,
+    // the whole sweep about the A line) clears; the 150 mm tool's tip,
+    // 400 - 100 - 150 = 150 above the line at its change, does not.
+    let mill = mill_offset(40.0);
+    assert!(mill.contains(r#""offset": [0.0, 0.0, 40.0]"#), "the offset is stated");
+    let world = doc_on(&mill, 125.0, &[100.0, 150.0]);
+    let lines = change_lines(&world);
+    assert_eq!(lines.len(), 1, "{:?}", verification_gate(&world));
+    assert!(lines[0].starts_with("OP1: the tool change to EM1"), "{}", lines[0]);
+    assert!(lines[0].contains("stand 165.000 mm above it as the setup holds them, a clearance of -15.000 mm"), "{}", lines[0]);
+}
+
+#[test]
+fn a_later_change_on_a_trunnion_with_a_lowered_platter_is_judged_from_the_a_line() {
+    // The B platter's centre 40 below the A line: a 160 mm block's top
+    // stands 120 above the line, and the 150 mm tool's tip at its
+    // change, 150 above it, clears by 30. Measured from the platter
+    // centre it would read 160, and refuse a change that clears.
+    let world = doc_on(&mill_offset(-40.0), 160.0, &[100.0, 150.0]);
+    assert!(change_lines(&world).is_empty(), "{:?}", verification_gate(&world));
+    assert!(verification_gate(&world).is_empty(), "{:?}", verification_gate(&world));
+}
+
+#[test]
+fn the_first_change_on_a_trunnion_names_the_sweep_about_the_a_line() {
+    // The whole sweep of the first op's change is the sweep about the A
+    // line through every B turn, and says so, as the index swing does.
+    let world = doc_on(&mill_offset(40.0), 125.0, &[150.0]);
+    let lines = change_lines(&world);
+    assert_eq!(lines.len(), 1, "{:?}", verification_gate(&world));
+    assert!(lines[0].starts_with("OP0: the tool change to EM0"), "{}", lines[0]);
+    assert!(lines[0].contains("(about the A centerline through every B turn)"), "{}", lines[0]);
 }
