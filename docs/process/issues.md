@@ -64,7 +64,7 @@ areas is `docs/roadmap/roadmap.toml` (**Roadmap place**). Decisions go to
     - An `area:2d` issue about sheet, nesting or EDM goes to `sheet-edm`. Any other `area:2d` issue goes to `pathkernel-2d`.
     - An `area:post` issue for a control that has no post yet goes to `machine-breadth`. Any other `area:post` issue goes to `post-core`.
     - `area:ui` and `area:geometry` issues go to `workflow-ui`.
-    - Each other label goes to the area of the same name, as listed in `docs/roadmap/roadmap.toml`.
+    - `area:3d` goes to `3d-milling`, `area:sim` to `sim-verify`, `area:mcp` to `mcp-agents`, `area:build` to `release-process`. `area:turning` goes to `turning` and `area:multiaxis` to `multiaxis`. The `labels` key of each area in `docs/roadmap/roadmap.toml` is the list.
   - The triager adds the issue number to one milestone of that area, or to its parked list, in `docs/roadmap/roadmap.toml`. Each area has milestones in the order of its work. Choose the one that fits the issue:
     - `S` (unsafe or wrong output): the milestone for safety defects.
     - User-blocking: the milestone for defects that stop a normal job.
