@@ -14,21 +14,49 @@ machine the other side.
 
 ## The setup in the browser
 
-Each setup appears in the browser with its own pages:
+Each setup appears in the browser. Click the setup's own row
+{{ <icon name="tree-setup" /> }} for its **Settings** page: whether it is
+the active setup, where its stock comes from, how the part is aligned, and
+the WCS label the post writes. Below it are the setup's rows:
 
-- {{ <icon name="tree-setup" /> }} **Settings:** whether it is the active setup, where its stock comes from,
-  how the part is aligned, and the WCS label the post writes.
+- {{ <icon name="tree-wcs" /> }} **WCS:** the setup's work offset.
+- {{ <icon name="tree-stock" /> }} **Stock:** the setup's stock.
+- {{ <icon name="tree-op-group" /> }} **Operations:** the setup's operations.
 - {{ <icon name="tree-machine" /> }} **Machine:** the setup's machine. It can follow the document's machine
   or carry its own. **Load machine (.mch)** loads a machine file.
 - {{ <icon name="act-post" /> }} **Post:** the post processor the setup writes with: a built-in post, or
   **Load post (.cps)** for a script of your own.
 - {{ <icon name="tree-fixture" /> }} **Fixtures:** vises, clamps and other workholding, imported or placed
   from the fixture library. See [Workholding and fixtures](@/guide/set-up/workholding.md).
-- {{ <icon name="tools" /> }} **Tools:** the tools this setup's operations use, in change order.
-
-Below the pages, {{ <icon name="tree-op-group" /> }} **Operations** lists the setup's operations.
+- {{ <icon name="tools" /> }} **Tool list:** the tools this setup's operations use, in change order.
 
 ![CamCraft setup overview showing browser tree, part, stock outline, work offset, and generated 2D toolpaths](../../../images/guide/setup-overview.png)
+
+## Browser groups
+
+Models can be organised in persistent **model groups** in the browser. A
+group has a stable key (`ModelGroup1`, `ModelGroup2`, ...) that never
+changes and a display label that you can rename. A model belongs to at most
+one group, and a group holds no geometry: it is never a source of an
+operation, and it does not change stock, simulation or posted output.
+
+Right-click a model and, under **Group**, choose **Add to group…** (it
+offers **New model group…** and the existing groups), **Move to group…**
+or **Remove from group**. Right-click a group row for **Rename**, **Add
+models…**, **Hide group** or **Show group**, and **Delete group (keep
+models)**. A group row opens the Model Group page; it selects the group
+and not its members. An expand toggle on the row shows or hides the
+members. **Hide group** hides the members in the view on top of each
+model's own eye, so a model that you had hidden stays hidden when the group
+is shown again. Deleting a group keeps its models, and undoing the delete
+of a model puts it back at its place in its group.
+
+Groups are saved in the `.camproj` file, and a file without groups is
+unchanged. The MCP tools `create_model_group`, `rename_model_group`,
+`set_model_group_members`, `delete_model_group`, `move_model_to_group` and
+`remove_model_from_group` do the same as the browser, each as one undo step.
+Group transforms, copies, arrays and nested groups are not part of this
+release.
 
 ## Place a DXF profile
 
@@ -93,7 +121,7 @@ inner loop, such as the hole in O, stays a hole. The shapes are stored in
 the project as a profile on the setup's stock top; the font is not needed
 to reopen that profile.
 
-In 0.26.0 there is no desktop outline-font dialog or font picker. Create
+There is no desktop outline-font dialog or font picker yet. Create
 the stock first, then use an [MCP agent](@/guide/automate/mcp.md) connected
 to the app to call `insert_outline_text`. For example, the tool arguments
 below place the left end of the baseline 10 mm across and 5 mm along the
@@ -141,6 +169,17 @@ job after a source change. Nothing generates or posts automatically.
 The import is one undo step. Undo keeps the old model until the file
 changes again. A missing or unreadable file keeps the model and reports
 the problem on the status line.
+
+**Save As** into another folder keeps each relative link on the same file.
+Before the save, CamCraft writes each relative link again relative to the
+new folder (`parts/x.stl` saved from `old/` into `new/` becomes
+`../old/parts/x.stl`), as one undo step that enters the history only when
+the save succeeds. A failed save puts the links back. Absolute links and a
+save into the same folder do not change, and neither does the first save of
+a project that was never saved. A link that cannot be written relative (a
+file on another drive, or a folder that cannot be read) becomes the
+absolute path. The window, the script `cam.save` and the MCP `save_project`
+all do this, and the status line says how many links it wrote again.
 
 To stop updates, right-click the model in the browser and choose
 **Unlink from** followed by its filename. Undo restores the link. MCP `set_model_link` can
@@ -210,6 +249,15 @@ a skew turn is refused with both setup names. For a side-on carry the
 column simulation keeps a conservative hull: it can retain extra material,
 but never removes material merely because the setup turned. Read the
 carry note in the verification report.
+
+When the cut history is too large to read exactly (the columns times the
+cuts pass ten million), as after a whole-model rough, a side-on setup is
+carried as the column hull and not refused. The hull is never smaller than
+the body and at most one cell larger on a turned face, and the cuts after
+the turn go into the columns. The next setup is no longer judged against
+the raw block, so its holder and shank checks do not flag uncut stock as
+the part. Any other refusal of the exact read, such as non-finite
+geometry, still refuses by name.
 
 A box stock that keeps its cut history also keeps the machined walls and
 cavities through a side-on quarter turn, not only the column heights. The
