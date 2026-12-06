@@ -425,10 +425,12 @@ impl ChainMachine {
         let (mut out, mut owner) = (Vec::new(), Vec::new());
         for (i, m) in path.moves.iter().enumerate() {
             // The pass takes straight moves only and refuses a move with a
-            // centre (`post::trunnion_ik`), so the track does too (review of #5219).
+            // centre (`post::trunnion_ik`), so the track does too, naming
+            // the move as the pass does: counted from 1 (review of #5219).
             if m.arc.is_some() {
                 return Err(format!(
-                    "path move {i} is an arc; the non-RTCP AC trunnion pass takes straight moves only - linearize the arc or post with RTCP"
+                    "move {} of the simultaneous 5-axis section is an arc; the non-RTCP AC trunnion pass takes straight moves only - linearize the arc or post with RTCP",
+                    i + 1
                 ));
             }
             let (a0, a1) = (held, m.axis.unwrap_or(UP));
