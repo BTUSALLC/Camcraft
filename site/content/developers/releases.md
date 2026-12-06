@@ -53,7 +53,8 @@ A cut goes split, gate, tag, merge back. `main` keeps merging while it runs.
    the cut includes. Each listed pull request that the cut waits for,
    breaking ones included, merges into `main` first.
 2. **Split point.** The branch `release/vX.Y.0` starts at one commit of
-   `main`. It gets the release commits only: `cargo xtask decisions
+   `main`. It gets the release commits and the copies of cut fixes. The
+   release commits: `cargo xtask decisions
    --version X.Y.0` gathers the decision files into `RECOMMENDED.md`; the
    release notes, `CHANGELOG.md` rows, contributor manifest and snapshot
    goldens are written; then `cargo xtask release --version X.Y.0 --no-tag
