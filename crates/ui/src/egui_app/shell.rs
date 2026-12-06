@@ -50,6 +50,9 @@ pub(crate) enum Tab {
     /// because a saved panel setup can name it; `setups::decode` drops it.
     Tools,
     DebugInfo,
+    /// #5503: the Issues card (revD slice 10), the bottom card under the
+    /// view; folded, it is the Issues pill at the view's lower left.
+    Issues,
 }
 
 impl Tab {
@@ -62,6 +65,7 @@ impl Tab {
             Tab::AiChat => "AI Chat",
             Tab::Tools => "Tool library",
             Tab::DebugInfo => "Debug info",
+            Tab::Issues => "Issues",
         }
     }
 }
@@ -292,6 +296,11 @@ impl PaneBody for ShellTabs<'_> {
             }
             Tab::AiChat => super::ai_chat::draw(ui, self.state),
             Tab::DebugInfo => super::debug_info::draw(ui, self.state),
+            Tab::Issues => {
+                let _s = crate::frame_cost::span("ui/issues");
+                let pal = theme::current();
+                super::issues_card::draw(ui, self.state, &pal);
+            }
         }
     }
 }
@@ -378,7 +387,7 @@ fn viewport_panel(
                 ui.label(sim_readout(&sc, t, unit));
             } else {
                 ui.label(if sc.truncated {
-                    "timeline truncated - too many moves to time"
+                    "timeline truncated - too many moves or too long to time"
                 } else {
                     "nothing to run"
                 });
