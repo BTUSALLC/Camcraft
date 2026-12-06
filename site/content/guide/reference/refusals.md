@@ -39,6 +39,7 @@ wrong, and usually what to do about it.
 | `gouge: program cuts below the model ...` | Simulating the whole program found material removed from the part. | Use **Simulate** and **Deviate** to find where, then fix the operation that cuts there. |
 | `... - fix the tool before posting` | An operation's tool is missing or cannot cut that kind of operation. | Pick a suitable tool on the operation's Geometry tab. |
 | `... violates 'Do not touch' ...` | A generated or modified toolpath brings the flutes, shank or holder closer than the stated clearance to a protected face or edge. | Increase clearance room, retract height or machining boundaries and regenerate; the post blocks NC output until clear. |
+| `<operation>: its last generation failed (...) - fix the cause and generate it again` | The last generation of the operation was refused, and the operation stores that failure. The old toolpath is kept for reference only. | Fix the cause that the reason names and generate it again. |
 
 A machine-limit refusal names the axis or setting and the limit the
 mounted machine states. Either the program really is outside the machine's
@@ -48,6 +49,32 @@ manual).
 
 For a message that is not in this table, look it up by what you see on the
 [Troubleshooting](@/guide/reference/troubleshooting.md) page.
+
+## A failed operation
+
+When a generation is refused, CamCraft stores the failure on the operation:
+the reason, the spot on the part when the reason names one, and the inputs
+that it read. The operation then reads **Failed** with the reason on every
+place that shows an operation's state: the properties band and pill, the browser row and pill ("1 failed"), and a failed row on the Issues card with a **Regenerate** button. The browser row gives the reason on hover. The failure is saved with the project
+and an undo or a redo of the refused generation brings it back or removes it
+as one step.
+
+- **The old toolpath stays for reference.** The band reads "N moves from an
+  earlier run, not current". It is never posted. The post refuses a failed
+  operation by its reason.
+- **An edit of the inputs ends the failure.** The operation then reads stale
+  or never. Undo of that edit brings the failure back.
+- **A successful generation removes the failure.** Its undo puts it back.
+- **A refusal about the program ahead** (the previous-operations rest mode)
+  ends when the operation ahead is repaired.
+- **No record without inputs.** If the stock or the source is gone, nothing
+  is stored. The refusal shows, the toolpath reads stale and the post
+  refuses it.
+- **Older programs.** A file with a failure still opens in an older version,
+  which reads the toolpath as stale and refuses to post it.
+
+Scripts and MCP report `"status": "failed"` and a `failure` field with the
+message and the spot for a failed operation.
 
 ## Geometry and generation
 
