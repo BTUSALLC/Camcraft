@@ -302,31 +302,32 @@ const _: () = assert!(
     "the model group step of #4596 must stand above every other conditional step"
 );
 
-/// v94 (#4599), conditional: a setup states the work spindle it runs on
+/// v95 (#4599), conditional: a setup states the work spindle it runs on
 /// (`spindle`; absent is the first work spindle, what every older file
 /// ran on), or the file holds a Transfer operation (`transfer`, with its
 /// optional part-off cut `part_off`). Older readers must refuse these
 /// files rather than drop the key and post a sub-spindle setup on the
 /// main spindle, or drop the hand-off between the setups. Files without
-/// these keys keep the version they would write without them. A v94 file
+/// these keys keep the version they would write without them. A v95 file
 /// is the `PROJECT_VERSION` shape plus these keys (and any of the v86,
-/// v89, v90, v91 and v93 records it holds), so this build reads it as
-/// that version (`apply.rs`), and an older reader refuses it. A save
+/// v89, v90, v91, v93 and v94 records it holds), so this build reads it
+/// as that version (`apply.rs`), and an older reader refuses it. A save
 /// writes the highest step a file holds, so the step stands above every
-/// other conditional step (v93 included): a reader whose newest step is
-/// v93 then refuses a sub-spindle file that also holds a retract feed,
-/// rather than read it and drop the spindle. It was v87, v88, v89 and v92
-/// until the ladder and main's #3592, #4303, #4596 and #4719 steps took or
-/// passed those numbers.
-pub const SUB_SPINDLE_PROJECT_VERSION: u32 = 94;
+/// other conditional step: a reader whose newest step is v93 or v94 then
+/// refuses a sub-spindle file that also holds a retract feed or asks
+/// "pre-drilled only", rather than read it and drop the spindle. It was
+/// v87, v88, v89, v92 and v94 until the ladder and main's #3592, #4303,
+/// #4596, #4719 and #1449 steps took or passed those numbers.
+pub const SUB_SPINDLE_PROJECT_VERSION: u32 = 95;
 const _: () = assert!(
     SUB_SPINDLE_PROJECT_VERSION > MODEL_GROUP_PROJECT_VERSION
-        && SUB_SPINDLE_PROJECT_VERSION > RETRACT_FEED_PROJECT_VERSION,
+        && SUB_SPINDLE_PROJECT_VERSION > RETRACT_FEED_PROJECT_VERSION
+        && SUB_SPINDLE_PROJECT_VERSION > PREDRILLED_ONLY_PROJECT_VERSION,
     "the sub-spindle step of #4599 must stand above every other conditional step"
 );
 const _: () = assert!(
     PROJECT_VERSION < SUB_SPINDLE_PROJECT_VERSION,
-    "v94 is the sub-spindle step of #4599: step it past PROJECT_VERSION, or fold the sub-spindle keys into the unconditional ladder"
+    "v95 is the sub-spindle step of #4599: step it past PROJECT_VERSION, or fold the sub-spindle keys into the unconditional ladder"
 );
 
 /// v93 (#4719), conditional: a 2D Pocket states an explicit vertical retract

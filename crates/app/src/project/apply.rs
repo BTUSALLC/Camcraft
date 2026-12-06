@@ -50,7 +50,7 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
     {
         file.version = PROJECT_VERSION;
     }
-    // #4599: v94 adds the setup work spindle and the Transfer operation
+    // #4599: v95 adds the setup work spindle and the Transfer operation
     // (with its part-off cut) to the PROJECT_VERSION shape - plus the
     // part-in-spindle mode when the file holds one; read them natively too.
     if file.version == super::file::SUB_SPINDLE_PROJECT_VERSION

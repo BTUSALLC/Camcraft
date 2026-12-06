@@ -1,11 +1,11 @@
 //! #4599 part b1: a setup states the work spindle it runs on. `SetSetupSpindle` writes it as
 //! one undo step and refuses a spindle the setup's machine does not state; the program gate
 //! refuses an operation whose setup names a spindle its machine lacks; the project file keeps
-//! the field (the conditional v94 step: only a file that states a spindle says 94) and refuses
+//! the field (the conditional v95 step: only a file that states a spindle says 95) and refuses
 //! an empty id as corrupt.
 //!
 //! Gate map (#4599): covers camcraft_app::commands (setup_spindle), camcraft_app::setup_spindle,
-//! camcraft_app::machine (check_ops), camcraft_app::project (setup spindle, v94).
+//! camcraft_app::machine (check_ops), camcraft_app::project (setup spindle, v95).
 
 use camcraft_app::commands::{CreateSetup, History, LoadMachine, SetSetupSpindle};
 use camcraft_app::machine::Machine;
@@ -85,7 +85,7 @@ fn the_project_file_keeps_the_spindle_and_refuses_an_empty_id() {
     let text = project::save_text(&world).expect("save");
     assert!(text.contains("\"spindle\": \"sub\""), "the setup row writes the spindle");
     let v: serde_json::Value = serde_json::from_str(&text).expect("json");
-    assert_eq!(v["version"], serde_json::json!(94), "a stated spindle is the conditional v94 step");
+    assert_eq!(v["version"], serde_json::json!(95), "a stated spindle is the conditional v95 step");
     let dir = std::env::temp_dir().join(format!("camcraft-4599-b1-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("dir");
     let path = dir.join("sub.camproj");
@@ -103,16 +103,16 @@ fn the_project_file_keeps_the_spindle_and_refuses_an_empty_id() {
 
 #[test]
 fn a_file_that_states_no_spindle_keeps_the_ordinary_version() {
-    // Two work spindles on the machine, but no setup states one and no Transfer: no v94 step.
+    // Two work spindles on the machine, but no setup states one and no Transfer: no v95 step.
     let (world, mut h) = doc(&["main", "sub"]);
     let text = project::save_text(&world).expect("save");
     assert!(!text.contains("\"spindle\""), "no setup writes the key");
     let v: serde_json::Value = serde_json::from_str(&text).expect("json");
     assert_eq!(v["version"], serde_json::json!(project::PROJECT_VERSION), "the unconditional version");
-    // Stating one steps the file to v94; clearing it steps it back.
+    // Stating one steps the file to v95; clearing it steps it back.
     h.execute(&world, SetSetupSpindle::new(&world, "Sub", Some("sub".into())).expect("set"));
     let v: serde_json::Value = serde_json::from_str(&project::save_text(&world).expect("save")).expect("json");
-    assert_eq!(v["version"], serde_json::json!(94));
+    assert_eq!(v["version"], serde_json::json!(95));
     h.undo(&world);
     let v: serde_json::Value = serde_json::from_str(&project::save_text(&world).expect("save")).expect("json");
     assert_eq!(v["version"], serde_json::json!(project::PROJECT_VERSION), "back to the unconditional version");
@@ -124,9 +124,9 @@ fn a_spindle_file_reads_here_and_a_newer_version_stays_refused() {
     h.execute(&world, SetSetupSpindle::new(&world, "Sub", Some("sub".into())).expect("set"));
     let text = project::save_text(&world).expect("save");
     let back = camcraft_app::world::new_world();
-    project::open(&back, &text).expect("this build reads v94");
+    project::open(&back, &text).expect("this build reads v95");
     assert_eq!(spindle(&back, "Sub").as_deref(), Some("sub"));
-    // A reader without the step (v93 is the newest before it) refuses a v94 file by its
+    // A reader without the step (v94 is the newest before it) refuses a v95 file by its
     // version; this build refuses anything past its own newest step the same way.
     let mut newer: serde_json::Value = serde_json::from_str(&text).expect("json");
     newer["version"] = serde_json::json!(project::NEWEST_PROJECT_VERSION + 1);
@@ -135,12 +135,31 @@ fn a_spindle_file_reads_here_and_a_newer_version_stays_refused() {
         matches!(err, project::ProjectError::UnsupportedVersion(v) if v == project::NEWEST_PROJECT_VERSION + 1),
         "{err}"
     );
-    assert_eq!(project::NEWEST_PROJECT_VERSION, 94, "v94 is the newest step this build reads");
+    assert_eq!(project::NEWEST_PROJECT_VERSION, 95, "v95 is the newest step this build reads");
 }
 
 /// A 2D Pocket with an explicit retract feed (#4719's conditional step).
 fn pocket_with_retract_feed() -> camcraft_app::operation::OpParams {
-    use camcraft_app::links::{Approach, Link, Links};
+    pocket_with(camcraft_app::links::Approach {
+        plunge_height: 1.0,
+        retract_feed: Some(2540.0),
+        ..camcraft_app::links::Approach::DEFAULT
+    })
+}
+
+/// A 2D Pocket that asks "pre-drilled only" (#1449's conditional step).
+fn pocket_pre_drilled_only() -> camcraft_app::operation::OpParams {
+    pocket_with(camcraft_app::links::Approach {
+        plunge_height: 1.0,
+        predrilled: true,
+        predrilled_only: true,
+        ..camcraft_app::links::Approach::DEFAULT
+    })
+}
+
+/// A 2D Pocket over the boss with `approach` for its links.
+fn pocket_with(approach: camcraft_app::links::Approach) -> camcraft_app::operation::OpParams {
+    use camcraft_app::links::{Link, Links};
     use camcraft_app::operation::{Height, OpParams};
     OpParams::Pocket {
         stepover: 3.0,
@@ -162,7 +181,7 @@ fn pocket_with_retract_feed() -> camcraft_app::operation::OpParams {
         links: Links {
             level: Link::Clearance,
             pass: Link::Retract,
-            approach: Approach { plunge_height: 1.0, retract_feed: Some(2540.0), ..Approach::DEFAULT },
+            approach,
             ..Links::PLANAR
         },
         tilt: None,
@@ -178,6 +197,19 @@ fn a_spindle_file_that_also_holds_a_retract_feed_says_the_sub_spindle_step() {
     // A save writes the highest step a file holds. The sub-spindle step must stand above
     // the retract-feed step, or a reader whose newest step is the retract feed would open
     // the file and drop the setup's spindle.
+    steps_above(pocket_with_retract_feed(), project::RETRACT_FEED_PROJECT_VERSION);
+}
+
+#[test]
+fn a_spindle_file_that_also_asks_pre_drilled_only_says_the_sub_spindle_step() {
+    // The same for #1449's "pre-drilled only" step: a reader whose newest step is that one
+    // must refuse a spindle file that also holds the choice.
+    steps_above(pocket_pre_drilled_only(), project::PREDRILLED_ONLY_PROJECT_VERSION);
+}
+
+/// A file holding `pocket` says `step`; stating a spindle steps it to the sub-spindle
+/// step, above `step`, and this build reads it back with the spindle.
+fn steps_above(pocket: camcraft_app::operation::OpParams, step: u32) {
     use camcraft_app::commands::{AddTool, CreateOperation, ImportModel};
     use camcraft_app::geometry::{Point3, cube};
     use camcraft_app::operation::SrcRef;
@@ -190,21 +222,16 @@ fn a_spindle_file_that_also_holds_a_retract_feed_says_the_sub_spindle_step() {
     h.execute(&world, ImportModel::from_mesh("boss", cube(Point3::new(15.0, 10.0, -10.0), Point3::new(25.0, 20.0, 0.0))));
     h.execute(
         &world,
-        CreateOperation::new(&world, "P1", "EM-0600-4FL", SrcRef::Entity("boss".into()), pocket_with_retract_feed())
-            .expect("pocket"),
+        CreateOperation::new(&world, "P1", "EM-0600-4FL", SrcRef::Entity("boss".into()), pocket).expect("pocket"),
     );
-    let fed: serde_json::Value = serde_json::from_str(&project::save_text(&world).expect("save")).expect("json");
-    assert_eq!(fed["version"], serde_json::json!(project::RETRACT_FEED_PROJECT_VERSION), "the retract feed alone");
+    let alone: serde_json::Value = serde_json::from_str(&project::save_text(&world).expect("save")).expect("json");
+    assert_eq!(alone["version"], serde_json::json!(step), "the pocket's own step");
     h.execute(&world, SetSetupSpindle::new(&world, "Sub", Some("sub".into())).expect("set"));
     let text = project::save_text(&world).expect("save");
     let v: serde_json::Value = serde_json::from_str(&text).expect("json");
-    assert_eq!(
-        v["version"],
-        serde_json::json!(project::SUB_SPINDLE_PROJECT_VERSION),
-        "a stated spindle steps the file above the retract feed"
-    );
-    // A reader whose newest step is the retract feed must refuse a spindle file.
-    const { assert!(project::SUB_SPINDLE_PROJECT_VERSION > project::RETRACT_FEED_PROJECT_VERSION) };
+    let written = v["version"].as_u64().expect("version");
+    assert_eq!(written, u64::from(project::SUB_SPINDLE_PROJECT_VERSION), "a stated spindle says the sub-spindle step");
+    assert!(written > u64::from(step), "v{written} must stand above v{step}, or a v{step} reader drops the spindle");
     let back = camcraft_app::world::new_world();
     project::open(&back, &text).expect("this build reads both");
     assert_eq!(spindle(&back, "Sub").as_deref(), Some("sub"));

@@ -94,11 +94,11 @@ existing rotary chain. It adds no parallel turning system.
   the work offset.
 - Each change is an undoable command with its MCP tool. A command refuses an operation that names a spindle or channel
   the machine lacks, and the gate refuses it again after a machine change.
-- **Conditional version step (v94).** A project file that states a setup's `spindle` or holds a Transfer operation
-  (with or without its `part_off` cut) says v94; every other file keeps the version it would write without them
-  (`PROJECT_VERSION`, v88 since #4627). Older readers refuse a v94 file by its version, so none can drop the key and
-  post a sub-spindle setup on the main spindle, or drop the hand-off. This build reads a v94 file as the
-  `PROJECT_VERSION` shape plus these keys (and any v86, v89, v90, v91 or v93 records it holds). The step was first an unconditional v85; #3194 then made v85
+- **Conditional version step (v95).** A project file that states a setup's `spindle` or holds a Transfer operation
+  (with or without its `part_off` cut) says v95; every other file keeps the version it would write without them
+  (`PROJECT_VERSION`, v88 since #4627). Older readers refuse a v95 file by its version, so none can drop the key and
+  post a sub-spindle setup on the main spindle, or drop the hand-off. This build reads a v95 file as the
+  `PROJECT_VERSION` shape plus these keys (and any v86, v89, v90, v91, v93 or v94 records it holds). The step was first an unconditional v85; #3194 then made v85
   unconditional and #3406 took v86, so the step moved to v87 and became conditional like #3406's; #3490 then made
   v87 the unconditional rung, so the step moved to v88; #4627 then made v88 the unconditional rung, so the step moved
   to v89; main's conditional steps v89 (#3592, trunnion mount), v90 (#4303, contour finish) and v91 (#4596, model
@@ -106,7 +106,9 @@ existing rotary chain. It adds no parallel turning system.
   then stood above it. A save writes the highest step a file holds, so a file with a stated spindle and a retract
   feed said v93, and a reader whose newest step is v93 would open it and drop the spindle. The step moved to v94,
   above every other conditional step again (test
-  `a_spindle_file_that_also_holds_a_retract_feed_says_the_sub_spindle_step`). Compile-time assertions keep it above
+  `a_spindle_file_that_also_holds_a_retract_feed_says_the_sub_spindle_step`). Main's v94 (#1449, "pre-drilled only")
+  then took that number, so the step moved to v95 (test
+  `a_spindle_file_that_also_asks_pre_drilled_only_says_the_sub_spindle_step`). Compile-time assertions keep it above
   `PROJECT_VERSION` and every other conditional step.
 
 ### 4.3 The pick-off sequence, in order
@@ -251,7 +253,7 @@ Expected values come from closed form or from the public FANUC manual, never fro
   place before the section end. The section turns at the sync speed with G97 (no constant surface speed): both
   spindles must turn at one speed while they hold the part together.
 - File: `transfer.part_off` in the Part operation's own keys (`kept` and `back_stock` written only when not the
-  default, `picks` only when not empty). Absent is no cut. No further version step (the v94 step
+  default, `picks` only when not empty). Absent is no cut. No further version step (the v95 step
   covers it).
 - The legacy `Part{bar_transfer: true}` is not migrated (4.2). The Part page shows its check box only when the flag
   is set, with a hover text that a Transfer operation replaces it.
