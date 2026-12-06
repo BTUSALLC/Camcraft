@@ -33,7 +33,14 @@
   change, a section state change, `G28`/`G30`/`G53`, a dwell or a stop with
   compensation on; a program end with compensation on; a change of the
   frame of the held moves (a `G10 L2` of the active work offset, or an A
-  index turn) while compensation holds them.
+  index turn) while compensation holds them; compensation at an A index
+  other than 0 (a `G41`/`G42` read at an A index, or an A index turn while
+  it is armed or active), at any radius. Compensation makes arcs at its
+  outside corners, and only lines are turned into the part frame of an A
+  index (#5091), so a corner arc would keep its XY plane and centre. Turning
+  arcs into the part frame (plane and centre) would read these programs too;
+  it changes the A index code for every arc and needs its own tests, so it
+  is left to a later issue.
 
 **Radius 0 and tangent joins.**
 - Callers choose the reading of `D`. In wear mode the NC path is the

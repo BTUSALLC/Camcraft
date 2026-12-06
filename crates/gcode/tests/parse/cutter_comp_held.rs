@@ -2,7 +2,8 @@
 //! laid down only when the next one is known), anything the parser records against the current section or the
 //! current move count would be recorded too early. A frame change inside a held span - a `G10 L2` of the active
 //! work offset, or an A index turn - is refused by line. A dwell, a stop and a passive M code are refused where they are recorded while
-//! the span is held: on the engage block, inside the span and on a G40 block with no XY motion.
+//! the span is held: on the engage block, inside the span and on a G40 block with no XY motion. Compensation at an A
+//! index other than 0 is refused by line: its corner arcs are not turned into the part frame.
 //! Provenance: G10 L2 and G40/G41/G42 from RS-274/NGC (NISTIR 6556 §3.5.5, §3.5.16) and the public FANUC milling
 //! operator manual. The contours are invented round numbers.
 
@@ -129,4 +130,43 @@ fn the_same_a_index_turn_outside_the_held_span_starts_a_new_section() {
     let p = parse_in_time(&nc, &with_a_and_d()).unwrap_or_else(|e| panic!("A90 after the span is read: {e}"));
     assert_eq!(p.sections.len(), 2, "the A90 after G40 starts a section");
     assert_eq!(p.sections[1].index_a, Some(90.0), "the new section stands at A90");
+}
+
+/// Compensation at an A index other than 0 (#4733, fifth review): compensation makes arcs at the outside corners, and
+/// only lines are turned into the part frame of an A index (#5091). The probe of the review: the contour is read at
+/// A90 under G42, so its corner arcs would keep the XY plane and the XY centre. It is refused on the G42 line.
+const AT_A90: &str = "G21 G90 G17\nG0 A90.\nG0 X5. Y-5. Z0.\nG1 G42 X5. Y0. D1 F300\nX10.\nY10.\nX0.\nY0.\nX5.\nG40 X5. Y-5.\nM30";
+
+#[test]
+fn compensation_at_an_a_index_is_refused_on_its_g42_line() {
+    refused_on(AT_A90, &with_a_and_d(), 4, &["G42", "A90", "compensation", "only lines"]);
+}
+
+#[test]
+fn compensation_at_an_a_index_is_refused_at_radius_0_too() {
+    // At radius 0 no corner arc is made, but the rule is the A index, not the radius.
+    let opts = ParseOptions { indexed_a: Some(camcraft_gcode::IndexedA { reversed: false }), ..with_d(&[(1, 0.0)]) };
+    refused_on(AT_A90, &opts, 4, &["G42", "A90"]);
+}
+
+#[test]
+fn an_a_index_turn_between_g41_and_its_engage_is_refused_on_the_turn() {
+    // G41 is armed on line 3 at A0; the A90 on line 4 turns the part before the engage move of line 5.
+    let nc = "G21 G90 G17\nG0 X0. Y-5. Z0.\nG41 D1\nG0 A90.\nG1 X0. Y0. F300\nG1 X10.\nG40 G1 X10. Y-5.\nM30";
+    refused_on(nc, &with_a_and_d(), 4, &["G41", "A90", "compensation"]);
+}
+
+#[test]
+fn the_same_contour_at_a0_is_read() {
+    let nc = AT_A90.replace("G0 A90.\n", "G0 A0.\n");
+    let p = parse_in_time(&nc, &with_a_and_d()).unwrap_or_else(|e| panic!("the contour at A0 is read: {e}"));
+    let arcs = p.sections.iter().flat_map(|s| s.toolpath.moves.iter()).filter(|m| m.arc.is_some()).count();
+    assert!(arcs >= 4, "the four outside corners are arcs at A0, got {arcs}");
+}
+
+#[test]
+fn compensation_after_the_index_is_back_at_a0_is_read() {
+    let nc = AT_A90.replace("G0 X5. Y-5. Z0.\n", "G0 A0.\nG0 X5. Y-5. Z0.\n");
+    let p = parse_in_time(&nc, &with_a_and_d()).unwrap_or_else(|e| panic!("compensation back at A0 is read: {e}"));
+    assert_eq!(p.sections.last().and_then(|s| s.index_a), None, "the contour stands at A0");
 }

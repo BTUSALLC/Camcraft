@@ -98,6 +98,7 @@ impl<'a> Interpreter<'a> {
         }
         self.execute_motion(b)?;
         self.refuse_frame_change_while_held(line)?;
+        self.refuse_comp_at_a_index(line)?;
 
         if let Some(se) = b.stop_or_end {
             let after_move = self.current.builder.moves_len().checked_sub(1);

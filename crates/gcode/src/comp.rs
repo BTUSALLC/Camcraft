@@ -219,6 +219,24 @@ impl<'a> Interpreter<'a> {
         Ok(())
     }
 
+    /// Compensation makes arcs (the outside corners), and only lines are turned into the part frame of an A index
+    /// other than 0 (#5091, the arc refusal of `motion.rs`). So compensation is read at A0 only: a `G41`/`G42` read at
+    /// an A index, and an A index turn while it is armed or active, are refused by line, whatever the radius (#4733,
+    /// fifth review). The test is made after the block's motion, where the new A index is known.
+    pub(crate) fn refuse_comp_at_a_index(&self, line: usize) -> Result<(), GcodeError> {
+        if matches!(self.comp.mode, Mode::Off) || self.index_a == 0.0 {
+            return Ok(());
+        }
+        Err(refuse(
+            line,
+            format!(
+                "cutter compensation ({}) at A{} is not read: compensation makes arcs at its corners, and only lines are turned into the part frame of an A index other than 0; program the contour at A0, or cancel compensation with G40 before the index turn",
+                self.comp_code(),
+                self.index_a
+            ),
+        ))
+    }
+
     /// The radius of the `D` register in effect, else of the active tool.
     fn comp_radius(&self, line: usize, side: CompSide) -> Result<f64, GcodeError> {
         let code = side_code(side);
