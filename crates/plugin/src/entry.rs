@@ -1,6 +1,6 @@
 //! One entry of a plugin (`runtime.entries[i]`): its kind, file extensions, result formats, label, input
 //! schema with its property order, `file_first` and slots.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-1-types.md); the entry field names and
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-1-types.md); the entry field names and
 //! shapes are those of SolidCraft's published plugin manifest (docs/plugins.md; MIT OR Apache-2.0), and
 //! `formats` is CamCraft's own field. Written fresh.
 

@@ -1,8 +1,8 @@
 //! The install review of a plugin package, as JSON: what the user approves. The approval hash, the
 //! entries with their file extensions and result formats, the permissions and the limits. It is made
 //! from the manifest alone, so a review runs no plugin code.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-3-app.md); the review fields follow the
-//! manifest fields of docs/decisions/plugins-1-types.md.
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-3-app.md); the review fields follow the
+//! manifest fields of docs/decisions/4831-plugins-1-types.md.
 
 use crate::{Drawable, Limits, Package};
 use serde_json::{Value, json};

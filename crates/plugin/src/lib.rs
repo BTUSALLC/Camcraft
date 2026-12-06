@@ -4,7 +4,7 @@
 //! is built against; and on disk, the read and install of a package folder, the stored approvals and the
 //! install review.
 //! Nothing here runs plugin code or touches a CamCraft document; `camcraft-plugin-wasm` runs a package.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-1-types.md). CamCraft owns the contract; it
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-1-types.md). CamCraft owns the contract; it
 //! has the shape of SolidCraft's published plugin system (MIT OR Apache-2.0) where that fits, and all code
 //! here is written fresh.
 

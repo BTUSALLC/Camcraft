@@ -1,7 +1,7 @@
 //! What an importer run gives back, and the checks of the plugin's result before the host accepts it: a
 //! model was written, and the loss report is a valid JSON object of at most 1 MiB. The format of the model
 //! bytes is found and read by CamCraft's import path, which judges them as it judges each import.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-2-wasm-host.md). Written fresh.
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-2-wasm-host.md). Written fresh.
 
 use camcraft_plugin::{LossReport, PluginError};
 

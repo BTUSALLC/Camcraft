@@ -2,7 +2,7 @@
 //! install it (or review it with `--dry-run`), approve its exact hash, list, remove, and import a file with
 //! a plugin into a new document that can be saved as a project. The same `plugin` functions as the MCP
 //! tools; the answer is JSON on stdout, a refusal one line on stderr.
-//! Provenance: our own CLI lane over `crate::plugin` (docs/decisions/plugins-3-app.md), in the shape of
+//! Provenance: our own CLI lane over `crate::plugin` (docs/decisions/4831-plugins-3-app.md), in the shape of
 //! the other `cli.rs` lanes.
 
 use std::path::{Path, PathBuf};
@@ -118,7 +118,8 @@ fn import(target: &str, file: &str, flags: &Flags) -> Result<Result<Value, Strin
     let new_file = |path: &Path| -> Result<(), String> {
         match std::fs::symlink_metadata(path) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            _ => Err(taken(path)),
+            Ok(_) => Err(taken(path)),
+            Err(e) => Err(format!("cannot check {}: {e}", path.display())),
         }
     };
     let run = || -> Result<Value, String> {

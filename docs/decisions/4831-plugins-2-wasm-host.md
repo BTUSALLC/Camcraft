@@ -1,11 +1,11 @@
-## plugins-2 - camcraft-plugin-wasm: the WebAssembly host of importer plugins
+## #4831 - camcraft-plugin-wasm: the WebAssembly host of importer plugins
 
-No issue number yet. This file gets the number of its issue before the PR opens. The PR carries the
+The PR carries the
 `needs-maintainer` hold: it adds an outside runtime (wasmtime) to the workspace, and it changes a process
 file (`xtask/src/plan.rs`, below).
 
 **What was decided.** A new crate `camcraft-plugin-wasm` (`crates/plugin-wasm`) runs one approved importer
-component of the world `importer-plugin` of `camcraft:plugin@0.1.0` (docs/decisions/plugins-1-types.md).
+component of the world `importer-plugin` of `camcraft:plugin@0.1.0` (docs/decisions/4831-plugins-1-types.md).
 Its one entry point is `run_importer(package, grant, source, entry, options, control)`. It gives back
 `ImportOutput { model, loss_report, log }`: the bytes that the plugin wrote through `model.write`, its
 checked loss report and its log lines. It does not touch the CamCraft document. The caller (the `app`
@@ -80,7 +80,7 @@ between our crates without a decision"). Imported items: `Package`, `Grant`, `Ef
 time). The caller cannot pass these in: the host must check the approval, the limits and the loss report
 with the same types that wrote them, and the bindings must come from the one WIT file. A change of
 `camcraft-plugin` rebuilds `camcraft-plugin-wasm`. `camcraft-app` depends on both
-(`docs/decisions/plugins-3-app.md`), so a change of either also rebuilds `app` and `ui`.
+(`docs/decisions/4831-plugins-3-app.md`), so a change of either also rebuilds `app` and `ui`.
 
 **Process file change (flagged).** `xtask/src/plan.rs`: `plugin` and `plugin-wasm` join `ALL_CRATES`,
 `BATCH_CRATES` and `CLIPPY`, so that `cargo xtask gate quick` and `batch` run their tests and clippy

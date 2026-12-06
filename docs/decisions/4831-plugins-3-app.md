@@ -1,6 +1,4 @@
-## plugins-3 - the app side of importer plugins: install, approval, import, CLI and MCP
-
-No issue number yet. This file gets the number of its issue before the PR opens.
+## #4831 - the app side of importer plugins: install, approval, import, CLI and MCP
 
 **What was decided.** `camcraft-app` installs, approves, lists and removes WebAssembly importer plugins,
 and imports a model with an approved plugin into the document. The app's code is in
@@ -10,8 +8,8 @@ install copy of a package folder; `grants`: the approval files; `review`: the in
 builds for every target; the grant file is saved with the app's `machine::store::write_atomic`, passed
 in. The CLI lane `camcraft-cli plugin`
 (`crates/app/src/cli_plugin.rs`) and the MCP tools (`crates/app/src/mcp/plugin_tools.rs`) call the same
-functions. The package types are in `camcraft-plugin` (docs/decisions/plugins-1-types.md), and the run
-is in `camcraft-plugin-wasm` (docs/decisions/plugins-2-wasm-host.md).
+functions. The package types are in `camcraft-plugin` (docs/decisions/4831-plugins-1-types.md), and the run
+is in `camcraft-plugin-wasm` (docs/decisions/4831-plugins-2-wasm-host.md).
 
 - **The plugins folder.** `CAMCRAFT_PLUGINS` (an absolute folder), else `<platform data
   folder>/camcraft/plugins`: the same order as the user machines folder (#287) and the user posts
@@ -93,7 +91,7 @@ is in `camcraft-plugin-wasm` (docs/decisions/plugins-2-wasm-host.md).
   crate that depends on `camcraft-app` (`camcraft-ui`). A change of `camcraft-plugin-wasm` rebuilds
   `camcraft-app` and `camcraft-ui` on native targets.
 - Binary size: the desktop binaries now link wasmtime (about 13.6 MB more, stripped, from the
-  measurement in docs/decisions/plugins-2-wasm-host.md).
+  measurement in docs/decisions/4831-plugins-2-wasm-host.md).
 - Dev-dependency: `wat` (already in the workspace for `camcraft-plugin-wasm`) for `camcraft-app` on
   native targets. The test components are WebAssembly text from the recorded template
   `crates/plugin-wasm/tests/runtime/importer.wat`; no `.wasm` file is kept.

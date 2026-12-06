@@ -1,7 +1,7 @@
 //! The check of a component's imports and exports by name, before it is linked: only the interfaces of
 //! the `importer-plugin` world (types, log, control, clock, source, model). A network interface (wasi:sockets, wasi:http, a fetch) is refused as a
 //! permission; any other unknown import is refused as not supported. Nothing of WASI is linked.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-2-wasm-host.md); the component model's
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-2-wasm-host.md); the component model's
 //! import names (github.com/WebAssembly/component-model, Explainer.md). Written fresh.
 
 use camcraft_plugin::{IMPORTER_EXPORT, IMPORTER_IMPORTS, PluginError};

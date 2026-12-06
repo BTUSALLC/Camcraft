@@ -180,7 +180,7 @@ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION
 OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
-## Plugin approval hash (crates/plugin - docs/decisions/plugins-1-types.md)
+## Plugin approval hash (crates/plugin - docs/decisions/4831-plugins-1-types.md)
 
 `sha2` with its RustCrypto internals (`digest`, `block-buffer`,
 `crypto-common`, `hybrid-array`, `const-oid`, `cpufeatures`) and `typenum`
@@ -189,7 +189,7 @@ crates as in the AI provider transport section above; camcraft-plugin
 uses them on all targets, wasm32 included. Retained as a licence
 condition, same posture as the egui notice.
 
-## WebAssembly plugin host (crates/plugin-wasm - docs/decisions/plugins-2-wasm-host.md; native builds only)
+## WebAssembly plugin host (crates/plugin-wasm - docs/decisions/4831-plugins-2-wasm-host.md; native builds only)
 
 `wasmtime` 48.0.8 with its `wasmtime-internal-*` and `wasmtime-environ`
 crates, the Cranelift code generator (`cranelift-*`), `pulley-interpreter`,

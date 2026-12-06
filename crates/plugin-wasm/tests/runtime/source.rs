@@ -115,3 +115,46 @@ fn a_file_source_reads_the_disk_and_refuses_links() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A folder link whose case differs from the asked path is refused before it is followed: the plugin learns
+/// nothing about what lies behind it (a file there and a missing one are refused alike).
+#[cfg(unix)]
+#[test]
+fn resolve_refuses_a_linked_folder_before_it_looks_inside() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("plugin-wasm-resolve-link");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("in")).expect("dir");
+    std::fs::create_dir_all(dir.join("outside")).expect("outside");
+    std::fs::write(dir.join("in/main.tmesh"), b"MAIN").expect("main");
+    std::fs::write(dir.join("outside/secret.bin"), b"SECRET").expect("secret");
+    std::os::unix::fs::symlink(dir.join("outside"), dir.join("in/Linked")).expect("link");
+    let mut source = FileSource::new(&dir.join("in/main.tmesh")).expect("source");
+    for path in ["linked/secret.bin", "linked/missing.bin", "LINKED/secret.bin"] {
+        match source.resolve(path) {
+            Err(e) => assert!(e.to_string().contains("symbolic link"), "{path}: {e}"),
+            Ok(found) => panic!("{path}: a linked folder was followed: {found:?}"),
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A file used as a folder part is not there: no error from the disk.
+#[test]
+fn resolve_through_a_file_finds_nothing() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("plugin-wasm-resolve-file");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("dir");
+    std::fs::write(dir.join("main.tmesh"), b"MAIN").expect("main");
+    std::fs::write(dir.join("Side.bin"), b"SIDE").expect("side");
+    let mut source = FileSource::new(&dir.join("main.tmesh")).expect("source");
+    assert_eq!(source.resolve("side.BIN/part.bin").expect("resolve"), None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A file named without a folder is in the current folder: its neighbours resolve there.
+#[test]
+fn a_file_named_without_a_folder_resolves_in_the_current_folder() {
+    // The test runs in this crate's folder, which holds Cargo.toml.
+    let mut source = FileSource::new(std::path::Path::new("Cargo.toml")).expect("source");
+    assert_eq!(source.resolve("CARGO.toml").expect("resolve"), Some("Cargo.toml".into()));
+}

@@ -1,6 +1,6 @@
 //! `plugin.json`: the manifest types and the strict parse. A key given two times, an unknown field and a
 //! field that only SolidCraft's manifest has are refused, and each refusal names its field.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-1-types.md); the field names and shapes are
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-1-types.md); the field names and shapes are
 //! those of SolidCraft's published plugin manifest (docs/plugins.md, crates/craft-plugin; MIT OR
 //! Apache-2.0), so that a plugin moves between the two hosts with small changes. Written fresh.
 

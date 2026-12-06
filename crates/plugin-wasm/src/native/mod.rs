@@ -1,5 +1,5 @@
 //! The native host: the wasmtime bindings of the WIT file, the run, the host functions and the limits.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-2-wasm-host.md); wasmtime's component
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-2-wasm-host.md); wasmtime's component
 //! `bindgen!` macro (docs.rs/wasmtime). Written fresh.
 
 mod host;

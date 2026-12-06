@@ -3,7 +3,7 @@
 //! and then reads the bytes through the same `ImportModel::from_bytes_in` door and import gate as a
 //! built-in import. The model lands as one undo step of `History::execute`. A plugin can never put a
 //! model into the document that the built-in import would refuse.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-3-app.md); the import path of
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-3-app.md); the import path of
 //! `commands::import_model` (#31, the bytes door).
 
 use std::path::Path;

@@ -1,5 +1,5 @@
 //! Run limits of a plugin: the defaults, the ceilings for each entry kind and the hard limits.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-1-types.md); the default values are the ones
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-1-types.md); the default values are the ones
 //! that SolidCraft's published plugin documentation (MIT OR Apache-2.0) gives, written fresh.
 
 use serde_json::Value;

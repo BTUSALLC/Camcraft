@@ -1,7 +1,7 @@
 //! The plugin commands that change no document: check a package folder, install it (or review it with a
 //! dry run), approve its exact hash, list the installed plugins and remove one. The CLI and the MCP tools
 //! call these; each answer is JSON, and each refusal is a plain-English text.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-3-app.md), with the shape of SolidCraft's
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-3-app.md), with the shape of SolidCraft's
 //! published plugin install and approval flow (docs/plugins.md; MIT OR Apache-2.0). Written fresh.
 
 use std::path::Path;

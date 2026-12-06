@@ -1,6 +1,6 @@
 //! The check of a path that a plugin gives to `source`: "" is the imported file; any other path is a plain
 //! relative path in the folder of that file, with no `..`, no hidden name, no absolute or drive part.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-2-wasm-host.md), which follows the
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-2-wasm-host.md), which follows the
 //! `source` rules of SolidCraft's published plugin documentation (docs/plugins.md, "Importers"; MIT OR
 //! Apache-2.0). Written fresh.
 

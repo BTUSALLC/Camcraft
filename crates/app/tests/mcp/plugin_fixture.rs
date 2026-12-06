@@ -1,7 +1,7 @@
 //! The plugin test packages: an invented `plugin.json` and a hand-written importer component that
 //! writes given model bytes, compiled at test time from the component template of camcraft-plugin-wasm's
 //! tests (a recorded `.wat` text; no `.wasm` file is kept).
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-3-app.md); all fixtures are invented here.
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-3-app.md); all fixtures are invented here.
 
 use std::path::{Path, PathBuf};
 

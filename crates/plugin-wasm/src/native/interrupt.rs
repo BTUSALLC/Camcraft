@@ -1,7 +1,7 @@
 //! The deadline and the cancel of a run: a worker thread ticks the engine's epoch while the guest runs, and
 //! the store's epoch callback stops the guest when the deadline has passed or the user cancelled.
 //! Provenance: wasmtime's epoch interruption (docs.wasmtime.dev, "Interrupting WebAssembly execution");
-//! CamCraft's plugin design (docs/decisions/plugins-2-wasm-host.md). Written fresh.
+//! CamCraft's plugin design (docs/decisions/4831-plugins-2-wasm-host.md). Written fresh.
 
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;

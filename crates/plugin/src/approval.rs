@@ -2,7 +2,7 @@
 //! carries those bytes, and the grant record that approves one hash. A new plugin is off until the user
 //! approves its exact hash; any change of a byte needs a new approval.
 //! Provenance: FIPS 180-4 SHA-256 (through the RustCrypto `sha2` crate); the approval model of CamCraft's
-//! plugin design (docs/decisions/plugins-1-types.md), and the order of the hashed parts from SolidCraft's
+//! plugin design (docs/decisions/4831-plugins-1-types.md), and the order of the hashed parts from SolidCraft's
 //! published runtime documentation (docs/plugin-runtime.md, "Consent and identity"; MIT OR Apache-2.0).
 //! The domain tag is CamCraft's own. The code is written fresh.
 

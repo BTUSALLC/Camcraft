@@ -3,7 +3,7 @@
 //! plugin into the document, as one undo step of the existing `ImportModel` command.
 //! The CLI (`cli_plugin`) and the MCP tools (`mcp::plugin_tools`) call these functions; each answer is
 //! JSON. Plugin code runs only in the desktop app: in the browser build each call refuses by name.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-3-app.md); the folder rule is the one of
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-3-app.md); the folder rule is the one of
 //! the user machines folder (`machine::store`, #287); the platforms' published per-user data locations.
 
 mod import;

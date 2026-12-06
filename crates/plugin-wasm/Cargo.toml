@@ -5,7 +5,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 
-# The runtime is native only (docs/decisions/plugins-2-wasm-host.md): a browser build has no JIT, and on
+# The runtime is native only (docs/decisions/4831-plugins-2-wasm-host.md): a browser build has no JIT, and on
 # wasm32 the crate is empty.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 camcraft-plugin = { workspace = true }

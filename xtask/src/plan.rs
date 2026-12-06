@@ -16,8 +16,8 @@ pub const SLOW_BINARIES: &[&str] = &[
 ];
 /// Crate dirs in dependency order. kernel builds a C chain (truck dev-dep) and its debug suites take
 /// about 3 min: batch runs them since #1702, so the post-merge gate finds a kernel failure before a cut.
-/// `plugin` and `plugin-wasm` (the WebAssembly plugin types and host, docs/decisions/plugins-2-wasm-host.md)
-/// depend on no other crate of ours, and app depends on both (docs/decisions/plugins-3-app.md), so they go
+/// `plugin` and `plugin-wasm` (the WebAssembly plugin types and host, docs/decisions/4831-plugins-2-wasm-host.md)
+/// depend on no other crate of ours, and app depends on both (docs/decisions/4831-plugins-3-app.md), so they go
 /// before app.
 pub const BATCH_CRATES: &[&str] = &[
     "geometry", "pathkernel", "kernel", "cl", "gcode", "tools", "post", "sim", "simview", "motion", "plugin",

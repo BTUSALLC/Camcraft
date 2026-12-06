@@ -2,7 +2,7 @@
 //! approves one exact package hash; a missing grant means that the plugin is off.
 //! The save itself is the caller's atomic write (the app passes `machine::store::write_atomic`), so this
 //! crate keeps no second copy of it.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-3-app.md).
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-3-app.md).
 
 use std::path::{Path, PathBuf};
 

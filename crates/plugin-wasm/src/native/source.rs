@@ -1,7 +1,7 @@
 //! The files that an importer reads through the `source` interface: the imported file, and with the
 //! `input_folder` permission the files next to it. `MemorySource` keeps them in memory; `FileSource` reads
 //! them from disk and refuses a symbolic link. The host checks each path before a source sees it.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-2-wasm-host.md); std::fs and std::io.
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-2-wasm-host.md); std::fs and std::io.
 //! Written fresh.
 
 use std::collections::BTreeMap;
@@ -90,7 +90,8 @@ impl FileSource {
     pub fn new(path: &Path) -> std::io::Result<FileSource> {
         regular_file(path)?;
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let folder = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        // A file named without a folder is in the current one ("" is no folder to list).
+        let folder = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")).to_path_buf();
         Ok(FileSource { file: path.to_path_buf(), folder, name })
     }
 
@@ -160,7 +161,18 @@ impl Source for FileSource {
         // Each part, ignoring case: one match in its folder, not hidden.
         let mut at = self.folder.clone();
         let mut spelled: Vec<String> = Vec::new();
-        for part in path.split('/') {
+        for (i, part) in path.split('/').enumerate() {
+            // Each folder part is checked before it is listed: a link is never followed, so nothing
+            // behind it can be learned, and a file used as a folder holds nothing.
+            if i > 0 {
+                let meta = std::fs::symlink_metadata(&at)?;
+                if meta.file_type().is_symlink() {
+                    return Err(Error::other("a symbolic link is not read"));
+                }
+                if !meta.is_dir() {
+                    return Ok(None);
+                }
+            }
             let mut found = None;
             for entry in std::fs::read_dir(&at)? {
                 let name = entry?.file_name().to_string_lossy().into_owned();

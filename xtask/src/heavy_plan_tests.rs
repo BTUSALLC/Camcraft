@@ -50,7 +50,7 @@ fn reach_follows_the_crate_dependencies() {
     );
     // #4055: the path kernel sits between geometry and motion; it reaches motion, app and ui only.
     assert_eq!(reach["pathkernel"], set(&["app", "motion", "pathkernel", "ui"]));
-    // gpu (#2620), ui-kit (#4394), plugin and plugin-wasm (docs/decisions/plugins-2-wasm-host.md) have no
+    // gpu (#2620), ui-kit (#4394), plugin and plugin-wasm (docs/decisions/4831-plugins-2-wasm-host.md) have no
     // dependency on the kernel: the kernel reaches every crate but them.
     let all_but_gpu = plan::ALL_CRATES
         .iter()
@@ -59,7 +59,7 @@ fn reach_follows_the_crate_dependencies() {
     assert_eq!(reach["kernel"], all_but_gpu.collect::<BTreeSet<_>>());
     assert_eq!(reach["gpu"], set(&["gpu", "ui"]));
     assert_eq!(reach["ui-kit"], set(&["ui", "ui-kit"]));
-    // app imports through the plugins (docs/decisions/plugins-3-app.md), so a plugin change reaches app and ui.
+    // app imports through the plugins (docs/decisions/4831-plugins-3-app.md), so a plugin change reaches app and ui.
     assert_eq!(reach["plugin"], set(&["app", "plugin", "plugin-wasm", "ui"]));
     assert_eq!(reach["plugin-wasm"], set(&["app", "plugin-wasm", "ui"]));
 }

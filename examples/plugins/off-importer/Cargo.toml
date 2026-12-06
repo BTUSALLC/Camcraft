@@ -1,4 +1,4 @@
-# The example OFF mesh importer plugin for CamCraft (docs/decisions/plugins-3-app.md). A guest crate
+# The example OFF mesh importer plugin for CamCraft (docs/decisions/4831-plugins-3-app.md). A guest crate
 # outside the main workspace: it builds for wasm32-unknown-unknown, and `wasm-tools component new` makes
 # the WebAssembly component. The build commands are in README.md.
 [package]

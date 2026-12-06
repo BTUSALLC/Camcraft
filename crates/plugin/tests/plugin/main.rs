@@ -1,6 +1,6 @@
 //! The one integration suite of `camcraft-plugin`: invented `plugin.json` texts in, a manifest or a named
 //! refusal out; the approval hash and the grant record; the loss report.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-1-types.md); all fixtures are invented here.
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-1-types.md); all fixtures are invented here.
 //! Gate map: covers camcraft_plugin::{approval, entry, error, fields, formats, json_scan, limits, loss, manifest, schema, version}.
 
 mod approval;

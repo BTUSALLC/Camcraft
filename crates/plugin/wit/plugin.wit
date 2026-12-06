@@ -1,5 +1,5 @@
 // The interface between CamCraft and a WebAssembly plugin component (camcraft-plugin, Apache-2.0).
-// Provenance: CamCraft's plugin design (docs/decisions/plugins-1-types.md). CamCraft owns this package. Its
+// Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-1-types.md). CamCraft owns this package. Its
 // interface and function names and signatures have the shape of SolidCraft's published craft:plugin@0.2.0
 // (tangency-labs, MIT OR Apache-2.0) where they fit, so that a plugin moves between the two hosts with a
 // small change; the result interface is CamCraft's own (`model`). Written fresh.

@@ -1,6 +1,4 @@
-## plugins-1 - camcraft-plugin: the types of WebAssembly plugin packages (no runtime)
-
-No issue number yet. This file gets the number of its issue before the PR opens.
+## #4831 - camcraft-plugin: the types of WebAssembly plugin packages (no runtime)
 
 **What was decided.** A new leaf crate `camcraft-plugin` (`crates/plugin`) holds the types of a plugin
 package. It runs no plugin code and has no `camcraft-*` dependency.
@@ -152,7 +150,7 @@ schema keywords are a subset of JSON Schema 2020-12; JSON Pointer is RFC 6901; J
 SHA-256 is FIPS 180-4.
 
 **Gate.** The crate joins the lists of `xtask/src/plan.rs` (`ALL_CRATES`, `BATCH_CRATES`, `CLIPPY`) in
-the slice 2 change (docs/decisions/plugins-2-wasm-host.md). Then `cargo xtask gate quick` runs its tests.
+the slice 2 change (docs/decisions/4831-plugins-2-wasm-host.md). Then `cargo xtask gate quick` runs its tests.
 
 **Cost to change later.** The WIT package is version 0.1.0. A change of the interface is a new minor
 version (`formats@0.2`), and the host can serve the two versions. A change of the approval framing or

@@ -72,7 +72,7 @@ pub mod source_faces;
 pub mod model_vouch;
 pub mod operation;
 pub mod pick;
-// WebAssembly importer plugins (docs/decisions/plugins-3-app.md).
+// WebAssembly importer plugins (docs/decisions/4831-plugins-3-app.md).
 pub mod plugin;
 pub use camcraft_post::post;
 pub mod path_sig;

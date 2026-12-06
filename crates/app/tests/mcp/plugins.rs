@@ -2,7 +2,7 @@
 //! `import_with_plugin`, which adds the model as one undo step through the built-in import door. Each
 //! refusal changes nothing: an unapproved or changed plugin, bytes in an undeclared format, a mesh that
 //! the import gate refuses.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-3-app.md); all fixtures are invented here.
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-3-app.md); all fixtures are invented here.
 
 use std::path::Path;
 

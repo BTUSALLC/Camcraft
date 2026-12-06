@@ -1,6 +1,6 @@
 //! The one integration suite of `camcraft-plugin-wasm`: hand-written importer components (compiled from
 //! `importer.wat` at test time) run under an approval, and each limit stops a run with its own refusal.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-2-wasm-host.md); all fixtures are invented here.
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-2-wasm-host.md); all fixtures are invented here.
 //! Gate map: covers camcraft_plugin_wasm::native::{run, host, host_io, imports, interrupt, output, paths, source}.
 #![cfg(not(target_arch = "wasm32"))]
 

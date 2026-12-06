@@ -1,6 +1,6 @@
 //! The store data of one run and the host side of the `log`, `control` and `clock` interfaces: each call
 //! counts against the host-call limit, and the memory limiter stops growth over the granted memory.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-2-wasm-host.md); wasmtime's
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-2-wasm-host.md); wasmtime's
 //! `ResourceLimiter` trait (docs.rs/wasmtime). Written fresh.
 
 use std::sync::atomic::Ordering;

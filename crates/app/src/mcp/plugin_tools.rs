@@ -1,7 +1,7 @@
 //! The MCP plugin tools: list, check, install (or review with a dry run), approve and remove WebAssembly
 //! importer plugins, and import a model with one. The tools call the same `plugin` functions as the
 //! CLI; the import is one undo step of the `ImportModel` command, as `import_model` is.
-//! Provenance: our own tool surface over `crate::plugin` (docs/decisions/plugins-3-app.md).
+//! Provenance: our own tool surface over `crate::plugin` (docs/decisions/4831-plugins-3-app.md).
 
 use std::path::{Path, PathBuf};
 

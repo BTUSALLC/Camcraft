@@ -3,7 +3,7 @@
 //! install review shows what the plugin gives before any of its code runs.
 //! `ModelFormat::sniff` finds the format of the bytes by their content, so that the host can compare it with
 //! the declared formats before the bytes reach the import path.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-1-types.md); the format names are the
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-1-types.md); the format names are the
 //! file extensions of CamCraft's import path (crates/app/src/geometry/import). The content marks are public:
 //! ISO 10303-21 (the `ISO-10303-21;` first keyword), the STL file layout (an ASCII `solid` line, or an
 //! 80-byte header, a 32-bit facet count and 50 bytes for each facet), the Wavefront OBJ statement keywords,

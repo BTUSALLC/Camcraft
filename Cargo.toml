@@ -32,12 +32,12 @@ flecs_ecs = { version = "=0.2.2", default-features = false, features = ["flecs_b
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
-# The plugin approval hash (crates/plugin, docs/decisions/plugins-1-types.md):
+# The plugin approval hash (crates/plugin, docs/decisions/4831-plugins-1-types.md):
 # SHA-256 over the manifest and component bytes. RustCrypto sha2, MIT OR
 # Apache-2.0, pure Rust. Already in the lock through keyring's
 # secret-service store, so no new crate in the tree.
 sha2 = "0.11"
-# The WebAssembly plugin host (crates/plugin-wasm, docs/decisions/plugins-2-wasm-host.md):
+# The WebAssembly plugin host (crates/plugin-wasm, docs/decisions/4831-plugins-2-wasm-host.md):
 # Bytecode Alliance wasmtime, Apache-2.0 WITH LLVM-exception. Hard-pinned; native only.
 # The smallest feature set that runs a component; its `runtime` feature builds one small
 # C file (src/runtime/vm/helpers.c) with `cc` on Linux and macOS.

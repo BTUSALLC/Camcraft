@@ -1,6 +1,6 @@
 //! One importer run: the approval check, the input checks, the compile, the import check, the link of
 //! the host interfaces of the WIT file (no WASI), the limits, the call, and the map of traps to `PluginError`.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-2-wasm-host.md), which mirrors the run
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-2-wasm-host.md), which mirrors the run
 //! order of SolidCraft's published plugin runtime (MIT OR Apache-2.0); the wasmtime embedding API
 //! (docs.rs/wasmtime). Written fresh.
 

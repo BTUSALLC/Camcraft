@@ -1,7 +1,7 @@
 //! A strict reader for one JSON object of `plugin.json`: unknown fields are refused, a field that only
 //! SolidCraft's manifest has is refused by name, and each refusal names the field by its path
 //! (`runtime.entries[0].kind`).
-//! Provenance: CamCraft's own manifest rules (docs/decisions/plugins-1-types.md); RFC 8259 JSON values.
+//! Provenance: CamCraft's own manifest rules (docs/decisions/4831-plugins-1-types.md); RFC 8259 JSON values.
 
 use serde_json::{Map, Value};
 

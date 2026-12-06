@@ -5,7 +5,7 @@
 //! it runs. Each run has fuel, a memory limit, a deadline, a stack limit and a host-call count. Nothing here
 //! touches a CamCraft document: the caller reads the model bytes through CamCraft's own import path.
 //! On wasm32 the crate is empty: a browser build has no JIT compiler.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-2-wasm-host.md), which has the shape of
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-2-wasm-host.md), which has the shape of
 //! SolidCraft's published plugin runtime (docs/plugin-runtime.md; MIT OR Apache-2.0); the wasmtime embedding
 //! API (docs.wasmtime.dev). Written fresh.
 

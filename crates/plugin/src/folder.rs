@@ -1,7 +1,7 @@
 //! A plugin package on disk: the read of a package folder (`plugin.json` and the component that it
 //! names), and the install copy into the user plugins folder, all or nothing.
 //! Disk only: no document, no plugin code. Errors are the refusal text that the app's CLI and MCP answers show.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-3-app.md); the write-then-rename pattern
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-3-app.md); the write-then-rename pattern
 //! of the app's `machine::store::write_atomic` (from the `std::fs::rename` documentation).
 
 use std::io::Write;
@@ -74,7 +74,10 @@ pub fn install_copy(root: &Path, package: &Package) -> Result<PathBuf, String> {
         return Err(format!("the plugin `{id}` is installed already; remove it first, then install it again"));
     }
     std::fs::create_dir_all(root).map_err(|e| format!("cannot make the plugins folder {}: {e}", root.display()))?;
-    let staging = root.join(format!(".install-{id}-{}", std::process::id()));
+    // One staging folder per install: two installs in one process never share one.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let staging = root.join(format!(".install-{id}-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&staging);
     let wrote = (|| -> std::io::Result<()> {
         std::fs::create_dir(&staging)?;

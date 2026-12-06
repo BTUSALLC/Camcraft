@@ -29,7 +29,7 @@ tracing-subscriber = { workspace = true }
 boa_engine = { workspace = true }
 # #1945: AI endpoint URLs (pure Rust; wasm-safe).
 url = { workspace = true }
-# WebAssembly plugins (docs/decisions/plugins-3-app.md): the manifest, the
+# WebAssembly plugins (docs/decisions/4831-plugins-3-app.md): the manifest, the
 # approval and the formats. Builds for wasm32 too.
 camcraft-plugin = { workspace = true }
 
@@ -41,7 +41,7 @@ camcraft-plugin = { workspace = true }
 reqwest = { workspace = true }
 tokio = { workspace = true }
 keyring = { workspace = true }
-# The WebAssembly plugin host (docs/decisions/plugins-3-app.md): native
+# The WebAssembly plugin host (docs/decisions/4831-plugins-3-app.md): native
 # only, so the browser build links no wasmtime; there each plugin call
 # refuses by name.
 camcraft-plugin-wasm = { workspace = true }
@@ -53,6 +53,6 @@ web-time = { workspace = true }
 tempfile = "3"
 
 # The plugin test components are WebAssembly text, compiled at test time
-# (docs/decisions/plugins-3-app.md); no .wasm is kept.
+# (docs/decisions/4831-plugins-3-app.md); no .wasm is kept.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 wat = { workspace = true }

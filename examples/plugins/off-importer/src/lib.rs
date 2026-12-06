@@ -3,7 +3,7 @@
 //! normals have no place in an STL model; the loss report says which were dropped.
 //! The plugin is a WebAssembly component of the `importer-plugin` world of CamCraft's
 //! `crates/plugin/wit/plugin.wit` (camcraft:plugin@0.1.0). README.md has the build commands.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-3-app.md); the OFF and STL formats from
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-3-app.md); the OFF and STL formats from
 //! their public descriptions. Written fresh for CamCraft.
 
 pub mod off;

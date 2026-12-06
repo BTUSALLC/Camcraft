@@ -1,6 +1,6 @@
 //! Strict `major.minor.patch` versions and `name@major.minor` capabilities, and the host's capability table.
 //! Provenance: the Semantic Versioning 2.0.0 core form (semver.org, numbers only); the capability rule of
-//! CamCraft's plugin design (docs/decisions/plugins-1-types.md).
+//! CamCraft's plugin design (docs/decisions/4831-plugins-1-types.md).
 
 use std::fmt;
 

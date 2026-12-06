@@ -2,7 +2,7 @@
 //! plugin writes its result). Each call counts against the host-call limit. A path other than "" needs the
 //! `input_folder` grant and a plain relative path. A read chunk is at most 1 MiB; a model chunk is at most
 //! 1 MiB and the model at most 256 MiB, and a model over a limit fails the run.
-//! Provenance: CamCraft's plugin design (docs/decisions/plugins-2-wasm-host.md), with the `source` rules of
+//! Provenance: CamCraft's plugin design (docs/decisions/4831-plugins-2-wasm-host.md), with the `source` rules of
 //! SolidCraft's published plugin documentation (docs/plugins.md; MIT OR Apache-2.0). Written fresh.
 
 use camcraft_plugin::{Limit, MAX_CHUNK_BYTES, MAX_MODEL_BYTES};

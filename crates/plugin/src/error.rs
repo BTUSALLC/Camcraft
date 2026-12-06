@@ -1,5 +1,5 @@
 //! The one error type of the plugin system, and the names of the run limits.
-//! Provenance: CamCraft's own plugin design (docs/decisions/plugins-1-types.md); the shape mirrors the
+//! Provenance: CamCraft's own plugin design (docs/decisions/4831-plugins-1-types.md); the shape mirrors the
 //! `plugin-error` variant of SolidCraft's published plugin documentation (MIT OR Apache-2.0), written fresh.
 
 use std::fmt;
