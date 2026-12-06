@@ -17,9 +17,12 @@ class TrainOneFindings(unittest.TestCase):
         self.assertIn("`rotary_flow` operation through MCP", page)
         self.assertNotIn("`RotaryFlow`", page)
 
-    def test_gates_page_says_a_plain_manual_release_run_publishes_nothing(self):
+    def test_gates_page_says_a_manual_release_run_publishes_only_on_a_tag(self):
         page = text("site/content/developers/gates.md")
-        self.assertIn("A plain run started by hand builds as a check and publishes nothing.", page)
+        flat = " ".join(page.split())
+        self.assertIn("A plain run started by hand on a branch builds as a check and publishes nothing;", flat)
+        self.assertIn("a run started by hand on a `vX.Y.0` tag publishes", flat)
+        self.assertIn("startsWith(github.ref, 'refs/tags/')", text(".github/workflows/release.yml"))
         self.assertIn("`site_only` run from a `site/*` branch", page)
         workflow = text(".github/workflows/release.yml")
         self.assertIn("!inputs.site_only && startsWith(github.ref, 'refs/tags/')", workflow)
