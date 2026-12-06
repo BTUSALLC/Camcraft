@@ -329,6 +329,11 @@ fn an_arc_in_a_simultaneous_section_is_refused_by_name_as_the_pass_refuses_it() 
     assert!(c.problems.iter().any(|p| p.starts_with("FIVE:") && p.contains("is an arc")), "{:?}", c.problems);
     let err = post(&world, "arc").expect_err("never silently posted");
     assert!(err.contains("is an arc"), "{err}");
+    // Review of #5219: both name the same move, counted from 1 as the
+    // pass counts it (the third path move is "move 3").
+    let named = "move 3 of the simultaneous 5-axis section is an arc";
+    assert!(c.problems.iter().any(|p| p.starts_with("FIVE:") && p.contains(named)), "{:?}", c.problems);
+    assert!(err.contains(named), "{err}");
 }
 
 #[test]
