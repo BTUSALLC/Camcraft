@@ -66,6 +66,22 @@ pub(super) struct Swept {
     pub span: Option<(f64, f64)>,
 }
 
+/// The highest point of the setup's turning bodies above `origin`, in
+/// that setup's frame: the work as the table holds it in the setup's pose
+/// (0 with nothing stated, infinite for a vertex nobody can place).
+pub(super) fn highest(world: &World, declared: Option<&str>, origin: [f64; 3]) -> f64 {
+    let mut top: f64 = 0.0;
+    for e in turning_bodies(world, declared) {
+        for t in setup_align::facets_in(world, &e, declared).unwrap_or_default() {
+            for p in [t.a, t.b, t.c] {
+                let h = p.z - origin[2];
+                top = if h.is_finite() { top.max(h) } else { f64::INFINITY };
+            }
+        }
+    }
+    top
+}
+
 /// The farthest point of the setup's turning bodies from `line` (or,
 /// None, from `origin`), and their span along it.
 pub(super) fn swept(world: &World, declared: Option<&str>, origin: [f64; 3], line: Option<[f64; 3]>) -> Swept {
