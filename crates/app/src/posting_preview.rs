@@ -66,10 +66,11 @@ pub(super) fn gate(world: &World, cps: &str, label: Option<&str>) -> Result<Gate
 /// script reads, after the same gate. A program that `post` blocks or
 /// refuses gives the same text here, and no program. The setup is the
 /// first of the program's one mount - never the active setup when that
-/// setup owns no operation.
-pub fn program_context(world: &World, cps: &str, label: Option<&str>) -> Result<(Vec<cnc::Record>, Value, Option<String>), String> {
+/// setup owns no operation. The final value reports any part of the
+/// program that the stock simulation could not judge.
+pub fn program_context(world: &World, cps: &str, label: Option<&str>) -> Result<(Vec<cnc::Record>, Value, Option<String>, Option<String>), String> {
     mounts::refuse_per_op(world, "one combined stream")?;
     let gated = gate(world, cps, label)?;
     // #2319: no mounted machine and a bad default file refuses by name.
-    Ok((gated.records, mounts::posted_machine_for(&gated.mount.machine)?, gated.setup))
+    Ok((gated.records, mounts::posted_machine_for(&gated.mount.machine)?, gated.setup, gated.not_judged))
 }
