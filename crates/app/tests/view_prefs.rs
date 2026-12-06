@@ -150,6 +150,7 @@ fn offline_only_survives_and_the_file_stores_zero_keys() {
         ai_offline_only: true,
         cadmpeg_path: Some("/opt/CAD tools/cadmpeg".into()),
         check_for_updates: false,
+        show_start_tip: false,
         last_update_check_utc: Some(1_795_348_000),
         ..ViewPrefs::default()
     };
@@ -171,6 +172,7 @@ fn offline_only_survives_and_the_file_stores_zero_keys() {
             "format",
             "importToolHolders",
             "lastUpdateCheckUtc",
+            "showStartTip",
             "theme",
         ]
     );
@@ -199,6 +201,15 @@ fn cadmpeg_path_survives_a_restart_and_old_preferences_still_load() {
     let blank = format!("{{\"format\":\"{FORMAT}\",\"cadmpegPath\":\"  \"}}");
     let (p, _) = ViewPrefs::from_json(&blank).expect("a blank path reads");
     assert_eq!(p.cadmpeg_path, None, "a blank path is not set");
+}
+
+/// #5396: a hand-edited relative library folder is refused at load, with a note.
+#[test]
+fn a_relative_component_library_folder_is_refused_at_load() {
+    let rel = format!("{{\"format\":\"{FORMAT}\",\"componentLibraryDir\":\"parts/lib\"}}");
+    let (p, notes) = ViewPrefs::from_json(&rel).expect("a relative folder reads");
+    assert_eq!(p.component_library_dir, None, "a relative folder is not used");
+    assert!(notes.iter().any(|n| n.contains("componentLibraryDir")), "{notes:?}");
 }
 
 /// #2428: update check preference defaults to enabled (omitted from JSON),

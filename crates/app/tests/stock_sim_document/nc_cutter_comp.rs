@@ -48,6 +48,8 @@ fn control_contour() -> OpParams {
         blend_radius: None,
         links: Links { approach: Approach { compensation: Compensation::Control, ..Approach::DEFAULT }, ..Links::PLANAR },
         chain_overrides: Vec::new(),
+        finish: None,
+        finish_feed: None,
         picks: Default::default(),
     }
 }

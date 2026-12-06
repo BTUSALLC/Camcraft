@@ -9,6 +9,7 @@ pub mod batch;
 pub mod builtin_vise;
 pub mod cutting_data;
 pub mod delete_entity;
+pub mod duplicate_model;
 pub mod fixture;
 pub mod fixture_move;
 pub mod fixture_plate;
@@ -67,6 +68,8 @@ pub mod setup_mount;
 pub mod setup_post_options;
 // #821: a setup's stated nose-to-rotary figure (a raised rotary).
 pub mod setup_nose;
+// #3592: a setup's stated trunnion pivot and work datum.
+pub mod setup_trunnion;
 pub mod setup_workholding;
 pub mod sheet_job;
 // #3406: part-in-spindle mode and table tool stations.
@@ -109,7 +112,11 @@ pub mod update_model;
 // #3915: picks follow their faces by SolidCraft name at a re-import.
 pub mod update_model_follow;
 // #2463: link a model to its source file, or unlink it.
+pub mod model_group;
 pub mod model_link;
+pub mod linked_model_update;
+// #3691: a save into another folder keeps relative model links on their files.
+pub mod model_link_rebase;
 // #1339: a person vouches for a mesh of unknown fidelity.
 pub mod vouch_fidelity;
 // #547: a sinker electrode generated from a cavity's picked faces.
@@ -122,6 +129,7 @@ pub use batch::BatchCommand;
 pub use builtin_vise::{InsertVise, SetVise, VisePlacement};
 pub use cutting_data::{ApplyCuttingData, SetWorkMaterial};
 pub use delete_entity::DeleteEntity;
+pub use duplicate_model::DuplicateModel;
 pub use fixture::{
     AddFixtureModel, DeleteFixture, MoveFixture, SetFixtureFixed, TagFixture, UntagFixture,
 };
@@ -129,6 +137,7 @@ pub use fixture_turn::TurnFixture;
 pub use fixture_plate::{InsertPlate, PlaceOnPlate, PlatePlacement, SetPlate, SetPlateGrid};
 pub use mod_vise::PlaceModVisePair;
 pub use mod_vise_edit::{RefitModVise, SetModJaw};
+pub use model_group::{CreateModelGroup, DeleteModelGroup, RenameModelGroup, SetModelGroupMembers};
 pub use import_fixture::ImportFixture;
 pub use import_dxf::{DxfOptions, ImportDxf};
 pub use import_svg::ImportSvg;
@@ -146,10 +155,13 @@ pub use align_model::AlignModelToZPlane;
 pub use move_model::MoveModel;
 pub use operation::{
     ApplyCutRecipe, ChangeOperationKind, ClearToolpath, CreateOperation, DeleteOperation, EditOperationLinks,
-    EditOperationParams, GenerateOperation, MarkOperationReviewed, PasteOperation, RegenerateAll,
-    RenameOperation, ReorderOperation, SetOperationDoNotTouch, SetOperationGeometry,
+    EditOperationParams, FinishedRound, GenerateOperation, MarkOperationReviewed, PasteOperation,
+    RecordGenerationFailure, RegenerateAll, RegenerateBatch, RegenerateRound, RenameOperation, ReorderOperation,
+    SetOperationDoNotTouch, SetOperationGeometry,
     StagedGeneration,
 };
+// #4444: the live progress of a background generation, for the UI.
+pub use camcraft_motion::progress::Progress as GenerationProgress;
 pub use post::SelectPost;
 pub use post_options::SetPostOptions;
 pub use post_script_options::{
@@ -162,6 +174,8 @@ pub use pattern_folder::{
     SetPatternMembers,
 };
 pub use model_link::SetModelSource;
+pub use linked_model_update::LinkedModelUpdate;
+pub use model_link_rebase::RebaseModelLinks;
 pub use repair_model::RepairModel;
 pub use vouch_fidelity::VouchModelFidelity;
 pub use ribbon_pins::SetRibbonPins;
@@ -175,6 +189,7 @@ pub use setup_wcs::SetSetupWorkOffset;
 pub use setup_mount::{SetSetupMachine, SetSetupPost};
 pub use setup_post_options::SetSetupPostOptions;
 pub use setup_nose::SetSetupNoseToAxis;
+pub use setup_trunnion::SetSetupTrunnion;
 pub use setup_workholding::SetSetupWorkholdingRpm;
 pub use sheet_job::SetSheetJob;
 pub use part_in_spindle::{SetPartInSpindle, SetTableStation};

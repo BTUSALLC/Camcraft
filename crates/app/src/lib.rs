@@ -59,6 +59,7 @@ pub mod mcp;
 // #1945: AI provider endpoints, wire formats, keys and the HTTP client.
 pub mod ai;
 pub mod model;
+pub mod model_group;
 // #864: models imported coarser than the importer promises.
 pub mod model_fidelity;
 // #2996: what a model checked at reduced accuracy says.
@@ -125,6 +126,8 @@ pub mod recent;
 pub mod rest;
 pub mod ribbon;
 pub mod rotary_stack;
+// #3592: a setup's trunnion pivot and work datum.
+pub mod setup_trunnion;
 // #2772 parts 1-2: the stated rotation-axis resolver (the op's own
 // direction, else the machine's stated rotary line, through the WCS).
 pub mod rotary_stated;
