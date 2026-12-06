@@ -57,6 +57,7 @@ mod tips;
 // #2428: top-band Settings dropdown and startup update-available notice.
 mod settings_about;
 mod settings_drop;
+pub(crate) mod settings_graphics;
 pub(crate) mod settings_moved;
 pub(crate) mod settings_window;
 // #4563: the UI scale (egui zoom) and its keys.
@@ -104,6 +105,8 @@ mod machine_edm_editor;
 mod machine_grid;
 // pub(crate) for the same reason: `State::post_refusal` names its type.
 pub(crate) mod post_refusal;
+// #5503: the Issues card (revD slice 10); pub(crate) for the workspace's pill.
+pub(crate) mod issues_card;
 // #867: the one copyable error widget.
 pub(crate) mod error_text;
 // pub(crate) for the same reason: `State::machines_pane` (#287).
