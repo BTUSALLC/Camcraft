@@ -218,6 +218,9 @@ the path. An unreadable file, an unknown extension or multiple file paths
 produce an `open refused` status message and leave an empty project.
 See [Command line](@/guide/automate/cli.md#open-a-file-in-the-window)
 for supported extensions and the distinction from the headless tool.
+A headless open of a project whose linked model file changed since the
+last save still opens the project: the changed file is imported again, and
+the open does not count as failed.
 
 ### What you see after opening a document
 
@@ -235,6 +238,16 @@ The desktop app checks GitHub Releases at startup, at most once in
 appears in the ribbon. Select it to open the release notes in your
 browser. To turn off startup checks, clear **Check for updates** in
 **Settings**.
+
+### About
+
+**Settings** has an **About** section: what CamCraft is, the maintainer
+and repository links, the **Version**, **Build time** and **Source commit**
+of the build, links to the third-party notices and the CamCraft licence,
+and a **Contributors** list of public GitHub logins. The list is stored in
+the build and shows offline; a build without it says so. Bots, the maintainer and
+logins on the opt-out list are not listed. CamCraft is independent of
+Autodesk, which owns the HSMWorks trademark.
 
 ### Themes and screen readers
 

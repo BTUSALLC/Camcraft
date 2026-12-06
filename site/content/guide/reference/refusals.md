@@ -13,7 +13,11 @@ wrong, and usually what to do about it.
 
 - **A refused post** opens the **Post refused** window with the reason. It
   says that nothing was written to the file, and that a program already
-  there is unchanged. The window stays until you close it, post
+  there is unchanged. The window opens over the centre of the visible 3D
+  view. Equivalent findings for the same operation share one row with
+  their move ranges and counts, and a supported cause (for example a flute
+  shorter than the cut) and one fix show above the findings. **Details**
+  keeps the whole gate diagnostic available to copy. The window stays until you close it, post
   successfully, or open another document. If you edit the document while
   it is open, it tells you the document has changed since, so post again
   to check it.

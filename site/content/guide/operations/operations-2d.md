@@ -93,6 +93,10 @@ not a guarantee that every true touch or nested curve will generate.
 {{ <icon name="op-face" /> }} ![Top view of parallel facing passes across the stock top.](../../../operation-paths.svg#Face)
 
 **For:** skimming the top of the stock flat, usually the first operation.
+On the **Geometry** tab the Start point and the Exit point groups each have a
+**Pick** button: a click on the part or the stock writes the point, and the
+generator snaps it to a corner of the face. The pick is armed on that tab
+only.
 Choose it over a pocket when the area to clear is the whole stock top, not
 a region inside the part.
 
@@ -145,6 +149,16 @@ bosses and bores. Choose it over a pocket when only the wall needs cutting.
 
 **Picks:** faces or closed edge chains for the wall; an open chain can be
 added as an open boundary.
+
+**Finish in this operation** (Passes tab) cuts a finish sequence after the
+rough pass. Off, the operation has no finish record. On, it starts from a
+**Finish allowance** of 0.25 mm (the material the finishing passes remove
+on top of stock to leave), **Finishing passes** 1 (1 to 64) and **Spring
+passes** 0 (0 to 4). **Override finish feed** (Feeds tab) copies the
+current Feed into **Finish feed**, which then does not follow later Feed
+edits; clearing it makes the finishing passes use Feed again. The override
+stays in the operation while the sequence is off. Apply sends the values
+through the same undoable edit as MCP, and a bad value is refused by name.
 
 For a placed DXF profile, each open sketch chain has a **Centerline**,
 **Left** or **Right** choice under **Per-chain overrides**. Left and Right
@@ -463,6 +477,11 @@ The operation notes identify the boundary corner:
 Each missed corner is named once, even across several levels. The
 material remains at that corner. Inspect the path and change the tool,
 boundary or relief choice as needed; regenerate and verify before posting.
+
+**Entry positions (pre-drilled)** (Lead in / Lead out tab): the switch's
+hover text says that the tool plunges straight down a pre-drilled hole
+from an earlier drilling operation in this setup when the hole clears the
+tool to that level; other levels keep the Entry method above it.
 
 **Edit-time tool fit warning:** when a 2D Pocket's tool has no position
 inside the exact region that Generate will cut (after subtracting tool
@@ -1422,6 +1441,14 @@ spindle stop before rapid retract - expanded boring is not supported by
 this post; refused, not posted". Ordinary drilling stays available on
 those posts. Choose another post, or another cycle.
 
+Hole detection keeps coaxial holes in separate plates apart. Two bores
+that line up across an enclosed cavity (a wall wider than the walls on each
+side of it, so no straight tool reaches it from either end) are two holes,
+each blind at the cavity, and not one stepped through hole across the air.
+
+On Drill, Bore and Thread, each Start point and Exit point group has a
+**Pick** button: a click on a hole writes the centre of that hole. A click
+on no hole writes nothing, and the status line says so.
 A Drill that taps (**Tap (rigid)**, **Tap (floating holder)**, or Auto
 with a tap) refuses a hole that nothing has drilled. CamCraft reads the raw
 stock inside the thread's minor circle from the top down to the tap's

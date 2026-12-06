@@ -381,6 +381,33 @@ of spending unbounded time subdividing it.
 **Fix.** Repair or re-export the source geometry. A joined B-spline knot
 can be valid; an actual jump cannot be made safe by a coarse tolerance.
 
+A shell that lists the same face more than once is refused when the
+shell is read, before any face is meshed. The message names the face, for
+example "face #53 is used twice". Fix the source model; do not widen a
+tolerance to get past it.
+
+### STEP import refused for a vertex off its edges
+
+**Means.** After healing, the solid still has an endpoint gap larger than
+the import limit. The limit is 0.001 mm when the file states no tolerance;
+a file that states one gets that tolerance, within 0.001 to 0.01 mm. The
+refusal states the limit it used, gives the gap and the
+coordinates of the worst-gap vertex in millimetres, for example
+`vertex (40.000000, 40.000000, 60.500000) mm`, so you can find it in the
+CAD program.
+
+**Fix.** Repair or re-export the model at that vertex.
+
+Some files are read with less trouble than before. A solid is no longer
+refused when the kernel ends a made curve on a face a rounding short of
+its edge (a Fusion ellipse edge on a corner radius). A file whose curved
+edges lie off their surfaces and that states a tolerance can be meshed
+once more at a coarser tolerance than the one asked, as far as its edge
+gaps allow. That model has reduced fidelity, and the checks treat it so;
+a file that cannot be meshed even then is refused, and the message names
+the tolerance asked. Cancelling a STEP read
+now also stops inside the curve making of a face with many edges.
+
 ### model '<model>' was `imported incomplete - <hole> - so it has walls missing and no gouge check against it can be trusted; ...`
 
 **Means.** The model loaded for inspection, but a closed STEP shell has

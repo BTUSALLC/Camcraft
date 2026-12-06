@@ -23,7 +23,12 @@ the WCS label the post writes. Below it are the setup's rows:
 - {{ <icon name="tree-stock" /> }} **Stock:** the setup's stock.
 - {{ <icon name="tree-op-group" /> }} **Operations:** the setup's operations.
 - {{ <icon name="tree-machine" /> }} **Machine:** the setup's machine. It can follow the document's machine
-  or carry its own. **Load machine (.mch)** loads a machine file.
+  or carry its own. **Load machine (.mch)** loads a machine file. In the
+  browser, a machine or post file that you load lasts for the session and
+  is marked **(this session)** in the lists. Loading a file whose machine
+  name is already taken, with different text, is refused and the original
+  stays available. A single machine or post file over 32 MiB is refused
+  before the browser reads it.
 - {{ <icon name="act-post" /> }} **Post:** the post processor the setup writes with: a built-in post, or
   **Load post (.cps)** for a script of your own.
 - {{ <icon name="tree-fixture" /> }} **Fixtures:** vises, clamps and other workholding, imported or placed
@@ -86,6 +91,22 @@ height under both readings. Choose **Millimeters** or **Inches** from
 the drawing's intended units. **Cancel** places nothing; CamCraft never
 guesses the units. Automation refuses the import until units are stated.
 Read the import summary for skipped DXF items.
+
+Two drawing faults no longer cost the whole outline. A repeated polyline
+vertex (a zero-length segment) is skipped and counted in the import summary
+as "zero-length polyline segment", where it used to refuse the drawing. A
+line or arc whose ends lie within the join tolerance is refused by name on
+its own, and its neighbours join only where their own ends lie within the
+tolerance, so the rest of a closed outline keeps its loop and a wider gap
+stays open.
+
+**Edit the chains of a profile.** Each DXF or SVG profile row on the Stock
+page has two actions, the same undoable commands as the MCP tools. Tick
+chains, type a target layer and choose **Move chains to layer**: a new
+layer name makes the layer. **Split into parts** turns the profile into one
+profile for each part. A refusal ("DXF profile chains not moved: ..." or
+"DXF profile not split: ...") shows on the page and changes nothing: for
+example a blank layer name, no ticked chain, or a profile of one part.
 
 DXF import expands blocks. Each INSERT places the lines, arcs, circles,
 splines and ellipses of its block. The placement can move, turn, scale and
@@ -158,6 +179,17 @@ its closed rim; neither operation treats the outline as a solid part or
 grants permission to cut a kept part. A 2D Pocket, Adaptive or Offset
 clears the picked closed chains of the letters. A letter's inner loop
 (for example in "O") is an island only when it is picked too.
+
+## Typed text for engraving
+
+On the **Stock** page, in the profiles group, **Add text…** opens a form
+for the text, the cap height, the letter spacing, the stock X and Y and
+the angle. **Pick on stock** fills X and Y from a point on the active
+stock top. **Insert text** makes an undoable profile. Choose that profile
+as the **Source** of an Engrave operation and set the tool on the
+operation page. The control is off while the setup has no stock, and a
+refused text stays in the form for you to correct. Opening or starting
+another project clears the text draft.
 
 ## Linked models
 
@@ -312,6 +344,21 @@ by name when the walk cannot carry its stock across setups.
 
 Outside that scope the full gouge check stays in force.
 
+## The New setup guide
+
+**New setup** opens a guide window of fixed size: the body of each page
+and the line for an error or a "not yet" reason keep their height, so
+**Back**, **Next**, **Finish** and **Cancel** stay in one row. The reason
+why you cannot go on shows as a plain hint, not as an error, and **Next**
+and **Finish** are the primary buttons. The machine page has a **Post
+processor** list of the posts that serve the machine; it starts with the post
+the machine file names (when that is a built-in post that serves the
+machine and is not the document's post), and the pick becomes the new
+setup's own post, shown on the Review page. **Set stock and WCS now**
+(on by default) can be cleared to skip the Stock and Work origin pages: the
+setup then uses the defaults, and a block or origin typed earlier is not
+applied. The guide of the MCP tool leaves the post unset.
+
 ## Machines
 
 The workspace button on the Setup group mounts a built-in machine for
@@ -334,6 +381,12 @@ previous machine). If a machine is already mounted or fails validation,
 the pane disables the button, shows `Cannot assign:` with the reason, and
 ignores a double-click on that row.
 
+The machine list, the holder list of the tool library window, the material
+lists of the cutting rows and the source tool and holder lists of the tool
+guide have a text field at the top of the open list. Typing filters the
+entries (case-insensitive, any part of the name); the arrow keys move,
+Enter picks and Escape closes the list and keeps the old value.
+
 A machine file states facts such as axis travel, spindle speed range and
 rigid-tapping support. CamCraft checks a program against the facts the
 mounted machine states before it posts. A machine file is not a guarantee
@@ -351,6 +404,18 @@ checked against its own machine.
 The Setups page lists each setup's tools in change order, with cut and
 rapid lengths and the estimated time. **Export setup sheets…** writes one
 text page per setup. Posting does not write them.
+
+Under the row of an operation with **Entry positions (pre-drilled)** on,
+the sheet tells the operator to drill the entry holes first. With a
+current toolpath that goes down drilled holes, it lists each entry: its
+position, the lowest Z of the plunge there, the drill's diameter and the
+name and tool of the Drill operation. If the path goes down no drilled hole
+(for example the drill is too narrow), the sheet says so and that the
+entry of the operation stands. If the toolpath is not current, the sheet
+says the entry positions are not known: generate the operation. The
+positions are the places where a straight feed descent of the operation
+meets one of an earlier Drill operation in the same setup, within 0.001 mm.
+An operation without the switch prints nothing.
 
 For which unit and zero every number uses, see
 [Units and coordinates](@/guide/reference/units-and-coordinates.md).
