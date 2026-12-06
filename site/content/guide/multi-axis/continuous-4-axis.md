@@ -105,7 +105,7 @@ does not verify the control settings, cables or fixtures of a real machine.
 ## Rotary Flow
 
 Choose **Rotary Flow** in the desktop's **Multi-axis** group, or create a
-`RotaryFlow` operation through MCP. Use a ball-nose tool and pick guide
+`rotary_flow` operation through MCP. Use a ball-nose tool and pick guide
 chains on the model. Two chains bound one band; three or more machine
 successive bands. One helical chain can define a full revolution.
 The operation checks the swept ball against the part. Its axis controls,

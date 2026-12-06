@@ -59,6 +59,8 @@ suites from those maps.
 Actions minutes are budgeted, and a pull request starts no run by itself.
 Each push to `main` runs the batch tier on a self-hosted runner
 (`post-merge.yml`). `release.yml` builds and publishes a release (and this
-site) from a `vX.Y.0` tag, or when it is started by hand. The cut workflow
+site) from a `vX.Y.0` tag. A plain run started by hand builds as a check and
+publishes nothing. A `site_only` run from a `site/*` branch deploys the site
+without a release. The cut workflow
 (`cut.yml`) and the pull request test runner (`pr-test.yml`) are started by
 hand and use self-hosted runners.
