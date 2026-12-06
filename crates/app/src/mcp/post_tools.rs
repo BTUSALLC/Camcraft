@@ -204,10 +204,10 @@ fn preview_post(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> 
                 Some(PostRef::File(p)) => Some(p.as_str()),
                 _ => None,
             };
-            let (records, machine, setup, not_judged) = posting::program_context(&env.world, &cps, label)?;
-            let stream = cnc::serialize(&records);
+            let context = posting::program_context(&env.world, &cps, label)?;
+            let stream = cnc::serialize(&context.records);
             let id = posting::document_program_id(&env.world, 1)?;
-            (stream, id, post.as_ref(), machine, setup, not_judged)
+            (stream, id, post.as_ref(), context.machine, context.setup, context.not_judged)
         }
     };
     let extra = option_overrides(a)?;
