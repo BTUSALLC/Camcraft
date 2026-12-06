@@ -428,15 +428,25 @@ pub(super) fn index_swing_problems(world: &World) -> Vec<String> {
             let at = nose - (drop + len).max(reach);
             let (under, work) = match &left_in {
                 Some(prev) => {
-                    let h = highest(world, prev.as_deref(), super::wcs_context(world, prev.as_deref()).1);
+                    // `at` is above the A line: on a chain whose child states an
+                    // offset that line is not at the WCS origin, so the last
+                    // setup's work is measured from its A line, on its machine.
+                    let pw = super::wcs_context(world, prev.as_deref()).1;
+                    let base = match crate::machine::of_setup(world, prev.as_deref()).1.map(|pm| crate::fixture_chain::chain_of(&pm)) {
+                        Some(crate::fixture_chain::ChainRead::Chain(pc)) => {
+                            let [root, _] = pc.lines(pw);
+                            [root.origin.x, root.origin.y, root.origin.z]
+                        }
+                        _ => pw,
+                    };
+                    let h = highest(world, prev.as_deref(), base);
                     let held = prev.as_deref().map_or_else(|| "the setup".to_string(), |s| format!("setup {s}"));
                     (h, format!("stand {h:.3} mm above it as {held} holds them"))
                 }
                 None => (
                     swept,
                     format!(
-                        "sweep {swept:.3} mm{}{}",
-                        if stacked { " (from the WCS origin: more than one rotary turns the work)" } else { "" },
+                        "sweep {swept:.3} mm{about}{}",
                         if after_stop { " (after a stop: the table may have moved)" } else { "" }
                     ),
                 ),
